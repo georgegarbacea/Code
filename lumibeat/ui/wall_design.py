@@ -117,6 +117,57 @@ def render_slat_wall(cfg: Config, W: int = 2400) -> np.ndarray:
 
     # baseboard / floor line
     img[H - int(1.2 * pcm):] *= 0.7
+
+    # ---------------- benches in front of the wall
+    def sheepskin(x0, x1, y_top, depth):
+        """Fluffy white sheepskin draped over a bench top."""
+        width = x1 - x0
+        if width <= 4:
+            return
+        edge = 0.6 * _smooth_noise(width, 9 * pcm, rng) + 0.4 * _smooth_noise(width, 4 * pcm, rng)
+        ends = np.sin(np.linspace(0.15, np.pi - 0.15, width)) ** 0.5      # rounded pelt outline
+        fur = rng.random((depth, width))
+        for j in range(width):
+            hang = int(depth * (0.35 + 0.65 * edge[j]) * ends[j])
+            ys = slice(y_top, min(H, y_top + hang))
+            n = ys.stop - ys.start
+            if n <= 0:
+                continue
+            tone = 214 + 26 * fur[:n, j]
+            img[ys, x0 + j] = np.stack([tone, tone * 0.985, tone * 0.96], 1)
+
+    seat_h = 45 * pcm
+    seat_top = int(H - seat_h)
+    # left: light-oak bench with legs, from profile 2 to the stone block
+    lb0 = int((xs[1] - 10) * pcm)
+    lb1 = ch_l - int(1 * pcm)
+    if lb1 - lb0 > 20:
+        board = int(5 * pcm)
+        oak = np.array([196, 150, 98], np.float32)
+        img[seat_top:seat_top + board, lb0:lb1] = oak * (0.92 + 0.08 * _smooth_noise(lb1 - lb0, 25 * pcm, rng))[None, :, None]
+        img[seat_top + board:seat_top + board + int(1 * pcm), lb0:lb1] *= 0.6        # shadow under the top
+        apron = int(8 * pcm)
+        img[seat_top + board:seat_top + board + apron, lb0 + int(4 * pcm):lb1 - int(4 * pcm)] = oak * 0.82
+        leg = int(5 * pcm)
+        for lx in (lb0 + int(3 * pcm), lb1 - int(3 * pcm) - leg):
+            img[seat_top + board:H, lx:lx + leg] = oak * 0.88
+        sheepskin(lb0 + int((lb1 - lb0) * 0.12), lb0 + int((lb1 - lb0) * 0.68), seat_top - int(3 * pcm), int(26 * pcm))
+    # right: grey upholstered (tufted) storage bench
+    rb0 = ch_r + int(1 * pcm)
+    rb1 = int(min(right_end - 10 * pcm, (xs[10] + 5) * pcm))
+    if rb1 - rb0 > 20:
+        grey = np.array([92, 94, 102], np.float32)
+        body_top = seat_top
+        img[body_top:H - int(3 * pcm), rb0:rb1] = grey * (0.95 + 0.05 * rng.random((H - int(3 * pcm) - body_top, rb1 - rb0)))[..., None]
+        img[body_top:body_top + int(9 * pcm), rb0:rb1] *= 1.12                       # padded top
+        img[body_top + int(9 * pcm):body_top + int(10 * pcm), rb0:rb1] *= 0.7
+        for k in range(1, 9):                                                         # tufting buttons
+            bx = rb0 + int((rb1 - rb0) * k / 9)
+            by = body_top + int(4.5 * pcm)
+            img[by - 2:by + 2, bx - 2:bx + 2] *= 0.6
+        img[H - int(3 * pcm):, rb0 + int(2 * pcm):rb0 + int(6 * pcm)] = np.array([30, 30, 32], np.float32)
+        img[H - int(3 * pcm):, rb1 - int(6 * pcm):rb1 - int(2 * pcm)] = np.array([30, 30, 32], np.float32)
+        sheepskin(rb0 + int((rb1 - rb0) * 0.15), rb0 + int((rb1 - rb0) * 0.72), body_top - int(2 * pcm), int(17 * pcm))
     return np.clip(img, 0, 255).astype(np.uint8)
 
 

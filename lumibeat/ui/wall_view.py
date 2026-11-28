@@ -112,6 +112,7 @@ uniform float glowGain;
 uniform vec4 fireRect;
 uniform float fireOn;
 uniform float time;
+uniform float fireLevel;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -159,24 +160,42 @@ void main() {
     float g3 = exp(-d * d / (2.0 * 0.12 * 0.12));
     glow += led(i, 1.0, t) * g1 * 0.55 + led(i, 2.0, t) * g2 * 0.42 + led(i, 3.0, t) * g3 * 0.30;
   }
-  // animated fireplace (only for the generated wall, not for a photo)
+  // animated fireplace (only for the generated wall, not for a photo); fireLevel follows the music
   vec3 fire = vec3(0.0);
   if (fireOn > 0.5) {
     vec2 q = (p - fireRect.xy) / fireRect.zw;
+    float t = time;
     if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
-      float n = vnoise(vec2(q.x * 9.0, q.y * 3.0 - time * 1.8)) * 0.6 + vnoise(vec2(q.x * 23.0, q.y * 6.0 - time * 3.1)) * 0.4;
-      float shape = (1.0 - q.y * 2.1) + (n - 0.5) * 0.9 + 0.15 * sin(q.x * 31.0 + time);
-      float h = clamp(shape, 0.0, 1.0);
-      fire = mix(vec3(0.0), vec3(1.0, 0.25, 0.02), smoothstep(0.05, 0.5, h));
-      fire = mix(fire, vec3(1.0, 0.75, 0.3), smoothstep(0.5, 0.95, h));
-      float bed = smoothstep(0.18, 0.0, q.y) * (0.5 + 0.5 * vnoise(vec2(q.x * 40.0, time * 2.0)));
-      fire += vec3(1.0, 0.3, 0.05) * bed * 0.6;
-      fire *= 0.7;
+      float n1 = vnoise(vec2(q.x * 6.0, q.y * 2.2 - t * 2.4));
+      float n2 = vnoise(vec2(q.x * 14.0 + 3.1, q.y * 4.5 - t * 3.9));
+      float n3 = vnoise(vec2(q.x * 31.0 + 7.7, q.y * 9.0 - t * 6.3));
+      float turb = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
+      float tongues = 0.5 + 0.5 * sin(q.x * 17.0 + n1 * 5.0 + t * 1.7);
+      float bed = 0.16;
+      float hgt = bed + (0.22 + 0.42 * tongues * (0.6 + 0.4 * n2)) * fireLevel;
+      float yy = q.y - bed * 0.4;
+      float hf = clamp((hgt - yy) / max(hgt, 0.05) + (turb - 0.5) * 0.85, 0.0, 1.0);
+      hf *= smoothstep(0.0, 0.08, q.x) * smoothstep(1.0, 0.92, q.x);
+      vec3 c = mix(vec3(0.0), vec3(0.55, 0.06, 0.0), smoothstep(0.02, 0.25, hf));
+      c = mix(c, vec3(1.0, 0.38, 0.03), smoothstep(0.25, 0.55, hf));
+      c = mix(c, vec3(1.0, 0.78, 0.32), smoothstep(0.55, 0.85, hf));
+      c = mix(c, vec3(1.0, 0.95, 0.8), smoothstep(0.88, 1.0, hf));
+      fire = c * (0.65 + 0.35 * fireLevel);
+      // log bed with glowing embers
+      if (q.y < bed) {
+        float logs = smoothstep(bed, bed * 0.4, q.y) * (0.5 + 0.5 * sin(q.x * 9.0));
+        float emb = vnoise(vec2(q.x * 46.0, t * 2.6 + q.x * 3.0));
+        vec3 bedc = mix(vec3(0.06, 0.04, 0.03), vec3(1.0, 0.25, 0.02), pow(emb, 3.0) * (0.6 + 0.6 * fireLevel));
+        fire = mix(fire, bedc, logs * 0.85);
+      }
+      // water-vapour "smoke" drifting over the flames (as in the real fireplace)
+      float sm = vnoise(vec2(q.x * 4.0 + t * 0.3, q.y * 3.0 - t * 0.9)) * smoothstep(0.35, 0.9, q.y);
+      fire += vec3(0.32, 0.22, 0.16) * sm * 0.35 * fireLevel;
     }
-    vec2 fc = fireRect.xy + fireRect.zw * vec2(0.5, 0.3);
+    vec2 fc = fireRect.xy + fireRect.zw * vec2(0.5, 0.25);
     vec2 dv = (p - fc) * asp;
-    float fl = 0.85 + 0.15 * vnoise(vec2(time * 3.0, 1.0));
-    glow += vec3(1.0, 0.45, 0.12) * exp(-dot(dv, dv) / (2.0 * 0.06)) * 0.05 * fl;
+    float fl = (0.8 + 0.2 * vnoise(vec2(t * 4.0, 1.0))) * fireLevel;
+    glow += vec3(1.0, 0.42, 0.1) * exp(-dot(dv, dv) / (2.0 * 0.05)) * 0.07 * fl;
   }
   vec3 diffOff = vec3(0.10, 0.10, 0.11);
   vec3 aluCol = vec3(0.42, 0.43, 0.46) * (0.35 + 1.4 * glow);
@@ -439,7 +458,7 @@ class WallViewGL(WallMixin, QOpenGLWidget):
             raise RuntimeError(GL.glGetProgramInfoLog(prog).decode(errors="replace"))
         self.loc = {n: GL.glGetUniformLocation(prog, n) for n in (
             "bgTex", "ledTex", "imgRect", "seg", "rows", "aspect", "halfW", "bgLevel", "glowGain",
-            "fireRect", "fireOn", "time")}
+            "fireRect", "fireOn", "time", "fireLevel")}
         return prog
 
     def _upload_bg(self):
@@ -510,6 +529,7 @@ class WallViewGL(WallMixin, QOpenGLWidget):
         GL.glUniform4f(L["fireRect"], fx, 1 - (fy + fh), fw, fh)
         GL.glUniform1f(L["fireOn"], 0.0 if has_photo or not self.cfg.app.show_fireplace_flame else 1.0)
         GL.glUniform1f(L["time"], float(self.time))
+        GL.glUniform1f(L["fireLevel"], float(getattr(self, "fire_level", 1.0)))
         GL.glEnableVertexAttribArray(0)
         GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, GL.GL_FALSE, 0, self.quad)
         GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)

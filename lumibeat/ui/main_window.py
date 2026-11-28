@@ -416,6 +416,13 @@ class MainWindow(QMainWindow):
         self._last_t = fo.t
         self.wall.overlay_text = (fo.effect_name.upper() if fo.effect == "scan" else "TEST CALIBRARE ACTIV") \
             if fo.test else ""
+        # fireplace in the simulator: livelier with the bass, calm when the music stops
+        a_ = fo.audio
+        target = 0.75 if a_.silent else 0.8 + 0.75 * a_.bass + 0.25 * self._beat_pulse
+        fl = getattr(self, "_fire_level", 0.8)
+        fl += (target - fl) * (0.35 if target > fl else 0.06)
+        self._fire_level = fl
+        self.wall.fire_level = fl
         self.wall.set_frame(fo.preview, fo.t)
         a = fo.audio
         if a.beat_count != self._last_beat:

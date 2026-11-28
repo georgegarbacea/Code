@@ -21,5 +21,6 @@ De acum înainte, actualizările se pot instala direct din aplicație: *Setări 
 - Diagnostic *Scanare universuri*; verificarea compatibilității înțelege răspunsurile ArtPoll grupate.
 - Panoul din dreapta se adaptează la lățimea ecranului (fără butoane tăiate).
 - **Simulatorul arată ca peretele real:** lambriu din lemn cu șipci, coloana albă a șemineului, focarul,
-  blocul de piatră și baza din lemn (Instalație → Geometrie → *Design*); dimensiunile implicite au fost
+  blocul de piatră, baza din lemn și băncile cu blană (Instalație → Geometrie → *Design*); dimensiunile implicite au fost
   aliniate cu instalația.
+- **Foc dinamic în simulator:** flăcări cu limbi mișcătoare, jar care pâlpâie și abur, mai vii pe bass.
