@@ -359,6 +359,7 @@ class EffectCard(QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedSize(152, 118)
         self.thumb: QImage | None = None
+        self.fav = False
         self._hover = 0.0
         self.anim = QPropertyAnimation(self, b"hover", self)
         self.anim.setDuration(140)
@@ -406,8 +407,9 @@ class EffectCard(QAbstractButton):
         f.setBold(True)
         p.setFont(f)
         p.setPen(QColor(T.TEXT))
+        name = ("★ " if self.fav else "") + self.name
         p.drawText(QRectF(r.left() + 10, tr.bottom() + 6, r.width() - 26, 22), Qt.AlignLeft | Qt.AlignVCenter,
-                   p.fontMetrics().elidedText(self.name, Qt.ElideRight, int(r.width() - 26)))
+                   p.fontMetrics().elidedText(name, Qt.ElideRight, int(r.width() - 26)))
         dot = {"special": T.A3, "ambient": T.WARN}.get(self.category, T.A2)
         p.setBrush(QColor(dot))
         p.setPen(Qt.NoPen)

@@ -59,7 +59,8 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\installer.iss
+          $v = python -c "from lumibeat.core.config import APP_VERSION; print(APP_VERSION)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\installer.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Package
@@ -91,3 +92,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: out/*
+          body_path: docs/CHANGELOG.md
+          make_latest: "true"

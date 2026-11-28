@@ -10,11 +10,14 @@ Designed for the BanlanX SP801E (WiFi) but works with any Art-Net node:
 from __future__ import annotations
 
 import ipaddress
+import logging
 import socket
 import struct
 import threading
 import time
 from dataclasses import dataclass, field
+
+log = logging.getLogger("lumibeat.artnet")
 
 ARTNET_PORT = 6454
 ARTNET_ID = b"Art-Net\x00"
@@ -212,6 +215,8 @@ class ArtNetOutput:
         self._fps_bytes = 0
         self._last_reply = 0.0
         self._congestion_t = 0.0
+        self.last_ok_send = time.monotonic()
+        self.restarts = 0
 
     # -------------------------------------------------------------- lifecycle
     def configure(self, enabled: bool, controller_ip: str, interface_ip: str = "", art_sync: bool = False,
@@ -313,9 +318,12 @@ class ArtNetOutput:
 
     def _send_universes(self, universes: dict[int, bytes], count_frame: bool) -> bool:
         if self._sock is None:
-            if time.monotonic() < self._next_retry or not self._open():
+            if time.monotonic() < self._next_retry:
+                return False
+            if not self._open():
                 self._next_retry = time.monotonic() + 2.0
                 return False
+            log.info("Art-Net socket reopened")
         target = (self._target(), ARTNET_PORT)
         sent_bytes = 0
         try:
@@ -342,10 +350,12 @@ class ArtNetOutput:
                 self.last_error = "Congestie rețea: rata de cadre a fost redusă automat."
                 return False
             self.last_error = f"Eroare rețea: {e}. Reconectare automată..."
+            log.warning("Art-Net send error: %s", e)
             self.status = "error"
             self._close()
             self._next_retry = time.monotonic() + 2.0
             return False
+        self.last_ok_send = time.monotonic()
         if count_frame:
             self.frames_sent += 1
             self._fps_frames += 1
@@ -430,6 +440,15 @@ class ArtNetOutput:
                     self.nodes[node.key] = node
                     if not self.controller_ip or node.ip == self.controller_ip:
                         self._last_reply = time.time()
+
+    def reset_socket(self, reason: str = "") -> None:
+        """Watchdog: drop and reopen the socket (e.g. after a WiFi change)."""
+        with self._lock:
+            log.warning("Art-Net socket reset: %s", reason)
+            self._close()
+            self._next_retry = 0.0
+            self.restarts += 1
+            self.last_ok_send = time.monotonic()
 
     # ------------------------------------------------------------------ helpers
     def controller_node(self) -> NodeInfo | None:

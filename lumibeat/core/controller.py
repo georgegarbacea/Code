@@ -26,10 +26,20 @@ from .state import MODES, ShowState, StateStore
 
 log = logging.getLogger("lumibeat")
 
+QUICK_SCENES = {
+    "seara": ("🔥 Seară", {"led_on": True, "mode": "ambient", "ambient_scene": "amb_fireplace", "ambient_intensity": 0.7}),
+    "film": ("🎬 Film", {"led_on": True, "mode": "ambient", "ambient_scene": "cinema", "ambient_intensity": 0.5}),
+    "party": ("🎉 Petrecere", {"led_on": True, "mode": "party", "party_preset": "auto_dj"}),
+    "relax": ("🌙 Relax", {"led_on": True, "mode": "ambient", "ambient_scene": "relax", "ambient_intensity": 0.6}),
+    "noapte": ("😴 Noapte", {"led_on": True, "mode": "ambient", "ambient_scene": "night", "ambient_intensity": 1.0}),
+    "off": ("⏻ Oprit", {"led_on": False}),
+}
+
 _RANGES = {
     "brightness": (0.0, 1.0), "intensity": (0.0, 1.5), "speed": (0.1, 3.0), "sensitivity": (0.2, 3.0),
     "duration": (0.25, 4.0), "transition_time": (0.1, 8.0), "ambient_intensity": (0.0, 1.0),
     "ambient_speed": (0.1, 3.0), "ambient_temp": (1800, 6500), "standby_level": (0.05, 1.0),
+    "auto_party_off_min": (0.5, 60.0),
 }
 
 
@@ -47,6 +57,10 @@ class Controller:
         self.capture = AudioCapture(self.analyzer)
         self.artnet = ArtNetOutput()
         self.engine = Engine(self.cfg, self.store, self.analyzer, self.artnet)
+        from .calibration import CalibrationSession
+        from .schedule import Scheduler
+        self.calib = CalibrationSession(self)
+        self.scheduler = Scheduler(self)
         self.listeners: list[Callable[[str, Any], None]] = []
         self.web = None
         self._start_web = start_web
@@ -63,9 +77,36 @@ class Controller:
         self.engine.start()
         if self._start_web and self.cfg.web.enabled:
             self.start_web()
+        self._wd_stop = threading.Event()
+        self._wd = threading.Thread(target=self._watchdog_loop, name="watchdog", daemon=True)
+        self._wd.start()
         self.emit("started", None)
 
+    # ---------------------------------------------------------------- watchdog
+    def _watchdog_loop(self) -> None:
+        """Keeps the show running unattended: engine thread, Art-Net socket, schedules."""
+        while not self._wd_stop.wait(2.0):
+            try:
+                if not self.engine.alive():
+                    self.engine.restart()
+                n = self.cfg.network
+                if n.output_enabled:
+                    if not self.artnet.enabled:
+                        log.warning("output enabled but Art-Net stopped - reconfiguring")
+                        self._configure_artnet()
+                    elif time.monotonic() - self.artnet.last_ok_send > 5.0:
+                        self.artnet.reset_socket("no frame sent for 5 s")
+                self.watchdog_tick()
+            except Exception:
+                log.exception("watchdog")
+
+    def watchdog_tick(self) -> None:
+        """Periodic tasks: schedules and the automatic Party switch."""
+        self.scheduler.tick()
+
     def shutdown(self) -> None:
+        if getattr(self, "_wd_stop", None):
+            self._wd_stop.set()
         self.flush_state()
         try:
             self.stop_web()
@@ -113,6 +154,10 @@ class Controller:
                 v = normalize_spec(v)
             if k == "color" and (not isinstance(v, str) or not v.startswith("#") or len(v) not in (4, 7)):
                 continue
+            if k == "favorites":
+                if not isinstance(v, list):
+                    continue
+                v = [x for x in v if isinstance(x, str) and x in REGISTRY][:60]
             clean[k] = v
         changed = self.store.update(**clean)
         if changed:
@@ -148,6 +193,13 @@ class Controller:
     def set_strobe(self, enabled: bool) -> None:
         """Strobe effects are opt-in; the UI shows a photosensitivity warning first."""
         self.set_state(strobe_enabled=bool(enabled))
+
+    def apply_scene(self, sid: str) -> bool:
+        sc = QUICK_SCENES.get(sid)
+        if not sc:
+            return False
+        self.set_state(**sc[1])
+        return True
 
     def apply_preset(self, pid: str) -> bool:
         p = self.presets.get(pid)
@@ -242,6 +294,7 @@ class Controller:
             "party": [{"id": k, "name": PARTY_PRESETS[k]["name"], "desc": PARTY_PRESETS[k]["desc"]}
                       for k in PRESET_ORDER],
             "presets": [{"id": p["id"], "name": p["name"], "mode": p["mode"]} for p in self.presets.list()],
+            "scenes": [{"id": k, "name": v[0]} for k, v in QUICK_SCENES.items()],
         }
 
     def status(self) -> dict:
@@ -256,4 +309,5 @@ class Controller:
             "beat_count": a.beat_count, "silent": a.silent,
             "audio": self.capture.info(), "artnet": self.artnet.stats(),
             "output_enabled": self.cfg.network.output_enabled, "time": time.time(),
+            "calib": self.calib.to_dict() if self.calib.active else None,
         }

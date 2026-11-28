@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "LumiBeat Studio"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 NUM_PROFILES = 12
 
 COLOR_ORDERS = ("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")
@@ -144,6 +144,10 @@ class AppConfig:
     sim_fps: int = 60
     show_fireplace_flame: bool = True
     first_run: bool = True
+    latitude: float = 44.43               # used for sunset / sunrise schedules (default: Bucharest)
+    longitude: float = 26.10
+    check_updates: bool = True
+    last_update_check: float = 0.0
 
 
 @dataclass
@@ -156,6 +160,7 @@ class Config:
     audio: AudioConfig = field(default_factory=AudioConfig)
     web: WebConfig = field(default_factory=WebConfig)
     app: AppConfig = field(default_factory=AppConfig)
+    schedules: list[dict] = field(default_factory=list)
 
     # ---------------------------------------------------------------- defaults
     @staticmethod
@@ -219,6 +224,8 @@ class Config:
                     pc.color_order = "RGB"
                 ports.append(pc)
             c.ports = ports
+        if isinstance(d.get("schedules"), list):
+            c.schedules = [e for e in d["schedules"] if isinstance(e, dict)][:40]
         if not c.web.pin:
             c.web.pin = f"{secrets.randbelow(10**6):06d}"
         if not c.web.secret:

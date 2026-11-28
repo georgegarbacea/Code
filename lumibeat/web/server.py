@@ -170,7 +170,7 @@ def build_app(ctrl) -> "FastAPI":
         except Exception:
             return JSONResponse({"error": "json"}, status_code=400)
         ok, msg = run_command(ctrl, body)
-        return {"ok": ok, "message": msg, "state": public_state(ctrl)}
+        return {"ok": ok, "message": msg, "state": public_state(ctrl), "calib": ctrl.calib.to_dict()}
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket):
@@ -181,12 +181,17 @@ def build_app(ctrl) -> "FastAPI":
         await websocket.accept()
         last_ver = -1
         last_status = 0.0
+        last_cal = ""
         try:
             while True:
                 now = time.time()
                 if ctrl.store.version != last_ver:
                     last_ver = ctrl.store.version
                     await websocket.send_text(json.dumps({"type": "state", "state": public_state(ctrl)}))
+                cal = json.dumps(ctrl.calib.to_dict())
+                if cal != last_cal:
+                    last_cal = cal
+                    await websocket.send_text(json.dumps({"type": "calib", "calib": json.loads(cal)}))
                 if now - last_status > 0.5:
                     last_status = now
                     await websocket.send_text(json.dumps({"type": "status", "status": ctrl.status()}))
@@ -203,6 +208,16 @@ def build_app(ctrl) -> "FastAPI":
         except (WebSocketDisconnect, RuntimeError):
             return
 
+    @app.get("/manifest.webmanifest")
+    async def manifest():
+        return JSONResponse({
+            "name": "LumiBeat Remote", "short_name": "LumiBeat", "start_url": "/", "scope": "/",
+            "display": "standalone", "orientation": "portrait", "background_color": "#07080d",
+            "theme_color": "#07080d",
+            "icons": [{"src": "/static/icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                      {"src": "/static/icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+        }, media_type="application/manifest+json")
+
     @app.get("/health")
     async def health():
         return Response("ok", media_type="text/plain")
@@ -213,6 +228,7 @@ def build_app(ctrl) -> "FastAPI":
 def public_state(ctrl) -> dict:
     s = ctrl.state().to_dict()
     s.pop("studio_spec", None)
+    s["calib"] = ctrl.calib.to_dict()
     s.pop("effect_params", None)
     return s
 
@@ -250,8 +266,48 @@ def run_command(ctrl, body: dict) -> tuple[bool, str]:
         ctrl.set_strobe(bool(v))
     elif action == "preset":
         return ctrl.apply_preset(str(v)), ""
+    elif action == "scene":
+        return ctrl.apply_scene(str(v)), ""
+    elif action == "fav":
+        favs = list(ctrl.state().favorites)
+        if str(v) in favs:
+            favs.remove(str(v))
+        else:
+            favs.append(str(v))
+        ctrl.set_state(favorites=favs)
+    elif action == "calib":
+        return calib_command(ctrl, v if isinstance(v, dict) else {"op": v})
     else:
         return False, "Comandă necunoscută"
+    return True, ""
+
+
+def calib_command(ctrl, v: dict) -> tuple[bool, str]:
+    s = ctrl.calib
+    op = str(v.get("op", ""))
+    if op == "start":
+        s.start()
+    elif op == "n":
+        s.change_n(int(v.get("delta", 0)))
+    elif op == "nothing":
+        s.nothing_lit()
+    elif op == "count_done":
+        s.count_done()
+    elif op == "pick":
+        prof = v.get("profile")
+        up = v.get("up")
+        s.pick(profile=None if prof is None else int(prof), up=None if up is None else bool(up))
+    elif op == "back":
+        s.back()
+    elif op == "none":
+        s.none_lit()
+    elif op == "apply":
+        res = s.apply(universes_confirmed=bool(v.get("confirmed")))
+        return True, res
+    elif op in ("close", "verify_ok"):
+        s.close()
+    else:
+        return False, "op necunoscut"
     return True, ""
 
 

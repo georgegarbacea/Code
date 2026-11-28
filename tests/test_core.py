@@ -153,3 +153,32 @@ def test_full_packets_and_universe_padding():
     assert sorted(unis) == list(range(1, 13))
     assert all(len(v) == 512 for v in unis.values())
     assert m.report().ok
+
+
+def test_calibration_session_and_schedule(tmp_path):
+    import datetime as dt
+    from lumibeat.core.controller import Controller
+    from lumibeat.core.schedule import sun_times, trigger_time
+    cfg = Config.default()
+    cfg.audio.source = "demo"
+    ctrl = Controller(cfg, data_dir=tmp_path, start_web=False)
+    s = ctrl.calib
+    s.start()
+    s.set_n(30)
+    s.count_done()
+    order = {0: [(2, True), (1, False), (0, True)], 1: [(3, True), (4, False), (5, True)],
+             2: [(6, True), (7, False), (8, True)], 3: [(11, True), (10, False), (9, True)]}
+    while s.step == "segments":
+        p, k = s.current()
+        prof, up = order[p][k]
+        s.pick(profile=prof, up=up)
+    assert s.step == "summary" and s.summary()["identified"] == 12
+    assert s.apply() == "ok"
+    pr = ctrl.cfg.profiles
+    assert (pr[2].port, pr[2].chain_pos, pr[2].data_up, pr[2].pixels) == (1, 0, True, 30)
+    assert (pr[1].chain_pos, pr[1].data_up) == (1, False)
+    s.close()
+    assert ctrl.engine.test is None
+    rise, sset = sun_times(dt.date(2026, 6, 21), 44.43, 26.10)
+    assert rise and sset and sset > rise
+    assert trigger_time({"kind": "time", "time": "21:15"}, dt.date(2026, 1, 1), 0, 0).hour == 21

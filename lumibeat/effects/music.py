@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates
 
 from .base import (Ctx, Effect, Param, boost, clamp01, column_levels, fbm, gauss, hsv, noise3, register,
-                   smoothstep)
+                   smoothstep, yw)
 
 
 def _shade(pal_vals: np.ndarray, bright) -> np.ndarray:
@@ -42,15 +42,15 @@ class SpectrumAnalyzer(Effect):
         dt = self.scaled_dt(c)
         self.peaks = np.maximum(self.levels, self.peaks - dt * 0.35)
         h = self.levels[:, None]
-        lit = smoothstep(h + 0.02, h - 0.02, g.Y)
+        lit = smoothstep(h + yw(g, 0.02), h - yw(g, 0.02), g.Y)
         if self.p["color_mode"] == "height":
             col = c.palette.sample(g.Y * 0.8 + self.t * 0.02)
         else:
             col = c.palette.sample(g.col_x[:, None] * 0.9 + 0 * g.Y + self.t * 0.03)
-        tip = gauss(g.Y - h, 0.04) * float(self.p["glow"])
+        tip = gauss(g.Y - h, yw(g, 0.04)) * float(self.p["glow"])
         out = _shade(col, lit * (0.35 + 0.65 * g.Y / np.maximum(h, 0.05)) + tip)
         if self.p["peaks"]:
-            pk = gauss(g.Y - self.peaks[:, None], 0.012)
+            pk = gauss(g.Y - self.peaks[:, None], yw(g, 0.012))
             out += pk[..., None] * np.array([1.0, 1.0, 1.0], np.float32) * 0.9
         return out
 
@@ -244,6 +244,7 @@ class Waterfall(Effect):
 
 @register
 class MeteorShower(Effect):
+    min_rows = 36
     id = "meteor_shower"
     name = "Meteor Shower"
     description = "Meteoriți cu coadă care cad pe profile, mai mulți pe kick."
@@ -287,6 +288,7 @@ class MeteorShower(Effect):
 
 @register
 class DigitalRain(Effect):
+    min_rows = 40
     id = "digital_rain"
     name = "Digital Rain"
     description = "Ploaie digitală în stil cod verde, cu viteza dată de înalte."
@@ -389,7 +391,7 @@ class CenterExplosion(Effect):
         if self.rocket:
             rk = self.rocket
             rk[0] += rk[1] * dt
-            trail = gauss(g.Y - rk[0], 0.02) + 0.4 * np.clip(1 - (rk[0] - g.Y) * 6, 0, 1) * (g.Y < rk[0])
+            trail = gauss(g.Y - rk[0], yw(g, 0.02)) + 0.4 * np.clip(1 - (rk[0] - g.Y) * 6, 0, 1) * (g.Y < rk[0])
             mask = (g.inner[:, None] == 0)
             self.buf += (trail * mask)[..., None] * np.array([1, 0.8, 0.5], np.float32)
             if rk[0] > 0.6 + 0.2 * self.rng.random():
@@ -411,7 +413,7 @@ class CenterExplosion(Effect):
             self.parts = p
             cols = c.palette.sample(p[:, 5])
             wx = np.exp(-((g.col_x[:, None] - p[None, :, 0]) ** 2) / (2 * 0.03 ** 2))      # (C, n)
-            wy = np.exp(-((g.Y[0][:, None] - p[None, :, 1]) ** 2) / (2 * 0.018 ** 2))      # (H, n)
+            wy = np.exp(-((g.Y[0][:, None] - p[None, :, 1]) ** 2) / (2 * yw(g, 0.018) ** 2))      # (H, n)
             wgt = (wx[:, None, :] * wy[None, :, :] * p[None, None, :, 4]).astype(np.float32)
             self.buf += np.einsum("chn,nk->chk", wgt, cols)
         return np.clip(self.buf, 0, 1.5)
@@ -455,13 +457,14 @@ class Particles(Effect):
             yy = g.Y[0][None, :]
             for k in range(len(p)):
                 ci = int(p[k, 0])
-                w = gauss(yy[0] - p[k, 1], 0.015) * p[k, 3]
+                w = gauss(yy[0] - p[k, 1], yw(g, 0.015)) * p[k, 3]
                 self.buf[ci] += w[:, None] * cols[k]
         return np.clip(self.buf, 0, 1.4)
 
 
 @register
 class FrequencyWaves(Effect):
+    min_rows = 30
     id = "freq_waves"
     name = "Frequency Waves"
     description = "Trei unde sinusoidale (bass, medii, înalte) care se suprapun."
@@ -479,7 +482,7 @@ class FrequencyWaves(Effect):
         for lvl, k, f, hue in specs:
             amp = 0.06 + 0.34 * float(boost(lvl, c.intensity))
             y0 = 0.5 + amp * np.sin(2 * np.pi * (x * k * 0.5 - self.t * f * 0.5))
-            line = gauss(g.Y - y0, th)
+            line = gauss(g.Y - y0, yw(g, th))
             out += c.palette.sample(hue + self.t * 0.02)[None, None, :] * line[..., None]
         return out
 
@@ -504,16 +507,17 @@ class VUStereo(Effect):
         self.pk = np.maximum(lv, self.pk - self.scaled_dt(c) * 0.4)
         side = (g.side > 0).astype(int)
         h = lv[side][:, None] * (1.0 - 0.06 * g.inner[:, None])
-        lit = smoothstep(h + 0.015, h - 0.015, g.Y)
+        lit = smoothstep(h + yw(g, 0.015), h - yw(g, 0.015), g.Y)
         # classic green -> yellow -> red by height
         col = hsv(0.33 - 0.33 * g.Y, 1.0, 1.0)
         out = col * lit[..., None]
-        pk = gauss(g.Y - self.pk[side][:, None], 0.012)
+        pk = gauss(g.Y - self.pk[side][:, None], yw(g, 0.012))
         return out + pk[..., None] * 0.9
 
 
 @register
 class Oscilloscope(Effect):
+    min_rows = 24
     id = "oscilloscope"
     name = "Osciloscop"
     description = "Forma de undă a sunetului desenată peste cele 12 profile, cu persistență."
@@ -530,7 +534,7 @@ class Oscilloscope(Effect):
         xs = np.linspace(0, 1, len(wf))
         w = np.interp(g.col_x, xs, wf) * (0.4 + 0.6 * c.intensity)
         y0 = 0.5 + 0.45 * np.clip(w, -1, 1)
-        line = gauss(g.Y - y0[:, None], 0.025)
+        line = gauss(g.Y - y0[:, None], yw(g, 0.025))
         self.buf *= float(self.p["persist"]) ** (self.scaled_dt(c) * 60)
         col = c.palette.sample(g.col_x[:, None] * 0.3 + self.t * 0.05 + 0 * g.Y)
         self.buf = np.maximum(self.buf, col * line[..., None])
@@ -648,6 +652,7 @@ class LavaLamp(Effect):
 
 @register
 class Kaleidoscope(Effect):
+    min_rows = 24
     id = "kaleidoscope"
     name = "Caleidoscop"
     description = "Model oglindit radial în jurul șemineului."
@@ -694,7 +699,7 @@ class Bounce(Effect):
         self.v[hit] = -self.v[hit] * 0.45
         self.buf *= 0.75 ** (dt * 60)
         g = self.g
-        ball = gauss(g.Y - self.y[:, None], 0.02)
+        ball = gauss(g.Y - self.y[:, None], yw(g, 0.02))
         col = c.palette.sample(g.col_x[:, None] + 0 * g.Y + self.t * 0.03)
         self.buf = np.maximum(self.buf, col * ball[..., None])
         return self.buf
@@ -796,6 +801,7 @@ class CometChase(Effect):
 
 @register
 class TheaterChase(Effect):
+    min_rows = 30
     id = "theater_chase"
     name = "Theater Chase"
     description = "Lumini de marchiză retro care avansează pe fiecare bătaie."
@@ -822,6 +828,7 @@ class TheaterChase(Effect):
 
 @register
 class DiscoBall(Effect):
+    min_rows = 30
     id = "disco_ball"
     name = "Glob Disco"
     description = "Reflexii de glob cu oglinzi care se rotesc pe perete."
@@ -916,6 +923,7 @@ class Spiral(Effect):
 
 @register
 class Glitch(Effect):
+    min_rows = 24
     id = "glitch"
     name = "Glitch Digital"
     description = "Blocuri digitale deplasate și inversate pe atacuri."

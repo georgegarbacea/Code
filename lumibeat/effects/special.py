@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from .base import Ctx, Effect, Param, boost, column_levels, fbm, gauss, noise3, register, smoothstep
+from .base import Ctx, Effect, Param, boost, column_levels, fbm, gauss, noise3, register, smoothstep, yw
 
 
 def _shade(col, br):
@@ -101,9 +101,9 @@ class DualWaves(Effect):
         if self.p["style"] == "height":
             amp = 0.25 + 0.25 * float(boost(c.audio.bass, c.intensity)) + 0.15 * self.kick
             h = 0.5 + amp * np.sin(phase)
-            body = smoothstep(h + 0.03, h - 0.03, g.Y)
+            body = smoothstep(h + yw(g, 0.03), h - yw(g, 0.03), g.Y)
             col = c.palette.sample(g.Y * 0.5 + g.D * 0.3 - self.ph * 0.1)
-            crest = gauss(g.Y - h, 0.03)
+            crest = gauss(g.Y - h, yw(g, 0.03))
             return _shade(col, body * (0.35 + 0.5 * g.Y) + crest)
         band = 0.5 + 0.5 * np.sin(phase)
         col = c.palette.sample(g.D / lam * 0.5 - self.ph * 0.5)
@@ -132,7 +132,7 @@ class SymmetricEQ(Effect):
         lv = boost(column_levels(c, True), c.intensity)
         self.lv = np.where(lv > self.lv, lv, self.lv * 0.85 + lv * 0.15)
         self.pk = np.maximum(self.lv, self.pk - self.scaled_dt(c) * 0.3)
-        nseg = int(self.p["segments"])
+        nseg = min(int(self.p["segments"]), max(3, g.rows // 2))
         segpos = g.Y * nseg
         seg_i = np.floor(segpos)
         gap = (segpos - seg_i) < 0.78
@@ -179,6 +179,7 @@ class DigitalFlames(Effect):
 
 @register
 class LightRain(Effect):
+    min_rows = 24
     id = "light_rain"
     name = "Ploaie Luminoasă"
     category = "special"
@@ -218,7 +219,7 @@ class LightRain(Effect):
             if d[1] <= 0.0:
                 self.splash[d[0]] = 1.0
                 continue
-            head = gauss(g.Y[0] - d[1], 0.012)
+            head = gauss(g.Y[0] - d[1], yw(g, 0.012))
             self.buf[d[0]] = np.maximum(self.buf[d[0]], head[:, None] * (0.5 + 0.5 * c.palette.sample(d[3])))
             keep.append(d)
         self.drops = keep[-150:]
@@ -262,7 +263,7 @@ class VerticalPulse(Effect):
             pos = p[0] - st * g.inner[:, None]
             if (pos > 1.4).all():
                 continue
-            band = gauss(g.Y - pos * 1.15, th) * (pos > -0.1)
+            band = gauss(g.Y - pos * 1.15, yw(g, th)) * (pos > -0.1)
             out += c.palette.sample(p[1] + g.Y * 0.2) * (band * p[2])[..., None]
             keep.append(p)
         self.pulses = keep[-8:]
@@ -291,7 +292,7 @@ class HorizontalPulse(Effect):
             th = 0.015 + 0.06 * l
             spread = 0.25 + 0.75 * l   # line grows outward from the fireplace with level
             mask = smoothstep(spread + 0.05, spread - 0.05, g.D)
-            band = gauss(g.Y - y, th) * mask * (0.25 + 0.75 * l)
+            band = gauss(g.Y - y, yw(g, th)) * mask * (0.25 + 0.75 * l)
             out += c.palette.sample(i / n + self.t * 0.03) * band[..., None]
         return out
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QGridLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMessageBox, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -38,6 +38,92 @@ def spin(lo, hi, val, step=1, dec=0, suffix="") -> QSpinBox | QDoubleSpinBox:
         s.setSuffix(suffix)
     s.setKeyboardTracking(False)
     return s
+
+
+def action_label(ctrl, action: str) -> str:
+    from ..core.controller import QUICK_SCENES
+    from ..core.party import PARTY_PRESETS
+    from ..effects import REGISTRY
+    if action == "on":
+        return "Pornește LED"
+    if action == "off":
+        return "Oprește LED"
+    if action.startswith("scene:"):
+        return QUICK_SCENES.get(action[6:], ("?",))[0]
+    if action.startswith("ambient:"):
+        return "Ambient · " + getattr(REGISTRY.get(action[8:]), "name", "?")
+    if action.startswith("party:"):
+        return "Party · " + PARTY_PRESETS.get(action[6:], {}).get("name", "?")
+    if action.startswith("preset:"):
+        p = ctrl.presets.get(action[7:])
+        return "Presetare · " + (p["name"] if p else "?")
+    return action
+
+
+def action_choices(ctrl) -> list[tuple[str, str]]:
+    from ..core.controller import QUICK_SCENES
+    from ..core.party import PARTY_PRESETS, PRESET_ORDER
+    from ..effects import ambient_effect_ids
+    items = [("on", "Pornește LED"), ("off", "Oprește LED")]
+    items += [(f"scene:{k}", v[0]) for k, v in QUICK_SCENES.items() if k != "off"]
+    items += [(f"ambient:{k}", action_label(ctrl, f"ambient:{k}")) for k in ambient_effect_ids()]
+    items += [(f"party:{k}", "Party · " + PARTY_PRESETS[k]["name"]) for k in PRESET_ORDER]
+    items += [(f"preset:{p['id']}", "Presetare · " + p["name"]) for p in ctrl.presets.list()]
+    return items
+
+
+class ScheduleDialog(QDialog):
+    def __init__(self, ctrl, entry: dict, parent=None):
+        super().__init__(parent)
+        from PySide6.QtCore import QTime
+        from PySide6.QtWidgets import QCheckBox, QTimeEdit
+        from ..core.schedule import DAYS
+        self.setWindowTitle("Programare")
+        self.setMinimumWidth(420)
+        v = QVBoxLayout(self)
+        v.setSpacing(10)
+        self.kind = combo([("time", "La o oră fixă"), ("sunset", "La apus"), ("sunrise", "La răsărit")],
+                          entry.get("kind", "time"))
+        v.addLayout(hbox(label("Când", "muted"), self.kind))
+        hh, mm = (int(x) for x in str(entry.get("time", "20:00")).split(":"))
+        self.time = QTimeEdit(QTime(hh, mm))
+        self.time.setDisplayFormat("HH:mm")
+        v.addLayout(hbox(label("Ora", "muted"), self.time))
+        self.off = spin(-240, 240, int(entry.get("offset_min", 0)), 5, 0, " min")
+        v.addLayout(hbox(label("Decalaj față de apus/răsărit", "muted"), self.off))
+        days = set(entry.get("days", list(range(7))))
+        drow = QHBoxLayout()
+        self.days = []
+        for i, d in enumerate(DAYS):
+            cb = QCheckBox(d)
+            cb.setChecked(i in days)
+            self.days.append(cb)
+            drow.addWidget(cb)
+        v.addLayout(drow)
+        self.action = combo(action_choices(ctrl), entry.get("action", "scene:seara"))
+        v.addLayout(hbox(label("Ce face", "muted"), self.action))
+        self.entry = entry
+        r = QHBoxLayout()
+        cancel = button("Renunță")
+        cancel.clicked.connect(self.reject)
+        ok = button("Salvează", "primary")
+        ok.clicked.connect(self.accept)
+        r.addWidget(cancel)
+        r.addWidget(ok, 1)
+        v.addLayout(r)
+
+        def upd(*_):
+            k = self.kind.currentData()
+            self.time.setEnabled(k == "time")
+            self.off.setEnabled(k != "time")
+        self.kind.currentIndexChanged.connect(upd)
+        upd()
+
+    def result_entry(self) -> dict:
+        return {"enabled": self.entry.get("enabled", True), "kind": self.kind.currentData(),
+                "time": self.time.time().toString("HH:mm"), "offset_min": int(self.off.value()),
+                "days": [i for i, cb in enumerate(self.days) if cb.isChecked()] or list(range(7)),
+                "action": self.action.currentData()}
 
 
 class Worker(QObject):
@@ -82,6 +168,11 @@ class HardwarePage(Page):
         wiz.setMinimumHeight(46)
         wiz.clicked.connect(self._wizard)
         l.addWidget(wiz)
+        setup = button("Configurare inițială (controler + BanlanX + test)")
+        setup.clicked.connect(self.win.open_setup)
+        l.addWidget(setup)
+        l.addWidget(label("📱 Calibrarea se poate face și de pe telefon: tabul «Calibrare» din interfața web.", "dim",
+                          wrap=True))
         self.lay.addWidget(c)
 
         # ---- profiles table
@@ -305,7 +396,7 @@ class HardwarePage(Page):
         self.ctrl.set_test(None)
         dlg = CalibrationWizard(self.ctrl, self.win)
         dlg.setModal(True)          # stays in front: the wall shows test patterns while it is open
-        dlg.finished.connect(lambda _r: (self.ctrl.set_test(None), self.load()))
+        dlg.finished.connect(lambda _r: self.load())
         dlg.show()
 
     # ---------------------------------------------------------------- data
@@ -1012,6 +1103,62 @@ class SettingsPage(Page):
         l.addWidget(label(f"Datele aplicației: {app_data_dir()}", "dim", wrap=True))
         self.lay.addWidget(c)
 
+        # ---- schedules & automation
+        st = ctrl.state()
+        c, l = card("Programări & automatizări", "Pornește / oprește lumina singură, la oră fixă sau la apus / răsărit.")
+        self.ap = ToggleRow("Party automat când pornește muzica", st.auto_party,
+                            "După 5 s de muzică trece pe Party; după liniște revine la scena aleasă")
+        self.ap.toggled.connect(lambda v: self.ctrl.set_state(auto_party=v))
+        l.addWidget(self.ap)
+        from ..effects import REGISTRY as _R, ambient_effect_ids as _amb
+        self.ap_scene = combo([(k, _R[k].name) for k in _amb()], st.auto_party_scene)
+        self.ap_scene.currentIndexChanged.connect(lambda _: self.ctrl.set_state(auto_party_scene=self.ap_scene.currentData()))
+        l.addLayout(hbox(label("După muzică revine la", "muted"), self.ap_scene))
+        self.ap_min = SliderRow("Revine după … minute de liniște", 0.5, 30, st.auto_party_off_min,
+                                fmt=lambda v: f"{v:.1f} min")
+        self.ap_min.valueChanged.connect(lambda v: self.ctrl.set_state(auto_party_off_min=round(v, 1)))
+        l.addWidget(self.ap_min)
+        l.addWidget(label("PROGRAMĂRI", "section"))
+        self.sched = QListWidget()
+        self.sched.setMinimumHeight(120)
+        self.sched.itemChanged.connect(self._sched_toggled)
+        self.sched.itemDoubleClicked.connect(lambda _: self._sched_edit())
+        l.addWidget(self.sched)
+        b_add = button("+ Adaugă programare", "primary")
+        b_add.clicked.connect(lambda: self._sched_edit(new=True))
+        b_ed = button("Editează")
+        b_ed.clicked.connect(lambda: self._sched_edit())
+        b_del = button("Șterge", "danger")
+        b_del.clicked.connect(self._sched_delete)
+        l.addWidget(flow(b_add, b_ed, b_del))
+        self.lat = spin(-90, 90, ctrl.cfg.app.latitude, 0.01, 2)
+        self.lon = spin(-180, 180, ctrl.cfg.app.longitude, 0.01, 2)
+        for w_ in (self.lat, self.lon):
+            w_.valueChanged.connect(self._loc_changed)
+        l.addLayout(hbox(label("Locație pentru apus/răsărit · lat", "muted"), self.lat, label("lon", "muted"), self.lon))
+        self.sun_lbl = label("", "dim", wrap=True)
+        l.addWidget(self.sun_lbl)
+        self.lay.addWidget(c)
+        self._sched_refresh()
+
+        # ---- updates
+        c, l = card("Actualizări", f"Versiunea instalată: {APP_VERSION}. Versiunile noi se descarcă din GitHub Releases.")
+        self.upd_auto = ToggleRow("Verifică automat la pornire", ctrl.cfg.app.check_updates)
+        self.upd_auto.toggled.connect(lambda v: self._app(check_updates=v))
+        l.addWidget(self.upd_auto)
+        self.upd_lbl = label("", "muted", wrap=True)
+        l.addWidget(self.upd_lbl)
+        self.upd_check = button("Verifică acum")
+        self.upd_check.clicked.connect(self.check_updates)
+        self.upd_go = button("Descarcă și instalează", "primary")
+        self.upd_go.setVisible(False)
+        self.upd_go.clicked.connect(self.install_update)
+        l.addWidget(flow(self.upd_check, self.upd_go))
+        self.lay.addWidget(c)
+        self._upd_info = None
+        self._uw = Worker()
+        self._uw.done.connect(self._upd_done)
+
         c, l = card("Despre")
         l.addWidget(label(f"<b>LumiBeat Studio {APP_VERSION}</b><br>Vizualizator muzical și controler LED pentru "
                           "peretele cu 12 profile WS2811 și SP801E.<br>Tehnologii gratuite: Python, PySide6 (LGPL), "
@@ -1020,6 +1167,107 @@ class SettingsPage(Page):
         self.lay.addWidget(c)
         self.lay.addStretch(1)
         self._devices()
+
+    # ---- schedules
+    def _sched_refresh(self):
+        from ..core.schedule import describe, sun_times
+        import datetime as _dt
+        self.sched.blockSignals(True)
+        self.sched.clear()
+        for i, e in enumerate(self.ctrl.cfg.schedules):
+            it = QListWidgetItem(f"{describe(e)}  →  {action_label(self.ctrl, e.get('action', ''))}")
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if e.get("enabled", True) else Qt.Unchecked)
+            it.setData(Qt.UserRole, i)
+            self.sched.addItem(it)
+        if not self.ctrl.cfg.schedules:
+            it = QListWidgetItem("Nicio programare. Exemplu: «la apus → Seară», «la 00:30 → Oprit».")
+            it.setFlags(Qt.NoItemFlags)
+            self.sched.addItem(it)
+        self.sched.blockSignals(False)
+        r, s_ = sun_times(_dt.date.today(), self.ctrl.cfg.app.latitude, self.ctrl.cfg.app.longitude)
+        if r and s_:
+            self.sun_lbl.setText(f"Azi: răsărit {r:%H:%M}, apus {s_:%H:%M}")
+
+    def _sched_toggled(self, it):
+        i = it.data(Qt.UserRole)
+        if i is None:
+            return
+        cfg = self.ctrl.cfg.copy()
+        cfg.schedules[i]["enabled"] = it.checkState() == Qt.Checked
+        self.ctrl.apply_config(cfg, restart_audio=False)
+
+    def _sched_edit(self, new: bool = False):
+        idx = None
+        entry = {"enabled": True, "kind": "sunset", "time": "20:00", "offset_min": 0, "days": list(range(7)),
+                 "action": "scene:seara"}
+        if not new:
+            it = self.sched.currentItem()
+            if not it or it.data(Qt.UserRole) is None:
+                return
+            idx = it.data(Qt.UserRole)
+            entry = dict(self.ctrl.cfg.schedules[idx])
+        dlg = ScheduleDialog(self.ctrl, entry, self)
+        if dlg.exec() == QDialog.Accepted:
+            cfg = self.ctrl.cfg.copy()
+            if idx is None:
+                cfg.schedules.append(dlg.result_entry())
+            else:
+                cfg.schedules[idx] = dlg.result_entry()
+            self.ctrl.apply_config(cfg, restart_audio=False)
+            self._sched_refresh()
+
+    def _sched_delete(self):
+        it = self.sched.currentItem()
+        if not it or it.data(Qt.UserRole) is None:
+            return
+        cfg = self.ctrl.cfg.copy()
+        cfg.schedules.pop(it.data(Qt.UserRole))
+        self.ctrl.apply_config(cfg, restart_audio=False)
+        self._sched_refresh()
+
+    def _loc_changed(self, *_):
+        self._app(latitude=round(self.lat.value(), 3), longitude=round(self.lon.value(), 3))
+        self._sched_refresh()
+
+    # ---- updates
+    def check_updates(self, silent: bool = False):
+        self._upd_silent = silent
+        self.upd_lbl.setText("Verific…")
+        from ..core import updater
+        self._uw.run(updater.check_latest)
+
+    def _upd_done(self, res):
+        import time as _t
+        if isinstance(res, Exception):
+            self.upd_lbl.setText(f"Nu am putut verifica: {res}")
+            return
+        if isinstance(res, str):     # installer path after download
+            from ..core import updater
+            try:
+                updater.run_installer(res)
+                self.win.quit_app()
+            except Exception as e:  # pragma: no cover
+                self.upd_lbl.setText(str(e))
+            return
+        self._app(last_update_check=_t.time())
+        self._upd_info = res
+        if res.get("available"):
+            self.upd_lbl.setText(f"<b style='color:{T.OK}'>Versiune nouă: {res['version']}</b><br>{res['notes'][:400]}")
+            self.upd_go.setVisible(True)
+            self.win.update_available(res["version"])
+        else:
+            self.upd_lbl.setText(f"Ai cea mai nouă versiune ({APP_VERSION}).")
+            self.upd_go.setVisible(False)
+
+    def install_update(self):
+        if not self._upd_info or not self._upd_info.get("url"):
+            return
+        from ..core import updater
+        url = self._upd_info["url"]
+        self.upd_go.setEnabled(False)
+        self.upd_lbl.setText("Descarc actualizarea… aplicația se va închide și va reporni singură.")
+        self._uw.run(lambda: updater.download(url))
 
     def _devices(self, *_):
         src = self.src.currentData()

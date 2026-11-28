@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from .base import Ctx, Effect, Param, fbm, gauss, noise3, register, smoothstep
+from .base import Ctx, Effect, Param, fbm, gauss, noise3, register, smoothstep, yw
 from .palettes import Palette, build_lut, hex2rgb, kelvin_to_rgb
 
 
@@ -54,7 +54,7 @@ class AmbFireplace(AmbientEffect):
             e = e[e[:, 2] > 0]
             self.embers = e
             for col, y, life in e:
-                w = gauss(g.Y[0] - y, 0.01) * life
+                w = gauss(g.Y[0] - y, yw(g, 0.01)) * life
                 out[int(col)] += w[:, None] * np.array([1.0, 0.45, 0.08], np.float32)
         return out
 

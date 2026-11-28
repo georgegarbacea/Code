@@ -113,7 +113,7 @@ def clear_layout(lay):
 
 # ===================================================================== MUSIC
 FILTERS = [
-    ("all", "Toate"), ("special", "Speciale perete"), ("spectrum", "Spectru"), ("calm", "Atmosferă"),
+    ("all", "Toate"), ("fav", "★ Favorite"), ("fit", "Potrivite peretelui"), ("special", "Speciale perete"), ("spectrum", "Spectru"), ("calm", "Atmosferă"),
     ("particles", "Particule"), ("geometric", "Geometric / Retro"), ("peak", "Energice"),
 ]
 
@@ -141,6 +141,9 @@ class MusicPage(Page):
             cls = REGISTRY[eid]
             cd = EffectCard(eid, cls.name, cls.category, cls.description)
             cd.clicked.connect(lambda _=False, e=eid: self.ctrl.set_state(music_effect=e, mode="music"))
+            cd.setContextMenuPolicy(Qt.CustomContextMenu)
+            cd.customContextMenuRequested.connect(lambda _pos, e=eid: self.toggle_fav(e))
+            cd.setToolTip(cd.toolTip() + "<br><i>Click dreapta: adaugă / scoate din favorite</i>")
             self.cards[eid] = cd
             self.grid.add(cd)
         l.addWidget(self.grid)
@@ -201,13 +204,30 @@ class MusicPage(Page):
         self._effect = None
         self.sync(st)
 
+    def toggle_fav(self, eid: str):
+        favs = list(self.ctrl.state().favorites)
+        if eid in favs:
+            favs.remove(eid)
+            self.win.toast(f"{REGISTRY[eid].name} scos din favorite")
+        else:
+            favs.append(eid)
+            self.win.toast(f"★ {REGISTRY[eid].name} adăugat la favorite")
+        self.ctrl.set_state(favorites=favs)
+
     def set_filter(self, fid: str):
+        self._filter = fid
         for f, b in self.filter_btns:
             b.setChecked(f == fid)
+        favs = set(self.ctrl.state().favorites)
+        rows = min(pr.pixels for pr in self.ctrl.cfg.profiles)
         for eid, cd in self.cards.items():
             cls = REGISTRY[eid]
             if fid == "all":
                 vis = True
+            elif fid == "fav":
+                vis = eid in favs
+            elif fid == "fit":
+                vis = getattr(cls, "min_rows", 0) <= rows
             elif fid == "special":
                 vis = cls.category == "special"
             elif fid == "geometric":
@@ -228,8 +248,14 @@ class MusicPage(Page):
             self.cards[eid].set_thumb(img)
 
     def sync(self, st):
+        favs = set(st.favorites)
         for eid, cd in self.cards.items():
             cd.setChecked(st.mode == "music" and eid == st.music_effect)
+            if cd.fav != (eid in favs):
+                cd.fav = eid in favs
+                cd.update()
+        if getattr(self, "_filter", "all") == "fav":
+            self.set_filter("fav")
         for pid, chip in self.pal_chips.items():
             chip.setChecked(pid == st.palette)
         self.pal_chips["color"].stops = [st.color, "#ffffff"]

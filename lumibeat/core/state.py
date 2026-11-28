@@ -40,6 +40,10 @@ class ShowState:
     standby_scene: str = "relax"
     standby_level: float = 0.35
     color: str = "#ff8a3d"
+    favorites: list[str] = field(default_factory=list)
+    auto_party: bool = False                   # switch to Party when music starts, back when it stops
+    auto_party_scene: str = "amb_fireplace"    # what to show after the music stopped
+    auto_party_off_min: float = 2.0            # minutes of silence before switching back
 
     PERSIST_EXCLUDE = ("strobe_enabled",)
 

@@ -21,9 +21,18 @@ Vizualizator muzical în stil Winamp MilkDrop și controler LED pentru Windows 1
 |---|---|---|
 | ![](docs/img/studio-party.jpg) | ![](docs/img/studio-calibrare.jpg) | ![](docs/img/telefon.jpg) |
 
+## Noutăți în 1.1
+
+Calibrare de pe telefon, configurare inițială ghidată, actualizări din aplicație, programări (oră fixă,
+apus, răsărit), Party automat la pornirea muzicii, scene rapide și favorite, reconectare automată robustă.
+Detalii: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
 ## Descărcare
 
-Fiecare push construiește aplicația pe un runner Windows (GitHub Actions → *Build Windows*). Artefactul **LumiBeat-Studio-Windows** conține:
+Ultima versiune, fără cont GitHub: **[Releases → Latest](https://github.com/georgegarbacea/Code/releases/latest)**.
+Odată instalată, aplicația se actualizează singură (*Setări → Actualizări*).
+
+Fiecare push construiește aplicația și pe un runner Windows (GitHub Actions → *Build Windows*). Artefactul **LumiBeat-Studio-Windows** conține:
 
 - `LumiBeat-Studio-Setup-1.0.0.exe`: instalator (Inno Setup), cu scurtături, pornire automată opțională și regulă de firewall doar pentru rețeaua privată;
 - `LumiBeat Studio.exe`: varianta portabilă, un singur fișier;

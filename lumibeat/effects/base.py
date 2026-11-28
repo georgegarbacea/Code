@@ -70,6 +70,7 @@ class Effect:
     palette = "neon"
     audio = True
     strobe = False
+    min_rows = 0          # below this many pixels per profile the effect loses its detail
     params: tuple = ()
 
     def __init__(self, g: Geometry, params: dict | None = None, seed: int | None = None):
@@ -116,6 +117,12 @@ def clamp01(x):
 def smoothstep(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0 + 1e-9), 0.0, 1.0)
     return t * t * (3 - 2 * t)
+
+
+def yw(g, w: float) -> float:
+    """Vertical width that never falls below ~half a real pixel (keeps thin features
+    visible on low-resolution strips such as COB WS2811 with one IC per segment)."""
+    return max(float(w), 0.55 / max(1, g.rows))
 
 
 def gauss(x, w):

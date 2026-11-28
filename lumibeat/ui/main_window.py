@@ -1,6 +1,7 @@
 """Main window: navigation rail, live stage (wall simulator), page panel and master bar."""
 from __future__ import annotations
 
+import os
 import time
 
 from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, QSize, Qt, QTimer, Signal
@@ -142,7 +143,11 @@ class MainWindow(QMainWindow):
         self.p_net = Pill("Simulator", T.MUTED)
         self.p_fps = Pill("60 FPS", T.MUTED)
         self.p_power = Pill("0 W", T.WARN)
-        for p in (self.p_mode, self.p_audio, self.p_bpm, self.p_net, self.p_fps, self.p_power):
+        self.p_update = Pill("", T.OK)
+        self.p_update.hide()
+        self.p_update.setCursor(Qt.PointingHandCursor)
+        self.p_update.mousePressEvent = self._goto_updates
+        for p in (self.p_update, self.p_mode, self.p_audio, self.p_bpm, self.p_net, self.p_fps, self.p_power):
             header.addWidget(p)
         cl.addLayout(header)
 
@@ -265,6 +270,11 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence(Qt.Key_Escape), self, lambda: self._stage_mode and self.toggle_stage_mode())
         QShortcut(QKeySequence("Ctrl+B"), self, lambda: self.ctrl.toggle_led())
         self._setup_tray()
+        if ctrl.cfg.app.first_run and not ctrl.cfg.network.controller_ip and not os.environ.get("LUMIBEAT_NO_SETUP"):
+            QTimer.singleShot(1200, self.open_setup)
+        if ctrl.cfg.app.check_updates and time.time() - ctrl.cfg.app.last_update_check > 6 * 3600 \
+                and not os.environ.get("LUMIBEAT_NO_SETUP"):
+            QTimer.singleShot(5000, lambda: self.pages[7].check_updates(silent=True))
 
     @staticmethod
     def _compact(page):
@@ -322,6 +332,20 @@ class MainWindow(QMainWindow):
         self.wall.show_labels = i >= 4
         pg.on_show()
         QTimer.singleShot(0, self._fit_panel)
+
+    def update_available(self, version: str):
+        self.p_update.set(f"⬆ Actualizare {version}", T.OK)
+        self.p_update.show()
+
+    def _goto_updates(self, *_):
+        self.show_page(7)
+        self.pages[7].check_updates()
+
+    def open_setup(self):
+        from .setup_wizard import SetupWizard
+        dlg = SetupWizard(self.ctrl, self)
+        dlg.setModal(True)
+        dlg.show()
 
     def toast(self, msg: str):
         self.toast_w.show_msg(msg)

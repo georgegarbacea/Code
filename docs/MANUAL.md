@@ -78,6 +78,14 @@ Un port care are nevoie de mai mult de 170 de pixeli continuă automat pe univer
 
 ---
 
+### 4.7 Asistentul de calibrare (recomandat)
+**Instalație → 🪄 Pornește asistentul de calibrare**, sau pe telefon tabul **Calibrare**, ca să stai în fața peretelui.
+1. Apeși **+ / −** până când lumina albă umple exact un profil (punctul roșu chiar în capăt): așa află aplicația numărul real de pixeli.
+2. Pentru fiecare bucată aprinsă apeși **pe ce profil** s-a aprins și **unde e capătul verde** (jos sau sus).
+3. **Aplică setările** și verifici: roșu jos, punctul alb urcă pe toate profilele.
+
+La prima pornire, **Configurarea inițială** găsește controlerul, îți arată valorile pentru BanlanX și testează legătura.
+
 ## 5. Rețea și verificarea compatibilității (pagina *Rețea*)
 
 1. **Caută controlere în rețea** trimite un ArtPoll. Dacă SP801E răspunde, apare în listă cu IP-ul, porturile și universurile lui. Selectează-l, apoi alege **Folosește IP-ul selectat** și, opțional, **Aplică maparea universurilor din controler**.
@@ -116,13 +124,18 @@ Securitate: serverul acceptă doar adrese din rețele private, cere PIN și semn
 
 ---
 
-## 8. Pornire automată
+## 8. Programări, Party automat, actualizări
+- **Setări → Programări**: acțiuni la oră fixă, la apus sau la răsărit (cu decalaj), pe zile. Exemple: „la apus − 15 min → Seară”, „la 00:30 → Oprește LED”. Locația implicită pentru apus e București și se poate schimba.
+- **Party automat**: după 5 s de muzică trece pe Party. După liniștea setată revine la scena ambientală aleasă.
+- **Actualizări**: aplicația verifică la pornire dacă a apărut o versiune nouă. **Descarcă și instalează** o actualizează și o repornește singură.
+
+## 9. Pornire automată
 
 **Setări → Pornește automat odată cu Windows**, sau opțiunea echivalentă din instalator. Aplicația pornește minimizată în zona de notificare și continuă ultimul mod folosit. Meniul iconiței din tray are scurtături pentru LED on/off, Party · Auto DJ, Ambient · Fireplace și Ieșire.
 
 ---
 
-## 9. Depanare
+## 10. Depanare
 
 | Problemă | Soluție |
 |---|---|
@@ -137,7 +150,7 @@ Securitate: serverul acceptă doar adrese din rețele private, cere PIN și semn
 
 ---
 
-## 10. Note electrice pentru instalația ta
+## 11. Note electrice pentru instalația ta
 
 - 16,8 m × 15 W/m ≈ **252 W**, adică ≈ **21 A la 12 V** la alb complet. Sursa de 500 W are rezervă. Limitatorul software (implicit 240 W) protejează suplimentar.
 - Alimentează fiecare grup de profile separat, cu siguranță pe fiecare ramură. Păstrează **masa comună** între sursă, profile și SP801E. Fără masă comună, semnalul DATA e instabil (pixeli aleatori, pâlpâiri).

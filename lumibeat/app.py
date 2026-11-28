@@ -103,6 +103,8 @@ def main(argv=None) -> int:
         ctrl.cfg.audio.source = "demo"
     ctrl.start()
 
+    if args.screenshot:
+        os.environ["LUMIBEAT_NO_SETUP"] = "1"
     from .ui.main_window import MainWindow
     win = MainWindow(ctrl, icon, software_gl=args.software_gl)
 

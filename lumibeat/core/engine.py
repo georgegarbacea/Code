@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import threading
+import logging
 import time
 import traceback
 from collections import deque
@@ -45,6 +46,8 @@ class FrameOut:
     test: bool = False
 
 
+log = logging.getLogger("lumibeat.engine")
+
 _REL_6500 = np.array(kelvin_to_rgb(6500), np.float32)
 
 
@@ -63,6 +66,7 @@ class Engine:
         self.fps = 0.0
         self._last_counts = (0, 0, 0)
         self._clock0 = time.perf_counter()
+        self.heartbeat = time.monotonic()
         self.apply_config(cfg)
         self.latest = FrameOut(preview=self.g.zeros())
 
@@ -96,11 +100,22 @@ class Engine:
         self._standby_level = 1.0
 
     # ------------------------------------------------------------- lifecycle
+    def alive(self) -> bool:
+        return bool(self._thread and self._thread.is_alive()) and time.monotonic() - self.heartbeat < 3.0
+
+    def restart(self) -> None:
+        log.warning("engine restart (watchdog)")
+        self._gen = getattr(self, "_gen", 0) + 1   # the old loop exits on its next iteration
+        self._thread = None
+        self.heartbeat = time.monotonic()
+        self.start()
+
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
         self._running = True
-        self._thread = threading.Thread(target=self._run, name="show-engine", daemon=True)
+        self._gen = getattr(self, "_gen", 0)
+        self._thread = threading.Thread(target=self._run, args=(self._gen,), name="show-engine", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -116,22 +131,23 @@ class Engine:
         except Exception:
             pass
 
-    def _run(self) -> None:
+    def _run(self, gen: int = 0) -> None:
         last = time.perf_counter()
         frames = 0
         t_fps = last
-        while self._running:
+        while self._running and gen == getattr(self, "_gen", 0):
             period = 1.0 / max(10, self.sim_fps)
             now = time.perf_counter()
             dt = min(0.1, now - last)
             last = now
+            self.heartbeat = time.monotonic()
             try:
                 with self._lock:
                     self.step(dt, now)
                 self.error = ""
             except Exception as e:  # never let one bad frame kill the show
                 self.error = f"{type(e).__name__}: {e}"
-                traceback.print_exc()
+                log.exception("engine frame failed")
                 with self._lock:
                     self.cur = None
                     self.cur_key = ""

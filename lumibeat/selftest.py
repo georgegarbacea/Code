@@ -313,6 +313,7 @@ def test_gui(path: str):
     from .core.controller import Controller
     from .ui import theme
     from .ui.main_window import MainWindow
+    os.environ["LUMIBEAT_NO_SETUP"] = "1"
     app = QApplication.instance() or QApplication(sys.argv[:1])
     theme.apply(app)
     ctrl = Controller(start_web=False)
