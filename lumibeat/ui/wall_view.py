@@ -220,7 +220,13 @@ class WallMixin:
 
     def reload_background(self):
         self.photo = load_photo(self.cfg.wall.photo_path)
-        self.bg_img = self.photo if self.photo is not None else make_wall_image(self.cfg)
+        if self.photo is not None:
+            self.bg_img = self.photo
+        elif getattr(self.cfg.wall, "design", "slats") == "slats":
+            from .wall_design import make_design_image
+            self.bg_img = make_design_image(self.cfg)
+        else:
+            self.bg_img = make_wall_image(self.cfg)
         self._bg_dirty = True
 
     def set_frame(self, frame: np.ndarray, t: float = 0.0):

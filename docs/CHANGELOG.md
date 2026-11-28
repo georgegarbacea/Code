@@ -20,3 +20,6 @@ De acum înainte, actualizările se pot instala direct din aplicație: *Setări 
 - Pachete Art-Net complete (512 canale) și universuri completate după «Uni Count» – compatibil SP801E.
 - Diagnostic *Scanare universuri*; verificarea compatibilității înțelege răspunsurile ArtPoll grupate.
 - Panoul din dreapta se adaptează la lățimea ecranului (fără butoane tăiate).
+- **Simulatorul arată ca peretele real:** lambriu din lemn cu șipci, coloana albă a șemineului, focarul,
+  blocul de piatră și baza din lemn (Instalație → Geometrie → *Design*); dimensiunile implicite au fost
+  aliniate cu instalația.

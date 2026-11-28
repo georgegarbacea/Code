@@ -325,6 +325,11 @@ class HardwarePage(Page):
 
         # ---- geometry + photo
         c, l = card("Geometrie perete & simulator")
+        self.design = combo([("slats", "Peretele meu: lambriu din lemn + șemineu alb"), ("plain", "Perete simplu")],
+                            ctrl.cfg.wall.design)
+        self.design.currentIndexChanged.connect(
+            lambda _: self._edit(lambda c_: setattr(c_.wall, "design", self.design.currentData()), 10))
+        l.addLayout(hbox(label("Design", "muted"), self.design))
         g = QGridLayout()
         w = ctrl.cfg.wall
         self.g_spacing = spin(5, 200, w.profile_spacing_cm, 1, 1, " cm")

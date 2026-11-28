@@ -55,7 +55,7 @@ class ProfileConfig:
     skip_pixels: int = 0           # pixels at the start of this segment that must stay dark
     length_cm: float = 140.0
     x_cm: float = 0.0              # centre of the profile, measured from the left wall edge
-    bottom_cm: float = 40.0        # height of the lowest LED above the floor
+    bottom_cm: float = 55.0        # height of the lowest LED above the floor
     brightness: float = 1.0        # per-profile brightness trim
     gain_r: float = 1.0            # white-balance trims
     gain_g: float = 1.0
@@ -81,13 +81,14 @@ class PortConfig:
 
 @dataclass
 class WallConfig:
-    wall_width_cm: float = 600.0
-    wall_height_cm: float = 270.0
+    wall_width_cm: float = 540.0
+    wall_height_cm: float = 255.0
     profile_spacing_cm: float = 30.0      # centre-to-centre distance between neighbouring profiles
-    fireplace_gap_cm: float = 190.0       # centre-to-centre distance between profile 6 and 7
-    fireplace_width_cm: float = 150.0
-    fireplace_height_cm: float = 60.0
-    fireplace_bottom_cm: float = 55.0
+    fireplace_gap_cm: float = 135.0       # centre-to-centre distance between profile 6 and 7
+    fireplace_width_cm: float = 85.0      # width of the white chimney breast / fireplace opening
+    fireplace_height_cm: float = 38.0
+    fireplace_bottom_cm: float = 70.0
+    design: str = "slats"                 # slats = walnut slat panels + white chimney (the real wall); plain
     matrix_rows: int = 84                 # virtual matrix height (pixels per column)
     photo_path: str = ""                  # optional real photo of the wall
     photo_brightness: float = 0.55        # how bright the photo is shown when LEDs are off
@@ -161,6 +162,7 @@ class Config:
     web: WebConfig = field(default_factory=WebConfig)
     app: AppConfig = field(default_factory=AppConfig)
     schedules: list[dict] = field(default_factory=list)
+    version: int = 2
 
     # ---------------------------------------------------------------- defaults
     @staticmethod
@@ -224,6 +226,9 @@ class Config:
                     pc.color_order = "RGB"
                 ports.append(pc)
             c.ports = ports
+        if int(d.get("version", 1)) < 2:
+            _migrate_v1_wall(c, d)
+        c.version = 2
         if isinstance(d.get("schedules"), list):
             c.schedules = [e for e in d["schedules"] if isinstance(e, dict)][:40]
         if not c.web.pin:
@@ -260,6 +265,23 @@ class Config:
 
     def copy(self) -> "Config":
         return copy.deepcopy(self)
+
+
+def _migrate_v1_wall(c: "Config", d: dict) -> None:
+    """1.0 used a generic wall; switch to the real wall design unless the user edited the geometry."""
+    old = {"wall_width_cm": 600.0, "wall_height_cm": 270.0, "fireplace_gap_cm": 190.0,
+           "fireplace_width_cm": 150.0, "fireplace_height_cm": 60.0, "fireplace_bottom_cm": 55.0}
+    wd = d.get("wall", {}) if isinstance(d.get("wall"), dict) else {}
+    if all(abs(float(wd.get(k, v)) - v) < 0.01 for k, v in old.items()):
+        new = WallConfig()
+        for k in old:
+            setattr(c.wall, k, getattr(new, k))
+        xs = profile_x_positions(c.wall)
+        for i, p in enumerate(c.profiles):
+            p.x_cm = xs[i]
+            if abs(p.bottom_cm - 40.0) < 0.01:
+                p.bottom_cm = 55.0
+    c.wall.design = "slats"
 
 
 def default_ports() -> list[PortConfig]:
