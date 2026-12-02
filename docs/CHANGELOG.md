@@ -23,5 +23,5 @@ De acum înainte, actualizările se pot instala direct din aplicație: *Setări 
 - **Simulatorul arată ca peretele real:** lambriu din lemn cu șipci, coloana albă a șemineului, focarul,
   blocul de piatră, baza din lemn și băncile cu blană (Instalație → Geometrie → *Design*); dimensiunile implicite au fost
   aliniate cu instalația.
-- **Efect nou „Lacrimi”** (Music → Speciale perete și Ambient): picături care se adună sus, cad pe bătăi cu coadă luminoasă și se sparg jos.
+- **Efect nou „Lacrimi”** (Music → Speciale perete și Ambient): picături mici care se adună în vârful profilelor, se desprind pe bătăi și alunecă lin în jos (~3 s pe profil), cu o coadă fină; reglabile: mărime, viteză de curgere, lungimea cozii.
 - **Foc dinamic în simulator:** flăcări cu limbi mișcătoare, jar care pâlpâie și abur, mai vii pe bass.
