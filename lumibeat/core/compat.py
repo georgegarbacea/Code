@@ -67,7 +67,11 @@ def run_check(cfg: Config, artnet: ArtNetOutput, nodes: list[NodeInfo] | None = 
     rep.add("info", "Interfețe locale", ", ".join(local_ipv4_addresses()) or "niciuna")
 
     # 2. Discovery
-    nodes = nodes if nodes is not None else artnet.discover(2.0)
+    if nodes is None:
+        import time as _t
+        artnet.discover(2.5)
+        # SP801E answers with one reply per group of 4 universes: merge everything heard recently
+        nodes = [n for n in artnet.nodes.values() if _t.time() - n.last_seen < 20]
     if ip:
         mine = [n for n in nodes if n.ip == ip]
     elif nodes:

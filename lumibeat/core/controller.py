@@ -101,8 +101,60 @@ class Controller:
                 log.exception("watchdog")
 
     def watchdog_tick(self) -> None:
-        """Periodic tasks: schedules and the automatic Party switch."""
+        """Periodic tasks: schedules, the automatic Party switch, matching the controller."""
         self.scheduler.tick()
+        self.auto_match_controller()
+
+    # ------------------------------------------------------- controller auto-match
+    def controller_layout(self) -> tuple[str, int, int] | None:
+        """(ip, first universe, universes per port) as configured in the BanlanX app, read from the
+        controller's ArtPollReply packets.  SP801E reports all its output universes in groups of 4
+        (one reply per group), so replies of the last 20 s are merged."""
+        now = time.time()
+        ip = self.cfg.network.controller_ip
+        nodes = [n for n in self.artnet.nodes.values() if now - n.last_seen < 20]
+        if not ip:
+            sp = {n.ip for n in nodes if n.looks_like_sp801e}
+            if len(sp) != 1:
+                return None
+            ip = sp.pop()
+        mine = [n for n in nodes if n.ip == ip]
+        binds = sorted({n.bind_index for n in mine})
+        # every reply group must be present: bind indexes 0..k or 1..k without gaps
+        if not binds or binds[0] > 1 or binds != list(range(binds[0], binds[0] + len(binds))):
+            return None
+        unis = sorted({u for n in mine for u in n.sw_out})
+        if not unis or len(unis) % 4 or unis[-1] - unis[0] + 1 != len(unis):
+            return None          # incomplete or unusual layout: leave the manual settings alone
+        return ip, unis[0], len(unis) // 4
+
+    def auto_match_controller(self) -> bool:
+        n = self.cfg.network
+        if not n.auto_match:
+            return False
+        lay = self.controller_layout()
+        # apply only when the same layout was seen twice in a row (all reply groups received)
+        if lay is None or lay != getattr(self, "_last_layout", None):
+            self._last_layout = lay
+            return False
+        ip, first, per = lay
+        want = [first + i * per for i in range(4)]
+        have = [pc.universe for pc in self.cfg.ports]
+        if have == want and n.universes_per_port == per and n.controller_ip == ip and n.full_packets \
+                and all(pc.start_channel == 1 and pc.pixels_per_universe == 170 for pc in self.cfg.ports):
+            return False
+        cfg = self.cfg.copy()
+        cfg.network.controller_ip = ip
+        cfg.network.universes_per_port = per
+        cfg.network.full_packets = True
+        for i, pc in enumerate(cfg.ports):
+            pc.universe = want[i]
+            pc.start_channel = 1
+            pc.pixels_per_universe = 170
+        log.info("auto-matched controller %s: universes %s, %d per port", ip, want, per)
+        self.apply_config(cfg, restart_audio=False)
+        self.emit("auto_match", {"ip": ip, "starts": want, "per_port": per})
+        return True
 
     def shutdown(self) -> None:
         if getattr(self, "_wd_stop", None):

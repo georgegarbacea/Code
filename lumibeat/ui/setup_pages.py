@@ -722,6 +722,10 @@ class NetworkPage(Page):
         c, l = card("Compatibilitate pachete & diagnostic",
                     "Dacă rețeaua e «online» dar LED-urile nu se aprind, controlerul probabil vrea pachete complete "
                     "sau toate universurile configurate în BanlanX.")
+        self.auto = ToggleRow("Potrivire automată cu setările din BanlanX (recomandat)", n.auto_match,
+                              "Citește de la controler universurile fiecărui port și câte universuri are un port, "
+                              "și le aplică singur. Dacă schimbi ceva în BanlanX, aplicația se adaptează în câteva secunde.")
+        l.addWidget(self.auto)
         self.full = ToggleRow("Pachete complete (512 canale / univers)", n.full_packets,
                               "Recomandat pentru SP801E")
         l.addWidget(self.full)
@@ -810,6 +814,7 @@ class NetworkPage(Page):
         n.send_on_change = self.change.isChecked()
         n.art_sync = self.sync.isChecked()
         n.full_packets = self.full.isChecked()
+        n.auto_match = self.auto.isChecked()
         n.universes_per_port = int(self.upp.value())
         n.use_sequence = self.seq.isChecked()
         if not n.output_enabled:

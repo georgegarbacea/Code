@@ -372,6 +372,10 @@ class MainWindow(QMainWindow):
                 pg.on_config()
         elif what == "presets":
             self.pages[3].refresh_presets()
+        elif what == "auto_match" and data:
+            s = data["starts"]
+            self.toast(f"Potrivit automat cu BanlanX: porturile pe universurile "
+                       f"{', '.join(f'{u}–{u + data["per_port"] - 1}' for u in s)}")
 
     def _thumb(self, eid, img):
         self.pages[0].set_thumb(eid, img)

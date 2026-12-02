@@ -116,6 +116,7 @@ class NetworkConfig:
     poll_interval_s: float = 6.0
     use_sequence: bool = True
     full_packets: bool = True             # always send 512 channels per universe (some nodes require it)
+    auto_match: bool = True               # follow the controller's own universe layout (ArtPollReply)
     universes_per_port: int = 0           # send at least N universes per port (= "Uni Count"); 0 = only what is needed
 
 

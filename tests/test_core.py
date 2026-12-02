@@ -182,3 +182,22 @@ def test_calibration_session_and_schedule(tmp_path):
     rise, sset = sun_times(dt.date(2026, 6, 21), 44.43, 26.10)
     assert rise and sset and sset > rise
     assert trigger_time({"kind": "time", "time": "21:15"}, dt.date(2026, 1, 1), 0, 0).hour == 21
+
+
+def test_auto_match_controller_layout(tmp_path):
+    import time
+    from lumibeat.core.artnet import NodeInfo
+    from lumibeat.core.controller import Controller
+    cfg = Config.default()
+    cfg.network.controller_ip = "192.168.68.103"
+    for p in cfg.profiles:
+        p.pixels = 28
+    ctrl = Controller(cfg, data_dir=tmp_path, start_web=False)
+    now = time.time()
+    ctrl.artnet.nodes = {"b2": NodeInfo(ip="192.168.68.103", sw_out=[5, 6, 7, 8], bind_index=2, last_seen=now)}
+    assert ctrl.controller_layout() is None            # incomplete: group 1 missing
+    ctrl.artnet.nodes["b1"] = NodeInfo(ip="192.168.68.103", sw_out=[1, 2, 3, 4], bind_index=1, last_seen=now)
+    assert not ctrl.auto_match_controller()            # first sighting only
+    assert ctrl.auto_match_controller()                # confirmed -> applied
+    assert [pc.universe for pc in ctrl.cfg.ports] == [1, 3, 5, 7]
+    assert ctrl.engine.mapper.port_universes == [[1, 2], [3, 4], [5, 6], [7, 8]]

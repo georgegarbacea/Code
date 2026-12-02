@@ -17,6 +17,7 @@ De acum înainte, actualizările se pot instala direct din aplicație: *Setări 
   principal (manifest web).
 - **Programări:** pornire/oprire la oră fixă, la apus sau la răsărit, pe zile; *Party automat* când pornește
   muzica și revenire la o scenă ambientală după liniște.
+- **Potrivire automată cu BanlanX:** aplicația citește de la controler universurile fiecărui port și câte universuri are un port, și se potrivește singură (fără setări manuale).
 - Pachete Art-Net complete (512 canale) și universuri completate după «Uni Count» – compatibil SP801E.
 - Diagnostic *Scanare universuri*; verificarea compatibilității înțelege răspunsurile ArtPoll grupate.
 - Panoul din dreapta se adaptează la lățimea ecranului (fără butoane tăiate).
