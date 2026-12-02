@@ -112,17 +112,13 @@ class Controller:
         (one reply per group), so replies of the last 20 s are merged."""
         now = time.time()
         ip = self.cfg.network.controller_ip
-        nodes = [n for n in self.artnet.nodes.values() if now - n.last_seen < 20]
+        nodes = [n for n in self.artnet.nodes.values() if now - n.last_seen < 15]
         if not ip:
             sp = {n.ip for n in nodes if n.looks_like_sp801e}
             if len(sp) != 1:
                 return None
             ip = sp.pop()
         mine = [n for n in nodes if n.ip == ip]
-        binds = sorted({n.bind_index for n in mine})
-        # every reply group must be present: bind indexes 0..k or 1..k without gaps
-        if not binds or binds[0] > 1 or binds != list(range(binds[0], binds[0] + len(binds))):
-            return None
         unis = sorted({u for n in mine for u in n.sw_out})
         if not unis or len(unis) % 4 or unis[-1] - unis[0] + 1 != len(unis):
             return None          # incomplete or unusual layout: leave the manual settings alone
@@ -133,9 +129,14 @@ class Controller:
         if not n.auto_match:
             return False
         lay = self.controller_layout()
-        # apply only when the same layout was seen twice in a row (all reply groups received)
+        # apply only when the merged layout stayed the same for 20 s (several ArtPoll rounds, so
+        # every reply group was received and stale groups from an older layout have expired)
+        now = time.monotonic()
         if lay is None or lay != getattr(self, "_last_layout", None):
             self._last_layout = lay
+            self._layout_since = now
+            return False
+        if now - getattr(self, "_layout_since", now) < 20.0:
             return False
         ip, first, per = lay
         want = [first + i * per for i in range(4)]

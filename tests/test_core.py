@@ -194,10 +194,13 @@ def test_auto_match_controller_layout(tmp_path):
         p.pixels = 28
     ctrl = Controller(cfg, data_dir=tmp_path, start_web=False)
     now = time.time()
-    ctrl.artnet.nodes = {"b2": NodeInfo(ip="192.168.68.103", sw_out=[5, 6, 7, 8], bind_index=2, last_seen=now)}
-    assert ctrl.controller_layout() is None            # incomplete: group 1 missing
-    ctrl.artnet.nodes["b1"] = NodeInfo(ip="192.168.68.103", sw_out=[1, 2, 3, 4], bind_index=1, last_seen=now)
+    # SP801E: one reply per group of 4 universes, same bind index -> both groups must be kept
+    for u in ([1, 2, 3, 4], [5, 6, 7, 8]):
+        n = NodeInfo(ip="192.168.68.103", sw_out=u, bind_index=1, last_seen=now)
+        ctrl.artnet.nodes[n.key] = n
+    assert ctrl.controller_layout() == ("192.168.68.103", 1, 2)
     assert not ctrl.auto_match_controller()            # first sighting only
+    ctrl._layout_since -= 25                           # stable for > 20 s
     assert ctrl.auto_match_controller()                # confirmed -> applied
     assert [pc.universe for pc in ctrl.cfg.ports] == [1, 3, 5, 7]
     assert ctrl.engine.mapper.port_universes == [[1, 2], [3, 4], [5, 6], [7, 8]]

@@ -84,7 +84,10 @@ class NodeInfo:
 
     @property
     def key(self) -> str:
-        return f"{self.ip}#{self.bind_index}"
+        # SP801E sends one reply per group of 4 universes, all with the same bind index:
+        # the first universe of the group keeps the groups apart
+        first = min(self.sw_out) if self.sw_out else -1
+        return f"{self.ip}#{self.bind_index}#{first}"
 
     @property
     def looks_like_sp801e(self) -> bool:

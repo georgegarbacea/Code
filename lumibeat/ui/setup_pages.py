@@ -882,9 +882,15 @@ class NetworkPage(Page):
             if isinstance(res, Exception) or not res:
                 self.nodes.addItem("Niciun nod Art-Net nu a răspuns (vezi Verificare compatibilitate).")
                 return
+            by_ip = {}
             for n in res:
-                it = QListWidgetItem(("★ " if n.looks_like_sp801e else "") + n.describe())
-                it.setData(Qt.UserRole, n)
+                by_ip.setdefault(n.ip, []).append(n)
+            for ip, ns in by_ip.items():
+                n0 = ns[0]
+                unis = sorted({u for n in ns for u in n.sw_out})
+                it = QListWidgetItem(("★ " if n0.looks_like_sp801e else "") +
+                                     f"{n0.short_name or 'Nod Art-Net'} @ {ip}  ·  universuri: {', '.join(map(str, unis)) or '-'}")
+                it.setData(Qt.UserRole, n0)
                 self.nodes.addItem(it)
         elif self._job == "check":
             if isinstance(res, Exception):
