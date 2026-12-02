@@ -163,7 +163,7 @@ class OutputMapper:
                 uni += 1
                 off = 0
             # pad with empty universes up to the controller's "Uni Count" for this port
-            want = cfg.network.universes_per_port
+            want = cfg.network.universes_per_port or self._inferred_uni_count(cfg)
             while want and len(us) < want:
                 self.pad_universes.append((port, uni))
                 us.append(uni)
@@ -182,6 +182,19 @@ class OutputMapper:
         self._gamma = float(cfg.output.gamma)
         self.last_power_w = 0.0
         self.last_scale = 1.0
+
+    @staticmethod
+    def _inferred_uni_count(cfg: Config) -> int:
+        """With «automatic» universes per port, assume the controller reserves the space between
+        consecutive port start universes (e.g. 1, 3, 5, 7 → 2 per port): SP801E only refreshes a
+        port after it received all of that port's universes."""
+        starts = [pc.universe for pc in cfg.ports[:4]]
+        gaps = {starts[i + 1] - starts[i] for i in range(len(starts) - 1)}
+        if len(gaps) == 1:
+            g = gaps.pop()
+            if 1 <= g <= 16:
+                return g
+        return 0
 
     # --------------------------------------------------------------- validate
     def report(self) -> MapReport:

@@ -726,7 +726,7 @@ class NetworkPage(Page):
                               "Recomandat pentru SP801E")
         l.addWidget(self.full)
         self.upp = spin(0, 16, n.universes_per_port)
-        l.addLayout(hbox(label("Universuri trimise pe port (= «Uni Count» din BanlanX, 0 = automat)", "muted"),
+        l.addLayout(hbox(label("Universuri trimise pe port (= «Uni Count» din BanlanX; 0 = automat, după universurile de start)", "muted"),
                          "stretch", self.upp))
         self.seq = ToggleRow("Număr de secvență Art-Net", n.use_sequence,
                              "Dezactivează doar dacă controlerul ignoră pachetele")
