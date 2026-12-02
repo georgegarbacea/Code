@@ -49,10 +49,24 @@ def is_private(addr: str) -> bool:
     return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
-def lan_urls(port: int) -> list[str]:
-    from ..core.artnet import local_ipv4_addresses
+def lan_urls(port: int, controller_ip: str = "") -> list[str]:
+    """Phone URLs, best first: the address of the real home network (the one that routes to the
+    controller / the internet), never a virtual adapter (Hyper-V, WSL, VPN) unless nothing else exists."""
+    from ..core.artnet import local_ipv4_addresses, route_ip_for
     ips = [ip for ip in local_ipv4_addresses() if is_private(ip)]
-    return [f"http://{ip}:{port}" for ip in ips] or [f"http://{socket.gethostname()}:{port}"]
+    primary = []
+    for target in (controller_ip, "8.8.8.8", "192.168.1.1"):
+        if target:
+            ip = route_ip_for(target)
+            if ip and is_private(ip) and ip not in primary:
+                primary.append(ip)
+
+    def rank(ip: str) -> tuple:
+        virtual = ip.startswith("172.") and not any(ip.startswith(p.rsplit(".", 1)[0]) for p in primary)
+        return (ip not in primary, virtual, not ip.startswith("192.168."), ip)
+
+    ordered = sorted(set(ips) | set(primary), key=rank)
+    return [f"http://{ip}:{port}" for ip in ordered] or [f"http://{socket.gethostname()}:{port}"]
 
 
 class Auth:
@@ -321,7 +335,7 @@ class WebRemote:
 
     @property
     def urls(self) -> list[str]:
-        return lan_urls(self.port)
+        return lan_urls(self.port, self.ctrl.cfg.network.controller_ip)
 
     def start(self) -> None:
         if not HAVE_WEB:
