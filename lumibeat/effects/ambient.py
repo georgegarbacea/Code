@@ -227,8 +227,8 @@ class AmbientTears(AmbientEffect):
 
     def setup(self):
         from .special import Teardrops
-        self.inner = Teardrops(self.g, {"sync": "calm", "amount": float(self.p["amount"]), "gravity": 0.8,
-                                        "tail": 0.16})
+        self.inner = Teardrops(self.g, {"sync": "calm", "amount": float(self.p["amount"]), "gravity": 0.25,
+                                        "tail": 0.1, "size": 0.55})
 
     def render(self, c: Ctx):
         self.inner.p["amount"] = float(self.p["amount"])

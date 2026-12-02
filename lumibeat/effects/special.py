@@ -347,8 +347,9 @@ class Teardrops(Effect):
         Param("sync", "Desprindere", "choice", "music",
               choices=(("music", "Pe bătăile muzicii"), ("calm", "Liniștit, aleator"))),
         Param("amount", "Câte lacrimi", "float", 0.5, 0.1, 1.0),
-        Param("tail", "Lungime coadă", "float", 0.2, 0.03, 0.45),
-        Param("gravity", "Gravitație", "float", 1.2, 0.3, 3.0),
+        Param("tail", "Lungime coadă", "float", 0.1, 0.03, 0.35),
+        Param("gravity", "Viteză de curgere", "float", 0.35, 0.1, 1.5),
+        Param("size", "Mărime", "float", 0.6, 0.3, 1.5),
         Param("splash", "Strălucire la impact", "bool", True),
     )
 
@@ -365,7 +366,8 @@ class Teardrops(Effect):
         for col in free[:n]:
             self.drops.append({"col": int(col), "state": "form", "t": 0.0,
                                "form": 0.5 + 0.9 * float(self.rng.random()), "y": 1.0, "v": 0.0,
-                               "hue": float(self.rng.random()), "size": 0.8 + 0.4 * float(self.rng.random())})
+                               "hue": float(self.rng.random()), "size": 0.85 + 0.3 * float(self.rng.random()),
+                               "wob": float(self.rng.random()) * 6.28})
 
     def render(self, c: Ctx):
         g = self.g
@@ -383,7 +385,8 @@ class Teardrops(Effect):
         Y = g.Y[0]
         tail_len = float(self.p["tail"])
         grav = float(self.p["gravity"])
-        self.buf *= 0.86 ** (dt * 60)
+        size = float(self.p["size"])
+        self.buf *= 0.93 ** (dt * 60)
         out = np.zeros(g.shape, np.float32)
         keep = []
         for d in self.drops:
@@ -393,25 +396,28 @@ class Teardrops(Effect):
                 d["t"] += dt * (1.5 if music and c.kick else 1.0)
                 k = min(1.0, d["t"] / d["form"])
                 d["y"] = 1.0 - 0.04 * k * k
-                w = yw(g, 0.014 + 0.02 * k * d["size"])
+                w = yw(g, (0.008 + 0.012 * k) * d["size"] * size)
                 inten = 0.25 + 0.75 * k
                 if k >= 1.0:
                     d["state"] = "fall"
                     d["v"] = 0.05
             else:
-                d["v"] += grav * dt
-                d["y"] -= d["v"] * dt
-                w = yw(g, 0.03 * d["size"])
-                inten = 1.15
+                # smooth slide: eases towards a gentle terminal speed (like a tear on glass)
+                vt = grav * (0.85 + 0.3 * d["size"])
+                d["v"] += (vt - d["v"]) * min(1.0, dt * 1.8)
+                d["wob"] += dt * 2.0
+                d["y"] -= d["v"] * (0.85 + 0.15 * math.sin(d["wob"])) * dt
+                w = yw(g, 0.016 * d["size"] * size)
+                inten = 1.0
                 if d["y"] <= 0.0:
-                    self.splash[col] = min(1.5, self.splash[col] + 0.9 * d["size"])
+                    self.splash[col] = min(0.8, self.splash[col] + 0.45 * d["size"])
                     self.splash_hue[col] = d["hue"]
                     continue
             dy = Y - d["y"]
             head = np.exp(-(dy * dy) / (2 * w * w))
             # tear shape: round bright head, thin fading tail above it while falling
-            tl = max(yw(g, 0.02), tail_len * min(1.0, d["v"] / 0.6)) if d["state"] == "fall" else 1e-3
-            tail = np.where(dy > 0, np.exp(-np.maximum(dy, 0.0) / tl) * 0.7, 0.0)
+            tl = max(yw(g, 0.015), tail_len * min(1.0, d["v"] / max(0.05, grav))) if d["state"] == "fall" else 1e-3
+            tail = np.where(dy > 0, np.exp(-np.maximum(dy, 0.0) / tl) * 0.5, 0.0)
             shape = np.maximum(head, tail) * inten
             self.buf[col] = np.maximum(self.buf[col], tail * 0.6 * inten)
             col_rgb = c.palette.sample(0.35 + 0.45 * shape)               # tail tinted, head near white
@@ -422,7 +428,7 @@ class Teardrops(Effect):
         # fading trails left on the profiles
         out += c.palette.sample(0.45 + 0.3 * self.buf) * self.buf[..., None] * 0.5
         # splash glow at the bottom of the profile (and a hint on the neighbours)
-        self.splash *= np.exp(-dt * 4.0)
+        self.splash *= np.exp(-dt * 2.5)
         if self.p["splash"]:
             base = np.exp(-(Y * Y) / (2 * yw(g, 0.06) ** 2))
             for col in np.nonzero(self.splash > 0.02)[0]:
