@@ -83,8 +83,8 @@ PARTY_PRESETS: dict[str, dict] = {
         "name": "Chill", "desc": "Animații lente și relaxante.",
         "palettes": ["chill", "ocean", "aurora", "candy"],
         "pools": {
-            "calm": ["aurora", "lava", "color_wash", "twinkle", "plasma"],
-            "groove": ["dual_waves", "aurora", "freq_waves", "light_rain", "plasma"],
+            "calm": ["aurora", "lava", "color_wash", "twinkle", "plasma", "teardrops"],
+            "groove": ["dual_waves", "aurora", "freq_waves", "light_rain", "plasma", "teardrops"],
             "peak": ["dual_waves", "beat_ripple", "kaleidoscope", "freq_waves"],
             "build": ["dual_waves", "freq_waves"],
             "drop": ["beat_ripple", "dual_waves"],
@@ -95,7 +95,7 @@ PARTY_PRESETS: dict[str, dict] = {
         "name": "Elegant", "desc": "Culori calde și tranziții premium.",
         "palettes": ["elegant", "golden", "warm", "royal"],
         "pools": {
-            "calm": ["cinematic", "color_wash", "lava", "twinkle"],
+            "calm": ["cinematic", "color_wash", "lava", "twinkle", "teardrops"],
             "groove": ["cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat"],
             "peak": ["cinematic", "fireplace_burst", "dual_waves", "digital_flames"],
             "build": ["cinematic", "vertical_pulse"],

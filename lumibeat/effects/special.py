@@ -331,3 +331,101 @@ class Cinematic(Effect):
         out += np.array([1.0, 0.82, 0.6], np.float32) * rv[..., None]
         vignette = 0.75 + 0.25 * (1 - g.D)
         return out * vignette[..., None]
+
+
+@register
+class Teardrops(Effect):
+    id = "teardrops"
+    name = "Lacrimi"
+    category = "special"
+    description = ("Picături în formă de lacrimă se adună în vârful profilelor, se desprind pe bătăi și cad "
+                   "accelerând, cu o coadă care se stinge; jos se sparg într-o mică strălucire.")
+    tags = ("calm", "groove")
+    palette = "tears"
+    min_rows = 16
+    params = (
+        Param("sync", "Desprindere", "choice", "music",
+              choices=(("music", "Pe bătăile muzicii"), ("calm", "Liniștit, aleator"))),
+        Param("amount", "Câte lacrimi", "float", 0.5, 0.1, 1.0),
+        Param("tail", "Lungime coadă", "float", 0.2, 0.03, 0.45),
+        Param("gravity", "Gravitație", "float", 1.2, 0.3, 3.0),
+        Param("splash", "Strălucire la impact", "bool", True),
+    )
+
+    def setup(self):
+        self.drops: list[dict] = []
+        self.buf = np.zeros((12, self.g.rows), np.float32)      # fading trails
+        self.splash = np.zeros(12, np.float32)
+        self.splash_hue = np.zeros(12, np.float32)
+
+    def _spawn(self, n: int):
+        busy = {d["col"] for d in self.drops if d["state"] == "form"}
+        free = [c for c in range(12) if c not in busy]
+        self.rng.shuffle(free)
+        for col in free[:n]:
+            self.drops.append({"col": int(col), "state": "form", "t": 0.0,
+                               "form": 0.5 + 0.9 * float(self.rng.random()), "y": 1.0, "v": 0.0,
+                               "hue": float(self.rng.random()), "size": 0.8 + 0.4 * float(self.rng.random())})
+
+    def render(self, c: Ctx):
+        g = self.g
+        dt = self.scaled_dt(c)
+        amount = float(self.p["amount"])
+        music = self.p["sync"] == "music" and not c.audio.silent and c.audio.bpm > 0
+        if music:
+            if c.beat:
+                self._spawn(1 + int(amount * 3 * (0.5 + c.audio.energy)))
+            if c.drop:
+                self._spawn(8)
+        elif not self.drops or self.rng.random() < dt * amount * 4.0:
+            self._spawn(1)
+
+        Y = g.Y[0]
+        tail_len = float(self.p["tail"])
+        grav = float(self.p["gravity"])
+        self.buf *= 0.86 ** (dt * 60)
+        out = np.zeros(g.shape, np.float32)
+        keep = []
+        for d in self.drops:
+            col = d["col"]
+            if d["state"] == "form":
+                # a bead gathers at the top, swells, then lets go (sooner when the music pushes)
+                d["t"] += dt * (1.5 if music and c.kick else 1.0)
+                k = min(1.0, d["t"] / d["form"])
+                d["y"] = 1.0 - 0.04 * k * k
+                w = yw(g, 0.014 + 0.02 * k * d["size"])
+                inten = 0.25 + 0.75 * k
+                if k >= 1.0:
+                    d["state"] = "fall"
+                    d["v"] = 0.05
+            else:
+                d["v"] += grav * dt
+                d["y"] -= d["v"] * dt
+                w = yw(g, 0.03 * d["size"])
+                inten = 1.15
+                if d["y"] <= 0.0:
+                    self.splash[col] = min(1.5, self.splash[col] + 0.9 * d["size"])
+                    self.splash_hue[col] = d["hue"]
+                    continue
+            dy = Y - d["y"]
+            head = np.exp(-(dy * dy) / (2 * w * w))
+            # tear shape: round bright head, thin fading tail above it while falling
+            tl = max(yw(g, 0.02), tail_len * min(1.0, d["v"] / 0.6)) if d["state"] == "fall" else 1e-3
+            tail = np.where(dy > 0, np.exp(-np.maximum(dy, 0.0) / tl) * 0.7, 0.0)
+            shape = np.maximum(head, tail) * inten
+            self.buf[col] = np.maximum(self.buf[col], tail * 0.6 * inten)
+            col_rgb = c.palette.sample(0.35 + 0.45 * shape)               # tail tinted, head near white
+            tint = c.palette.sample(d["hue"] * 0.3 + 0.55)
+            out[col] += (col_rgb * 0.6 + tint * 0.4) * shape[:, None]
+            keep.append(d)
+        self.drops = keep[-60:]
+        # fading trails left on the profiles
+        out += c.palette.sample(0.45 + 0.3 * self.buf) * self.buf[..., None] * 0.5
+        # splash glow at the bottom of the profile (and a hint on the neighbours)
+        self.splash *= np.exp(-dt * 4.0)
+        if self.p["splash"]:
+            base = np.exp(-(Y * Y) / (2 * yw(g, 0.06) ** 2))
+            for col in np.nonzero(self.splash > 0.02)[0]:
+                s = float(self.splash[col])
+                out[col] += c.palette.sample(0.8 + 0.2 * self.splash_hue[col]) * (base * s)[:, None]
+        return out

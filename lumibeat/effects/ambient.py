@@ -216,5 +216,24 @@ class SolidColor(AmbientEffect):
         return np.broadcast_to(np.array(c.color, np.float32), g.shape) * grad[..., None]
 
 
+@register
+class AmbientTears(AmbientEffect):
+    """Calm, music-independent version of the tear drops."""
+    id = "amb_tears"
+    name = "Lacrimi"
+    description = "Lacrimi de lumină care se adună sus și cad lent, liniștit, fără muzică."
+    palette = "tears"
+    params = (Param("amount", "Câte lacrimi", "float", 0.35, 0.1, 1.0),)
+
+    def setup(self):
+        from .special import Teardrops
+        self.inner = Teardrops(self.g, {"sync": "calm", "amount": float(self.p["amount"]), "gravity": 0.8,
+                                        "tail": 0.16})
+
+    def render(self, c: Ctx):
+        self.inner.p["amount"] = float(self.p["amount"])
+        return self.inner.frame(c)
+
+
 AMBIENT_ORDER = ["amb_fireplace", "warm_white", "golden_hour", "northern_lights", "ocean", "forest",
-                 "sunset", "relax", "cinema", "night", "solid_color"]
+                 "sunset", "relax", "cinema", "night", "amb_tears", "solid_color"]

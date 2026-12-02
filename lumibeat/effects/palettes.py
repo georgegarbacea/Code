@@ -43,6 +43,7 @@ PALETTES: dict[str, tuple[str, list[str], bool]] = {
     "royal":     ("Regal", ["#1a0033", "#4b0082", "#9b30ff", "#ffd700", "#4b0082"], True),
     "matrix":    ("Matrix", ["#000000", "#003b00", "#00aa22", "#66ff66", "#e0ffe0"], False),
     "candy":     ("Bomboane", ["#ff5e8a", "#ffb3c6", "#a0e7e5", "#b4f8c8", "#fbe7c6", "#ff5e8a"], True),
+    "tears":     ("Lacrimi", ["#020814", "#123a8a", "#3d7dff", "#9fd0ff", "#f4fbff"], False),
     "warm":      ("Alb cald", ["#401a00", "#ff9a3c", "#ffd5a0", "#fff4e0"], False),
     "mono":      ("Alb", ["#000000", "#ffffff"], False),
     "custom":    ("Personalizat", ["#7c5cff", "#22d3ee", "#ff4fa3", "#7c5cff"], True),
