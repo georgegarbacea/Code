@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +73,11 @@ object C {
 fun GeoVilaTheme(content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = darkColorScheme(primary = C.violet, secondary = C.cyan, background = C.bg, surface = C.surface, onSurface = C.text,
         onBackground = C.text, error = C.danger, surfaceVariant = C.surface2, onSurfaceVariant = C.muted, outline = C.border),
-    content = content,
+    content = {
+        // very large system fonts would push the controls off this dense console: cap the scaling
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.15f)), content = content)
+    },
 )
 
 @Composable
@@ -169,8 +177,8 @@ fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or rgb)
  * the installation. The moving heads hang on another wall and are shown in [RoomView].
  */
 @Composable
-fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f) {
-    Canvas(modifier.fillMaxWidth().aspectRatio(1.72f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
+fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null) {
+    Canvas((if (height != null) modifier.fillMaxWidth().height(height) else modifier.fillMaxWidth().aspectRatio(1.72f)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
         val w = size.width; val h = size.height
         val wallTop = h * 0.08f; val floorY = h * 0.93f
         val chL = w * 0.425f; val chR = w * 0.575f
@@ -237,6 +245,48 @@ fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1,
             if (col == highlight) drawRoundRect(Color.White, Offset(cx - spacing * 0.3f, top - 6f), Size(spacing * 0.6f, bot - top + 12f), CornerRadius(8f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
         }
     }
+}
+
+/** Row of equal segments (tabs). */
+@Composable
+fun <T> SegmentRow(items: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.border, shape).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        for ((v, l) in items) {
+            val sel = v == selected
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).then(if (sel) Modifier.background(C.accentCool) else Modifier).clickable { onSelect(v) }.padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center) {
+                Text(l, color = if (sel) Color.White else C.muted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** Grid of large, equally sized buttons – easy to hit, names on up to two lines. */
+@Composable
+fun <T> ButtonGrid(items: List<Pair<T, String>>, selected: T?, columns: Int = 2, colors: ((T) -> Color?)? = null, onSelect: (T) -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in items.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((v, l) in row) {
+                val sel = v == selected
+                Row(Modifier.weight(1f).heightIn(min = 50.dp).clip(shape).then(if (sel) Modifier.background(C.accentCool) else Modifier.background(C.surface2).border(1.dp, C.border, shape))
+                    .clickable { onSelect(v) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val dot = colors?.invoke(v)
+                    if (dot != null) { Box(Modifier.size(14.dp).clip(CircleShape).background(dot).border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)); Spacer(Modifier.width(8.dp)) }
+                    Text(l, color = if (sel) Color.White else C.text, fontSize = 13.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Small label drawn over the wall picture. */
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier, color: Color = C.text) {
+    Text(text, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB307080D)).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
 /** Big touch tile with an emoji and a short label – the main way guests pick things. */
@@ -327,8 +377,8 @@ fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modi
 }
 
 @Composable
-fun SpectrumView(frame: UiFrame, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxWidth().height(44.dp)) {
+fun SpectrumView(frame: UiFrame, modifier: Modifier = Modifier, height: Dp = 44.dp) {
+    Canvas(modifier.fillMaxWidth().height(height)) {
         val n = frame.bands.size
         val bw = size.width / n
         for (i in 0 until n) {

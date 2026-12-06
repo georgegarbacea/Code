@@ -4,9 +4,9 @@ Aplicație Android nativă (Kotlin + Jetpack Compose) care controlează direct, 
 
 Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimbată. Aplicația Android îi reia algoritmii: analiza audio, efectele, directorul Party, maparea pixelilor și calibrarea.
 
-| Scene fără muzică (Lounge) | Party (mod turist) | DJ (administrator) |
+| Scene fără muzică (Lounge) | Party (mod turist) | DJ – alegerea efectelor |
 |---|---|---|
-| ![](docs/img/6-lounge-scene.jpg) | ![](docs/img/1-turist-party.jpg) | ![](docs/img/2-admin-dj.jpg) |
+| ![](docs/img/6-lounge-scene.jpg) | ![](docs/img/1-turist-party.jpg) | ![](docs/img/9-dj-efecte.jpg) |
 
 ## Ce face
 
@@ -16,7 +16,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Fără muzică:** scenele din Lounge și comutatorul „Fără muzică” din Party / DJ rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
-- **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE.
+- **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje / Capete) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
 - **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Mod turist** (simplificat) și **mod administrator** protejat cu PIN.
 - **Siguranță:** stroboscop dezactivat implicit, protecție anti-flash, limite de pan/tilt și de intensitate pe fiecare proiector, limită de putere pe LED-uri, butoanele OPREȘTE și STINGE TOT mereu vizibile în timpul spectacolului, blackout trimis la oprire.
@@ -24,7 +24,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `107e2747d6fd775d13a2a770b9aefaad80b2c7cc459c036274e0b58189ce9a8b`
+- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `0e83f748b550ad193d817a1674194f808ff1c5ddd1b30c00db978e1ce224a672`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build

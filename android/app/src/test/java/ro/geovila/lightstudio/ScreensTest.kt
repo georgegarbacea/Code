@@ -28,11 +28,12 @@ import ro.geovila.lightstudio.ui.SetupScreen
 /** Renders the real screens (same code as on the phone) to PNG files under build/screens. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h915dp-420dpi")
+@Config(sdk = [35], qualifiers = "w384dp-h750dp-450dpi")      // Galaxy S25 Ultra at its default FHD+ setting, without the system bars
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
     private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto") {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // the owner's phone uses a large system font
         ShowController.init(ApplicationProvider.getApplicationContext())
         ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120")) }
         ShowController.adminUnlocked.value = admin
@@ -59,6 +60,12 @@ class ScreensTest {
         prepare(Mode.DJ, admin = true)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("2-admin-dj")
+    }
+
+    @Test fun adminDjLedOnly() {              // the installation as it is today: LED wall only, no DMX node yet
+        prepare(Mode.DJ, admin = true, dmx = false)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
+        shot("9-dj-efecte", 4)
     }
 
     @Test fun chalet() {

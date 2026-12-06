@@ -33,6 +33,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -129,118 +137,151 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
     LaunchedEffect(status.live, st.needsMusic) {
         if (status.live && st.needsMusic && !granted(Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
+    var djTab by rememberSaveable { mutableStateOf("fx") }
+    val scroll = rememberScrollState()
+    LaunchedEffect(st.mode, djTab) { scroll.scrollTo(0) }
+    val density = LocalDensity.current
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        // ---- header
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("GeoVila", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("LIGHT STUDIO", color = C.cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
-            }
-            if (cfg.fireplace.enabled && (admin || cfg.fireplace.guests)) { Chip(if (admin) "🔥" else "🔥 Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(8.dp)) }
-            if (admin) Chip("⚙ Setări", false) { onSetup() }
-            Spacer(Modifier.width(8.dp))
-            Chip(if (admin) "🔓 Admin" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
-        }
-        // ---- one plain sentence about what is happening (guests); technical dots only for the administrator
-        val bpmText = if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else ""
-        val (dot, msg) = when {
-            status.testing -> C.warn to "Test în curs (din Setări)"
-            !status.live -> C.muted to "Previzualizare · apasă PORNEȘTE ca să aprinzi luminile"
-            st.blackout -> C.muted to "Luminile sunt stinse · apasă APRINDE"
-            !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
-            micMissing -> C.warn to "Microfonul nu este permis"
-            cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Trimit către lumini · controlerul încă nu a răspuns"
-            st.needsMusic && frame.silent -> C.ok to "Luminile merg · aștept muzica…"
-            st.needsMusic -> C.ok to "Luminile merg · ascult muzica" + (if (bpmText.isEmpty()) "" else " · $bpmText")
-            else -> C.ok to "Luminile merg · fără muzică"
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(8.dp))
-            Text(msg, color = C.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        }
-        if (admin) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatusDot("LED", if (!status.live) C.muted else if (status.ledOnline) C.ok else C.warn)
-            if (cfg.dmxNode.enabled) StatusDot("DMX", if (!status.live) C.muted else if (status.dmxOnline) C.ok else C.warn)
-            StatusDot(bpmText.ifEmpty { "-- BPM" }, if (frame.silent) C.muted else C.pink)
-            StatusDot("${frame.powerW.toInt()} W", C.muted)
-            StatusDot("${status.fps.toInt()} fps", C.muted)
-        }
-        WallView(frame, fire = fireDrawLevel(cfg.fireplace.enabled, fire))
-        if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView(frame, cfg.headsWall, cfg.fixtures.map { it.side })
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(frame.effect.ifEmpty { "—" }, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Spacer(Modifier.width(10.dp))
-            val sub = listOfNotNull(frame.style.ifEmpty { null }, if (admin) frame.section.ifEmpty { null } else null,
-                if (admin && cfg.dmxNode.enabled && st.mode != Mode.CHALET) frame.program else null,
-                if (frame.standby) "aștept muzica" else null, if (frame.limited) "protecție anti-flash" else null).joinToString(" · ")
-            Text(sub, color = C.muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        }
-        if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView(frame)
-
-        // ---- modes
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (m in Mode.entries) {
-                if (m == Mode.DJ && !admin) continue
-                val sel = st.mode == m
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).then(if (sel) Modifier.background(C.accent) else Modifier.background(C.surface).border(1.dp, C.border, RoundedCornerShape(16.dp)))
-                    .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${MODE_EMOJI[m]} ${m.label}", color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-                    Text(m.hint, color = if (sel) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, maxLines = 1)
-                }
-            }
-        }
-
-        // ---- controls of the current mode
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (micMissing) Panel {
-                Text("Pentru show pe muzică aplicația are nevoie de microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.warn, fontSize = 12.5.sp, lineHeight = 17.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigButton("Permite microfonul", Modifier.weight(1f), height = 44.dp) { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-                    BigButton("Mergi fără muzică", Modifier.weight(1f), height = 44.dp) { ShowController.setState { it.copy(noMusic = true) } }
-                }
-            }
-            when (st.mode) {
-                Mode.CHALET -> Panel("Lumină caldă") {
-                    TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }
-                    LabeledSlider("Temperatură de culoare", st.warmKelvin, 1900f..4500f, "${st.warmKelvin.toInt()} K") { v -> ShowController.setState { it.copy(warmKelvin = v) } }
-                }
-                Mode.LOUNGE -> Panel("Alege o scenă · merg fără muzică") {
-                    TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene) { v ->
-                        ShowController.setState { it.copy(loungeScene = v) } }
-                }
-                Mode.PARTY -> {
-                    Panel("Alege stilul") {
-                        TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
-                        MusicSource()
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        // The wall picture shrinks to a strip while the controls are scrolled, so the lists get the room
+        // (drag back down or tap the picture to see it large again).
+        val fullH = maxWidth / 1.72f
+        val rangePx = with(density) { (fullH - 62.dp).toPx() }.coerceAtLeast(1f)
+        var collapsed by rememberSaveable { mutableFloatStateOf(0f) }
+        val conn = remember(rangePx) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y < 0f && collapsed < rangePx && (scroll.maxValue > 0 || collapsed > 0f)) {
+                        val c = minOf(-available.y, rangePx - collapsed); collapsed += c; return Offset(0f, -c)
                     }
-                    if (admin) Panel("Reglaje") {
-                        LabeledSlider("Intensitate efecte", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
-                        if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
-                        ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
+                    return Offset.Zero
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y > 0f && collapsed > 0f) { val c = minOf(available.y, collapsed); collapsed -= c; return Offset(0f, c) }
+                    return Offset.Zero
+                }
+            }
+        }
+        // DJ is about picking effects: start with the picture small there (tap it to enlarge)
+        LaunchedEffect(st.mode, rangePx) { collapsed = if (st.mode == Mode.DJ) rangePx else 0f }
+        val frac = (collapsed / rangePx).coerceIn(0f, 1f)
+        val modes = Mode.entries.filter { it != Mode.DJ || admin }
+
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ---- header: one row
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("GeoVila", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text("LIGHT STUDIO", color = C.cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, maxLines = 1, softWrap = false)
+                }
+                if (cfg.fireplace.enabled && (admin || cfg.fireplace.guests)) { Chip(if (admin) "🔥" else "🔥 Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(8.dp)) }
+                if (admin) { Chip("⚙ Setări", false) { onSetup() }; Spacer(Modifier.width(8.dp)) }
+                Chip(if (admin) "🔓" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
+            }
+            // ---- one plain sentence about what is happening
+            val bpmText = if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else ""
+            val (dot, msg) = when {
+                status.testing -> C.warn to "Test în curs (din Setări)"
+                !status.live -> C.muted to "Previzualizare · apasă PORNEȘTE"
+                st.blackout -> C.muted to "Stins · apasă APRINDE"
+                !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
+                micMissing -> C.warn to "Microfonul nu este permis"
+                cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Merge · controlerul LED nu răspunde"
+                st.needsMusic && frame.silent -> C.ok to "Merge · aștept muzica…"
+                st.needsMusic -> C.ok to "Merge · ascult muzica"
+                else -> C.ok to "Merge · fără muzică"
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(8.dp))
+                Text(msg, color = C.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (admin) Text(listOfNotNull(if (cfg.dmxNode.enabled && status.live) (if (status.dmxOnline) "DMX ✓" else "DMX ?") else null, "${frame.powerW.toInt()} W", "${status.fps.toInt()} fps").joinToString(" · "),
+                    color = C.muted, fontSize = 11.sp, maxLines = 1)
+            }
+            // ---- the wall, with the current effect written on it
+            Box(Modifier.clickable { collapsed = if (collapsed > rangePx / 2f) 0f else rangePx }) {
+                WallView(frame, fire = fireDrawLevel(cfg.fireplace.enabled, fire), height = fullH - with(density) { collapsed.toDp() })
+                val name = listOfNotNull(frame.effect.ifEmpty { null }, frame.style.ifEmpty { null }, if (frame.standby) "aștept muzica" else null,
+                    if (frame.limited) "anti-flash" else null).joinToString(" · ")
+                if (name.isNotEmpty()) Pill(name, Modifier.align(Alignment.TopStart).padding(6.dp).fillMaxWidth(0.72f).wrapContentWidth(Alignment.Start))
+                val showBpm = bpmText.isNotEmpty() && (st.mode == Mode.PARTY || st.mode == Mode.DJ)
+                if (frac > 0.5f) {                  // small strip: one pill on the right, nothing overlaps
+                    Pill(if (showBpm) "$bpmText  ▼" else "▼", Modifier.align(Alignment.CenterEnd).padding(6.dp), color = if (showBpm) C.pink else C.muted)
+                } else {
+                    if (showBpm) Pill(bpmText, Modifier.align(Alignment.TopEnd).padding(6.dp), color = C.pink)
+                    Pill("▲", Modifier.align(Alignment.BottomEnd).padding(6.dp), color = C.muted)
+                }
+            }
+            if (frac < 0.2f) {
+                if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView(frame, cfg.headsWall, cfg.fixtures.map { it.side })
+                if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView(frame, height = 22.dp)
+            }
+
+            // ---- modes
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (m in modes) {
+                    val sel = st.mode == m
+                    val wide = modes.size <= 3
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).then(if (sel) Modifier.background(C.accent) else Modifier.background(C.surface).border(1.dp, C.border, RoundedCornerShape(14.dp)))
+                        .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = if (wide) 7.dp else 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (wide) "${MODE_EMOJI[m]} ${m.label}" else m.label, color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, maxLines = 1, softWrap = false)
+                        if (wide) Text(m.hint, color = if (sel) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Mode.DJ -> DjPanel(onStrobe = { strobeDialog = true })
             }
-            Panel {
-                LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
-                if (cfg.dmxNode.enabled && (admin || st.mode != Mode.CHALET))
-                    LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
-            }
-            if (admin && cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
-                ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) strobeDialog = true else ShowController.setState { it.copy(strobe = false) } }
-            }
-            if (status.live && status.error.isNotEmpty()) Text(status.error, color = C.warn, fontSize = 12.sp)
-            if (status.live && !status.wifi) Text("Wi-Fi deconectat – aștept reconectarea. Luminile păstrează ultima stare până revine legătura.", color = C.warn, fontSize = 12.sp)
-            Spacer(Modifier.height(4.dp))
-        }
+            if (st.mode == Mode.DJ) SegmentRow(listOfNotNull("fx" to "Efecte", "pal" to "Culori", "set" to "Reglaje", if (cfg.dmxNode.enabled) "mh" to "Capete" else null),
+                if (djTab == "mh" && !cfg.dmxNode.enabled) "fx" else djTab) { djTab = it }
 
-        // ---- transport: always visible
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (status.live) {
-                BigButton("■  OPREȘTE", Modifier.weight(1f), color = C.surface2, height = 60.dp) { ShowController.requestStop(ctx) }
-                BigButton(if (st.blackout) "💡  APRINDE" else "STINGE TOT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 60.dp) { ShowController.blackout(!st.blackout) }
-            } else BigButton("▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 60.dp) { start() }
+            // ---- controls of the current mode
+            Column(Modifier.weight(1f).nestedScroll(conn).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (micMissing) Panel {
+                    Text("Pentru show pe muzică aplicația are nevoie de microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.warn, fontSize = 12.5.sp, lineHeight = 17.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigButton("Permite microfonul", Modifier.weight(1f), height = 44.dp) { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                        BigButton("Mergi fără muzică", Modifier.weight(1f), height = 44.dp) { ShowController.setState { it.copy(noMusic = true) } }
+                    }
+                }
+                when (st.mode) {
+                    Mode.CHALET -> Panel("Lumină caldă") {
+                        TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }
+                        LabeledSlider("Temperatură de culoare", st.warmKelvin, 1900f..4500f, "${st.warmKelvin.toInt()} K") { v -> ShowController.setState { it.copy(warmKelvin = v) } }
+                    }
+                    Mode.LOUNGE -> Panel("Alege o scenă · merg fără muzică") {
+                        TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene, columns = 3) { v ->
+                            ShowController.setState { it.copy(loungeScene = v) } }
+                    }
+                    Mode.PARTY -> {
+                        Panel("Alege stilul") {
+                            TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
+                            MusicSource()
+                        }
+                        if (admin) Panel("Reglaje") {
+                            LabeledSlider("Intensitate efecte", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
+                            if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
+                            ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
+                        }
+                    }
+                    Mode.DJ -> DjPanel(if (djTab == "mh" && !cfg.dmxNode.enabled) "fx" else djTab, onStrobe = { strobeDialog = true })
+                }
+                if (st.mode != Mode.DJ || djTab == "set") Panel {
+                    LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
+                    if (cfg.dmxNode.enabled && (admin || st.mode != Mode.CHALET))
+                        LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
+                }
+                if (admin && cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
+                    ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) strobeDialog = true else ShowController.setState { it.copy(strobe = false) } }
+                }
+                if (status.live && status.error.isNotEmpty()) Text(status.error, color = C.warn, fontSize = 12.sp)
+                if (status.live && !status.wifi) Text("Wi-Fi deconectat – aștept reconectarea. Luminile păstrează ultima stare până revine legătura.", color = C.warn, fontSize = 12.sp)
+                Spacer(Modifier.height(4.dp))
+            }
+
+            // ---- transport: always visible, but modest
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (status.live) {
+                    BigButton("■  OPREȘTE", Modifier.weight(1f), color = C.surface2, height = 46.dp) { ShowController.requestStop(ctx) }
+                    BigButton(if (st.blackout) "💡  APRINDE" else "STINGE TOT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 46.dp) { ShowController.blackout(!st.blackout) }
+                } else BigButton("▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 50.dp) { start() }
+            }
         }
     }
 
@@ -277,41 +318,40 @@ fun PinDialog(onClose: () -> Unit) {
         dismissButton = { TextButton(onClose) { Text("Renunță") } })
 }
 
-/** Manual console: LED effect and palette, moving-head program, colour, gobo and position. */
+/** Manual console, one tab at a time: LED effect, colours, fine tuning, moving heads. */
 @Composable
-fun DjPanel(onStrobe: () -> Unit) {
+fun DjPanel(tab: String, onStrobe: () -> Unit) {
     val st by ShowController.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
     val prof = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
-    Panel("Efect LED") {
-        for ((cat, title) in listOf("winamp" to "Winamp", "music" to "Pe muzică", "special" to "Speciale", "ambient" to "Scene liniștite")) {
-            Text(title, color = C.cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            ChipGroup(Effects.ALL.filter { it.category == cat && (!it.strobe || cfg.safety.strobeAllowed) }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
+    var cat by rememberSaveable { mutableStateOf(Effects.info(st.djEffect).category) }
+    when (tab) {
+        "fx" -> Panel {
+            SegmentRow(listOf("winamp" to "Winamp", "music" to "Muzică", "special" to "Speciale", "ambient" to "Scene"), cat) { cat = it }
+            ButtonGrid(Effects.ALL.filter { it.category == cat && (!it.strobe || cfg.safety.strobeAllowed) }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
         }
-    }
-    Panel("Paletă") {
-        ChipGroup(listOf("auto" to "Auto") + Palette.ALL.map { it.id to it.name }, st.djPalette,
-            colors = { id -> Palette.ALL.firstOrNull { it.id == id }?.let { rgbColor(it.stopsRgb[it.stopsRgb.size / 2]) } }) { v -> ShowController.setState { it.copy(djPalette = v) } }
-    }
-    Panel("Reglaje") {
-        LabeledSlider("Intensitate", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
-        LabeledSlider("Viteză", st.speed, 0.2f..2.5f, "%.1f×".format(st.speed)) { v -> ShowController.setState { it.copy(speed = v) } }
-        MusicSource()
-        if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
-    }
-    if (cfg.dmxNode.enabled) {
-        Panel("Proiectoare · mișcare") {
-            ChipGroup(MhProgram.entries.map { it to it.label }, st.djProgram) { v -> ShowController.setState { it.copy(djProgram = v) } }
-            ToggleRow("Mișcare simetrică", "Oprit = ambele capete se mișcă în aceeași direcție", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
-            if (st.djProgram == MhProgram.MANUAL) XyPad(st.djPanX, st.djPanY) { x, y -> ShowController.setState { it.copy(djPanX = x, djPanY = y) } }
+        "pal" -> Panel("Culorile efectului") {
+            ButtonGrid(listOf("auto" to "Automat") + Palette.ALL.map { it.id to it.name }, st.djPalette,
+                colors = { id -> Palette.ALL.firstOrNull { it.id == id }?.let { rgbColor(it.stopsRgb[it.stopsRgb.size / 2]) } }) { v -> ShowController.setState { it.copy(djPalette = v) } }
         }
-        if (prof != null) Panel("Proiectoare · culoare și gobo") {
-            ChipGroup(listOf<Pair<Int?, String>>(null to "Auto") + prof.colors.map { it.rgb as Int? to it.name }, st.djHeadColor, colors = { it?.let(::rgbColor) }) { v -> ShowController.setState { it.copy(djHeadColor = v) } }
-            ChipGroup(listOf<Pair<Int?, String>>(null to "Gobo auto") + prof.gobos.mapIndexed { i, g -> i as Int? to g.name }, st.djGobo) { v -> ShowController.setState { it.copy(djGobo = v) } }
+        "mh" -> {
+            Panel("Mișcare") {
+                ButtonGrid(MhProgram.entries.map { it to it.label }, st.djProgram) { v -> ShowController.setState { it.copy(djProgram = v) } }
+                ToggleRow("Mișcare simetrică", "Oprit = ambele capete se mișcă în aceeași direcție", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
+                if (st.djProgram == MhProgram.MANUAL) XyPad(st.djPanX, st.djPanY) { x, y -> ShowController.setState { it.copy(djPanX = x, djPanY = y) } }
+            }
+            if (prof != null) Panel("Culoare și gobo") {
+                ChipGroup(listOf<Pair<Int?, String>>(null to "Auto") + prof.colors.map { it.rgb as Int? to it.name }, st.djHeadColor, colors = { it?.let(::rgbColor) }) { v -> ShowController.setState { it.copy(djHeadColor = v) } }
+                ChipGroup(listOf<Pair<Int?, String>>(null to "Gobo auto") + prof.gobos.mapIndexed { i, g -> i as Int? to g.name }, st.djGobo) { v -> ShowController.setState { it.copy(djGobo = v) } }
+            }
         }
-    }
-    if (cfg.safety.strobeAllowed) Panel {
-        ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) onStrobe() else ShowController.setState { it.copy(strobe = false) } }
+        else -> Panel("Reglaje") {
+            LabeledSlider("Intensitate", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
+            LabeledSlider("Viteză", st.speed, 0.2f..2.5f, "%.1f×".format(st.speed)) { v -> ShowController.setState { it.copy(speed = v) } }
+            MusicSource()
+            if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
+            if (cfg.safety.strobeAllowed) ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) onStrobe() else ShowController.setState { it.copy(strobe = false) } }
+        }
     }
 }
 
