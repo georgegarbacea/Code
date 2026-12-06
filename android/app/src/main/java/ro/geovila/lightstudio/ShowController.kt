@@ -1,0 +1,302 @@
+package ro.geovila.lightstudio
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import ro.geovila.lightstudio.core.AppConfig
+import ro.geovila.lightstudio.core.ArtNet
+import ro.geovila.lightstudio.core.AudioAnalyzer
+import ro.geovila.lightstudio.core.AudioFeatures
+import ro.geovila.lightstudio.core.DemoSynth
+import ro.geovila.lightstudio.core.HeadState
+import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.ShowEngine
+import ro.geovila.lightstudio.core.ShowState
+import ro.geovila.lightstudio.core.TestPattern
+import ro.geovila.lightstudio.core.configFromJson
+import ro.geovila.lightstudio.core.sanitize
+import ro.geovila.lightstudio.core.toJson
+import java.io.File
+import java.security.MessageDigest
+
+/** What the screen draws: a snapshot of the last rendered frame plus live status. */
+class UiFrame(
+    val rows: Int = 28, val leds: FloatArray = FloatArray(12 * 28 * 3), val heads: List<HeadState> = emptyList(),
+    val effect: String = "", val section: String = "", val style: String = "", val program: String = "",
+    val bpm: Float = 0f, val level: Float = 0f, val bass: Float = 0f, val mid: Float = 0f, val high: Float = 0f,
+    val bands: FloatArray = FloatArray(32), val beatCount: Int = 0, val powerW: Float = 0f, val standby: Boolean = false,
+    val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f,
+)
+
+data class LinkStatus(
+    val live: Boolean = false, val wifi: Boolean = false, val ledOnline: Boolean = false, val dmxOnline: Boolean = false,
+    val mic: String = "oprit", val localIp: String = "", val error: String = "", val packets: Long = 0, val fps: Float = 0f,
+    val nodes: List<String> = emptyList(), val testing: Boolean = false,
+)
+
+/**
+ * Owns the show: configuration, live state, the engine thread, audio input and the Art-Net link.
+ * The engine always renders the on-screen preview; packets are sent and the microphone is opened only
+ * while the show is live, i.e. after the user pressed START (foreground service running).
+ */
+@SuppressLint("StaticFieldLeak")
+object ShowController {
+    private lateinit var app: Context
+    private var initialised = false
+    val config = MutableStateFlow(AppConfig())
+    val state = MutableStateFlow(ShowState())
+    private val _frame = MutableStateFlow(UiFrame())
+    val frame: StateFlow<UiFrame> = _frame
+    private val _status = MutableStateFlow(LinkStatus())
+    val status: StateFlow<LinkStatus> = _status
+    val adminUnlocked = MutableStateFlow(false)
+    val demoAudio = MutableStateFlow(false)
+
+    private lateinit var engine: ShowEngine
+    private var link: ArtNetLink? = null
+    @Volatile private var analyzer = AudioAnalyzer(44100, 512)
+    @Volatile private var engineThread: Thread? = null
+    @Volatile private var uiVisible = false
+    @Volatile var live = false; private set
+    @Volatile private var micThread: Thread? = null
+    @Volatile private var micState = "oprit"
+    @Volatile var dmxOverride: Map<Int, Int>? = null     // admin channel tester: absolute channel (1-based) → value
+    @Volatile private var pendingConfig: AppConfig? = null
+    private var lastLayout: Pair<Int, Int>? = null
+    private var layoutSince = 0L
+    private val lock = Any()
+
+    fun init(context: Context) {
+        if (initialised) return
+        app = context.applicationContext
+        val f = File(app.filesDir, "config.json")
+        val cfg = try { if (f.exists()) configFromJson(f.readText()) else AppConfig() } catch (e: Exception) { AppConfig() }
+        config.value = cfg
+        engine = ShowEngine(cfg)
+        val prefs = app.getSharedPreferences("show", Context.MODE_PRIVATE)
+        state.value = ShowState(
+            mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET).let { if (it == Mode.DJ) Mode.PARTY else it },
+            brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 0.7f),
+            warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
+        )
+        initialised = true
+    }
+
+    // ------------------------------------------------------------------ configuration
+    fun updateConfig(c: AppConfig) {
+        val s = sanitize(c)
+        config.value = s
+        pendingConfig = s
+        try { File(app.filesDir, "config.json").writeText(s.toJson()) } catch (_: Exception) {}
+    }
+
+    inline fun editConfig(block: (AppConfig) -> AppConfig) = updateConfig(block(config.value))
+
+    fun setState(block: (ShowState) -> ShowState) {
+        val s = block(state.value)
+        state.value = s
+        app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
+            .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel)
+            .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).apply()
+    }
+
+    fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
+
+    // ------------------------------------------------------------------ admin PIN
+    private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(("geovila:$s").toByteArray()).joinToString("") { "%02x".format(it) }
+    val pinIsDefault: Boolean get() = config.value.adminPinHash.isEmpty()
+    fun checkPin(pin: String): Boolean {
+        val h = config.value.adminPinHash
+        val ok = if (h.isEmpty()) pin == "1234" else sha(pin) == h
+        if (ok) adminUnlocked.value = true
+        return ok
+    }
+    fun setPin(pin: String) = editConfig { it.copy(adminPinHash = sha(pin)) }
+    fun lockAdmin() { adminUnlocked.value = false; if (state.value.mode == Mode.DJ) setState { it.copy(mode = Mode.PARTY, strobe = false) } }
+
+    // ------------------------------------------------------------------ lifecycle
+    fun onUiVisible(visible: Boolean) { uiVisible = visible; if (visible) ensureEngine() }
+
+    private fun ensureEngine() {
+        synchronized(lock) {
+            if (engineThread?.isAlive == true) return
+            engineThread = Thread({ loop() }, "show-engine").apply { priority = Thread.MAX_PRIORITY - 1; start() }
+        }
+    }
+
+    /** START: called by the foreground service once it is running. */
+    fun goLive() {
+        if (live) return
+        setState { it.copy(blackout = false) }
+        link = ArtNetLink(app).also { it.start() }
+        live = true
+        ensureEngine()
+        startMic()
+    }
+
+    /** STOP: lights off first (blackout frames), then the link and the microphone are released. */
+    fun stopLive() {
+        if (!live) return
+        live = false
+        stopMic()
+        val l = link
+        if (l != null) {
+            val cfg = config.value
+            val (leds, dmx) = synchronized(lock) { engine.blackoutFrames() }
+            val unis = engine.mapper.universes
+            // network calls are not allowed on the main thread: send the blackout from a worker and wait briefly
+            val t = Thread({
+                repeat(4) {
+                    if (cfg.ledNode.enabled) leds.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, unis[i], d) }
+                    if (dmx != null) l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                    try { Thread.sleep(40) } catch (_: InterruptedException) {}
+                }
+                l.stop()
+            }, "blackout")
+            t.start()
+            try { t.join(1200) } catch (_: InterruptedException) {}
+        }
+        link = null
+        engine.test = null
+        dmxOverride = null
+        _status.value = _status.value.copy(live = false, ledOnline = false, dmxOnline = false, mic = "oprit", testing = false)
+    }
+
+    fun requestStart(context: Context) {
+        ContextCompat.startForegroundService(context, Intent(context, ShowService::class.java))
+    }
+
+    fun requestStop(context: Context) {
+        context.stopService(Intent(context, ShowService::class.java))
+        stopLive()
+    }
+
+    fun blackout(on: Boolean) = setState { it.copy(blackout = on) }
+
+    fun discover() { val l = link ?: return; val c = config.value; Thread({ l.poll(c.ledNode.ip, c.dmxNode.ip) }, "artpoll").start() }
+
+    // ------------------------------------------------------------------ audio
+    fun hasMicPermission() = ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("MissingPermission")
+    private fun startMic() {
+        if (micThread != null) return
+        if (config.value.audioSource != "mic" || demoAudio.value) { micState = "demo"; return }
+        if (!hasMicPermission()) { micState = "fără permisiune"; return }
+        val t = Thread({
+            var rec: AudioRecord? = null
+            try {
+                val sr = 44100
+                val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                // UNPROCESSED / VOICE_RECOGNITION: no automatic gain or noise suppression that would hide the beat
+                for (src in intArrayOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
+                    val r = AudioRecord(src, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 4096))
+                    if (r.state == AudioRecord.STATE_INITIALIZED) { rec = r; break } else r.release()
+                }
+                val r = rec ?: run { micState = "indisponibil"; return@Thread }
+                val an = AudioAnalyzer(sr, 512).also { it.noiseGateDb = config.value.noiseGateDb }
+                analyzer = an
+                r.startRecording()
+                micState = "activ"
+                val pcm = ShortArray(512); val buf = FloatArray(512)
+                while (live && micThread === Thread.currentThread()) {
+                    val n = r.read(pcm, 0, pcm.size)       // processed in memory only – nothing is stored or sent
+                    if (n <= 0) { Thread.sleep(5); continue }
+                    for (i in 0 until n) buf[i] = pcm[i] / 32768f
+                    an.sensitivity = state.value.sensitivity
+                    an.process(buf, n)
+                }
+            } catch (e: Exception) { micState = "eroare: ${e.message}" }
+            finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ") micState = "oprit" }
+        }, "mic")
+        micThread = t
+        t.start()
+    }
+
+    private fun stopMic() { val t = micThread; micThread = null; try { t?.join(600) } catch (_: Exception) {}; micState = "oprit" }
+
+    fun restartAudio() { if (live) { stopMic(); startMic() } }
+
+    // ------------------------------------------------------------------ engine loop
+    private fun loop() {
+        val synth = DemoSynth(44100)
+        var demoAn = AudioAnalyzer(44100, 512)
+        val demoBuf = FloatArray(1470)
+        var last = System.nanoTime()
+        var lastLed = 0L; var lastDmx = 0L; var frames = 0; var fpsT = last; var fps = 0f
+        var idleSince = 0L
+        while (true) {
+            val now = System.nanoTime()
+            val dt = ((now - last) / 1e9f).coerceIn(0.001f, 0.1f)
+            last = now
+            pendingConfig?.let { c -> pendingConfig = null; synchronized(lock) { engine.applyConfig(c) } }
+            val cfg = config.value
+            val st = state.value
+            val useDemo = demoAudio.value || cfg.audioSource == "demo"
+            val a: AudioFeatures = when {
+                useDemo -> { val n = (dt * 44100).toInt().coerceIn(64, demoBuf.size); synth.render(demoBuf, n); demoAn.sensitivity = st.sensitivity; demoAn.process(demoBuf, n) }
+                live && micThread != null -> analyzer.features
+                else -> AudioFeatures()
+            }
+            if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512)
+            val fr = synchronized(lock) { engine.step(dt, a, st) }
+            val l = link
+            val ms = System.currentTimeMillis()
+            if (live && l != null) {
+                if (cfg.ledNode.enabled && ms - lastLed >= 1000 / cfg.ledNode.fps) {
+                    lastLed = ms
+                    fr.universes.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
+                }
+                val dmx = fr.dmx
+                if (dmx != null && ms - lastDmx >= 1000 / cfg.dmxNode.fps) {
+                    lastDmx = ms
+                    dmxOverride?.let { o -> for ((ch, v) in o) if (ch in 1..512) dmx[ch - 1] = v.toByte() }
+                    l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                }
+                l.pollIfDue(5000, cfg.ledNode.ip, cfg.dmxNode.ip)
+                autoMatch(l, cfg, ms)
+            }
+            frames++
+            if (now - fpsT > 1_000_000_000L) { fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
+                _status.value = LinkStatus(
+                    live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
+                    dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else micState, localIp = l?.localIp ?: "",
+                    error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = fps,
+                    nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
+                    testing = engine.test != null || dmxOverride != null,
+                )
+            }
+            if (uiVisible) _frame.value = UiFrame(
+                rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
+                program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
+                beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(),
+            )
+            // nothing to do when the screen is off and the show is not live: stop the thread
+            if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) { synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
+            val target = if (live || uiVisible) 33_000_000L else 200_000_000L
+            val spent = System.nanoTime() - now
+            if (spent < target) try { Thread.sleep((target - spent) / 1_000_000L, ((target - spent) % 1_000_000L).toInt()) } catch (_: InterruptedException) {}
+        }
+    }
+
+    /** Follow the universe layout the LED controller reports (set in the BanlanX app) once it is stable. */
+    private fun autoMatch(l: ArtNetLink, cfg: AppConfig, ms: Long) {
+        if (!cfg.ledNode.autoMatch) return
+        val lay = ArtNet.layout(l.recentNodes(15000), cfg.ledNode.ip)
+        if (lay == null || lay != lastLayout) { lastLayout = lay; layoutSince = ms; return }
+        if (ms - layoutSince < 20000) return
+        val (first, per) = lay
+        val want = List(4) { first + it * per }
+        if (cfg.ports.map { it.universe } == want && cfg.ledNode.universesPerPort == per) return
+        updateConfig(cfg.copy(ports = cfg.ports.mapIndexed { i, p -> p.copy(universe = want[i], startChannel = 1, pixelsPerUniverse = 170) },
+            ledNode = cfg.ledNode.copy(universesPerPort = per, fullPackets = true)))
+    }
+}

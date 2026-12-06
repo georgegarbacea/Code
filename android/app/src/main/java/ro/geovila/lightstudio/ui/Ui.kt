@@ -1,0 +1,281 @@
+package ro.geovila.lightstudio.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ro.geovila.lightstudio.UiFrame
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+
+object C {
+    val bg = Color(0xFF07080D); val surface = Color(0xFF10131C); val surface2 = Color(0xFF171B28); val border = Color(0xFF252B3D)
+    val text = Color(0xFFEEF0F7); val muted = Color(0xFF8B91A8); val violet = Color(0xFF7C5CFF); val cyan = Color(0xFF22D3EE)
+    val pink = Color(0xFFFF4FA3); val ok = Color(0xFF3DDC97); val warn = Color(0xFFFFB547); val danger = Color(0xFFFF4D5E)
+    val accent = Brush.linearGradient(listOf(violet, pink))
+    val accentCool = Brush.linearGradient(listOf(violet, cyan))
+}
+
+@Composable
+fun GeoVilaTheme(content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = darkColorScheme(primary = C.violet, secondary = C.cyan, background = C.bg, surface = C.surface, onSurface = C.text,
+        onBackground = C.text, error = C.danger, surfaceVariant = C.surface2, onSurfaceVariant = C.muted, outline = C.border),
+    content = content,
+)
+
+@Composable
+fun Panel(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.surface).border(1.dp, C.border, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (title != null) Text(title.uppercase(), color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        content()
+    }
+}
+
+@Composable
+fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, color: Color? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(modifier.clip(shape).then(if (selected) Modifier.background(C.accentCool) else Modifier.background(C.surface2).border(1.dp, C.border, shape))
+        .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (color != null) { Box(Modifier.size(14.dp).clip(CircleShape).background(color).border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)); Spacer(Modifier.width(8.dp)) }
+        Text(label, color = if (selected) Color.White else C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChipGroup(items: List<Pair<T, String>>, selected: T?, colors: ((T) -> Color?)? = null, onSelect: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((v, l) in items) Chip(l, v == selected, color = colors?.invoke(v)) { onSelect(v) }
+    }
+}
+
+@Composable
+fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, onChange: (Float) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = C.muted, fontSize = 13.sp); Text(text, color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Slider(value.coerceIn(range), onChange, valueRange = range, modifier = Modifier.height(34.dp),
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = C.violet, inactiveTrackColor = C.surface2))
+    }
+}
+
+@Composable
+fun ToggleRow(label: String, sub: String = "", checked: Boolean, warn: Boolean = false, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = C.text, fontSize = 14.sp)
+            if (sub.isNotEmpty()) Text(sub, color = C.muted, fontSize = 11.5.sp, lineHeight = 15.sp)
+        }
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = if (warn) C.warn else C.violet, checkedThumbColor = Color.White,
+            uncheckedTrackColor = C.surface2, uncheckedBorderColor = C.border, uncheckedThumbColor = C.muted))
+    }
+}
+
+@Composable
+fun BigButton(label: String, modifier: Modifier = Modifier, brush: Brush? = null, color: Color = C.surface2, textColor: Color = Color.White,
+              height: Dp = 54.dp, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(modifier.height(height).clip(shape).then(if (brush != null && enabled) Modifier.background(brush) else Modifier.background(color).border(BorderStroke(1.dp, C.border), shape))
+        .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(label, color = if (enabled) textColor else C.muted, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+    }
+}
+
+@Composable
+fun StatusDot(label: String, color: Color) {
+    Row(Modifier.clip(RoundedCornerShape(50)).background(C.surface).border(1.dp, C.border, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp))
+        Text(label, color = C.text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+fun TextInput(label: String, value: String, modifier: Modifier = Modifier, number: Boolean = false, onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, modifier = modifier, label = { Text(label, fontSize = 12.sp) }, singleLine = true,
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default)
+}
+
+/** Integer field that commits valid numbers and tolerates intermediate text while typing. */
+@Composable
+fun IntInput(label: String, value: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    var txt by remember(value) { mutableStateOf(value.toString()) }
+    TextInput(label, txt, modifier, number = true) { txt = it; it.trim().toIntOrNull()?.let(onChange) }
+}
+
+@Composable
+fun FloatInput(label: String, value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+    var txt by remember(value) { mutableStateOf(if (value % 1f == 0f) value.toInt().toString() else value.toString()) }
+    TextInput(label, txt, modifier, number = true) { txt = it; it.trim().replace(',', '.').toFloatOrNull()?.let(onChange) }
+}
+
+fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or rgb)
+
+// ------------------------------------------------------------------------------------ the wall
+/**
+ * Animated picture of the real wall: walnut slat panels, the white chimney breast with the fireplace,
+ * the stone block, the 12 LED profiles and the two moving heads with their beams – drawn from the
+ * frame the engine is sending to the installation.
+ */
+@Composable
+fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1) {
+    Canvas(modifier.fillMaxWidth().aspectRatio(1.72f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
+        val w = size.width; val h = size.height
+        val wallTop = h * 0.08f; val floorY = h * 0.93f
+        val chL = w * 0.425f; val chR = w * 0.575f
+        // glow of the LEDs on the wall decides how bright the wood looks
+        var lum = 0f
+        for (v in frame.leds) lum += v
+        lum = (lum / frame.leds.size.coerceAtLeast(1) * 3f).coerceIn(0f, 1f)
+        val wood = 0.42f + 0.5f * lum
+        drawRect(Color(0xFF0B0A0A), Offset(0f, wallTop), Size(w, floorY - wallTop))
+        val pitch = w / 88f
+        var x = 0f
+        var i = 0
+        while (x < w) {
+            if (x + pitch * 0.68f < chL - 3f || x > chR + 3f) {
+                val tone = 0.82f + 0.18f * ((i * 7919) % 13) / 13f
+                drawRect(Color(0.46f * wood * tone, 0.31f * wood * tone, 0.2f * wood * tone), Offset(x, wallTop), Size(pitch * 0.68f, floorY - wallTop))
+            }
+            x += pitch; i++
+        }
+        // chimney breast, fireplace, stone block, base
+        val openT = h * 0.60f; val openB = h * 0.75f
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFDAD9D5).copy(alpha = 0.55f + 0.4f * lum), Color(0xFFE9E7E2).copy(alpha = 0.6f + 0.4f * lum))), Offset(chL, 0f), Size(chR - chL, openT))
+        drawRect(Color(0xFF0A0807), Offset(chL, openT), Size(chR - chL, openB - openT))
+        val t = frame.t
+        val fw = chR - chL
+        for (k in 0 until 9) {
+            val fx = chL + fw * (0.1f + 0.1f * k)
+            val fh = (openB - openT) * (0.45f + 0.4f * sin(t * (3.1f + k * 0.37f) + k * 1.7f).pow(2))
+            val p = Path().apply { moveTo(fx - fw * 0.07f, openB); quadraticTo(fx - fw * 0.03f, openB - fh * 0.6f, fx + fw * 0.02f * sin(t * 4f + k), openB - fh); quadraticTo(fx + fw * 0.04f, openB - fh * 0.5f, fx + fw * 0.07f, openB); close() }
+            drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFFF7A1E), Color(0x00FF3D00)), startY = openB, endY = openB - fh), blendMode = BlendMode.Plus)
+        }
+        drawRect(Color(0xFF9FA09E).copy(alpha = 0.6f + 0.4f * lum), Offset(chL - w * 0.004f, openB), Size(fw + w * 0.008f, h * 0.10f))
+        drawRect(Color(0xFFB98E5A).copy(alpha = 0.5f + 0.4f * lum), Offset(chL, openB + h * 0.10f), Size(fw, floorY - openB - h * 0.10f))
+        drawRect(Color(0xFF14110F), Offset(0f, floorY), Size(w, h - floorY))
+        // benches in front of the wall: oak on the left, grey upholstered on the right
+        val seat = h * 0.83f
+        val k = 0.45f + 0.5f * lum
+        drawRect(Color(0.72f * k, 0.55f * k, 0.36f * k), Offset(w * 0.13f, seat), Size(chL - w * 0.135f, h * 0.022f))
+        drawRect(Color(0.6f * k, 0.46f * k, 0.3f * k), Offset(w * 0.14f, seat + h * 0.022f), Size(w * 0.014f, floorY - seat - h * 0.022f))
+        drawRect(Color(0.6f * k, 0.46f * k, 0.3f * k), Offset(chL - w * 0.024f, seat + h * 0.022f), Size(w * 0.014f, floorY - seat - h * 0.022f))
+        drawRoundRect(Color(0.86f * k, 0.86f * k, 0.84f * k), Offset(w * 0.19f, seat - h * 0.012f), Size(w * 0.13f, h * 0.045f), CornerRadius(8f))
+        drawRoundRect(Color(0.38f * k, 0.39f * k, 0.43f * k), Offset(chR + w * 0.005f, seat), Size(w * 0.26f, floorY - seat), CornerRadius(5f))
+        drawRoundRect(Color(0.86f * k, 0.86f * k, 0.84f * k), Offset(chR + w * 0.06f, seat - h * 0.012f), Size(w * 0.12f, h * 0.04f), CornerRadius(8f))
+
+        // 12 LED profiles
+        val rows = frame.rows.coerceAtLeast(1)
+        val top = h * 0.20f; val bot = h * 0.78f
+        val ph = (bot - top) / rows
+        val spacing = w * 0.055f
+        for (col in 0 until 12) {
+            val cx = if (col < 6) chL - w * 0.045f - (5 - col) * spacing else chR + w * 0.045f + (col - 6) * spacing
+            drawRoundRect(Color(0xFF2A2C31), Offset(cx - w * 0.004f, top - 2f), Size(w * 0.008f, bot - top + 4f), CornerRadius(3f))
+            for (r in 0 until rows) {
+                val o = (col * rows + r) * 3
+                if (o + 2 >= frame.leds.size) break
+                val cr = frame.leds[o]; val cg = frame.leds[o + 1]; val cb = frame.leds[o + 2]
+                if (cr + cg + cb < 0.01f) continue
+                val c = Color(cr.pow(0.45f).coerceIn(0f, 1f), cg.pow(0.45f).coerceIn(0f, 1f), cb.pow(0.45f).coerceIn(0f, 1f))
+                val y = bot - (r + 1) * ph
+                drawRect(c.copy(alpha = 0.07f), Offset(cx - spacing * 0.42f, y - ph), Size(spacing * 0.84f, ph * 3f), blendMode = BlendMode.Plus)
+                drawRect(c.copy(alpha = 0.22f), Offset(cx - spacing * 0.14f, y), Size(spacing * 0.28f, ph + 0.5f), blendMode = BlendMode.Plus)
+                drawRect(c, Offset(cx - w * 0.003f, y), Size(w * 0.006f, ph + 0.5f))
+            }
+            if (col == highlight) drawRoundRect(Color.White, Offset(cx - spacing * 0.3f, top - 6f), Size(spacing * 0.6f, bot - top + 12f), CornerRadius(8f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+        }
+        // moving heads: hung left and right, beams into the room
+        frame.heads.forEachIndexed { idx, hd ->
+            val left = idx % 2 == 0
+            val hx = if (left) w * 0.045f else w * 0.955f
+            val hy = h * 0.075f
+            drawHead(hx, hy, hd.px, hd.py, rgbColor(hd.rgb), hd.dimmer, hd.gobo, w, h)
+        }
+    }
+}
+
+private fun DrawScope.drawHead(hx: Float, hy: Float, px: Float, py: Float, color: Color, dimmer: Float, gobo: Int, w: Float, h: Float) {
+    val tx = w * 0.5f + px * w * 0.42f
+    val ty = h * (0.62f - py * 0.26f)
+    if (dimmer > 0.01f) {
+        val dx = tx - hx; val dy = ty - hy
+        val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val nx = -dy / len; val ny = dx / len
+        val spread = w * 0.045f
+        val beam = Path().apply { moveTo(hx, hy); lineTo(tx + nx * spread, ty + ny * spread); lineTo(tx - nx * spread, ty - ny * spread); close() }
+        drawPath(beam, Brush.linearGradient(listOf(color.copy(alpha = 0.55f * dimmer), color.copy(alpha = 0.05f * dimmer)), Offset(hx, hy), Offset(tx, ty)), blendMode = BlendMode.Plus)
+        drawCircle(color.copy(alpha = 0.35f * dimmer), spread * 1.1f, Offset(tx, ty), blendMode = BlendMode.Plus)
+        if (gobo > 0) for (k in 0 until 3 + gobo % 4) {
+            val a = (2 * PI * k / (3 + gobo % 4)).toFloat() + gobo
+            drawCircle(color.copy(alpha = 0.6f * dimmer), spread * 0.22f, Offset(tx + cos(a) * spread * 0.6f, ty + sin(a) * spread * 0.6f), blendMode = BlendMode.Plus)
+        } else drawCircle(color.copy(alpha = 0.5f * dimmer), spread * 0.55f, Offset(tx, ty), blendMode = BlendMode.Plus)
+    }
+    drawRoundRect(Color(0xFF1B1D24), Offset(hx - w * 0.022f, hy - h * 0.045f), Size(w * 0.044f, h * 0.035f), CornerRadius(4f))
+    drawCircle(Color(0xFF2B2E38), w * 0.02f, Offset(hx, hy))
+    drawCircle(if (dimmer > 0.01f) color else Color(0xFF14151A), w * 0.011f, Offset(hx, hy))
+}
+
+@Composable
+fun SpectrumView(frame: UiFrame, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(44.dp)) {
+        val n = frame.bands.size
+        val bw = size.width / n
+        for (i in 0 until n) {
+            val v = frame.bands[i].coerceIn(0f, 1f)
+            drawRoundRect(Brush.verticalGradient(listOf(C.pink, C.cyan, C.violet)), Offset(i * bw + 1.5f, size.height * (1f - v)), Size(bw - 3f, size.height * v), CornerRadius(3f))
+        }
+    }
+}

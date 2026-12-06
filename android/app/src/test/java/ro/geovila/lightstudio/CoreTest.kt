@@ -1,0 +1,192 @@
+package ro.geovila.lightstudio
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ro.geovila.lightstudio.core.*
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import kotlin.math.abs
+
+/** Software tests (no hardware): mapping, Art-Net packets, audio analysis, effects, moving heads, safety. */
+class CoreTest {
+    private fun analyse(seconds: Float, from: Float = 0f): AudioAnalyzer {
+        val an = AudioAnalyzer(44100, 512)
+        val syn = DemoSynth(44100)
+        val buf = FloatArray(512)
+        if (from > 0f) repeat((from * 44100 / 512).toInt()) { syn.render(buf) }
+        repeat((seconds * 44100 / 512).toInt()) { syn.render(buf); an.process(buf) }
+        return an
+    }
+
+    @Test fun defaultMappingMatchesTheWindowsApp() {
+        val cfg = AppConfig()
+        val m = Mapper(cfg)
+        assertEquals(listOf(84, 84, 84, 84), m.portLen.toList())
+        // 28 px per profile fit one universe, but the SP801E needs every universe of the port (Uni Count 2)
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4), listOf(5, 6), listOf(7, 8)), m.portUniverses.map { it.toList() })
+        assertEquals(8, m.universes.size)
+        assertTrue(m.problems().isEmpty())
+    }
+
+    @Test fun zigZagDirectionIsCompensated() {
+        val cfg = AppConfig()
+        val m = Mapper(cfg)
+        val f = Frame(cfg.rows)
+        f.set(1, cfg.rows - 1, 1f, 0f, 0f)        // TOP pixel of profile 2 (wired top → bottom)
+        var out = m.map(f, 1f)
+        val (u, ch) = m.address(0, 28)             // first DATA pixel of profile 2
+        assertEquals(1, u)
+        assertTrue((out[0][ch].toInt() and 0xFF) > 0)
+        f.clear(); f.set(0, 0, 0f, 1f, 0f)         // BOTTOM pixel of profile 1 (wired bottom → top)
+        out = m.map(f, 1f)
+        assertTrue((out[0][1].toInt() and 0xFF) > 0)
+        assertEquals(0, out[0][0].toInt())
+    }
+
+    @Test fun colourOrderAndPowerLimit() {
+        var cfg = AppConfig()
+        cfg = cfg.copy(ports = cfg.ports.mapIndexed { i, p -> if (i == 0) p.copy(colorOrder = "GRB") else p })
+        val f = Frame(cfg.rows); f.set(0, 0, 1f, 0f, 0f)
+        val out = Mapper(cfg).map(f, 1f)
+        assertEquals(0, out[0][0].toInt()); assertTrue((out[0][1].toInt() and 0xFF) > 0)
+        val lim = AppConfig().let { it.copy(safety = it.safety.copy(powerLimitW = 60f)) }
+        val m = Mapper(lim); val full = Frame(lim.rows); full.d.fill(1f)
+        m.map(full, 1f)
+        assertTrue(m.lastPowerW <= 60.5f && m.lastScale < 1f)
+    }
+
+    @Test fun artNetPacketsOnTheWire() {
+        val pkt = ArtNet.dmx(0x0102, ByteArray(10) { it.toByte() }, 7)
+        assertEquals("Art-Net", String(pkt, 0, 7)); assertEquals(0x50, pkt[9].toInt()); assertEquals(14, pkt[11].toInt())
+        assertEquals(7, pkt[12].toInt()); assertEquals(2, pkt[14].toInt()); assertEquals(1, pkt[15].toInt()); assertEquals(10, pkt[17].toInt())
+        assertEquals(ArtNet.OP_POLL, ArtNet.opcode(ArtNet.poll()))
+        // loopback: what the app sends is what a node receives
+        DatagramSocket(0, InetAddress.getLoopbackAddress()).use { rx ->
+            rx.soTimeout = 2000
+            DatagramSocket().use { tx -> val p = ArtNet.dmx(5, ByteArray(512) { 9 }, 1); tx.send(DatagramPacket(p, p.size, InetAddress.getLoopbackAddress(), rx.localPort)) }
+            val buf = ByteArray(600); val dp = DatagramPacket(buf, buf.size); rx.receive(dp)
+            assertEquals(530, dp.length); assertEquals(ArtNet.OP_DMX, ArtNet.opcode(buf, dp.length)); assertEquals(9, buf[18].toInt())
+        }
+    }
+
+    @Test fun sp801eReplyGroupsAreMerged() {
+        fun reply(unis: List<Int>): ArtNet.Node {
+            val p = ByteArray(239); "Art-Net".toByteArray().copyInto(p); p[9] = 0x21
+            byteArrayOf(192.toByte(), 168.toByte(), 68, 103).copyInto(p, 10); "SP801E_109D94".toByteArray().copyInto(p, 26)
+            p[173] = 4; unis.forEachIndexed { i, u -> p[190 + i] = u.toByte() }; p[211] = 1
+            return ArtNet.parseReply(p, p.size, "192.168.68.103", 0L)!!
+        }
+        val a = reply(listOf(1, 2, 3, 4)); val b = reply(listOf(5, 6, 7, 8))
+        assertTrue(a.looksLikeSp801e); assertTrue(a.key != b.key)
+        assertNull(ArtNet.layout(listOf(b), "192.168.68.103")?.takeIf { it.first == 1 })
+        assertEquals(1 to 2, ArtNet.layout(listOf(a, b), "192.168.68.103"))
+    }
+
+    @Test fun tempoBeatsDropAndSilenceOnTheDemoTrack() {
+        val an = analyse(60f)
+        val f = an.features
+        assertTrue("bpm ${f.bpm}", abs(f.bpm - 124f) < 2.5f)
+        assertTrue("beats ${f.beatCount}", f.beatCount > 90)
+        assertTrue("drops ${f.dropCount}", f.dropCount >= 1)
+        val quiet = AudioAnalyzer(44100, 512); repeat(200) { quiet.process(FloatArray(512)) }
+        assertTrue(quiet.features.silent)
+    }
+
+    @Test fun everyEffectRendersFiniteFrames() {
+        assertTrue(Effects.music.size >= 28)
+        for (rows in listOf(28, 84)) {
+            val g = Geometry(rows)
+            for (info in Effects.ALL) {
+                val e = info.make(g); val c = Ctx(g, pal = Palette.byId(info.palette), strobeOk = true)
+                var lit = 0f
+                for (i in 0 until 90) {
+                    c.a = AudioFeatures(level = 0.6f, bass = 0.7f, mid = 0.5f, high = 0.4f, bands = FloatArray(NUM_BANDS) { 0.5f }, bpm = 124f,
+                        beatPhase = (i % 15) / 15f, energy = 0.6f, energyLong = 0.5f, silent = false, beatCount = i / 15)
+                    c.beat = i % 15 == 0; c.kick = c.beat; c.drop = i == 10
+                    val f = e.frame(c)
+                    assertEquals(NUM_PROFILES * rows * 3, f.d.size)
+                    for (v in f.d) { assertTrue("${info.id} not finite", v.isFinite()); lit += v }
+                }
+                assertTrue("${info.id} stays dark at $rows rows", lit > 0f)
+            }
+        }
+    }
+
+    @Test fun partyShowRunsLedsAndHeadsTogether() {
+        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val eng = ShowEngine(cfg); val an = AudioAnalyzer(44100, 512); val syn = DemoSynth(44100); val buf = FloatArray(1470)
+        val st = ShowState(mode = Mode.PARTY)
+        val effects = HashSet<String>(); val programs = HashSet<MhProgram>(); val sections = HashSet<String>()
+        var standby = false; var headMoved = false; var maxDim = 0
+        val fx = cfg.fixtures[0]
+        repeat(30 * 146) {
+            syn.render(buf); an.process(buf)
+            val fr = eng.step(1f / 30f, an.features, st)
+            effects += fr.effectName; programs += fr.program; sections += fr.section; standby = standby || fr.standby
+            val dmx = fr.dmx!!
+            if (abs(fr.heads[0].px) > 0.3f) headMoved = true
+            maxDim = maxOf(maxDim, dmx[fx.address - 1 + 8 - 1].toInt() and 0xFF)
+            assertEquals(8, fr.universes.size)
+        }
+        assertTrue("effects $effects", effects.size >= 6)
+        assertTrue("programs $programs", programs.size >= 3)
+        assertTrue("sections $sections", "drop" in sections)
+        assertTrue(standby); assertTrue(headMoved)
+        assertTrue("dimmer capped by maxDimmer", maxDim in 1..(0.8f * 255 * 0.7f + 2).toInt())
+    }
+
+    @Test fun headsStayInsideTheirLimitsAndStrobeIsOffByDefault() {
+        val cfg = AppConfig(); val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
+        for (x in listOf(-5f, -1f, 0f, 1f, 5f)) for (y in listOf(-5f, 0f, 5f)) {
+            val (pan, tilt) = FixtureDmx.angles(fx, p, x, y)
+            assertTrue(pan in (fx.panCenterDeg - fx.panSpanDeg - 0.01f)..(fx.panCenterDeg + fx.panSpanDeg + 0.01f))
+            assertTrue(tilt in (fx.tiltCenterDeg - fx.tiltSpanDeg - 0.01f)..(fx.tiltCenterDeg + fx.tiltSpanDeg + 0.01f))
+        }
+        val dmx = ByteArray(512)
+        FixtureDmx.encode(fx, p, HeadState(dimmer = 1f, strobe = 1f), dmx, strobeOk = false, master = 1f)
+        assertEquals(p.shutterOpen, dmx[fx.address - 1 + p.shutter - 1].toInt() and 0xFF)       // no strobe value
+        assertEquals((fx.maxDimmer * 255).toInt(), dmx[fx.address - 1 + p.dimmer - 1].toInt() and 0xFF)
+        FixtureDmx.encodeBlackout(fx, p, HeadState(px = 0.5f, dimmer = 1f), dmx)
+        assertEquals(0, dmx[fx.address - 1 + p.dimmer - 1].toInt()); assertEquals(p.shutterClosed, dmx[fx.address - 1 + p.shutter - 1].toInt() and 0xFF)
+        assertFalse(ShowState().strobe); assertFalse(cfg.safety.strobeAllowed)
+    }
+
+    @Test fun blackoutSwitchesEverythingOff() {
+        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true))
+        val eng = ShowEngine(cfg); val a = AudioFeatures()
+        repeat(30) { eng.step(1f / 30f, a, ShowState(mode = Mode.CHALET, brightness = 1f)) }
+        var fr = eng.step(1f / 30f, a, ShowState(mode = Mode.CHALET, brightness = 1f))
+        assertTrue(fr.universes.any { u -> u.any { it.toInt() != 0 } })
+        repeat(60) { fr = eng.step(1f / 30f, a, ShowState(mode = Mode.CHALET, blackout = true)) }
+        assertTrue(fr.universes.all { u -> u.all { it.toInt() == 0 } })
+        val (leds, dmx) = eng.blackoutFrames()
+        assertTrue(leds.all { u -> u.all { it.toInt() == 0 } }); assertNotNull(dmx)
+    }
+
+    @Test fun calibrationProducesTheChainOrder() {
+        val cal = Calibration(AppConfig())
+        cal.changeN(2); assertEquals(30, cal.n); cal.changeN(-2); cal.countDone()
+        val phys = mapOf(0 to listOf(2 to true, 1 to false, 0 to true), 1 to listOf(3 to true, 4 to false, 5 to true),
+            2 to listOf(6 to true, 7 to false, 8 to true), 3 to listOf(11 to true, 10 to false, 9 to true))
+        while (cal.step == Calibration.Step.SEGMENTS) { val (p, k) = cal.current()!!; val (prof, up) = phys[p]!![k]; cal.answer(prof, up) }
+        val c = cal.result()
+        assertEquals(Triple(1, 0, true), Triple(c.profiles[2].port, c.profiles[2].chainPos, c.profiles[2].dataUp))
+        assertEquals(Triple(4, 0, true), Triple(c.profiles[11].port, c.profiles[11].chainPos, c.profiles[11].dataUp))
+        assertTrue(c.profiles.all { it.enabled && it.pixels == 28 })
+    }
+
+    @Test fun windowsConfigImportAndJsonRoundTrip() {
+        val win = """{"profiles":[{"port":1,"chain_pos":2,"data_up":true,"pixels":28},{"port":1,"chain_pos":1,"data_up":false,"pixels":28},
+            {"port":1,"chain_pos":0,"data_up":true,"pixels":28}],"ports":[{"universe":1},{"universe":3},{"universe":5},{"universe":7}],
+            "network":{"controller_ip":"192.168.68.103","universes_per_port":2,"full_packets":true},"output":{"max_brightness":0.8}}"""
+        val c = importWindowsConfig(AppConfig(), win)
+        assertEquals(2, c.profiles[0].chainPos); assertEquals(0, c.profiles[2].chainPos); assertEquals("192.168.68.103", c.ledNode.ip)
+        assertEquals(0.8f, c.safety.maxLedBrightness, 1e-4f)
+        assertEquals(c, configFromJson(c.toJson()))
+    }
+}

@@ -1,0 +1,402 @@
+package ro.geovila.lightstudio.core
+
+import kotlin.math.min
+import kotlin.random.Random
+
+enum class Mode(val label: String, val hint: String) {
+    CHALET("Chalet", "Alb cald"),
+    LOUNGE("Lounge", "Ambient"),
+    PARTY("Party", "Automat pe muzică"),
+    DJ("DJ", "Control manual"),
+}
+
+/** Live control state (what the operator can change while the show runs). */
+data class ShowState(
+    val mode: Mode = Mode.CHALET,
+    val brightness: Float = 0.7f,
+    val headsLevel: Float = 0.7f,
+    val headsEnabled: Boolean = true,
+    val intensity: Float = 1f,
+    val speed: Float = 1f,
+    val sensitivity: Float = 1f,
+    val warmKelvin: Float = 2700f,
+    val partyStyle: String = "auto",
+    val loungeScene: String = "auto",
+    val djEffect: String = "spectrum_sym",
+    val djPalette: String = "auto",
+    val djProgram: MhProgram = MhProgram.SYM_SWEEP,
+    val djHeadColor: Int? = null,       // null = follow the palette
+    val djGobo: Int? = null,            // null = automatic
+    val djPanX: Float = 0f,
+    val djPanY: Float = 0f,
+    val symmetric: Boolean = true,
+    val strobe: Boolean = false,        // live toggle, never persisted
+    val blackout: Boolean = false,
+    val color: Int = 0xFF8A3D,
+)
+
+class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
+                 val phraseBeats: Int, val speed: Float)
+
+object Party {
+    val STYLES: List<PartyStyle> = listOf(
+        PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
+            "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat"),
+            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse"),
+            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel"),
+            "build" to listOf("scanner", "vertical_pulse", "comet_chase"),
+            "drop" to listOf("fireplace_burst", "particles")), 16, 1.2f),
+        PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
+            "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma"),
+            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain"),
+            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower"),
+            "build" to listOf("vertical_pulse", "scanner", "comet_chase"),
+            "drop" to listOf("fireplace_burst", "particles")), 16, 1.1f),
+        PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
+            "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle"),
+            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse"),
+            "peak" to listOf("geometric", "tunnel", "vertical_pulse"),
+            "build" to listOf("scanner", "geometric"),
+            "drop" to listOf("geometric", "fireplace_burst")), 16, 1.15f),
+        PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
+            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops"),
+            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops"),
+            "peak" to listOf("dual_waves", "beat_ripple", "freq_waves"),
+            "build" to listOf("dual_waves", "freq_waves"),
+            "drop" to listOf("beat_ripple", "dual_waves")), 64, 0.6f),
+        PartyStyle("elegant", "Elegant", listOf("elegant", "golden", "royal"), mapOf(
+            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops"),
+            "groove" to listOf("cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat"),
+            "peak" to listOf("cinematic", "fireplace_burst", "digital_flames"),
+            "build" to listOf("cinematic", "vertical_pulse"),
+            "drop" to listOf("cinematic", "fireplace_burst")), 32, 0.75f),
+    )
+    fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
+}
+
+/** Automatic show director: picks the LED effect and palette from the dynamics of the music. */
+class PartyDirector(seed: Int = 5) {
+    private val rng = Random(seed)
+    var effect = ""; private set
+    var palette = ""; private set
+    var section = "intro"; private set
+    var style = Party.STYLES[0]; private set
+    var standby = false; private set
+    private var pending = "intro"; private var pendingT = 0f
+    private var beatsIn = 0; private var timeIn = 0f; private var styleBeats = 0; private var dropHold = 0
+    private val history = ArrayDeque<String>()
+    private var sumBpm = 0f; private var sumE = 0f; private var sumBass = 0f; private var sumHigh = 0f; private var nStat = 0; private var statT = 0f
+
+    fun reset() { effect = ""; palette = ""; section = "intro"; standby = false; beatsIn = 0; timeIn = 0f; history.clear() }
+
+    private fun classify(f: AudioFeatures): String {
+        val rel = f.energy / maxOf(0.05f, f.energyLong)
+        return when {
+            f.buildup > 0.6f && f.energy > 0.12f -> "build"
+            f.breakdown || f.energy < 0.22f || rel < 0.55f -> "calm"
+            f.energy > 0.55f || (rel > 1.25f && f.energy > 0.4f) -> "peak"
+            else -> "groove"
+        }
+    }
+
+    private fun chooseStyle(): PartyStyle {
+        if (nStat < 12) return Party.style("club")
+        val bpm = sumBpm / nStat; val e = sumE / nStat; val bass = sumBass / nStat; val high = sumHigh / nStat
+        val id = when {
+            e < 0.2f -> "chill"
+            bpm < 98f -> if (e < 0.45f) "chill" else "elegant"
+            bpm >= 132f -> if (high > 0.55f && bass < 0.6f) "festival" else "techno"
+            bpm >= 118f -> "club"
+            else -> "festival"
+        }
+        return Party.style(id)
+    }
+
+    /** Returns true when the effect changed this frame; [flash] is set for drops. */
+    fun update(f: AudioFeatures, beat: Boolean, drop: Boolean, dt: Float, styleId: String): Boolean {
+        timeIn += dt
+        if (beat) { beatsIn++; styleBeats++; if (dropHold > 0) dropHold-- }
+        statT += dt
+        if (statT > 0.25f && !f.silent) {
+            statT = 0f
+            if (nStat > 60) { sumBpm *= 0.98f; sumE *= 0.98f; sumBass *= 0.98f; sumHigh *= 0.98f; nStat = (nStat * 0.98f).toInt() }
+            sumBpm += if (f.bpm > 0) f.bpm else 120f; sumE += f.energy; sumBass += f.bass; sumHigh += f.high; nStat++
+        }
+        if (styleId == "auto") { if (effect.isEmpty() || styleBeats >= 64) { styleBeats = 0; style = chooseStyle() } } else style = Party.style(styleId)
+
+        if (f.silent && f.silenceS > 4f) {
+            if (!standby) { standby = true; section = "standby"; effect = "relax"; palette = "auto"; return true }
+            return false
+        }
+        if (standby) { standby = false; effect = "" }
+
+        var sec = classify(f)
+        if (sec != pending) { pending = sec; pendingT = 0f } else pendingT += dt
+        val phrase = style.phraseBeats
+        var pool: List<String>? = null
+        when {
+            drop -> { sec = "drop"; pool = style.pools["drop"]; dropHold = 16 }
+            effect.isEmpty() -> pool = style.pools[sec] ?: style.pools["groove"]
+            pendingT > 1.5f && pending != section && dropHold <= 0 && (beatsIn >= 8 || timeIn > 6f) -> { sec = pending; pool = style.pools[sec] }
+            (beatsIn >= phrase && beat && f.beatCount % 4 == 0) || (f.bpm <= 0f && timeIn > phrase * 0.5f) ->
+                pool = style.pools[if (dropHold > 0) "peak" else section] ?: style.pools["groove"]
+        }
+        if (pool == null || pool.isEmpty()) return false
+        section = sec
+        val choices = pool.filter { it !in history }.ifEmpty { pool }
+        var next = choices[rng.nextInt(choices.size)]
+        if (next == effect && pool.size > 1) next = pool.filter { it != effect }.let { it[rng.nextInt(it.size)] }
+        effect = next
+        history.addLast(next); if (history.size > 4) history.removeFirst()
+        beatsIn = 0; timeIn = 0f
+        if (palette.isEmpty() || palette == "auto" || rng.nextFloat() < 0.6f || sec == "drop") palette = style.palettes[rng.nextInt(style.palettes.size)]
+        return true
+    }
+}
+
+/** One rendered frame of the whole installation. */
+class EngineFrame(
+    val preview: Frame, val heads: List<HeadState>, val universes: Array<ByteArray>, val dmx: ByteArray?,
+    val effectName: String, val section: String, val styleName: String, val program: MhProgram, val powerW: Float,
+    val standby: Boolean, val safetyLimited: Boolean,
+)
+
+/**
+ * The single show engine: one audio analysis drives both the LED wall and the moving heads.
+ * Pure Kotlin (no Android classes) so it runs identically in unit tests and in the simulator.
+ */
+class ShowEngine(cfg: AppConfig) {
+    var cfg: AppConfig = cfg; private set
+    var geometry = Geometry(cfg.rows); private set
+    var mapper = Mapper(cfg); private set
+    private val director = PartyDirector()
+    private var mh = MovingHeadShow(cfg.fixtures.size)
+    private var ctx = Ctx(geometry)
+    private var cur: Effect? = null
+    private var curId = ""
+    private var prev: Effect? = null
+    private var fade = 1f
+    private var fadeTime = 1.2f
+    private var flashT = 0f
+    private var pal: Palette = Palette.ALL[0]
+    private var palFrom: Palette = pal
+    private var palTo: Palette = pal
+    private var palK = 1f
+    private var palId = ""
+    private var lastBeat = 0; private var lastKick = 0; private var lastDrop = 0
+    private var mix = Frame(cfg.rows)
+    private var prevOut = Frame(cfg.rows)
+    private var lumSlow = 0f; private var lumPrev = 0f; private var limitT = 0f
+    private val flashes = ArrayDeque<Float>()
+    private var clock = 0f
+    private var loungeT = 0f; private var loungeIdx = 0
+    private var level = 0f
+    var test: TestPattern? = null
+
+    private val loungeScenes = listOf("golden_hour", "northern_lights", "amb_fireplace", "ocean", "amb_tears", "sunset", "relax")
+
+    fun applyConfig(c: AppConfig) {
+        cfg = c
+        geometry = Geometry(c.rows)
+        mapper = Mapper(c)
+        ctx = Ctx(geometry)
+        cur = null; prev = null; curId = ""
+        mix = Frame(c.rows); prevOut = Frame(c.rows)
+        if (mh.heads.size != c.fixtures.size) mh = MovingHeadShow(c.fixtures.size)
+    }
+
+    fun headStates(): List<HeadState> = mh.heads
+
+    fun step(dt: Float, a: AudioFeatures, st: ShowState): EngineFrame {
+        clock += dt
+        val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick; val drop = a.dropCount != lastDrop
+        lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
+        val strobeOk = st.strobe && cfg.safety.strobeAllowed
+
+        // ---- what to show on the LED wall
+        var effId: String; var palName: String; var speed = st.speed; var section = ""; var styleName = ""
+        var bright = st.brightness; var changed = false; var dropFlash = false
+        when (st.mode) {
+            Mode.CHALET -> { effId = "warm_white"; palName = "auto"; director.reset() }
+            Mode.LOUNGE -> {
+                director.reset()
+                loungeT += dt
+                if (loungeT > 150f) { loungeT = 0f; loungeIdx = (loungeIdx + 1) % loungeScenes.size }
+                effId = if (st.loungeScene == "auto") loungeScenes[loungeIdx] else st.loungeScene
+                palName = "auto"; speed = st.speed * 0.8f; bright = st.brightness * 0.8f
+            }
+            Mode.PARTY -> {
+                changed = director.update(a, beat, drop, dt, st.partyStyle)
+                effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
+                section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
+                dropFlash = changed && section == "drop"
+                if (director.standby) bright = st.brightness * 0.35f
+            }
+            Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
+        }
+        var info = Effects.info(effId)
+        if (info.strobe && !strobeOk) { info = Effects.info("bass_pulse"); effId = info.id }
+        if (effId != curId || cur == null) {
+            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET) 3f else 1.2f }
+            cur = info.make(geometry); curId = effId
+            if (dropFlash) flashT = 0.35f
+        }
+        val pid = if (palName == "auto" || palName.isEmpty()) info.palette else palName
+        if (pid != palId) { palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
+        if (palK < 1f) { palK = min(1f, palK + dt / 1.2f); pal = Palette.blend(palFrom, palTo, palK) } else pal = palTo
+
+        ctx.dt = dt; ctx.a = a; ctx.pal = pal; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
+        ctx.intensity = st.intensity; ctx.speed = speed; ctx.strobeOk = strobeOk
+        ctx.tint = kelvinRgb(st.warmKelvin)
+        ctx.color = floatArrayOf((st.color shr 16 and 255) / 255f, (st.color shr 8 and 255) / 255f, (st.color and 255) / 255f)
+
+        val f = cur!!.frame(ctx)
+        val p = prev
+        if (p != null && fade < 1f) {
+            val pf = p.frame(ctx)
+            fade = min(1f, fade + dt / fadeTime)
+            val k = fade * fade * (3f - 2f * fade)
+            for (i in mix.d.indices) mix.d[i] = pf.d[i] + (f.d[i] - pf.d[i]) * k
+            if (fade >= 1f) prev = null
+        } else { prev = null; mix.copyFrom(f) }
+        if (flashT > 0f) { flashT -= dt; val b = (flashT / 0.35f).coerceIn(0f, 1f) * 0.7f; for (i in mix.d.indices step 3) { mix.d[i] += b; mix.d[i + 1] += b * 0.95f; mix.d[i + 2] += b * 0.85f } }
+        // left / right synchronisation around the fireplace
+        if (st.symmetric && st.mode == Mode.PARTY && !director.standby) {
+            val rows = mix.rows
+            for (col in 6 until NUM_PROFILES) { val m = geometry.mirror[col]
+                for (r in 0 until rows) { val o = mix.idx(col, r); val q = mix.idx(m, r); for (ch in 0..2) mix.d[o + ch] = 0.5f * mix.d[o + ch] + 0.5f * mix.d[q + ch] } }
+        }
+        var lum = 0f
+        for (i in mix.d.indices) { mix.d[i] = mix.d[i].coerceIn(0f, 1f); lum += mix.d[i] }
+        lum /= mix.d.size
+
+        // ---- photosensitivity guard while the strobe is off: no more than 3 flashes per second
+        var limited = false
+        if (!strobeOk) {
+            lumSlow += (lum - lumSlow) * min(1f, dt * 2f)
+            if (lum > lumSlow + 0.25f && lumPrev <= lumSlow + 0.12f) flashes.addLast(clock)
+            while (flashes.isNotEmpty() && clock - flashes.first() > 1f) flashes.removeFirst()
+            if (flashes.size >= 3) limitT = clock + 1f
+            if (clock < limitT) { limited = true; val rise = 2.5f * dt; for (i in mix.d.indices) mix.d[i] = min(mix.d[i], prevOut.d[i] + rise) }
+        }
+        lumPrev = lum
+        prevOut.copyFrom(mix)
+
+        val target = if (st.blackout) 0f else bright
+        level += (target - level) * min(1f, dt * 6f)
+        if (st.blackout && level < 0.01f) level = 0f
+
+        // ---- moving heads (same audio features, same palette)
+        val anyProfile = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
+        mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
+            mode = st.mode, section = section.ifEmpty { "groove" },
+            program = if (st.mode == Mode.DJ) st.djProgram else null,
+            colorRgb = if (st.mode == Mode.DJ) st.djHeadColor else null,
+            gobo = if (st.mode == Mode.DJ) st.djGobo else null,
+            manualX = st.djPanX, manualY = st.djPanY, dimmer = 1f, speed = st.speed, symmetric = st.symmetric,
+            palette = pal, goboCount = anyProfile?.gobos?.size ?: 0, strobe = strobeOk,
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint,
+        ), IntArray(cfg.fixtures.size) { cfg.fixtures[it].side })
+
+        // ---- outputs
+        val tp = test
+        val universes: Array<ByteArray>
+        val preview: Frame
+        if (tp != null) {
+            universes = mapper.test(tp)
+            preview = Frame(mix.rows); mapper.testPreview(tp, preview)
+        } else {
+            universes = mapper.map(mix, level)
+            preview = Frame(mix.rows)
+            val k = level * cfg.safety.maxLedBrightness * mapper.lastScale
+            for (i in mix.d.indices) preview.d[i] = mix.d[i] * k
+        }
+        var dmx: ByteArray? = null
+        if (cfg.dmxNode.enabled) {
+            dmx = ByteArray(512)
+            val headsOn = st.headsEnabled && !st.blackout && tp == null
+            cfg.fixtures.forEachIndexed { i, fx ->
+                val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
+                if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, strobeOk, st.headsLevel)
+                else FixtureDmx.encodeBlackout(fx, prof, mh.heads[i], dmx)
+            }
+        }
+        val shown = mh.heads.map { HeadState(it.px, it.py, it.rgb, it.gobo, if (st.headsEnabled && !st.blackout) it.dimmer * st.headsLevel else 0f, it.strobe) }
+        return EngineFrame(preview, shown, universes, dmx, info.name, section, styleName, mh.currentProgram,
+            mapper.lastPowerW, director.standby, limited)
+    }
+
+    /** Frames that switch everything off (sent a few times when the show stops). */
+    fun blackoutFrames(): Pair<Array<ByteArray>, ByteArray?> {
+        var dmx: ByteArray? = null
+        if (cfg.dmxNode.enabled) {
+            dmx = ByteArray(512)
+            cfg.fixtures.forEachIndexed { i, fx -> cfg.profile(fx.profileId)?.let { FixtureDmx.encodeBlackout(fx, it, mh.heads[i], dmx) } }
+        }
+        return mapper.blackout() to dmx
+    }
+}
+
+/** Step-by-step calibration of the LED mapping (which profile, which direction) – same procedure as on Windows. */
+class Calibration(private val base: AppConfig) {
+    enum class Step { COUNT, SEGMENTS, SUMMARY }
+    var step = Step.COUNT; private set
+    var n = base.profiles[0].pixels; private set
+    private var si = 0
+    val assign = LinkedHashMap<Pair<Int, Int>, Pair<Int, Boolean>>()   // (port, segment) → (profile, dataUp)
+    private val skipPorts = HashSet<Int>()
+    private val steps = (0 until 4).flatMap { p -> (0 until 3).map { p to it } }
+
+    fun current(): Pair<Int, Int>? { while (si < steps.size && steps[si].first in skipPorts) si++; return steps.getOrNull(si) }
+
+    fun pattern(): TestPattern? = when (step) {
+        Step.COUNT -> TestPattern.ChainCount(0, n)
+        Step.SEGMENTS -> current()?.let { TestPattern.Chain(it.first, it.second * n, n) }
+        Step.SUMMARY -> null
+    }
+
+    fun changeN(d: Int) { n = (n + d).coerceIn(1, 400) }
+    fun countDone() { step = Step.SEGMENTS; si = 0; if (current() == null) step = Step.SUMMARY }
+
+    fun answer(profile: Int, dataUp: Boolean) {
+        val st = current() ?: return
+        assign.entries.removeAll { it.value.first == profile && it.key != st }
+        assign[st] = profile to dataUp
+        si++
+        if (current() == null) step = Step.SUMMARY
+    }
+
+    fun nothingLit() {
+        val st = current() ?: return
+        for (k in st.second until 3) assign.remove(st.first to k)
+        skipPorts += st.first
+        if (current() == null) step = Step.SUMMARY
+    }
+
+    fun back() {
+        when {
+            step == Step.SUMMARY -> { step = Step.SEGMENTS; si = steps.size - 1; while (si > 0 && steps[si].first in skipPorts) si-- ; skipPorts -= steps[si].first }
+            si == 0 -> step = Step.COUNT
+            else -> { si--; while (si > 0 && steps[si].first in skipPorts) si--; skipPorts -= steps[si].first }
+        }
+    }
+
+    fun usedProfiles(): Set<Int> = assign.filterKeys { it != current() }.values.map { it.first }.toSet()
+
+    /** Universes each port needs for the measured pixel count (the controller's Uni Count must match). */
+    fun universesNeeded(): Int = maxOf(1, (3 * n + 169) / 170)
+
+    fun result(): AppConfig {
+        val byProfile = assign.entries.associate { it.value.first to (it.key to it.value.second) }
+        val profs = base.profiles.map { p ->
+            val a = byProfile[p.index]
+            if (a == null) p.copy(enabled = false, chainPos = 50 + p.index, pixels = n, skip = 0)
+            else {
+                val (port, k) = a.first
+                val earlier = assign.keys.filter { it.first == port && it.second < k }.maxOfOrNull { it.second } ?: -1
+                p.copy(enabled = true, port = port + 1, chainPos = k, dataUp = a.second, pixels = n, skip = (k - earlier - 1) * n)
+            }
+        }
+        return sanitize(base.copy(profiles = profs))
+    }
+}
