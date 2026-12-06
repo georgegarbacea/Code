@@ -97,6 +97,29 @@ class CoreTest {
         assertTrue(quiet.features.silent)
     }
 
+    /** Music at modest room volume reaches a phone microphone around -55 dBFS: it must drive the show like loud music. */
+    @Test fun quietMusicFromThePhoneMicrophoneIsHeard() {
+        val an = AudioAnalyzer(44100, 512); val syn = DemoSynth(44100); val buf = FloatArray(512)
+        var heard = 0; var n = 0; var peakDb = -200f; var level = 0f; var bass = 0f
+        repeat((40f * 44100 / 512).toInt()) {
+            syn.render(buf); for (i in buf.indices) buf[i] *= 0.01f
+            val f = an.process(buf); n++; if (!f.silent) heard++; peakDb = maxOf(peakDb, f.rmsDb); level += f.level; bass += f.bass
+        }
+        val f = an.features
+        assertTrue("peak $peakDb dBFS", peakDb < -45f)                    // really a quiet signal …
+        assertTrue("heard $heard of $n", heard > n * 0.95f)             // … and still music, not silence
+        assertTrue("bpm ${f.bpm}", abs(f.bpm - 124f) < 2.5f)
+        assertTrue("beats ${f.beatCount}", f.beatCount > 70)
+        assertTrue("level ${level / n}", level / n > 0.25f)              // the automatic gain brings it up to a full show
+        assertTrue("bass ${bass / n}", bass / n > 0.25f)
+        // when the music stops the room is silent again within a couple of seconds
+        repeat((3f * 44100 / 512).toInt()) { an.process(FloatArray(512) { 1e-5f }) }
+        assertTrue(an.features.silent)
+        // a config saved by the first versions carried the old threshold; it is moved to the new one
+        assertEquals(-64f, sanitize(AppConfig(noiseGateDb = -52f, version = 1)).noiseGateDb)
+        assertEquals(-45f, sanitize(AppConfig(noiseGateDb = -45f, version = 1)).noiseGateDb)
+    }
+
     @Test fun everyEffectRendersFiniteFrames() {
         assertTrue(Effects.music.size >= 28)
         assertTrue("effects ${Effects.ALL.size}", Effects.ALL.size >= 60)
@@ -167,6 +190,45 @@ class CoreTest {
         val eng = ShowEngine(cfg); val names = HashSet<String>()
         repeat(10 * 400) { names += eng.step(0.1f, silence, ShowState(mode = Mode.LOUNGE)).effectName }
         assertTrue("rotation $names", names.size >= 3)
+    }
+
+    /** No sound, no movement: in the music modes a silent room freezes the wall and the moving heads. */
+    @Test fun silenceHoldsTheWallAndTheHeadsStill() {
+        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val quiet = AudioFeatures(silent = true, silenceS = 30f)
+        fun music(i: Int) = AudioFeatures(t = i / 30f, level = 0.7f, bass = 0.4f + 0.5f * ((i % 15) / 15f), mid = 0.5f, high = 0.4f, bpm = 120f,
+            beatPhase = (i % 15) / 15f, energy = 0.6f, energyLong = 0.5f, silent = false, beatCount = i / 15,
+            bands = FloatArray(NUM_BANDS) { b -> 0.3f + 0.6f * (((i + b * 3) % 15) / 15f) })
+        fun moves(eng: ShowEngine, st: ShowState, audio: (Int) -> AudioFeatures, from: Int): Pair<Float, Float> {
+            var led = 0f; var head = 0f; var prev: EngineFrame? = null
+            repeat(90) { k ->
+                val fr = eng.step(1f / 30f, audio(from + k), st)
+                prev?.let { p -> for (i in fr.preview.d.indices) led += abs(fr.preview.d[i] - p.preview.d[i])
+                    for (h in fr.heads.indices) head += abs(fr.heads[h].px - p.heads[h].px) + abs(fr.heads[h].py - p.heads[h].py) }
+                prev = fr
+            }
+            return led to head
+        }
+        for (st in listOf(ShowState(mode = Mode.PARTY), ShowState(mode = Mode.DJ, djEffect = "spectrum", djProgram = MhProgram.CIRCLE))) {
+            val eng = ShowEngine(cfg)
+            repeat(30 * 6) { eng.step(1f / 30f, music(it), st) }
+            val (ledM, headM) = moves(eng, st, ::music, 180)
+            assertTrue("${st.mode} wall follows the music ($ledM)", ledM > 50f); assertTrue("${st.mode} heads move ($headM)", headM > 0.5f)
+            var last: EngineFrame? = null
+            repeat(30 * 6) { last = eng.step(1f / 30f, quiet, st) }                 // the music stops
+            val (ledQ, headQ) = moves(eng, st, { quiet }, 0)
+            assertEquals("${st.mode} wall still", 0f, ledQ, 0.5f); assertEquals("${st.mode} heads still", 0f, headQ, 0.01f)
+            var lit = 0f; for (v in last!!.preview.d) lit += v
+            assertTrue("${st.mode} keeps a dim glow ($lit)", lit > 5f)               // still, but not a black room
+            assertTrue(last!!.standby)
+            val (ledB, headB) = moves(eng, st, ::music, 500)                         // … and comes back with the music
+            assertTrue("${st.mode} wall wakes up ($ledB)", ledB > 50f); assertTrue("${st.mode} heads wake up ($headB)", headB > 0.3f)
+        }
+        // a scene chosen in DJ is not a music effect: it keeps running in a silent room
+        val eng = ShowEngine(cfg); val scene = ShowState(mode = Mode.DJ, djEffect = Effects.ambient.first().id)
+        repeat(30 * 6) { eng.step(1f / 30f, quiet, scene) }
+        var lit = 0f; repeat(30) { for (v in eng.step(1f / 30f, quiet, scene).preview.d) lit += v }
+        assertTrue("scene in DJ stays on ($lit)", lit > 50f)
     }
 
     @Test fun partyWithoutMusicRunsOnTheInnerTempo() {

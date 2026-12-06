@@ -190,6 +190,7 @@ class ShowEngine(cfg: AppConfig) {
     private var fade = 1f
     private var fadeTime = 1.2f
     private var flashT = 0f
+    private var still = 0f                // 0 = the show runs, 1 = silence: everything holds still
     private var pal: Palette = Palette.ALL[0]
     private var palFrom: Palette = pal
     private var palTo: Palette = pal
@@ -259,7 +260,6 @@ class ShowEngine(cfg: AppConfig) {
                 effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
                 section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
                 dropFlash = changed && section == "drop"
-                if (director.standby) bright = st.brightness * 0.35f
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
         }
@@ -289,6 +289,17 @@ class ShowEngine(cfg: AppConfig) {
             if (fade >= 1f) prev = null
         } else { prev = null; mix.copyFrom(f) }
         if (flashT > 0f) { flashT -= dt; val b = (flashT / 0.35f).coerceIn(0f, 1f) * 0.7f; for (i in mix.d.indices step 3) { mix.d[i] += b; mix.d[i + 1] += b * 0.95f; mix.d[i + 2] += b * 0.85f } }
+        // ---- no sound, no movement: while a music mode hears nothing, the wall holds a dim, still glow
+        // (scenes picked in DJ are not music effects and keep running)
+        val quiet = (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic && a.silent && a.silenceS > 1.5f &&
+            !(st.mode == Mode.DJ && info.category == "ambient")
+        still += ((if (quiet) 1f else 0f) - still) * min(1f, dt * (if (quiet) 1.5f else 8f))
+        if (still > 0.002f) {
+            for (col in 0 until NUM_PROFILES) {
+                val c = pal.rgb(0.5f * kotlin.math.abs(col - 5.5f) / 5.5f)
+                for (r in 0 until mix.rows) { val o = mix.idx(col, r); for (ch in 0..2) mix.d[o + ch] += (c[ch] * 0.2f - mix.d[o + ch]) * still }
+            }
+        } else still = 0f
         // left / right synchronisation around the fireplace
         if (st.symmetric && st.mode == Mode.PARTY && !director.standby) {
             val rows = mix.rows
@@ -324,7 +335,7 @@ class ShowEngine(cfg: AppConfig) {
             gobo = if (st.mode == Mode.DJ) st.djGobo else null,
             manualX = st.djPanX, manualY = st.djPanY, dimmer = 1f, speed = st.speed, symmetric = st.symmetric,
             palette = pal, goboCount = anyProfile?.gobos?.size ?: 0, strobe = strobeOk,
-            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false,
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = still,
         ), IntArray(cfg.fixtures.size) { cfg.fixtures[it].side })
 
         // ---- outputs
@@ -352,7 +363,7 @@ class ShowEngine(cfg: AppConfig) {
         }
         val shown = mh.heads.map { HeadState(it.px, it.py, it.rgb, it.gobo, if (st.headsEnabled && !st.blackout) it.dimmer * st.headsLevel else 0f, it.strobe) }
         return EngineFrame(preview, shown, universes, dmx, if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
-            mh.currentProgram, mapper.lastPowerW, director.standby, limited, a)
+            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a)
     }
 
     /** Frames that switch everything off (sent a few times when the show stops). */

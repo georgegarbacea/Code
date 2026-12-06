@@ -89,7 +89,7 @@ class Fft(val n: Int) {
  */
 class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int = 2048) {
     var sensitivity = 1f
-    var noiseGateDb = -52f
+    var noiseGateDb = -64f
     val sr = sampleRate
     val frameRate = sr.toFloat() / hop
     private val fft = Fft(nfft)
@@ -108,7 +108,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private var gPeakDb = -30f
     private val bandsS = FloatArray(NUM_BANDS)
     private val bandsPk = FloatArray(NUM_BANDS)
-    private var levelRef = 0.05f
+    private var levelRef = 0f            // automatic gain reference: starts at the gate and follows the loudest recent sound
     private var levelS = 0f
     private val envN = (frameRate * 8).toInt()
     private val env = FloatArray(envN)
@@ -141,6 +141,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private var subLongDb = -100f
     private var lowBass = 0
     private var silentFrames = 1_000_000
+    private var gateEnvDb = -200f
     private val bassBins: Int
     private val resid = FloatArray(hop)
     private var residN = 0
@@ -186,11 +187,16 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         for (v in chunk) sum += v * v
         val rms = sqrt(sum / hop + 1e-12f)
         val rmsDb = 20f * log10(rms + 1e-9f)
-        val gated = rmsDb < noiseGateDb
+        // "Sensitivity" also moves the silence gate: turned up, quieter music still counts as music
+        val gateDb = noiseGateDb - 20f * log10(sensitivity.coerceIn(0.1f, 10f))
+        // Judge silence on the recent peaks, not on each 12 ms slice: between two kicks music easily drops
+        // 15–25 dB, and a per-slice gate would cut quiet music to pieces.  The envelope falls 43 dB/s.
+        gateEnvDb = max(rmsDb, gateEnvDb - 0.5f)
+        val gated = gateEnvDb < gateDb
         silentFrames = if (gated) silentFrames + 1 else 0
 
         if (rms > levelRef) levelRef += (rms - levelRef) * 0.25f else levelRef *= 0.9995f
-        levelRef = max(levelRef, 10f.pow(noiseGateDb / 20f) * 4f)
+        levelRef = max(levelRef, 10f.pow(gateDb / 20f) * 4f)
         val level = if (gated) 0f else min(1f, rms / levelRef * 0.9f * sensitivity)
         levelS += (level - levelS) * (if (level > levelS) 0.5f else 0.12f)
 

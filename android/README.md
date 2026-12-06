@@ -13,6 +13,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Un singur motor audio** pentru benzi și proiectoare: microfonul telefonului → FFT → bass / medii / înalte, BPM, bătăi, kick, build-up, bass drop, liniște. Sunetul e procesat doar în memorie, nu se înregistrează.
 - **4 moduri:** Chalet (lumină caldă), Lounge (24 de scene gata făcute, fără muzică), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
 - **64 de efecte LED:** cele 39 portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”) plus 25 noi – familia **Winamp** (analizorul clasic verde–galben–roșu, Winamp Fire, osciloscop, MilkDrop, VU-metru), artificii, glob disco, caleidoscop, lava lamp, fulgere, ploaie digitală, ninsoare, Crăciun, cer înstelat, lumânări și altele.
+- **Fără sunet, fără mișcare:** în Party și DJ, cât timp microfonul nu aude muzică, peretele rămâne pe o lumină slabă, nemișcată, iar proiectoarele se opresc din mișcare; pornesc la loc odată cu muzica. Un indicator de nivel arată pe ecran dacă aplicația aude muzica.
 - **Fără muzică:** scenele din Lounge și comutatorul „Fără muzică” din Party / DJ rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
@@ -24,7 +25,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `0e83f748b550ad193d817a1674194f808ff1c5ddd1b30c00db978e1ce224a672`
+- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `30f02bd0586e6a2641406eb014569f12ae232b05f7bea4c8a3e06c3a92852eae`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build

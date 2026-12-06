@@ -135,8 +135,8 @@ data class AppConfig(
     val audioSource: String = "mic",      // mic | demo
     val headsWall: String = "opposite",   // wall the moving heads hang on, seen from the LED wall: opposite | left | right
     val fireplace: FireplaceCfg = FireplaceCfg(),
-    val noiseGateDb: Float = -52f,
-    val version: Int = 1,
+    val noiseGateDb: Float = -64f,       // dBFS below which the room counts as silent
+    val version: Int = 2,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -220,6 +220,9 @@ fun sanitize(c: AppConfig): AppConfig {
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
             gamma = c.safety.gamma.coerceIn(1f, 3f),
         ),
+        // version 1 shipped a gate of -52 dB, too high for a phone microphone: normal-volume music counted as silence
+        noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
+        version = 2,
     )
 }
 

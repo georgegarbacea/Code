@@ -112,6 +112,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val manualX: Float, val manualY: Float, val dimmer: Float, val speed: Float, val symmetric: Boolean,
         val palette: Palette, val goboCount: Int, val strobe: Boolean, val chaletHeads: Boolean, val tint: FloatArray,
         val lively: Boolean = false,
+        val still: Float = 0f,             // 1 = the room is silent: the programmed movement holds where it is
     )
 
     private fun pick(section: String): MhProgram {
@@ -149,7 +150,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 if (drop) { program = MhProgram.CROSS; beatsInProgram = 0; flash = 1f }
                 else if (program == MhProgram.HOME || program == MhProgram.MANUAL || beatsInProgram >= 32 && beat) { program = pick(rq.section); beatsInProgram = 0 }
                 rate = when (rq.section) { "calm", "standby" -> 0.35f; "peak", "drop" -> 1f; else -> 0.6f }
-                dim = if (a.silent && a.silenceS > 3f) 0f else 0.25f + 0.75f * a.energy.coerceIn(0f, 1f)
+                dim = if (a.silent && a.silenceS > 3f) 0f else (0.25f + 0.75f * a.energy.coerceIn(0f, 1f)) * (1f - 0.6f * rq.still)
                 autoColor = true
             }
             Mode.DJ -> {
@@ -159,7 +160,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             }
         }
         if (beat) { beatsInProgram++; beatsInColor++; beatsInGobo++ }
-        phase += dt * bpm / 60f * rate * rq.speed
+        phase += dt * bpm / 60f * rate * rq.speed * (1f - rq.still.coerceIn(0f, 1f))
 
         // colour and gobo change only on phrase boundaries (wheels are mechanical)
         val colorEvery = if (rq.mode == Mode.LOUNGE) 48 else 8

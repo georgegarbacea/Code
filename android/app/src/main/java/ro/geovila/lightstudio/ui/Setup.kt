@@ -386,7 +386,8 @@ private fun SafetyTab() {
     }
     Panel("Sunet") {
         ToggleRow("Simulare audio (piesă demo)", "Pentru teste fără muzică și fără microfon", demo) { v -> ShowController.demoAudio.value = v; ShowController.restartAudio() }
-        LabeledSlider("Prag de zgomot microfon", cfg.noiseGateDb, -70f..-30f, "${cfg.noiseGateDb.toInt()} dB") { v -> ShowController.editConfig { it.copy(noiseGateDb = v) } }
+        LabeledSlider("Prag de zgomot microfon", cfg.noiseGateDb, -80f..-30f, "${cfg.noiseGateDb.toInt()} dB") { v -> ShowController.editConfig { it.copy(noiseGateDb = v) } }
+        Hint("Sub acest nivel camera e considerată în liniște. Dacă luminile nu pornesc la muzică încet, trage pragul spre stânga; dacă reacționează la vorbă, spre dreapta. Nivelul curent se vede pe ecranul principal, la Party / DJ.")
         Hint("Sunetul este analizat doar în memoria telefonului (FFT, ritm). Nu se înregistrează și nu se trimite nicăieri.")
     }
     Panel("PIN administrator") {

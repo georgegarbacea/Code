@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -187,7 +188,9 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
                 !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
                 micMissing -> C.warn to "Microfonul nu este permis"
                 cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Merge · controlerul LED nu răspunde"
-                st.needsMusic && frame.silent -> C.ok to "Merge · aștept muzica…"
+                st.needsMusic && status.mic == "fără semnal" -> C.warn to "Merge · microfonul e ocupat de altă aplicație"
+                st.needsMusic && status.mic.startsWith("eroare") || st.needsMusic && status.mic == "indisponibil" -> C.warn to "Merge · microfonul nu a pornit"
+                st.needsMusic && frame.silent -> C.ok to "Merge · liniște, luminile stau pe loc"
                 st.needsMusic -> C.ok to "Merge · ascult muzica"
                 else -> C.ok to "Merge · fără muzică"
             }
@@ -300,6 +303,32 @@ fun MusicSource() {
     ToggleRow("Fără muzică", "Show pe ritmul aplicației, fără microfon", st.noMusic) { v -> ShowController.setState { it.copy(noMusic = v) } }
     if (st.noMusic) LabeledSlider("Ritm", st.virtualBpm, 60f..160f, "${st.virtualBpm.toInt()} BPM") { v -> ShowController.setState { it.copy(virtualBpm = v) } }
     else if (!status.live) Text("După PORNEȘTE aplicația ascultă muzica din cameră prin microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+    else MicMeter()
+}
+
+/** Live microphone level against the silence threshold – shows at a glance whether the app hears the music. */
+@Composable
+fun MicMeter() {
+    val frame by ShowController.frame.collectAsState()
+    val st by ShowController.state.collectAsState()
+    val cfg by ShowController.config.collectAsState()
+    val status by ShowController.status.collectAsState()
+    if (status.mic == "demo") { Text("Simulare audio pornită (Setări → Siguranță): luminile urmează piesa demo, nu muzica din cameră.", color = C.warn, fontSize = 12.sp, lineHeight = 16.sp); return }
+    fun pos(db: Float) = ((db + 90f) / 80f).coerceIn(0f, 1f)          // -90 … -10 dBFS across the bar
+    val gate = cfg.noiseGateDb - 20f * kotlin.math.log10(st.sensitivity.coerceIn(0.1f, 10f))
+    val hears = !frame.silent
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("🎤", fontSize = 15.sp); Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(C.surface2)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(pos(frame.micDb)).background(if (hears) C.ok else C.muted))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(pos(gate)).wrapContentWidth(Alignment.End)) { Box(Modifier.fillMaxHeight().width(2.dp).background(C.text)) }
+        }
+    }
+    Text(when {
+        status.mic == "fără semnal" -> "Microfonul e folosit de altă aplicație sau de un apel."
+        hears -> "Aud muzica."
+        else -> "Nu aud muzică, luminile stau pe loc. Dă mai tare, adu telefonul mai aproape de boxă sau mărește sensibilitatea microfonului (DJ → Reglaje)."
+    }, color = if (hears) C.ok else C.warn, fontSize = 12.sp, lineHeight = 16.sp)
 }
 
 @Composable

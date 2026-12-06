@@ -33,7 +33,7 @@ class UiFrame(
     val effect: String = "", val section: String = "", val style: String = "", val program: String = "",
     val bpm: Float = 0f, val level: Float = 0f, val bass: Float = 0f, val mid: Float = 0f, val high: Float = 0f,
     val bands: FloatArray = FloatArray(32), val beatCount: Int = 0, val powerW: Float = 0f, val standby: Boolean = false,
-    val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f,
+    val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f, val micDb: Float = -120f,
 )
 
 data class LinkStatus(
@@ -201,26 +201,35 @@ object ShowController {
             try {
                 val sr = 44100
                 val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                // UNPROCESSED / VOICE_RECOGNITION: no automatic gain or noise suppression that would hide the beat
-                for (src in intArrayOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
+                // VOICE_RECOGNITION: no automatic gain or noise suppression that would hide the beat, at a usable
+                // level (Android asks for 90 dB SPL ≈ -22 dBFS).  UNPROCESSED is just as clean but about 18 dB
+                // quieter (94 dB SPL ≈ -36 dBFS), so it is only the fallback and gets that gain back.
+                var gain = 1f
+                for ((src, g) in listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to 1f, MediaRecorder.AudioSource.UNPROCESSED to 8f, MediaRecorder.AudioSource.MIC to 1f)) {
                     val r = AudioRecord(src, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 4096))
-                    if (r.state == AudioRecord.STATE_INITIALIZED) { rec = r; break } else r.release()
+                    if (r.state == AudioRecord.STATE_INITIALIZED) { rec = r; gain = g; break } else r.release()
                 }
                 val r = rec ?: run { micState = "indisponibil"; return@Thread }
-                val an = AudioAnalyzer(sr, 512).also { it.noiseGateDb = config.value.noiseGateDb }
+                val an = AudioAnalyzer(sr, 512)
                 analyzer = an
                 r.startRecording()
                 micState = "activ"
                 val pcm = ShortArray(512); val buf = FloatArray(512)
+                var zeros = 0
                 while (live && micThread === Thread.currentThread()) {
                     val n = r.read(pcm, 0, pcm.size)       // processed in memory only – nothing is stored or sent
                     if (n <= 0) { Thread.sleep(5); continue }
-                    for (i in 0 until n) buf[i] = pcm[i] / 32768f
+                    var any = false
+                    for (i in 0 until n) { val v = pcm[i]; if (v.toInt() != 0) any = true; buf[i] = v / 32768f * gain }
+                    // Android hands out pure zeros while another app or a call owns the microphone
+                    zeros = if (any) 0 else zeros + 1
+                    micState = if (zeros > 170) "fără semnal" else "activ"
                     an.sensitivity = state.value.sensitivity
+                    an.noiseGateDb = config.value.noiseGateDb
                     an.process(buf, n)
                 }
             } catch (e: Exception) { micState = "eroare: ${e.message}" }
-            finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ") micState = "oprit" }
+            finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ" || micState == "fără semnal") micState = "oprit" }
         }, "mic")
         micThread = t
         t.start()
@@ -292,7 +301,7 @@ object ShowController {
             if (uiVisible) _frame.value = UiFrame(
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
-                beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(),
+                beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = a.rmsDb,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) { synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
