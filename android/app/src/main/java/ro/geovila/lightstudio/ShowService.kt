@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -51,8 +52,25 @@ class ShowService : Service() {
             // the microphone type may only be used while the permission is granted
             if (Build.VERSION.SDK_INT >= 30 && ShowController.hasMicPermission()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
+        // the phone's own sound: allowed only right after the user said yes in the system dialog (or while that capture runs)
+        val pend = ShowController.pendingProjection
+        ShowController.pendingProjection = null
+        val projecting = Build.VERSION.SDK_INT >= 29 && (pend != null || ShowController.projection != null)
+        if (projecting) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         try { ServiceCompat.startForeground(this, NOTIF_ID, n, type) }
-        catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
+        catch (e: Exception) {
+            // never lose the show because of the sound: retry without the capture and fall back to the microphone
+            if (!projecting) { stopSelf(); return START_NOT_STICKY }
+            ShowController.phoneAudioRefused()
+            try { ServiceCompat.startForeground(this, NOTIF_ID, n, type and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION.inv()) }
+            catch (e2: Exception) { stopSelf(); return START_NOT_STICKY }
+        }
+        if (pend != null && Build.VERSION.SDK_INT >= 29) {
+            try {
+                val mp = getSystemService(MediaProjectionManager::class.java).getMediaProjection(pend.first, pend.second)
+                if (mp != null) ShowController.attachProjection(mp) else ShowController.phoneAudioRefused()
+            } catch (e: Exception) { ShowController.phoneAudioRefused() }
+        }
         // onStartCommand runs again when the microphone permission arrives later: keep the locks we already hold
         try { wake?.release() } catch (_: Exception) {}
         try { wifiLock?.release() } catch (_: Exception) {}

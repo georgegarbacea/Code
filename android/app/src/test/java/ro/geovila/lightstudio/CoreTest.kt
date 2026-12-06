@@ -97,9 +97,10 @@ class CoreTest {
         assertTrue(quiet.features.silent)
     }
 
-    /** Music at modest room volume reaches a phone microphone around -55 dBFS: it must drive the show like loud music. */
+    /** Quiet music (around -55 dBFS, e.g. the phone at low volume) must drive the show like loud music. */
     @Test fun quietMusicFromThePhoneMicrophoneIsHeard() {
-        val an = AudioAnalyzer(44100, 512); val syn = DemoSynth(44100); val buf = FloatArray(512)
+        val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }   // the phone's own sound: no room to learn
+        val syn = DemoSynth(44100); val buf = FloatArray(512)
         var heard = 0; var n = 0; var peakDb = -200f; var level = 0f; var bass = 0f
         repeat((40f * 44100 / 512).toInt()) {
             syn.render(buf); for (i in buf.indices) buf[i] *= 0.01f
@@ -184,12 +185,44 @@ class CoreTest {
             assertTrue("scene ${sc.id} stays dark", lit > 50f)
             assertTrue(name.endsWith(sc.name))
         }
-        assertFalse(ShowState(mode = Mode.LOUNGE).needsMusic); assertFalse(ShowState(mode = Mode.CHALET).needsMusic)
-        assertTrue(ShowState(mode = Mode.PARTY).needsMusic); assertFalse(ShowState(mode = Mode.PARTY, noMusic = true).needsMusic)
+        // every mode listens to the room unless "no music" is on
+        for (m in Mode.values()) { assertTrue(ShowState(mode = m).needsMusic); assertFalse(ShowState(mode = m, noMusic = true).needsMusic) }
         // automatic rotation walks through several scenes
         val eng = ShowEngine(cfg); val names = HashSet<String>()
         repeat(10 * 400) { names += eng.step(0.1f, silence, ShowState(mode = Mode.LOUNGE)).effectName }
         assertTrue("rotation $names", names.size >= 3)
+    }
+
+    /** The room's own noise (fan, fireplace, people) is learned and never passes for music. */
+    @Test fun roomNoiseIsLearnedAndIgnored() {
+        val syn = DemoSynth(44100); val buf = FloatArray(512); val rnd = java.util.Random(7)
+        fun noise() { for (i in buf.indices) buf[i] = (rnd.nextGaussian() * 0.0018).toFloat() }          // ≈ -55 dBFS of steady noise
+        fun musicOverNoise(g: Float) { syn.render(buf); for (i in buf.indices) buf[i] = buf[i] * g + (rnd.nextGaussian() * 0.0018).toFloat() }
+        fun run(an: AudioAnalyzer, s: Float, src: () -> Unit): Float { var heard = 0; val n = (s * 44100 / 512).toInt()
+            repeat(n) { src(); if (!an.process(buf).silent) heard++ }; return heard.toFloat() / n }
+        // first start ever, in a noisy room (the fixed -64 dB threshold alone would call this noise music)
+        val an = AudioAnalyzer(44100, 512)
+        run(an, 4f, ::noise)
+        assertTrue("ambient ${an.ambientDb}", an.ambientDb in -60f..-50f)
+        assertTrue("noise must be silence", run(an, 20f, ::noise) < 0.02f)
+        assertTrue(an.features.silent)
+        // music 20 dB above the room is heard, and the room is quiet again within 2 s after it stops
+        assertTrue("music heard", run(an, 30f) { musicOverNoise(0.3f) } > 0.9f)
+        run(an, 2f, ::noise); assertTrue(an.features.silent)
+        // long music does not teach the analyser that music is "noise"
+        run(an, 240f) { musicOverNoise(0.3f) }
+        assertTrue("ambient after 4 min of music ${an.ambientDb}", an.ambientDb < -50f)
+        assertTrue("still heard", run(an, 10f) { musicOverNoise(0.3f) } > 0.9f)
+        // the room gets noisier (a fan): "learn the silence" takes the new noise in 3 s
+        fun fan() { for (i in buf.indices) buf[i] = (rnd.nextGaussian() * 0.006).toFloat() }           // ≈ -44 dBFS
+        an.learnSilence(); run(an, 3.2f, ::fan)
+        assertTrue("ambient with fan ${an.ambientDb}", an.ambientDb in -47f..-40f)
+        assertTrue("fan must be silence", run(an, 10f, ::fan) < 0.02f)
+        // a saved room level: music that is already playing at START is heard at once
+        val an2 = AudioAnalyzer(44100, 512).also { it.ambientDb = -56f }
+        val syn2 = DemoSynth(44100); repeat((16f * 44100 / 512).toInt()) { syn2.render(buf) }   // a fresh track, past its intro
+        val h2 = run(an2, 10f) { syn2.render(buf); for (i in buf.indices) buf[i] = buf[i] * 0.3f + (rnd.nextGaussian() * 0.0018).toFloat() }
+        assertTrue("heard $h2", h2 > 0.9f)
     }
 
     /** No sound, no movement: in the music modes a silent room freezes the wall and the moving heads. */

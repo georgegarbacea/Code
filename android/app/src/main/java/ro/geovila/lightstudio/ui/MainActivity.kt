@@ -1,6 +1,7 @@
 package ro.geovila.lightstudio.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -123,17 +124,34 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
     var strobeDialog by remember { mutableStateOf(false) }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ShowController.requestStart(ctx) }
-    // the microphone is asked for only when a mode that listens to music is used; once granted the running
-    // service is started again so that Android lets it record with the screen off
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && ShowController.live) ShowController.requestStart(ctx) }
+    // the phone's own sound (YouTube, Spotify…): Android asks once per show in its own dialog
+    val phoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) ShowController.pendingProjection = r.resultCode to data
+        else ShowController.phoneAudioRefused()
+        ShowController.requestStart(ctx)      // the service picks the consent up (or runs on the microphone)
+    }
+    /** Starts – or re-starts – the show service, asking for the phone's sound first when it is the chosen source. */
+    fun launchService() {
+        val s = ShowController.state.value
+        val phone = s.needsMusic && s.source == "phone" && ShowController.phoneAudioPossible && ShowController.projection == null &&
+            granted(Manifest.permission.RECORD_AUDIO)
+        if (phone) try { phoneLauncher.launch(ShowController.captureIntent(ctx)); return } catch (_: Exception) { ShowController.phoneAudioRefused() }
+        ShowController.requestStart(ctx)
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchService() }
+    // the microphone permission (needed for the phone's sound too) is asked for only when a mode listens to music;
+    // once granted the running service is started again so that Android lets it listen with the screen off
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && ShowController.live) launchService() }
     fun start() {
         val wanted = buildList {
             if (st.needsMusic) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
         }.filter { !granted(it) }
-        if (wanted.isEmpty()) ShowController.requestStart(ctx) else permLauncher.launch(wanted.toTypedArray())
+        if (wanted.isEmpty()) launchService() else permLauncher.launch(wanted.toTypedArray())
     }
+    val phoneAsk by ShowController.phoneAudioAsk.collectAsState()
+    LaunchedEffect(phoneAsk) { if (phoneAsk > 0 && ShowController.live) launchService() }
     val micMissing = status.live && st.needsMusic && status.mic == "fără permisiune"
     LaunchedEffect(status.live, st.needsMusic) {
         if (status.live && st.needsMusic && !granted(Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -190,8 +208,10 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
                 cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Merge · controlerul LED nu răspunde"
                 st.needsMusic && status.mic == "fără semnal" -> C.warn to "Merge · microfonul e ocupat de altă aplicație"
                 st.needsMusic && status.mic.startsWith("eroare") || st.needsMusic && status.mic == "indisponibil" -> C.warn to "Merge · microfonul nu a pornit"
-                st.needsMusic && frame.silent -> C.ok to "Merge · liniște, luminile stau pe loc"
-                st.needsMusic -> C.ok to "Merge · ascult muzica"
+                st.needsMusic && frame.learning -> C.ok to "Merge · ascult liniștea camerei…"
+                st.needsMusic && status.mic == "telefon: fără acord" -> C.warn to "Merge · fără acces la sunetul telefonului"
+                st.needsMusic && frame.micSilent -> C.ok to (if (st.mode == Mode.PARTY || st.mode == Mode.DJ) "Merge · liniște, luminile stau pe loc" else "Merge · liniște")
+                st.needsMusic -> C.ok to (if (st.source == "phone" && ShowController.phoneAudioPossible) "Merge · muzica din telefon" else "Merge · ascult muzica")
                 else -> C.ok to "Merge · fără muzică"
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -247,10 +267,12 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
                     Mode.CHALET -> Panel("Lumină caldă") {
                         TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }
                         LabeledSlider("Temperatură de culoare", st.warmKelvin, 1900f..4500f, "${st.warmKelvin.toInt()} K") { v -> ShowController.setState { it.copy(warmKelvin = v) } }
+                        MusicSource()
                     }
-                    Mode.LOUNGE -> Panel("Alege o scenă · merg fără muzică") {
+                    Mode.LOUNGE -> Panel("Alege o scenă") {
                         TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene, columns = 3) { v ->
                             ShowController.setState { it.copy(loungeScene = v) } }
+                        MusicSource()
                     }
                     Mode.PARTY -> {
                         Panel("Alege stilul") {
@@ -300,9 +322,25 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
 fun MusicSource() {
     val st by ShowController.state.collectAsState()
     val status by ShowController.status.collectAsState()
-    ToggleRow("Fără muzică", "Show pe ritmul aplicației, fără microfon", st.noMusic) { v -> ShowController.setState { it.copy(noMusic = v) } }
-    if (st.noMusic) LabeledSlider("Ritm", st.virtualBpm, 60f..160f, "${st.virtualBpm.toInt()} BPM") { v -> ShowController.setState { it.copy(virtualBpm = v) } }
-    else if (!status.live) Text("După PORNEȘTE aplicația ascultă muzica din cameră prin microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+    val show = st.mode == Mode.PARTY || st.mode == Mode.DJ
+    ToggleRow("Fără muzică", when (st.mode) {
+        Mode.CHALET -> "Lumină constantă, fără microfon"
+        Mode.LOUNGE -> "Scenele merg pe ritmul lor, fără microfon"
+        else -> "Show pe ritmul aplicației, fără microfon"
+    }, st.noMusic) { v -> ShowController.setState { it.copy(noMusic = v) } }
+    if (!st.noMusic && ShowController.phoneAudioPossible) {
+        Text("De unde vine muzica", color = C.muted, fontSize = 12.sp)
+        SegmentRow(listOf("phone" to "📱 Din telefon", "mic" to "🎤 Din cameră"), st.source) { v ->
+            ShowController.setState { it.copy(source = v) }
+            if (v == "phone" && status.live && ShowController.projection == null) ShowController.requestPhoneAudio()
+        }
+    }
+    if (st.noMusic && show) LabeledSlider("Ritm", st.virtualBpm, 60f..160f, "${st.virtualBpm.toInt()} BPM") { v -> ShowController.setState { it.copy(virtualBpm = v) } }
+    else if (st.noMusic) Unit
+    else if (!status.live) Text((if (st.source == "phone" && ShowController.phoneAudioPossible)
+        "Pornește muzica pe telefon (YouTube, Spotify…). La PORNEȘTE Android întreabă o dată dacă aplicația poate prelua sunetul telefonului: alege „Tot ecranul” și „Începe”."
+        else "Pune telefonul aproape de boxă: aplicația ascultă muzica din cameră prin microfon.") +
+        " Sunetul este analizat doar pe telefon, nu se înregistrează și nu se trimite nicăieri.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
     else MicMeter()
 }
 
@@ -315,8 +353,8 @@ fun MicMeter() {
     val status by ShowController.status.collectAsState()
     if (status.mic == "demo") { Text("Simulare audio pornită (Setări → Siguranță): luminile urmează piesa demo, nu muzica din cameră.", color = C.warn, fontSize = 12.sp, lineHeight = 16.sp); return }
     fun pos(db: Float) = ((db + 90f) / 80f).coerceIn(0f, 1f)          // -90 … -10 dBFS across the bar
-    val gate = cfg.noiseGateDb - 20f * kotlin.math.log10(st.sensitivity.coerceIn(0.1f, 10f))
-    val hears = !frame.silent
+    val gate = frame.gateDb                                           // room noise + margin, or the fixed threshold
+    val hears = !frame.micSilent
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("🎤", fontSize = 15.sp); Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(C.surface2)) {
@@ -324,11 +362,25 @@ fun MicMeter() {
             Box(Modifier.fillMaxHeight().fillMaxWidth(pos(gate)).wrapContentWidth(Alignment.End)) { Box(Modifier.fillMaxHeight().width(2.dp).background(C.text)) }
         }
     }
+    val phone = st.source == "phone" && ShowController.phoneAudioPossible
+    if (phone && status.mic == "telefon: fără acord") {
+        Text("Aplicația nu are încă voie să preia sunetul telefonului.", color = C.warn, fontSize = 12.sp, lineHeight = 16.sp)
+        BigButton("📱 Permite sunetul din telefon", Modifier.fillMaxWidth(), height = 44.dp) { ShowController.requestPhoneAudio() }
+        return
+    }
     Text(when {
         status.mic == "fără semnal" -> "Microfonul e folosit de altă aplicație sau de un apel."
-        hears -> "Aud muzica."
-        else -> "Nu aud muzică, luminile stau pe loc. Dă mai tare, adu telefonul mai aproape de boxă sau mărește sensibilitatea microfonului (DJ → Reglaje)."
-    }, color = if (hears) C.ok else C.warn, fontSize = 12.sp, lineHeight = 16.sp)
+        frame.learning -> "Ascult camera 3 secunde… păstrează liniștea."
+        hears -> if (phone) "Primesc muzica din telefon." else "Aud muzica."
+        phone -> "Nu cântă nimic pe telefon, luminile stau pe loc. Dacă muzica merge și bara rămâne goală, aplicația aceea nu dă voie să-i fie preluat sunetul: alege „Din cameră”."
+        st.mode == Mode.PARTY || st.mode == Mode.DJ -> "Nu aud muzică, luminile stau pe loc."
+        st.mode == Mode.LOUNGE -> "Nu aud muzică, scenele merg pe ritmul lor."
+        else -> "Nu aud muzică, lumina rămâne constantă."
+    }, color = if (hears || frame.learning) C.ok else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+    if (!phone) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Se mișcă luminile și fără muzică? Oprește muzica și apasă:", color = C.muted, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+        BigButton("🤫 Liniște", Modifier.width(120.dp), height = 40.dp) { ShowController.learnSilence() }
+    }
 }
 
 @Composable

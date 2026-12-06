@@ -10,11 +10,11 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Ce face
 
-- **Un singur motor audio** pentru benzi și proiectoare: microfonul telefonului → FFT → bass / medii / înalte, BPM, bătăi, kick, build-up, bass drop, liniște. Sunetul e procesat doar în memorie, nu se înregistrează.
-- **4 moduri:** Chalet (lumină caldă), Lounge (24 de scene gata făcute, fără muzică), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
+- **Un singur motor audio** pentru benzi și proiectoare, cu două surse: **sunetul telefonului** (YouTube, Spotify… preluat direct, ca loopback-ul din aplicația Windows; Android cere acordul o dată la fiecare pornire, iar fiecare aplicație poate refuza preluarea) sau **microfonul** (muzica din cameră, cu zgomotul camerei învățat automat). Analiză: FFT → bass / medii / înalte, BPM, bătăi, kick, build-up, bass drop, liniște. Sunetul e procesat doar în memorie, nu se înregistrează.
+- **4 moduri, toate pe muzică:** Chalet (lumină caldă care respiră ușor pe muzică), Lounge (24 de scene care pulsează pe muzică și merg pe ritmul lor în liniște), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
 - **64 de efecte LED:** cele 39 portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”) plus 25 noi – familia **Winamp** (analizorul clasic verde–galben–roșu, Winamp Fire, osciloscop, MilkDrop, VU-metru), artificii, glob disco, caleidoscop, lava lamp, fulgere, ploaie digitală, ninsoare, Crăciun, cer înstelat, lumânări și altele.
-- **Fără sunet, fără mișcare:** în Party și DJ, cât timp microfonul nu aude muzică, peretele rămâne pe o lumină slabă, nemișcată, iar proiectoarele se opresc din mișcare; pornesc la loc odată cu muzica. Un indicator de nivel arată pe ecran dacă aplicația aude muzica.
-- **Fără muzică:** scenele din Lounge și comutatorul „Fără muzică” din Party / DJ rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
+- **Fără sunet, fără mișcare:** în Party și DJ, cât timp nu e muzică, peretele rămâne pe o lumină slabă, nemișcată, iar proiectoarele se opresc din mișcare; pornesc la loc odată cu muzica. Un indicator de nivel arată pe ecran dacă aplicația aude muzica.
+- **Fără muzică:** comutatorul „Fără muzică” (în orice mod) rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
 - **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje / Capete) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
@@ -25,7 +25,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `30f02bd0586e6a2641406eb014569f12ae232b05f7bea4c8a3e06c3a92852eae`
+- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `f5af26168e5792a0a1f1485f7ac7945e0048141a793b8d191ed0c6f16bc36fc8`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build

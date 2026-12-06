@@ -5,7 +5,7 @@ import kotlin.random.Random
 
 enum class Mode(val label: String, val hint: String) {
     CHALET("Chalet", "Lumină caldă"),
-    LOUNGE("Lounge", "Scene fără muzică"),
+    LOUNGE("Lounge", "Scene liniștite"),
     PARTY("Party", "Show automat"),
     DJ("DJ", "Control manual"),
 }
@@ -35,9 +35,10 @@ data class ShowState(
     val color: Int = 0xFF8A3D,
     val noMusic: Boolean = false,       // Party / DJ on the inner tempo instead of the microphone
     val virtualBpm: Float = 110f,
+    val source: String = "phone",       // phone = the sound the phone itself plays (YouTube, Spotify…) | mic = the room
 ) {
-    /** True when the current mode listens to the room (microphone); everything else runs on its own. */
-    val needsMusic: Boolean get() = (mode == Mode.PARTY || mode == Mode.DJ) && !noMusic
+    /** Every mode follows the music from the room unless "no music" is on. */
+    val needsMusic: Boolean get() = !noMusic
 }
 
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
@@ -190,6 +191,8 @@ class ShowEngine(cfg: AppConfig) {
     private var fade = 1f
     private var fadeTime = 1.2f
     private var flashT = 0f
+    private var chaletSwell = 0f
+    private var chaletW = 0f
     private var still = 0f                // 0 = the show runs, 1 = silence: everything holds still
     private var pal: Palette = Palette.ALL[0]
     private var palFrom: Palette = pal
@@ -234,7 +237,8 @@ class ShowEngine(cfg: AppConfig) {
         // scenes and "no music" shows run on the inner tempo; only Party / DJ with music use the microphone
         val scene = if (st.mode == Mode.LOUNGE) loungeScene(dt, st) else null
         val a = when {
-            scene != null -> virtual.step(dt, scene.bpm, scene.calm)
+            // a scene follows the room's music while there is music, and its own calm tempo in silence
+            scene != null -> if (!st.noMusic && !audio.silent) audio.also { virtual.step(dt, scene.bpm, scene.calm) } else virtual.step(dt, scene.bpm, scene.calm)
             (st.mode == Mode.PARTY || st.mode == Mode.DJ) && st.noMusic -> virtual.step(dt, st.virtualBpm.coerceIn(50f, 180f), false)
             else -> audio
         }
@@ -246,7 +250,15 @@ class ShowEngine(cfg: AppConfig) {
         var effId: String; var palName: String; var speed = st.speed; var section = ""; var styleName = ""
         var bright = st.brightness; var changed = false; var dropFlash = false
         when (st.mode) {
-            Mode.CHALET -> { effId = "warm_white"; palName = "auto"; director.reset() }
+            Mode.CHALET -> {
+                effId = "warm_white"; palName = "auto"; director.reset()
+                // warm light that breathes gently with the music; steady in silence
+                val heard = !st.noMusic && !a.silent
+                val e = if (heard) (0.6f * a.level + 0.4f * a.bass).coerceIn(0f, 1f) else 0f
+                chaletSwell += (e - chaletSwell) * min(1f, dt * (if (e > chaletSwell) 6f else 1.5f))
+                chaletW += ((if (heard) 1f else 0f) - chaletW) * min(1f, dt)
+                bright = st.brightness * (1f - 0.2f * chaletW + 0.35f * chaletSwell)
+            }
             Mode.LOUNGE -> {
                 director.reset()
                 val sc = scene!!

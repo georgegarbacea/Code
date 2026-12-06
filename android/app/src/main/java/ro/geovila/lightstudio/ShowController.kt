@@ -5,9 +5,17 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionConfig
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +42,7 @@ class UiFrame(
     val bpm: Float = 0f, val level: Float = 0f, val bass: Float = 0f, val mid: Float = 0f, val high: Float = 0f,
     val bands: FloatArray = FloatArray(32), val beatCount: Int = 0, val powerW: Float = 0f, val standby: Boolean = false,
     val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f, val micDb: Float = -120f,
+    val gateDb: Float = -64f, val learning: Boolean = false, val micSilent: Boolean = true,
 )
 
 data class LinkStatus(
@@ -90,6 +99,7 @@ object ShowController {
             warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
             loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
             virtualBpm = prefs.getFloat("virtualBpm", 110f),
+            source = if (Build.VERSION.SDK_INT >= 29) prefs.getString("source", "phone")!! else "mic",
         )
         initialised = true
     }
@@ -111,7 +121,7 @@ object ShowController {
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel)
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
-            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).apply()
+            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).apply()
     }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
@@ -153,6 +163,7 @@ object ShowController {
         if (!live) return
         live = false
         stopMic()
+        dropProjection()
         val l = link
         if (l != null) {
             val cfg = config.value
@@ -192,25 +203,77 @@ object ShowController {
     // ------------------------------------------------------------------ audio
     fun hasMicPermission() = ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    // ---- the phone's own sound (Android 10+): Android's audio playback capture, granted once per show
+    /** Consent from the system dialog, waiting for the service to switch to the media-projection type. */
+    @Volatile var pendingProjection: Pair<Int, Intent>? = null
+    @Volatile var projection: MediaProjection? = null; private set
+    val phoneAudioPossible get() = Build.VERSION.SDK_INT >= 29
+
+    /** The system dialog that lets this app hear what the phone plays (the whole screen: needed for the sound). */
+    fun captureIntent(ctx: Context): Intent {
+        val mpm = ctx.getSystemService(MediaProjectionManager::class.java)
+        return if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            else mpm.createScreenCaptureIntent()
+    }
+
+    /** Asks the screen to show the system dialog for the phone's sound (the activity owns the launcher). */
+    val phoneAudioAsk = MutableStateFlow(0)
+    fun requestPhoneAudio() { phoneAudioAsk.value++ }
+
+    /** The user refused the phone's sound: fall back to the microphone so the show still follows music. */
+    fun phoneAudioRefused() { setState { it.copy(source = "mic") } }
+
+    /** Called by the service right after it became a media-projection foreground service. */
+    fun attachProjection(mp: MediaProjection) {
+        val old = projection
+        projection = mp
+        mp.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { if (projection === mp) { projection = null; releaseMic(); micRetryAt = 0L } }
+        }, Handler(Looper.getMainLooper()))
+        try { old?.stop() } catch (_: Exception) {}
+        releaseMic(); micRetryAt = 0L          // the engine loop reopens the capture on the new projection
+    }
+
+    private fun dropProjection() { val p = projection; projection = null; try { p?.stop() } catch (_: Exception) {} }
+
+    @Volatile private var micSource = ""
+
     @SuppressLint("MissingPermission")
     private fun startMic() {
         if (micThread != null) return
         if (!hasMicPermission()) { micState = "fără permisiune"; return }
+        val src = state.value.source
+        val phone = src == "phone" && phoneAudioPossible
+        if (phone && projection == null) { micState = "telefon: fără acord"; return }
+        micSource = src
         val t = Thread({
             var rec: AudioRecord? = null
             try {
                 val sr = 44100
                 val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                if (phone && Build.VERSION.SDK_INT >= 29) {
+                    val mp = projection ?: run { micState = "telefon: fără acord"; return@Thread }
+                    val conf = AudioPlaybackCaptureConfiguration.Builder(mp)
+                        .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME)
+                        .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build()
+                    rec = AudioRecord.Builder().setAudioPlaybackCaptureConfig(conf)
+                        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr)
+                            .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
+                        .setBufferSizeInBytes(maxOf(min, 8192)).build()
+                    if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); rec = null }
+                }
                 // VOICE_RECOGNITION: no automatic gain or noise suppression that would hide the beat, at a usable
                 // level (Android asks for 90 dB SPL ≈ -22 dBFS).  UNPROCESSED is just as clean but about 18 dB
                 // quieter (94 dB SPL ≈ -36 dBFS), so it is only the fallback and gets that gain back.
                 var gain = 1f
-                for ((src, g) in listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to 1f, MediaRecorder.AudioSource.UNPROCESSED to 8f, MediaRecorder.AudioSource.MIC to 1f)) {
-                    val r = AudioRecord(src, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 4096))
+                if (!phone) for ((s, g) in listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to 1f, MediaRecorder.AudioSource.UNPROCESSED to 8f, MediaRecorder.AudioSource.MIC to 1f)) {
+                    val r = AudioRecord(s, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 4096))
                     if (r.state == AudioRecord.STATE_INITIALIZED) { rec = r; gain = g; break } else r.release()
                 }
                 val r = rec ?: run { micState = "indisponibil"; return@Thread }
                 val an = AudioAnalyzer(sr, 512)
+                an.adaptive = !phone                                             // the phone's sound: silence is real silence
+                if (!phone) an.ambientDb = roomPrefs().getFloat("ambientDb", Float.NaN)     // the room's noise, learned in earlier shows
                 analyzer = an
                 r.startRecording()
                 micState = "activ"
@@ -222,14 +285,15 @@ object ShowController {
                     var any = false
                     for (i in 0 until n) { val v = pcm[i]; if (v.toInt() != 0) any = true; buf[i] = v / 32768f * gain }
                     // Android hands out pure zeros while another app or a call owns the microphone
+                    // (from the phone's own sound zeros simply mean that nothing is playing)
                     zeros = if (any) 0 else zeros + 1
-                    micState = if (zeros > 170) "fără semnal" else "activ"
+                    micState = if (zeros > 170 && !phone) "fără semnal" else "activ"
                     an.sensitivity = state.value.sensitivity
                     an.noiseGateDb = config.value.noiseGateDb
                     an.process(buf, n)
                 }
             } catch (e: Exception) { micState = "eroare: ${e.message}" }
-            finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ" || micState == "fără semnal") micState = "oprit" }
+            finally { if (!phone) saveAmbient(); try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ" || micState == "fără semnal") micState = "oprit" }
         }, "mic")
         micThread = t
         t.start()
@@ -239,6 +303,12 @@ object ShowController {
 
     /** Lets the capture thread end on its own (used from the engine loop, which must not block). */
     private fun releaseMic() { micThread = null; micState = "oprit" }
+
+    private fun roomPrefs() = app.getSharedPreferences("room", Context.MODE_PRIVATE)
+    private fun saveAmbient() { val v = analyzer.ambientDb; if (!v.isNaN()) roomPrefs().edit().putFloat("ambientDb", v).apply() }
+
+    /** "Learn the silence": with the music off, the next 3 s of room noise become the silence level. */
+    fun learnSilence() { if (live && micThread != null) analyzer.learnSilence() }
 
     fun restartAudio() { if (live) { stopMic(); micRetryAt = 0L } }
 
@@ -262,7 +332,7 @@ object ShowController {
             // the microphone is open only while the show is live AND the current mode listens to music
             val wantsMic = live && st.needsMusic && !useDemo
             if (wantsMic && micThread == null && ms >= micRetryAt) { micRetryAt = ms + 1000; startMic() }
-            else if (!wantsMic && micThread != null) releaseMic()
+            else if (micThread != null && (!wantsMic || micSource != st.source)) { releaseMic(); micRetryAt = 0L }
             val mic: AudioFeatures = when {
                 useDemo -> { val n = (dt * 44100).toInt().coerceIn(64, demoBuf.size); synth.render(demoBuf, n); demoAn.sensitivity = st.sensitivity; demoAn.process(demoBuf, n) }
                 live && micThread != null -> analyzer.features
@@ -301,7 +371,7 @@ object ShowController {
             if (uiVisible) _frame.value = UiFrame(
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
-                beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = a.rmsDb,
+                beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) { synchronized(lock) { engineThread = null }; return } } else idleSince = 0L

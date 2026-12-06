@@ -41,6 +41,8 @@ class AudioFeatures(
     val silent: Boolean = true,
     val silenceS: Float = 0f,
     val rmsDb: Float = -100f,
+    val gateDb: Float = -64f,          // level the room must pass to count as music (room noise + margin)
+    val learning: Boolean = false,     // measuring the room's own noise right now
 )
 
 /** In-place radix-2 FFT. */
@@ -142,6 +144,17 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private var lowBass = 0
     private var silentFrames = 1_000_000
     private var gateEnvDb = -200f
+    // ---- the room's own noise (fan, fireplace, people, the street): learned, so it never passes for music
+    /** Room noise in dBFS; NaN = unknown, measured during the first seconds. Saved between shows. */
+    var ambientDb = Float.NaN
+    /** false for the phone's own sound: there silence is real digital silence and nothing must be learned. */
+    var adaptive = true
+    private var pow300 = -1f
+    private var learnLeft = 0
+    private var learnAsked = false          // true: the user said the music is off; false: automatic first measure
+    private val learnVals = ArrayList<Float>()
+    /** Measure the room for 3 s (call with the music off): its noise becomes the new silence level. */
+    fun learnSilence() { learnVals.clear(); learnLeft = (frameRate * 3).toInt(); learnAsked = true; pow300 = -1f }
     private val bassBins: Int
     private val resid = FloatArray(hop)
     private var residN = 0
@@ -187,12 +200,32 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         for (v in chunk) sum += v * v
         val rms = sqrt(sum / hop + 1e-12f)
         val rmsDb = 20f * log10(rms + 1e-9f)
-        // "Sensitivity" also moves the silence gate: turned up, quieter music still counts as music
-        val gateDb = noiseGateDb - 20f * log10(sensitivity.coerceIn(0.1f, 10f))
+        // room level averaged over 300 ms – steady for noise and for music alike
+        pow300 = if (pow300 < 0f) rms * rms else pow300 + (rms * rms - pow300) / (0.3f * fr)
+        val lvl = 10f * log10(pow300 + 1e-14f)
+        if (adaptive) when {
+            // the 300 ms average restarts with the measure; its first moments are skipped
+            learnLeft > 0 -> { if (learnLeft < fr * 2.7f) learnVals.add(lvl); learnLeft--
+                if (learnLeft == 0 && learnVals.isNotEmpty()) {
+                    learnVals.sort()
+                    // asked with the music off: the loud end of the noise; automatic: the quiet end, in case music was playing
+                    val q = if (learnAsked) 0.9f else 0.05f
+                    ambientDb = learnVals[(learnVals.size * q).toInt().coerceAtMost(learnVals.size - 1)]
+                } }
+            ambientDb.isNaN() -> { learnSilence(); learnAsked = false }       // first start ever: measure the room
+            lvl < ambientDb -> ambientDb += (lvl - ambientDb) / fr              // quieter than we thought: follow within ~1 s
+            lvl < ambientDb + 10f -> ambientDb += 3f / 60f / fr                 // slow drift of the noise: 3 dB per minute
+            // clearly louder than the room (music, a party) never moves the noise level
+        }
+        if (!ambientDb.isNaN()) ambientDb = ambientDb.coerceIn(-100f, -20f)
+        // "Sensitivity" moves both limits: turned up, quieter music still counts as music
+        val sensDb = 20f * log10(sensitivity.coerceIn(0.1f, 10f))
+        val gateDb = if (!adaptive || ambientDb.isNaN() || learnLeft > 0) noiseGateDb - sensDb
+            else max(noiseGateDb - sensDb, ambientDb + (8f - sensDb).coerceIn(3f, 14f))
         // Judge silence on the recent peaks, not on each 12 ms slice: between two kicks music easily drops
         // 15–25 dB, and a per-slice gate would cut quiet music to pieces.  The envelope falls 43 dB/s.
         gateEnvDb = max(rmsDb, gateEnvDb - 0.5f)
-        val gated = gateEnvDb < gateDb
+        val gated = gateEnvDb < gateDb || (learnLeft > 0 && learnAsked)     // learning on request: the room is silent by definition
         silentFrames = if (gated) silentFrames + 1 else 0
 
         if (rms > levelRef) levelRef += (rms - levelRef) * 0.25f else levelRef *= 0.9995f
@@ -310,7 +343,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             bpmConfidence = bpmConf, beatPhase = phase, beatCount = beatCount, kickCount = kickCount,
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
-            silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb,
+            silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked,
         )
     }
 
