@@ -4,24 +4,26 @@ Aplicație Android nativă (Kotlin + Jetpack Compose) care controlează direct, 
 
 Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimbată. Aplicația Android îi reia algoritmii: analiza audio, efectele, directorul Party, maparea pixelilor și calibrarea.
 
-| Party (mod turist) | DJ (administrator) | Calibrare |
+| Scene fără muzică (Lounge) | Party (mod turist) | DJ (administrator) |
 |---|---|---|
-| ![](docs/img/1-turist-party.jpg) | ![](docs/img/2-admin-dj.jpg) | ![](docs/img/5-calibrare.jpg) |
+| ![](docs/img/6-lounge-scene.jpg) | ![](docs/img/1-turist-party.jpg) | ![](docs/img/2-admin-dj.jpg) |
 
 ## Ce face
 
 - **Un singur motor audio** pentru benzi și proiectoare: microfonul telefonului → FFT → bass / medii / înalte, BPM, bătăi, kick, build-up, bass drop, liniște. Sunetul e procesat doar în memorie, nu se înregistrează.
-- **4 moduri:** Chalet (alb cald), Lounge (scene ambientale), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
-- **39 de efecte LED** portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”).
+- **4 moduri:** Chalet (lumină caldă), Lounge (24 de scene gata făcute, fără muzică), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
+- **64 de efecte LED:** cele 39 portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”) plus 25 noi – familia **Winamp** (analizorul clasic verde–galben–roșu, Winamp Fire, osciloscop, MilkDrop, VU-metru), artificii, glob disco, caleidoscop, lava lamp, fulgere, ploaie digitală, ninsoare, Crăciun, cer înstelat, lumânări și altele.
+- **Fără muzică:** scenele din Lounge și comutatorul „Fără muzică” din Party / DJ rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
-- **Perete animat** cu șemineul, cele 12 profile și cele două proiectoare, desenat din cadrele trimise instalației. Funcționează și ca simulator, fără echipamente.
+- **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
+- **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE.
 - **Mod turist** (simplificat) și **mod administrator** protejat cu PIN.
-- **Siguranță:** stroboscop dezactivat implicit, protecție anti-flash, limite de pan/tilt și de intensitate pe fiecare proiector, limită de putere pe LED-uri, buton STOP și BLACKOUT mereu vizibile, blackout trimis la oprire.
-- **Fundal:** spectacolul rulează ca foreground service, cu notificare și buton STOP, doar după ce apeși START.
+- **Siguranță:** stroboscop dezactivat implicit, protecție anti-flash, limite de pan/tilt și de intensitate pe fiecare proiector, limită de putere pe LED-uri, butoanele OPREȘTE și STINGE TOT mereu vizibile în timpul spectacolului, blackout trimis la oprire.
+- **Fundal:** spectacolul rulează ca foreground service, cu notificare și buton OPREȘTE, doar după ce apeși PORNEȘTE LUMINILE.
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `496ffeeefe80ff2f14945a99c6b84c8d328bbd003aa6b80eea4c85407f630951`
+- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `ee015b9f3e62686e189890b492612ee6afbf8bec28f58361dc71d42b6a4a7901`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -52,7 +54,8 @@ app/src/main/java/ro/geovila/lightstudio/
     ArtNet.kt           ArtDmx / ArtPoll / ArtPollReply
     Mapper.kt           matrice virtuală → pixeli reali → universuri; zig-zag, ordine RGB, limită de putere, teste
     Audio.kt            FFT, benzi, AGC, onset, BPM, fază bătăi, drop, liniște; piesă demo
-    EffectBase.kt, Effects.kt   palete și cele 39 de efecte
+    EffectBase.kt, Effects.kt   palete și cele 39 de efecte portate
+    EffectsMore.kt      efectele noi (Winamp etc.), scenele fără muzică, ritmul intern
     MovingHeads.kt      codare DMX pe profil, limite, programe de mișcare
     ShowEngine.kt       motorul comun LED + proiectoare, directorul Party, calibrarea
   ArtNetLink.kt         socket UDP legat de rețeaua Wi-Fi, descoperire, reconectare

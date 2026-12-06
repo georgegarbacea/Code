@@ -29,12 +29,12 @@ import ro.geovila.lightstudio.ui.SetupScreen
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun prepare(mode: Mode, admin: Boolean) {
+    private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto") {
         ShowController.init(ApplicationProvider.getApplicationContext())
-        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = true, ip = "192.168.68.120")) }
+        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120")) }
         ShowController.adminUnlocked.value = admin
-        ShowController.demoAudio.value = true
-        ShowController.setState { it.copy(mode = mode, blackout = false) }
+        ShowController.demoAudio.value = demo
+        ShowController.setState { it.copy(mode = mode, blackout = false, noMusic = false, loungeScene = scene, partyStyle = "auto") }
         ShowController.onUiVisible(true)
     }
 
@@ -62,6 +62,19 @@ class ScreensTest {
         prepare(Mode.CHALET, admin = false)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
         shot("3-chalet", 3)
+    }
+
+    @Test fun loungeScenes() {
+        prepare(Mode.LOUNGE, admin = false, dmx = false, demo = false, scene = "aurora")
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        shot("6-lounge-scene", 5)
+    }
+
+    @Test fun partyPreviewWithoutMusic() {
+        prepare(Mode.PARTY, admin = false, dmx = false, demo = false)
+        ShowController.setState { it.copy(noMusic = true, partyStyle = "retro") }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        shot("7-party-fara-muzica", 6)
     }
 
     @Test fun setup() {

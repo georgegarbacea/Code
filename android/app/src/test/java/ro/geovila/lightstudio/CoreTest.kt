@@ -99,6 +99,12 @@ class CoreTest {
 
     @Test fun everyEffectRendersFiniteFrames() {
         assertTrue(Effects.music.size >= 28)
+        assertTrue("effects ${Effects.ALL.size}", Effects.ALL.size >= 60)
+        assertEquals(Effects.ALL.size, Effects.ALL.map { it.id }.toSet().size)                     // ids are unique
+        assertTrue(Effects.ALL.count { it.category == "winamp" } >= 5)
+        val palettes = Palette.ALL.map { it.id }.toSet()
+        for (info in Effects.ALL) assertTrue("palette of ${info.id}", info.palette in palettes)
+        for (style in Party.STYLES) for ((sec, pool) in style.pools) for (id in pool) assertEquals("$id in ${style.id}/$sec", id, Effects.info(id).id)
         for (rows in listOf(28, 84)) {
             val g = Geometry(rows)
             for (info in Effects.ALL) {
@@ -138,6 +144,55 @@ class CoreTest {
         assertTrue("sections $sections", "drop" in sections)
         assertTrue(standby); assertTrue(headMoved)
         assertTrue("dimmer capped by maxDimmer", maxDim in 1..(0.8f * 255 * 0.7f + 2).toInt())
+    }
+
+    @Test fun scenesRunWithoutAnyMusic() {
+        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val palettes = Palette.ALL.map { it.id }.toSet() + "auto"
+        assertTrue(Scenes.ALL.size >= 20)
+        assertTrue(Scenes.rotation.size >= 10)
+        val silence = AudioFeatures()                         // the microphone is never opened in Lounge
+        for (sc in Scenes.ALL) {
+            assertEquals("effect of scene ${sc.id}", sc.effect, Effects.info(sc.effect).id)
+            assertTrue("palette of scene ${sc.id}", sc.palette in palettes)
+            val eng = ShowEngine(cfg); val st = ShowState(mode = Mode.LOUNGE, loungeScene = sc.id)
+            var lit = 0f; var name = ""
+            repeat(30 * 8) { val fr = eng.step(1f / 30f, silence, st); for (v in fr.preview.d) lit += v; name = fr.effectName; assertFalse(fr.standby) }
+            assertTrue("scene ${sc.id} stays dark", lit > 50f)
+            assertTrue(name.endsWith(sc.name))
+        }
+        assertFalse(ShowState(mode = Mode.LOUNGE).needsMusic); assertFalse(ShowState(mode = Mode.CHALET).needsMusic)
+        assertTrue(ShowState(mode = Mode.PARTY).needsMusic); assertFalse(ShowState(mode = Mode.PARTY, noMusic = true).needsMusic)
+        // automatic rotation walks through several scenes
+        val eng = ShowEngine(cfg); val names = HashSet<String>()
+        repeat(10 * 400) { names += eng.step(0.1f, silence, ShowState(mode = Mode.LOUNGE)).effectName }
+        assertTrue("rotation $names", names.size >= 3)
+    }
+
+    @Test fun partyWithoutMusicRunsOnTheInnerTempo() {
+        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val eng = ShowEngine(cfg); val st = ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f)
+        val effects = HashSet<String>(); val styles = HashSet<String>(); val sections = HashSet<String>(); val programs = HashSet<MhProgram>()
+        var lit = 0f; var maxDim = 0; var bpm = 0f
+        val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
+        repeat(30 * 200) {
+            val fr = eng.step(1f / 30f, AudioFeatures(), st)
+            effects += fr.effectName; styles += fr.styleName; sections += fr.section; programs += fr.program; bpm = fr.audio.bpm
+            assertFalse(fr.standby)
+            for (v in fr.preview.d) lit += v
+            maxDim = maxOf(maxDim, fr.dmx!![fx.address - 1 + p.dimmer - 1].toInt() and 0xFF)
+        }
+        assertEquals(120f, bpm, 0.01f)
+        assertTrue("effects $effects", effects.size >= 6)
+        assertTrue("styles $styles", styles.size >= 2)                 // "auto" walks through the styles
+        assertTrue("sections $sections", sections.containsAll(listOf("drop", "peak", "calm")))
+        assertTrue("programs $programs", programs.size >= 3)
+        assertTrue(lit > 1000f); assertTrue(maxDim > 0)
+        // the Winamp style only plays the Winamp family
+        val retro = ShowEngine(cfg); val names = HashSet<String>()
+        repeat(30 * 90) { names += retro.step(1f / 30f, AudioFeatures(), st.copy(partyStyle = "retro")).effectName }
+        val winamp = Effects.ALL.filter { it.category == "winamp" || it.id == "spectrum" }.map { it.name }.toSet()
+        assertTrue("retro $names", names.size >= 3 && winamp.containsAll(names))
     }
 
     @Test fun headsStayInsideTheirLimitsAndStrobeIsOffByDefault() {

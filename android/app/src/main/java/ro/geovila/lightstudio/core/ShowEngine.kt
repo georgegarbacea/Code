@@ -4,9 +4,9 @@ import kotlin.math.min
 import kotlin.random.Random
 
 enum class Mode(val label: String, val hint: String) {
-    CHALET("Chalet", "Alb cald"),
-    LOUNGE("Lounge", "Ambient"),
-    PARTY("Party", "Automat pe muzică"),
+    CHALET("Chalet", "Lumină caldă"),
+    LOUNGE("Lounge", "Scene fără muzică"),
+    PARTY("Party", "Show automat"),
     DJ("DJ", "Control manual"),
 }
 
@@ -33,7 +33,12 @@ data class ShowState(
     val strobe: Boolean = false,        // live toggle, never persisted
     val blackout: Boolean = false,
     val color: Int = 0xFF8A3D,
-)
+    val noMusic: Boolean = false,       // Party / DJ on the inner tempo instead of the microphone
+    val virtualBpm: Float = 110f,
+) {
+    /** True when the current mode listens to the room (microphone); everything else runs on its own. */
+    val needsMusic: Boolean get() = (mode == Mode.PARTY || mode == Mode.DJ) && !noMusic
+}
 
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
                  val phraseBeats: Int, val speed: Float)
@@ -41,35 +46,41 @@ class PartyStyle(val id: String, val name: String, val palettes: List<String>, v
 object Party {
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
-            "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat"),
-            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse"),
-            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel"),
-            "build" to listOf("scanner", "vertical_pulse", "comet_chase"),
-            "drop" to listOf("fireplace_burst", "particles")), 16, 1.2f),
+            "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
+            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce"),
+            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks"),
+            "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks")), 16, 1.2f),
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
-            "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma"),
-            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain"),
-            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower"),
-            "build" to listOf("vertical_pulse", "scanner", "comet_chase"),
-            "drop" to listOf("fireplace_burst", "particles")), 16, 1.1f),
+            "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
+            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce"),
+            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield"),
+            "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks")), 16, 1.1f),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
-            "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle"),
-            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse"),
-            "peak" to listOf("geometric", "tunnel", "vertical_pulse"),
-            "build" to listOf("scanner", "geometric"),
-            "drop" to listOf("geometric", "fireplace_burst")), 16, 1.15f),
+            "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
+            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars"),
+            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop"),
+            "build" to listOf("scanner", "geometric", "theater_chase"),
+            "drop" to listOf("geometric", "fireplace_burst", "lightning")), 16, 1.15f),
         PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
-            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops"),
-            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops"),
+            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield"),
+            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope"),
             "peak" to listOf("dual_waves", "beat_ripple", "freq_waves"),
             "build" to listOf("dual_waves", "freq_waves"),
             "drop" to listOf("beat_ripple", "dual_waves")), 64, 0.6f),
         PartyStyle("elegant", "Elegant", listOf("elegant", "golden", "royal"), mapOf(
-            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops"),
+            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops", "lava"),
             "groove" to listOf("cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat"),
-            "peak" to listOf("cinematic", "fireplace_burst", "digital_flames"),
+            "peak" to listOf("cinematic", "fireplace_burst", "digital_flames", "starfield"),
             "build" to listOf("cinematic", "vertical_pulse"),
             "drop" to listOf("cinematic", "fireplace_burst")), 32, 0.75f),
+        PartyStyle("retro", "Winamp", listOf("neon", "fire", "club"), mapOf(
+            "calm" to listOf("oscilloscope", "winamp_fire", "vu_meter"),
+            "groove" to listOf("winamp_bars", "oscilloscope", "winamp_fire", "spectrum", "vu_meter"),
+            "peak" to listOf("milkdrop", "winamp_bars", "winamp_fire"),
+            "build" to listOf("oscilloscope", "milkdrop"),
+            "drop" to listOf("milkdrop", "winamp_bars")), 16, 1f),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
 }
@@ -159,6 +170,7 @@ class EngineFrame(
     val preview: Frame, val heads: List<HeadState>, val universes: Array<ByteArray>, val dmx: ByteArray?,
     val effectName: String, val section: String, val styleName: String, val program: MhProgram, val powerW: Float,
     val standby: Boolean, val safetyLimited: Boolean,
+    val audio: AudioFeatures = AudioFeatures(),      // the features that drove this frame (microphone or inner tempo)
 )
 
 /**
@@ -193,7 +205,16 @@ class ShowEngine(cfg: AppConfig) {
     private var level = 0f
     var test: TestPattern? = null
 
-    private val loungeScenes = listOf("golden_hour", "northern_lights", "amb_fireplace", "ocean", "amb_tears", "sunset", "relax")
+    private val virtual = VirtualAudio()
+
+    /** The Lounge scene: the chosen preset, or a slow rotation through the calm ones. */
+    private fun loungeScene(dt: Float, st: ShowState): ScenePreset {
+        Scenes.byId(st.loungeScene)?.let { loungeT = 0f; return it }
+        loungeT += dt
+        if (loungeT > 120f) { loungeT = 0f; loungeIdx++ }
+        val rot = Scenes.rotation
+        return rot[loungeIdx % rot.size]
+    }
 
     fun applyConfig(c: AppConfig) {
         cfg = c
@@ -207,8 +228,15 @@ class ShowEngine(cfg: AppConfig) {
 
     fun headStates(): List<HeadState> = mh.heads
 
-    fun step(dt: Float, a: AudioFeatures, st: ShowState): EngineFrame {
+    fun step(dt: Float, audio: AudioFeatures, st: ShowState): EngineFrame {
         clock += dt
+        // scenes and "no music" shows run on the inner tempo; only Party / DJ with music use the microphone
+        val scene = if (st.mode == Mode.LOUNGE) loungeScene(dt, st) else null
+        val a = when {
+            scene != null -> virtual.step(dt, scene.bpm, scene.calm)
+            (st.mode == Mode.PARTY || st.mode == Mode.DJ) && st.noMusic -> virtual.step(dt, st.virtualBpm.coerceIn(50f, 180f), false)
+            else -> audio
+        }
         val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick; val drop = a.dropCount != lastDrop
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
@@ -220,13 +248,14 @@ class ShowEngine(cfg: AppConfig) {
             Mode.CHALET -> { effId = "warm_white"; palName = "auto"; director.reset() }
             Mode.LOUNGE -> {
                 director.reset()
-                loungeT += dt
-                if (loungeT > 150f) { loungeT = 0f; loungeIdx = (loungeIdx + 1) % loungeScenes.size }
-                effId = if (st.loungeScene == "auto") loungeScenes[loungeIdx] else st.loungeScene
-                palName = "auto"; speed = st.speed * 0.8f; bright = st.brightness * 0.8f
+                val sc = scene!!
+                effId = sc.effect; palName = sc.palette
+                speed = st.speed * sc.speed * (if (sc.calm) 0.8f else 1f); bright = st.brightness * (if (sc.calm) 0.8f else 1f)
             }
             Mode.PARTY -> {
-                changed = director.update(a, beat, drop, dt, st.partyStyle)
+                // without music the "auto" style walks through all styles, one every 128 beats
+                val styleId = if (st.noMusic && st.partyStyle == "auto") Party.STYLES[(a.beatCount / 128) % Party.STYLES.size].id else st.partyStyle
+                changed = director.update(a, beat, drop, dt, styleId)
                 effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
                 section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
                 dropFlash = changed && section == "drop"
@@ -290,12 +319,12 @@ class ShowEngine(cfg: AppConfig) {
         val anyProfile = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
             mode = st.mode, section = section.ifEmpty { "groove" },
-            program = if (st.mode == Mode.DJ) st.djProgram else null,
+            program = if (st.mode == Mode.DJ) st.djProgram else scene?.program,
             colorRgb = if (st.mode == Mode.DJ) st.djHeadColor else null,
             gobo = if (st.mode == Mode.DJ) st.djGobo else null,
             manualX = st.djPanX, manualY = st.djPanY, dimmer = 1f, speed = st.speed, symmetric = st.symmetric,
             palette = pal, goboCount = anyProfile?.gobos?.size ?: 0, strobe = strobeOk,
-            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint,
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false,
         ), IntArray(cfg.fixtures.size) { cfg.fixtures[it].side })
 
         // ---- outputs
@@ -322,8 +351,8 @@ class ShowEngine(cfg: AppConfig) {
             }
         }
         val shown = mh.heads.map { HeadState(it.px, it.py, it.rgb, it.gobo, if (st.headsEnabled && !st.blackout) it.dimmer * st.headsLevel else 0f, it.strobe) }
-        return EngineFrame(preview, shown, universes, dmx, info.name, section, styleName, mh.currentProgram,
-            mapper.lastPowerW, director.standby, limited)
+        return EngineFrame(preview, shown, universes, dmx, if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
+            mh.currentProgram, mapper.lastPowerW, director.standby, limited, a)
     }
 
     /** Frames that switch everything off (sent a few times when the show stops). */

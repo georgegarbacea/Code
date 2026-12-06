@@ -97,7 +97,7 @@ data class FixtureCfg(
     val profileId: String,
     val enabled: Boolean = true,
     val address: Int = 1,               // DMX start address 1..512
-    val side: Int = -1,                 // -1 left of the fireplace, +1 right
+    val side: Int = -1,                 // -1 left end of the heads' wall, +1 right end (mirrored moves)
     val invertPan: Boolean = false,
     val invertTilt: Boolean = false,
     val panCenterDeg: Float = 270f,     // head angle that points to the middle of the room / wall
@@ -133,6 +133,7 @@ data class AppConfig(
     val touristMode: Boolean = true,
     val profileLengthCm: Float = 140f,
     val audioSource: String = "mic",      // mic | demo
+    val headsWall: String = "opposite",   // wall the moving heads hang on, seen from the LED wall: opposite | left | right
     val noiseGateDb: Float = -52f,
     val version: Int = 1,
 ) {

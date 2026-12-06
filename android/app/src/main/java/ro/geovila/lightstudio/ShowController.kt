@@ -68,6 +68,7 @@ object ShowController {
     @Volatile var live = false; private set
     @Volatile private var micThread: Thread? = null
     @Volatile private var micState = "oprit"
+    @Volatile private var micRetryAt = 0L
     @Volatile var dmxOverride: Map<Int, Int>? = null     // admin channel tester: absolute channel (1-based) → value
     @Volatile private var pendingConfig: AppConfig? = null
     private var lastLayout: Pair<Int, Int>? = null
@@ -86,6 +87,8 @@ object ShowController {
             mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET).let { if (it == Mode.DJ) Mode.PARTY else it },
             brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 0.7f),
             warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
+            loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
+            virtualBpm = prefs.getFloat("virtualBpm", 110f),
         )
         initialised = true
     }
@@ -105,7 +108,8 @@ object ShowController {
         state.value = s
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel)
-            .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).apply()
+            .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
+            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).apply()
     }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
@@ -138,8 +142,8 @@ object ShowController {
         setState { it.copy(blackout = false) }
         link = ArtNetLink(app).also { it.start() }
         live = true
-        ensureEngine()
-        startMic()
+        micRetryAt = 0L
+        ensureEngine()          // the engine loop opens the microphone only while a mode actually listens to music
     }
 
     /** STOP: lights off first (blackout frames), then the link and the microphone are released. */
@@ -189,7 +193,6 @@ object ShowController {
     @SuppressLint("MissingPermission")
     private fun startMic() {
         if (micThread != null) return
-        if (config.value.audioSource != "mic" || demoAudio.value) { micState = "demo"; return }
         if (!hasMicPermission()) { micState = "fără permisiune"; return }
         val t = Thread({
             var rec: AudioRecord? = null
@@ -223,7 +226,10 @@ object ShowController {
 
     private fun stopMic() { val t = micThread; micThread = null; try { t?.join(600) } catch (_: Exception) {}; micState = "oprit" }
 
-    fun restartAudio() { if (live) { stopMic(); startMic() } }
+    /** Lets the capture thread end on its own (used from the engine loop, which must not block). */
+    private fun releaseMic() { micThread = null; micState = "oprit" }
+
+    fun restartAudio() { if (live) { stopMic(); micRetryAt = 0L } }
 
     // ------------------------------------------------------------------ engine loop
     private fun loop() {
@@ -241,15 +247,22 @@ object ShowController {
             val cfg = config.value
             val st = state.value
             val useDemo = demoAudio.value || cfg.audioSource == "demo"
-            val a: AudioFeatures = when {
+            val ms = System.currentTimeMillis()
+            // the microphone is open only while the show is live AND the current mode listens to music
+            val wantsMic = live && st.needsMusic && !useDemo
+            if (wantsMic && micThread == null && ms >= micRetryAt) { micRetryAt = ms + 1000; startMic() }
+            else if (!wantsMic && micThread != null) releaseMic()
+            val mic: AudioFeatures = when {
                 useDemo -> { val n = (dt * 44100).toInt().coerceIn(64, demoBuf.size); synth.render(demoBuf, n); demoAn.sensitivity = st.sensitivity; demoAn.process(demoBuf, n) }
                 live && micThread != null -> analyzer.features
                 else -> AudioFeatures()
             }
             if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512)
-            val fr = synchronized(lock) { engine.step(dt, a, st) }
+            // before START the screen is only a preview: music modes are shown on the inner tempo
+            val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
+            val fr = synchronized(lock) { engine.step(dt, mic, stEff) }
+            val a = fr.audio
             val l = link
-            val ms = System.currentTimeMillis()
             if (live && l != null) {
                 if (cfg.ledNode.enabled && ms - lastLed >= 1000 / cfg.ledNode.fps) {
                     lastLed = ms
@@ -268,7 +281,7 @@ object ShowController {
             if (now - fpsT > 1_000_000_000L) { fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
                 _status.value = LinkStatus(
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
-                    dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else micState, localIp = l?.localIp ?: "",
+                    dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
                     error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = fps,
                     nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
                     testing = engine.test != null || dmxOverride != null,

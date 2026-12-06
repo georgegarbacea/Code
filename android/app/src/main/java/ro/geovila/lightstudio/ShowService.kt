@@ -43,7 +43,7 @@ class ShowService : Service() {
             .setContentText("Spectacolul de lumini rulează")
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(0, "STOP", stop)
+            .addAction(0, "OPREȘTE", stop)
             .build()
         var type = 0
         if (Build.VERSION.SDK_INT >= 29) {
@@ -53,6 +53,9 @@ class ShowService : Service() {
         }
         try { ServiceCompat.startForeground(this, NOTIF_ID, n, type) }
         catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
+        // onStartCommand runs again when the microphone permission arrives later: keep the locks we already hold
+        try { wake?.release() } catch (_: Exception) {}
+        try { wifiLock?.release() } catch (_: Exception) {}
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "geovila:show").apply { setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L) }
         val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager

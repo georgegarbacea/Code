@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,8 +165,8 @@ fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or rgb)
 // ------------------------------------------------------------------------------------ the wall
 /**
  * Animated picture of the real wall: walnut slat panels, the white chimney breast with the fireplace,
- * the stone block, the 12 LED profiles and the two moving heads with their beams – drawn from the
- * frame the engine is sending to the installation.
+ * the stone block, the benches and the 12 LED profiles – drawn from the frame the engine is sending to
+ * the installation. The moving heads hang on another wall and are shown in [RoomView].
  */
 @Composable
 fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1) {
@@ -237,35 +236,94 @@ fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1)
             }
             if (col == highlight) drawRoundRect(Color.White, Offset(cx - spacing * 0.3f, top - 6f), Size(spacing * 0.6f, bot - top + 12f), CornerRadius(8f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
         }
-        // moving heads: hung left and right, beams into the room
-        frame.heads.forEachIndexed { idx, hd ->
-            val left = idx % 2 == 0
-            val hx = if (left) w * 0.045f else w * 0.955f
-            val hy = h * 0.075f
-            drawHead(hx, hy, hd.px, hd.py, rgbColor(hd.rgb), hd.dimmer, hd.gobo, w, h)
+    }
+}
+
+/** Big touch tile with an emoji and a short label – the main way guests pick things. */
+@Composable
+fun Tile(emoji: String, label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(modifier.clip(shape).then(if (selected) Modifier.background(C.accentCool) else Modifier.background(C.surface2).border(1.dp, C.border, shape))
+        .clickable(onClick = onClick).padding(vertical = 9.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(emoji, fontSize = 22.sp, maxLines = 1)
+        Text(label, color = if (selected) Color.White else C.text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Grid of tiles: (value, emoji, label). */
+@Composable
+fun <T> TileGrid(items: List<Triple<T, String, String>>, selected: T?, columns: Int = 4, onSelect: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in items.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((v, e, l) in row) Tile(e, l, v == selected, Modifier.weight(1f)) { onSelect(v) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
-private fun DrawScope.drawHead(hx: Float, hy: Float, px: Float, py: Float, color: Color, dimmer: Float, gobo: Int, w: Float, h: Float) {
-    val tx = w * 0.5f + px * w * 0.42f
-    val ty = h * (0.62f - py * 0.26f)
-    if (dimmer > 0.01f) {
-        val dx = tx - hx; val dy = ty - hy
-        val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-        val nx = -dy / len; val ny = dx / len
-        val spread = w * 0.045f
-        val beam = Path().apply { moveTo(hx, hy); lineTo(tx + nx * spread, ty + ny * spread); lineTo(tx - nx * spread, ty - ny * spread); close() }
-        drawPath(beam, Brush.linearGradient(listOf(color.copy(alpha = 0.55f * dimmer), color.copy(alpha = 0.05f * dimmer)), Offset(hx, hy), Offset(tx, ty)), blendMode = BlendMode.Plus)
-        drawCircle(color.copy(alpha = 0.35f * dimmer), spread * 1.1f, Offset(tx, ty), blendMode = BlendMode.Plus)
-        if (gobo > 0) for (k in 0 until 3 + gobo % 4) {
-            val a = (2 * PI * k / (3 + gobo % 4)).toFloat() + gobo
-            drawCircle(color.copy(alpha = 0.6f * dimmer), spread * 0.22f, Offset(tx + cos(a) * spread * 0.6f, ty + sin(a) * spread * 0.6f), blendMode = BlendMode.Plus)
-        } else drawCircle(color.copy(alpha = 0.5f * dimmer), spread * 0.55f, Offset(tx, ty), blendMode = BlendMode.Plus)
+// ------------------------------------------------------------------------------------ the room
+/**
+ * Plan of the living room seen from above. The LED wall (the one at the entrance) is the top edge;
+ * the moving heads hang on another wall ([headsWall]: opposite | left | right) and throw their beams into the room.
+ */
+@Composable
+fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width; val h = size.height
+            val l = w * 0.03f; val r = w * 0.97f; val t = h * 0.12f; val b = h * 0.9f
+            drawRect(Color(0xFF12141C), Offset(l, t), Size(r - l, b - t))
+            drawRect(Color(0xFF2A2F40), Offset(l, t), Size(r - l, b - t), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+            // LED wall on the top edge: wood, chimney breast, one dot per profile in its average colour
+            drawRect(Color(0xFF6B4A30), Offset(l, t - h * 0.035f), Size(r - l, h * 0.07f))
+            drawRect(Color(0xFFDAD9D5), Offset(w * 0.46f, t - h * 0.035f), Size(w * 0.08f, h * 0.12f))
+            val rows = frame.rows.coerceAtLeast(1)
+            for (col in 0 until 12) {
+                var cr = 0f; var cg = 0f; var cb = 0f
+                for (row in 0 until rows) { val o = (col * rows + row) * 3; if (o + 2 >= frame.leds.size) break; cr += frame.leds[o]; cg += frame.leds[o + 1]; cb += frame.leds[o + 2] }
+                val m = maxOf(cr, cg, cb)
+                val x = if (col < 6) w * 0.44f - (5 - col) * w * 0.07f else w * 0.56f + (col - 6) * w * 0.07f
+                if (m > 0.02f * rows) {
+                    val c = Color(cr / m, cg / m, cb / m)
+                    val a = (m / rows * 2.5f).coerceIn(0.15f, 1f)
+                    drawCircle(c.copy(alpha = 0.25f * a), h * 0.13f, Offset(x, t + h * 0.05f), blendMode = BlendMode.Plus)
+                    drawCircle(c.copy(alpha = a), h * 0.035f, Offset(x, t))
+                } else drawCircle(Color(0xFF2A2C31), h * 0.03f, Offset(x, t))
+            }
+            // moving heads on their own wall
+            val n = frame.heads.size
+            frame.heads.forEachIndexed { i, hd ->
+                val side = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }
+                val along = if (n <= 1) 0.5f else 0.5f + side * 0.2f + (i / 2) * 0.06f * side      // position along the wall
+                val hx: Float; val hy: Float; val tx: Float; val ty: Float
+                val reach = 0.5f + 0.25f * hd.py
+                when (headsWall) {
+                    "left" -> { hx = l; hy = t + (b - t) * along; tx = hx + (r - l) * 0.45f * reach; ty = hy + hd.px * (b - t) * 0.45f }
+                    "right" -> { hx = r; hy = t + (b - t) * along; tx = hx - (r - l) * 0.45f * reach; ty = hy - hd.px * (b - t) * 0.45f }
+                    else -> { hx = l + (r - l) * along; hy = b; tx = hx + hd.px * (r - l) * 0.16f; ty = hy - (b - t) * 0.95f * reach }
+                }
+                val color = rgbColor(hd.rgb)
+                if (hd.dimmer > 0.01f) {
+                    val dx = tx - hx; val dy = ty - hy
+                    val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                    val nx = -dy / len; val ny = dx / len
+                    val spread = h * 0.13f
+                    val beam = Path().apply { moveTo(hx, hy); lineTo(tx + nx * spread, ty + ny * spread); lineTo(tx - nx * spread, ty - ny * spread); close() }
+                    drawPath(beam, Brush.linearGradient(listOf(color.copy(alpha = 0.6f * hd.dimmer), color.copy(alpha = 0.08f * hd.dimmer)), Offset(hx, hy), Offset(tx, ty)), blendMode = BlendMode.Plus)
+                    drawCircle(color.copy(alpha = 0.4f * hd.dimmer), spread * 0.9f, Offset(tx, ty), blendMode = BlendMode.Plus)
+                    if (hd.gobo > 0) for (k in 0 until 3 + hd.gobo % 4) {
+                        val a = (2 * PI * k / (3 + hd.gobo % 4)).toFloat() + hd.gobo
+                        drawCircle(color.copy(alpha = 0.7f * hd.dimmer), spread * 0.2f, Offset(tx + cos(a) * spread * 0.55f, ty + sin(a) * spread * 0.55f), blendMode = BlendMode.Plus)
+                    }
+                }
+                drawCircle(Color(0xFF2B2E38), h * 0.085f, Offset(hx, hy))
+                drawCircle(if (hd.dimmer > 0.01f) color else Color(0xFF14151A), h * 0.045f, Offset(hx, hy))
+            }
+        }
+        Text("PERETE LED · INTRARE", color = C.muted, fontSize = 8.sp, letterSpacing = 1.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 15.dp))
+        Text("PROIECTOARE", color = C.muted, fontSize = 8.sp, letterSpacing = 1.sp,
+            modifier = Modifier.align(when (headsWall) { "left" -> Alignment.BottomStart; "right" -> Alignment.BottomEnd; else -> Alignment.BottomCenter }).padding(horizontal = 22.dp, vertical = 1.dp))
     }
-    drawRoundRect(Color(0xFF1B1D24), Offset(hx - w * 0.022f, hy - h * 0.045f), Size(w * 0.044f, h * 0.035f), CornerRadius(4f))
-    drawCircle(Color(0xFF2B2E38), w * 0.02f, Offset(hx, hy))
-    drawCircle(if (dimmer > 0.01f) color else Color(0xFF14151A), w * 0.011f, Offset(hx, hy))
 }
 
 @Composable

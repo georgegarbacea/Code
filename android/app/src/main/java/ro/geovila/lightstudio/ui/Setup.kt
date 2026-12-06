@@ -85,7 +85,7 @@ private fun NetworkTab() {
     val cfg by ShowController.config.collectAsState()
     val status by ShowController.status.collectAsState()
     Panel("Stare") {
-        Text(if (status.live) "Transmisie activă · ${status.packets} pachete · telefon ${status.localIp.ifEmpty { "?" }}" else "Transmisia este oprită (simulator). Apasă START pe ecranul principal.", color = C.text, fontSize = 13.sp)
+        Text(if (status.live) "Transmisie activă · ${status.packets} pachete · telefon ${status.localIp.ifEmpty { "?" }}" else "Transmisia este oprită (simulator). Apasă PORNEȘTE pe ecranul principal.", color = C.text, fontSize = 13.sp)
         if (status.live) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusDot(if (status.wifi) "Wi-Fi" else "Fără Wi-Fi", if (status.wifi) C.ok else C.danger)
             StatusDot(if (status.ledOnline) "Controler LED online" else "Controler LED fără răspuns", if (status.ledOnline) C.ok else C.warn)
@@ -114,7 +114,7 @@ private fun NetworkTab() {
     }
     Panel("Echipamente găsite în rețea (ArtPoll)") {
         BigButton("Caută acum", Modifier.fillMaxWidth(), enabled = status.live) { ShowController.discover() }
-        if (!status.live) Hint("Căutarea funcționează după START.")
+        if (!status.live) Hint("Căutarea funcționează după PORNEȘTE.")
         if (status.nodes.isEmpty() && status.live) Hint("Niciun răspuns încă. Unele convertoare nu răspund la ArtPoll, dar primesc date pe IP.")
         for (n in status.nodes) Text("• $n", color = C.text, fontSize = 13.sp)
     }
@@ -154,7 +154,7 @@ private fun LedTab(onCalibrate: () -> Unit) {
         ChipGroup(listOf("off" to "Oprit", "ports" to "Porturi (R, G, B, alb)", "dir" to "Direcție (roșu jos)", "uni" to "Un univers"), test) { setTest(it) }
         if (test == "uni") IntInput("Univers", scanU, Modifier.fillMaxWidth()) { scanU = it; ShowController.setTest(TestPattern.Universe(it)) }
         if (test == "dir") DirectionTicker()
-        if (!status.live) Hint("Testele se văd pe perete doar după START; în simulator apar oricum.")
+        if (!status.live) Hint("Testele se văd pe perete doar după PORNEȘTE; în simulator apar oricum.")
     }
     Panel("Profile (${cfg.profiles.sumOf { it.pixels }} pixeli)") {
         for (p in cfg.profiles) {
@@ -227,6 +227,10 @@ private fun FixturesTab() {
     sel = sel.coerceIn(0, cfg.fixtures.size - 1)
     val fx = cfg.fixtures[sel]
     val prof = cfg.profile(fx.profileId)
+    Panel("Unde sunt montate proiectoarele") {
+        Hint("Peretele cu LED-uri este cel de la intrarea în living. Alege pe ce perete atârnă proiectoarele, privind cu fața spre peretele cu LED-uri. Contează pentru desenul din aplicație; direcția reală a fasciculelor se reglează mai jos, la calibrare.")
+        ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
+    }
     Panel("Echipamente DMX") {
         ChipGroup(cfg.fixtures.mapIndexed { i, f -> i to f.name }, sel) { sel = it; ShowController.dmxOverride = null; raw = emptyMap() }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,7 +247,8 @@ private fun FixturesTab() {
         Text("Profil DMX", color = C.muted, fontSize = 12.sp)
         ChipGroup(cfg.fixtureProfiles.map { it.id to it.name }, fx.profileId) { v -> updFx { it.copy(profileId = v) } }
         IntInput("Adresă DMX de start (1–512)", fx.address, Modifier.fillMaxWidth()) { v -> updFx { it.copy(address = v) } }
-        ChipGroup(listOf(-1 to "Stânga șemineului", 1 to "Dreapta șemineului"), fx.side) { v -> updFx { it.copy(side = v) } }
+        Text("Poziția pe peretele proiectoarelor (pentru mișcările în oglindă)", color = C.muted, fontSize = 12.sp)
+        ChipGroup(listOf(-1 to "Stânga", 1 to "Dreapta"), fx.side) { v -> updFx { it.copy(side = v) } }
         if (prof != null && !prof.verified) Hint("Profilul «${prof.name}» nu a fost verificat cu manualul tipărit. Folosește «Test canale» de mai jos, compară cu tabelul DMX din manual și corectează canalele în «Editează profilul».", warn = true)
         BigButton("Editează profilul DMX", Modifier.fillMaxWidth(), height = 44.dp) { showProfile = true }
     }
@@ -260,7 +265,7 @@ private fun FixturesTab() {
         LabeledSlider("Intensitate maximă", fx.maxDimmer, 0.05f..1f, "${(fx.maxDimmer * 100).toInt()}%") { v -> updFx { it.copy(maxDimmer = v) } }
         ToggleRow("Inversează pan", checked = fx.invertPan) { v -> updFx { it.copy(invertPan = v) } }
         ToggleRow("Inversează tilt", checked = fx.invertTilt) { v -> updFx { it.copy(invertTilt = v) } }
-        if (!status.live) Hint("Butoanele de test au nevoie de START.", warn = true)
+        if (!status.live) Hint("Butoanele de test au nevoie de PORNEȘTE.", warn = true)
     }
     if (prof != null) Panel("Test canale DMX (valori brute)") {
         Hint("Mișcă un cursor și urmărește ce face proiectorul: așa afli ce canal comandă pan, tilt, culoare, gobo, dimmer, shutter. Atenție la pan/tilt: valorile brute ocolesc limitele de mișcare.", warn = true)

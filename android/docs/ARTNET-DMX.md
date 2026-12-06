@@ -49,6 +49,8 @@ După orice modificare, închide aplicația BanlanX și verifică să fi rămas 
 4. În aplicație: *Setări → Rețea → Nod Art-Net → DMX*: activează, scrie IP-ul și universul.
 
 ### Proiectoarele (lanț DMX)
+Proiectoarele nu sunt pe peretele cu LED-uri (cel de la intrarea în living), ci pe alt perete. În *Setări → Proiectoare → Unde sunt montate proiectoarele* alegi peretele (din față, din stânga sau din dreapta, privind spre peretele cu LED-uri). Alegerea schimbă doar planul camerei desenat în aplicație; direcția reală a fasciculelor se stabilește la calibrarea unghiurilor. „Stânga” și „Dreapta” de la fiecare proiector spun care e la care capăt al peretelui lor, pentru mișcările în oglindă.
+
 Convertor → Panther 40 stânga → Panther 40 dreapta → terminator DMX (120 Ω).
 
 | Proiector | Mod DMX | Adresă de start | Canale ocupate |
@@ -94,15 +96,15 @@ Până atunci aplicația afișează un avertisment la acel profil.
 
 | Permisiune | De ce |
 |---|---|
-| Microfon | analiza ritmului; doar cât timp spectacolul e pornit; nimic nu se înregistrează |
+| Microfon | analiza ritmului; cerut și deschis doar în Party / DJ pe muzică, cât timp spectacolul e pornit; nimic nu se înregistrează. Chalet, Lounge și „Fără muzică” nu îl folosesc |
 | Dispozitive din apropiere / rețea locală | trimiterea pachetelor către echipamentele din Wi-Fi |
-| Notificări | notificarea permanentă cu butonul STOP |
+| Notificări | notificarea permanentă cu butonul OPREȘTE |
 
 Aplicația nu folosește internetul. Socketul e legat de rețeaua Wi-Fi, deci pachetele nu pleacă prin date mobile nici dacă Wi-Fi-ul nu are internet.
 
 ## 4. Comportament la pierderea conexiunii
 
-- **STOP, închiderea spectacolului din notificare sau oprirea serviciului:** aplicația trimite întâi blackout (LED-uri stinse, dimmer 0 și shutter închis la proiectoare), apoi eliberează microfonul și rețeaua.
-- **BLACKOUT:** stinge tot, fără să oprească spectacolul. Capetele rămân pe loc.
+- **OPREȘTE, închiderea spectacolului din notificare sau oprirea serviciului:** aplicația trimite întâi blackout (LED-uri stinse, dimmer 0 și shutter închis la proiectoare), apoi eliberează microfonul și rețeaua.
+- **STINGE TOT:** stinge tot, fără să oprească spectacolul. Capetele rămân pe loc.
 - **Wi-Fi pierdut în timpul spectacolului:** aplicația nu mai poate trimite nimic, deci echipamentele rămân pe ultimul cadru primit. Aplicația se reconectează singură când revine rețeaua. Ca proiectoarele să se stingă singure în acest caz, setează convertorul DMX pe **blackout la pierderea semnalului** (dacă are opțiunea). SP801E nu are o asemenea setare cunoscută.
 - **Telefon descărcat sau aplicație oprită forțat:** același caz ca mai sus; nu se mai poate trimite blackout.

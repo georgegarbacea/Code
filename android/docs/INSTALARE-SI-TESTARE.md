@@ -13,8 +13,8 @@ Actualizările se instalează peste aplicația existentă doar dacă sunt semnat
 
 ## 2. Prima pornire
 
-1. Aplicația pornește în **mod turist**, în **simulator**: peretele animat arată efectele, dar nu se trimite nimic.
-2. Apasă **START**. Android cere trei permisiuni: *Microfon*, *Dispozitive din apropiere* și *Notificări*. Acordă-le.
+1. Aplicația pornește în **mod turist**, în **previzualizare**: peretele animat arată efectele, dar nu se trimite nimic.
+2. Apasă **PORNEȘTE LUMINILE**. Android cere permisiunile *Dispozitive din apropiere* și *Notificări*. *Microfonul* este cerut doar când folosești Party sau DJ pe muzică; Chalet, Lounge și „Fără muzică” merg fără el.
 3. Lacătul din dreapta sus deschide **modul administrator**. PIN implicit: **1234**. Schimbă-l din *Setări → Siguranță*.
 4. *Setări → Rețea*: verifică IP-ul controlerului LED și completează convertorul DMX.
 5. *Setări → Benzi LED*: importă configurația din Windows sau rulează asistentul de calibrare.
@@ -34,13 +34,15 @@ Rulate la build (`./gradlew testDebugUnitTest`), toate trec:
 | Pachete Art-Net | antet ArtDmx / ArtPoll; pachet trimis și recepționat prin UDP local (530 octeți) |
 | Răspunsuri SP801E | grupurile de câte 4 universuri sunt păstrate și unite |
 | Analiză audio | 124 BPM pe piesa demo (±2,5), bătăi, bass drop, liniște |
-| Efecte | toate cele 39 dau cadre valide la 28 și la 84 de pixeli |
+| Efecte | toate cele 64 dau cadre valide la 28 și la 84 de pixeli; id-uri unice, palete existente, stilurile Party folosesc doar efecte existente |
 | Spectacol Party | LED-uri și proiectoare din același semnal: ≥6 efecte, ≥3 programe de mișcare, drop, standby |
 | Limite proiectoare | pan/tilt rămân în fereastra calibrată; fără strobe când e dezactivat; dimmer plafonat |
+| Scene fără muzică | fiecare dintre cele 24 de scene luminează cu microfonul închis; rotația automată trece prin mai multe scene |
+| Party fără muzică | pe ritmul intern: ≥6 efecte, toate secțiunile (calm, peak, drop), ≥3 programe de mișcare; stilul Winamp folosește doar familia Winamp |
 | Blackout | toate universurile pe zero; dimmer 0 și shutter închis |
 | Calibrare | asistentul produce ordinea și sensul corecte |
 | Import Windows | preia maparea din `config.json`; export/import JSON identic |
-| Ecrane (5) | consola turist și admin, Chalet, setări, calibrare – randate cu codul real al aplicației |
+| Ecrane (7) | consola turist și admin, Chalet, scenele Lounge, Party fără muzică, setări, calibrare – randate cu codul real al aplicației |
 
 În plus: APK-ul release a fost construit, semnat (schema v2) și verificat cu `apksigner`.
 
@@ -51,14 +53,15 @@ Aplicația **nu a rulat încă pe un telefon** și nu a trimis nimic către echi
 | # | Verificare | Rezultat așteptat |
 |---|---|---|
 | 1 | Instalare și pornire | aplicația se deschide, peretele animat se mișcă |
-| 2 | START + permisiuni | apare notificarea „Spectacolul de lumini rulează”; chip-ul devine LIVE |
-| 3 | Legătura cu SP801E | chip-ul **LED** devine verde (răspuns ArtPoll) |
+| 2 | PORNEȘTE LUMINILE + permisiuni | apare notificarea „Spectacolul de lumini rulează”; textul de stare devine „Luminile merg…” |
+| 3 | Legătura cu SP801E | în modul administrator chip-ul **LED** devine verde (răspuns ArtPoll) |
 | 4 | Chalet | toate profilele alb cald; cursorul de luminozitate funcționează |
 | 5 | Test *Porturi* | profilele 1–3 roșu, 4–6 verde, 7–9 albastru, 10–12 alb |
 | 6 | Test *Direcție* | roșu jos, albastru sus, punct alb care urcă pe toate profilele |
-| 7 | Party cu muzică | apare BPM-ul; efectele urmează ritmul; pe perete arată ca în simulator |
+| 7 | Party cu muzică | Android cere microfonul; apare BPM-ul; efectele urmează ritmul; pe perete arată ca pe ecran |
+| 7a | Lounge și Party „Fără muzică” | scenele și spectacolul merg în liniște, fără cererea de microfon |
 | 8 | Ecran stins 5 minute | spectacolul continuă |
-| 9 | STOP și BLACKOUT | LED-urile se sting imediat |
+| 9 | OPREȘTE și STINGE TOT | LED-urile se sting imediat |
 | 10 | Convertor DMX | chip-ul **DMX** verde (dacă răspunde la ArtPoll) |
 | 11 | *Test canale DMX* | fiecare canal face ce scrie în manual; corectezi profilul |
 | 12 | *Arată centrul / limitele* | capetele rămân în zona setată |
@@ -73,12 +76,12 @@ Riscuri cunoscute, de urmărit la test:
 
 ## 4. Testare fără echipamente (simulator)
 
-- Fără START, aplicația e în simulator: tot ce vezi pe perete e calculat de același motor care ar trimite către instalație.
+- Până apeși PORNEȘTE LUMINILE, aplicația e în previzualizare: tot ce vezi pe perete e calculat de același motor care ar trimite către instalație. Modurile pe muzică sunt arătate pe ritmul intern.
 - *Setări → Siguranță → Simulare audio (piesă demo)* pornește o piesă house internă de 124 BPM (cu build-up, drop-uri și pauză), ca să vezi modul Party fără muzică și fără microfon.
 - Testele *Porturi*, *Direcție* și asistentul de calibrare se văd și în simulator.
 
 ## 5. Utilizare de zi cu zi
 
-- **Oaspeți (mod turist):** Chalet / Lounge / Party, luminozitate, START / STOP, BLACKOUT.
+- **Oaspeți (mod turist):** Chalet (patru nuanțe de lumină caldă), Lounge (scene cu pictograme, fără muzică), Party (stiluri; comutatorul „Fără muzică”), luminozitate, PORNEȘTE / OPREȘTE, STINGE TOT.
 - **Administrator:** în plus modul DJ, reglajele fine și *Setări*. Lacătul închide la loc modul administrator.
 - **Stroboscopul** apare doar dacă îl permiți din *Setări → Siguranță* și se activează separat, cu avertisment. La repornirea aplicației e din nou oprit.

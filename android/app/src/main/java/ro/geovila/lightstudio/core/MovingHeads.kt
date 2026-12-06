@@ -111,6 +111,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val mode: Mode, val section: String, val program: MhProgram?, val colorRgb: Int?, val gobo: Int?,
         val manualX: Float, val manualY: Float, val dimmer: Float, val speed: Float, val symmetric: Boolean,
         val palette: Palette, val goboCount: Int, val strobe: Boolean, val chaletHeads: Boolean, val tint: FloatArray,
+        val lively: Boolean = false,
     )
 
     private fun pick(section: String): MhProgram {
@@ -136,11 +137,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 autoColor = false
             }
             Mode.LOUNGE -> {
-                if (program == MhProgram.HOME || program == MhProgram.MANUAL || beatsInProgram > 64) {
+                if (rq.program != null) program = rq.program          // the scene preset decides the movement
+                else if (program == MhProgram.HOME || program == MhProgram.MANUAL || beatsInProgram > 64) {
                     program = if (program == MhProgram.FAN) MhProgram.SYM_SWEEP else MhProgram.FAN; beatsInProgram = 0
                 }
-                rate = 0.2f
-                dim = 0.3f + 0.08f * sin(phase * 0.2f)
+                rate = if (rq.lively) 0.5f else 0.2f
+                dim = (if (rq.lively) 0.55f else 0.3f) + 0.08f * sin(phase * 0.2f)
                 autoColor = true
             }
             Mode.PARTY -> {

@@ -37,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,7 @@ import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.Palette
 import ro.geovila.lightstudio.core.Party
+import ro.geovila.lightstudio.core.Scenes
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,6 +95,10 @@ fun AppRoot() {
     }
 }
 
+private val MODE_EMOJI = mapOf(Mode.CHALET to "🏠", Mode.LOUNGE to "🌙", Mode.PARTY to "🎉", Mode.DJ to "🎛️")
+private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻")
+private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
+
 @Composable
 fun ConsoleScreen(onSetup: () -> Unit) {
     val ctx = LocalContext.current
@@ -104,16 +110,24 @@ fun ConsoleScreen(onSetup: () -> Unit) {
     var pinDialog by remember { mutableStateOf(false) }
     var strobeDialog by remember { mutableStateOf(false) }
 
+    fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ShowController.requestStart(ctx) }
+    // the microphone is asked for only when a mode that listens to music is used; once granted the running
+    // service is started again so that Android lets it record with the screen off
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && ShowController.live) ShowController.requestStart(ctx) }
     fun start() {
         val wanted = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
+            if (st.needsMusic) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
-        }.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
+        }.filter { !granted(it) }
         if (wanted.isEmpty()) ShowController.requestStart(ctx) else permLauncher.launch(wanted.toTypedArray())
     }
+    val micMissing = status.live && st.needsMusic && status.mic == "fără permisiune"
+    LaunchedEffect(status.live, st.needsMusic) {
+        if (status.live && st.needsMusic && !granted(Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         // ---- header
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -124,23 +138,39 @@ fun ConsoleScreen(onSetup: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Chip(if (admin) "🔓 Admin" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatusDot(if (status.live) "LIVE" else "Simulator", if (status.live) C.ok else C.muted)
+        // ---- one plain sentence about what is happening (guests); technical dots only for the administrator
+        val bpmText = if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else ""
+        val (dot, msg) = when {
+            status.testing -> C.warn to "Test în curs (din Setări)"
+            !status.live -> C.muted to "Previzualizare · apasă PORNEȘTE ca să aprinzi luminile"
+            st.blackout -> C.muted to "Luminile sunt stinse · apasă APRINDE"
+            !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
+            micMissing -> C.warn to "Microfonul nu este permis"
+            cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Trimit către lumini · controlerul încă nu a răspuns"
+            st.needsMusic && frame.silent -> C.ok to "Luminile merg · aștept muzica…"
+            st.needsMusic -> C.ok to "Luminile merg · ascult muzica" + (if (bpmText.isEmpty()) "" else " · $bpmText")
+            else -> C.ok to "Luminile merg · fără muzică"
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(8.dp))
+            Text(msg, color = C.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        }
+        if (admin) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusDot("LED", if (!status.live) C.muted else if (status.ledOnline) C.ok else C.warn)
             if (cfg.dmxNode.enabled) StatusDot("DMX", if (!status.live) C.muted else if (status.dmxOnline) C.ok else C.warn)
-            StatusDot(if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else "-- BPM", if (frame.silent) C.muted else C.pink)
-            if (admin) StatusDot("${frame.powerW.toInt()} W", C.muted)
+            StatusDot(bpmText.ifEmpty { "-- BPM" }, if (frame.silent) C.muted else C.pink)
+            StatusDot("${frame.powerW.toInt()} W", C.muted)
+            StatusDot("${status.fps.toInt()} fps", C.muted)
         }
         WallView(frame)
+        if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView(frame, cfg.headsWall, cfg.fixtures.map { it.side })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(frame.effect.ifEmpty { "—" }, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                val sub = listOfNotNull(frame.style.ifEmpty { null }, frame.section.ifEmpty { null }, if (cfg.dmxNode.enabled && st.mode != Mode.CHALET) frame.program else null,
-                    if (frame.standby) "standby" else null, if (frame.limited) "protecție anti-flash" else null, if (status.testing) "TEST" else null).joinToString(" · ")
-                Text(sub, color = C.muted, fontSize = 12.sp, maxLines = 1)
-            }
-            if (status.live && status.mic != "activ" && status.mic != "demo" && (st.mode == Mode.PARTY || st.mode == Mode.DJ))
-                Text("Microfon: ${status.mic}", color = C.warn, fontSize = 12.sp)
+            Text(frame.effect.ifEmpty { "—" }, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(10.dp))
+            val sub = listOfNotNull(frame.style.ifEmpty { null }, if (admin) frame.section.ifEmpty { null } else null,
+                if (admin && cfg.dmxNode.enabled && st.mode != Mode.CHALET) frame.program else null,
+                if (frame.standby) "aștept muzica" else null, if (frame.limited) "protecție anti-flash" else null).joinToString(" · ")
+            Text(sub, color = C.muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
         }
         if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView(frame)
 
@@ -150,8 +180,8 @@ fun ConsoleScreen(onSetup: () -> Unit) {
                 if (m == Mode.DJ && !admin) continue
                 val sel = st.mode == m
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).then(if (sel) Modifier.background(C.accent) else Modifier.background(C.surface).border(1.dp, C.border, RoundedCornerShape(16.dp)))
-                    .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(m.label, color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${MODE_EMOJI[m]} ${m.label}", color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
                     Text(m.hint, color = if (sel) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, maxLines = 1)
                 }
             }
@@ -159,32 +189,41 @@ fun ConsoleScreen(onSetup: () -> Unit) {
 
         // ---- controls of the current mode
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Panel {
-                LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
-                if (cfg.dmxNode.enabled && (admin || st.mode != Mode.CHALET))
-                    LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
+            if (micMissing) Panel {
+                Text("Pentru show pe muzică aplicația are nevoie de microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.warn, fontSize = 12.5.sp, lineHeight = 17.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton("Permite microfonul", Modifier.weight(1f), height = 44.dp) { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                    BigButton("Mergi fără muzică", Modifier.weight(1f), height = 44.dp) { ShowController.setState { it.copy(noMusic = true) } }
+                }
             }
             when (st.mode) {
-                Mode.CHALET -> Panel("Chalet · alb cald") {
+                Mode.CHALET -> Panel("Lumină caldă") {
+                    TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }
                     LabeledSlider("Temperatură de culoare", st.warmKelvin, 1900f..4500f, "${st.warmKelvin.toInt()} K") { v -> ShowController.setState { it.copy(warmKelvin = v) } }
                 }
-                Mode.LOUNGE -> Panel("Lounge · scenă") {
-                    ChipGroup(listOf("auto" to "Automat") + Effects.ambient.filter { it.id !in setOf("warm_white", "solid_color", "night") }.map { it.id to it.name }, st.loungeScene) { v -> ShowController.setState { it.copy(loungeScene = v) } }
+                Mode.LOUNGE -> Panel("Alege o scenă · merg fără muzică") {
+                    TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene) { v ->
+                        ShowController.setState { it.copy(loungeScene = v) } }
                 }
                 Mode.PARTY -> {
-                    Panel("Party · stil") {
-                        ChipGroup(listOf("auto" to "✦ Auto DJ") + Party.STYLES.map { it.id to it.name }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
-                        if (!status.live) Text("Apasă START ca aplicația să asculte muzica prin microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    Panel("Alege stilul") {
+                        TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
+                        MusicSource()
                     }
                     if (admin) Panel("Reglaje") {
                         LabeledSlider("Intensitate efecte", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
-                        LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
+                        if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
                         ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
                     }
                 }
                 Mode.DJ -> DjPanel(onStrobe = { strobeDialog = true })
             }
-            if (admin && cfg.safety.strobeAllowed && st.mode != Mode.DJ && st.mode != Mode.CHALET && st.mode != Mode.LOUNGE) Panel {
+            Panel {
+                LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
+                if (cfg.dmxNode.enabled && (admin || st.mode != Mode.CHALET))
+                    LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
+            }
+            if (admin && cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
                 ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) strobeDialog = true else ShowController.setState { it.copy(strobe = false) } }
             }
             if (status.live && status.error.isNotEmpty()) Text(status.error, color = C.warn, fontSize = 12.sp)
@@ -194,9 +233,10 @@ fun ConsoleScreen(onSetup: () -> Unit) {
 
         // ---- transport: always visible
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (status.live) BigButton("■  STOP", Modifier.weight(1f), color = C.surface2, height = 60.dp) { ShowController.requestStop(ctx) }
-            else BigButton("▶  START", Modifier.weight(1f), brush = C.accentCool, height = 60.dp) { start() }
-            BigButton(if (st.blackout) "LUMINĂ" else "BLACKOUT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 60.dp) { ShowController.blackout(!st.blackout) }
+            if (status.live) {
+                BigButton("■  OPREȘTE", Modifier.weight(1f), color = C.surface2, height = 60.dp) { ShowController.requestStop(ctx) }
+                BigButton(if (st.blackout) "💡  APRINDE" else "STINGE TOT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 60.dp) { ShowController.blackout(!st.blackout) }
+            } else BigButton("▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 60.dp) { start() }
         }
     }
 
@@ -205,6 +245,16 @@ fun ConsoleScreen(onSetup: () -> Unit) {
         title = { Text("⚠ Stroboscop", color = C.warn) }, text = { Text(STROBE_WARNING, color = C.text) },
         confirmButton = { TextButton({ ShowController.setState { it.copy(strobe = true) }; strobeDialog = false }) { Text("Activez", color = C.warn) } },
         dismissButton = { TextButton({ strobeDialog = false }) { Text("Nu") } })
+}
+
+/** Music from the room (microphone) or the app's own tempo – so a show also runs in a silent room. */
+@Composable
+fun MusicSource() {
+    val st by ShowController.state.collectAsState()
+    val status by ShowController.status.collectAsState()
+    ToggleRow("Fără muzică", "Show pe ritmul aplicației, fără microfon", st.noMusic) { v -> ShowController.setState { it.copy(noMusic = v) } }
+    if (st.noMusic) LabeledSlider("Ritm", st.virtualBpm, 60f..160f, "${st.virtualBpm.toInt()} BPM") { v -> ShowController.setState { it.copy(virtualBpm = v) } }
+    else if (!status.live) Text("După PORNEȘTE aplicația ascultă muzica din cameră prin microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
 }
 
 @Composable
@@ -230,14 +280,20 @@ fun DjPanel(onStrobe: () -> Unit) {
     val cfg by ShowController.config.collectAsState()
     val prof = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
     Panel("Efect LED") {
-        ChipGroup(Effects.music.filter { !it.strobe || cfg.safety.strobeAllowed }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
+        for ((cat, title) in listOf("winamp" to "Winamp", "music" to "Pe muzică", "special" to "Speciale", "ambient" to "Scene liniștite")) {
+            Text(title, color = C.cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            ChipGroup(Effects.ALL.filter { it.category == cat && (!it.strobe || cfg.safety.strobeAllowed) }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
+        }
     }
     Panel("Paletă") {
         ChipGroup(listOf("auto" to "Auto") + Palette.ALL.map { it.id to it.name }, st.djPalette,
             colors = { id -> Palette.ALL.firstOrNull { it.id == id }?.let { rgbColor(it.stopsRgb[it.stopsRgb.size / 2]) } }) { v -> ShowController.setState { it.copy(djPalette = v) } }
+    }
+    Panel("Reglaje") {
         LabeledSlider("Intensitate", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
         LabeledSlider("Viteză", st.speed, 0.2f..2.5f, "%.1f×".format(st.speed)) { v -> ShowController.setState { it.copy(speed = v) } }
-        LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
+        MusicSource()
+        if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
     }
     if (cfg.dmxNode.enabled) {
         Panel("Proiectoare · mișcare") {
