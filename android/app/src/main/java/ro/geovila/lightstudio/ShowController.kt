@@ -82,6 +82,7 @@ object ShowController {
         val cfg = try { if (f.exists()) configFromJson(f.readText()) else AppConfig() } catch (e: Exception) { AppConfig() }
         config.value = cfg
         engine = ShowEngine(cfg)
+        Fireplace.init(app)
         val prefs = app.getSharedPreferences("show", Context.MODE_PRIVATE)
         state.value = ShowState(
             mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET).let { if (it == Mode.DJ) Mode.PARTY else it },
@@ -96,8 +97,9 @@ object ShowController {
     // ------------------------------------------------------------------ configuration
     fun updateConfig(c: AppConfig) {
         val s = sanitize(c)
+        val old = config.value
         config.value = s
-        pendingConfig = s
+        if (s.copy(fireplace = old.fireplace) != old) pendingConfig = s      // the fireplace is not part of the light engine
         try { File(app.filesDir, "config.json").writeText(s.toJson()) } catch (_: Exception) {}
     }
 

@@ -169,7 +169,7 @@ fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or rgb)
  * the installation. The moving heads hang on another wall and are shown in [RoomView].
  */
 @Composable
-fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1) {
+fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f) {
     Canvas(modifier.fillMaxWidth().aspectRatio(1.72f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
         val w = size.width; val h = size.height
         val wallTop = h * 0.08f; val floorY = h * 0.93f
@@ -196,9 +196,9 @@ fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1)
         drawRect(Color(0xFF0A0807), Offset(chL, openT), Size(chR - chL, openB - openT))
         val t = frame.t
         val fw = chR - chL
-        for (k in 0 until 9) {
+        if (fire > 0.01f) for (k in 0 until 9) {
             val fx = chL + fw * (0.1f + 0.1f * k)
-            val fh = (openB - openT) * (0.45f + 0.4f * sin(t * (3.1f + k * 0.37f) + k * 1.7f).pow(2))
+            val fh = (openB - openT) * (0.45f + 0.4f * sin(t * (3.1f + k * 0.37f) + k * 1.7f).pow(2)) * fire.coerceAtMost(1.15f)
             val p = Path().apply { moveTo(fx - fw * 0.07f, openB); quadraticTo(fx - fw * 0.03f, openB - fh * 0.6f, fx + fw * 0.02f * sin(t * 4f + k), openB - fh); quadraticTo(fx + fw * 0.04f, openB - fh * 0.5f, fx + fw * 0.07f, openB); close() }
             drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFFF7A1E), Color(0x00FF3D00)), startY = openB, endY = openB - fh), blendMode = BlendMode.Plus)
         }

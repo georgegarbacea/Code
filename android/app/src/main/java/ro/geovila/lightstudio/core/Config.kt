@@ -134,6 +134,7 @@ data class AppConfig(
     val profileLengthCm: Float = 140f,
     val audioSource: String = "mic",      // mic | demo
     val headsWall: String = "opposite",   // wall the moving heads hang on, seen from the LED wall: opposite | left | right
+    val fireplace: FireplaceCfg = FireplaceCfg(),
     val noiseGateDb: Float = -52f,
     val version: Int = 1,
 ) {

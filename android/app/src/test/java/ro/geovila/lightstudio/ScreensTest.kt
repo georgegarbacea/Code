@@ -15,10 +15,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import ro.geovila.lightstudio.core.FireLink
+import ro.geovila.lightstudio.core.FireState
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.ui.C
 import ro.geovila.lightstudio.ui.CalibrationScreen
 import ro.geovila.lightstudio.ui.ConsoleScreen
+import ro.geovila.lightstudio.ui.FireplaceScreen
 import ro.geovila.lightstudio.ui.GeoVilaTheme
 import ro.geovila.lightstudio.ui.SetupScreen
 
@@ -48,33 +51,44 @@ class ScreensTest {
 
     @Test fun touristParty() {
         prepare(Mode.PARTY, admin = false)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("1-turist-party", 9)
     }
 
     @Test fun adminDj() {
         prepare(Mode.DJ, admin = true)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("2-admin-dj")
     }
 
     @Test fun chalet() {
         prepare(Mode.CHALET, admin = false)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("3-chalet", 3)
     }
 
     @Test fun loungeScenes() {
         prepare(Mode.LOUNGE, admin = false, dmx = false, demo = false, scene = "aurora")
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("6-lounge-scene", 5)
     }
 
     @Test fun partyPreviewWithoutMusic() {
         prepare(Mode.PARTY, admin = false, dmx = false, demo = false)
         ShowController.setState { it.copy(noMusic = true, partyStyle = "retro") }
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("7-party-fara-muzica", 6)
+    }
+
+    @Test fun fireplace() {
+        prepare(Mode.LOUNGE, admin = false, dmx = false, demo = false, scene = "fireplace")
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { FireplaceScreen {} } } }
+        Thread.sleep(1500)                    // no Bluetooth in the test: show the screen as it looks when connected
+        Fireplace.state.value = FireState(link = FireLink.READY, on = true, level = 4, volume = 2)
+        shot("8-semineu", 3)
+        Fireplace.state.value = FireState()
     }
 
     @Test fun setup() {

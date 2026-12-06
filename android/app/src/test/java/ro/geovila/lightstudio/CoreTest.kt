@@ -195,6 +195,31 @@ class CoreTest {
         assertTrue("retro $names", names.size >= 3 && winamp.containsAll(names))
     }
 
+    @Test fun fireplaceProtocolMatchesThePublishedRegisters() {
+        // Dimplex Opti-myst Cassette (CAS400LNH) – registers from the published reverse-engineering notes
+        assertEquals(0x0040, FireProto.power(true).handle)
+        assertEquals(listOf<Byte>(0x06), FireProto.power(true).data.toList()); assertEquals(listOf<Byte>(0x00), FireProto.power(false).data.toList())
+        assertEquals(0x0042, FireProto.level(3).handle); assertEquals(listOf<Byte>(3), FireProto.level(3).data.toList())
+        assertEquals(listOf<Byte>(1), FireProto.level(0).data.toList()); assertEquals(listOf<Byte>(6), FireProto.level(9).data.toList())     // 1..6 only
+        assertEquals(0x0076, FireProto.volume(0).handle); assertEquals(listOf<Byte>(0), FireProto.volume(-2).data.toList()); assertEquals(listOf<Byte>(6), FireProto.volume(7).data.toList())
+        // session handshake the remote sends after pairing
+        assertEquals(listOf(0x0012, 0x0087, 0x0087), FireProto.SESSION_INIT.map { it.handle })
+        assertEquals(listOf<Byte>(0x14, 0x13, 0x01, 0x01, 0x00, 0x0a, 0x01, 0x07), FireProto.SESSION_INIT[0].data.toList())
+        assertEquals(listOf<Byte>(1, 1, 0), FireProto.SESSION_INIT[1].data.toList()); assertEquals(listOf<Byte>(0, 0, 0), FireProto.SESSION_INIT[2].data.toList())
+        assertTrue(FireProto.SESSION_INIT[1].pauseMs >= 100)
+        // reading the state back
+        assertEquals(true, FireProto.isOn(byteArrayOf(0x06, 0x00))); assertEquals(false, FireProto.isOn(byteArrayOf(0x00))); assertNull(FireProto.isOn(ByteArray(0)))
+        assertTrue(FireProto.lowWater(byteArrayOf(0x06, 0x01))); assertFalse(FireProto.lowWater(byteArrayOf(0x06, 0x00))); assertFalse(FireProto.lowWater(byteArrayOf(0x06)))
+        // pairing code and device recognition
+        assertTrue(FireProto.validPasskey(FireProto.DEFAULT_PASSKEY)); assertFalse(FireProto.validPasskey("12345")); assertFalse(FireProto.validPasskey("12a456"))
+        assertTrue(FireProto.looksLikeFireplace("FI1234<Dimplex>")); assertFalse(FireProto.looksLikeFireplace("Galaxy Buds")); assertFalse(FireProto.looksLikeFireplace(null))
+        assertTrue(FireProto.validAddress("00:A0:50:12:34:56")); assertFalse(FireProto.validAddress("")); assertFalse(FireProto.validAddress("00:A0:50"))
+        // configuration survives the JSON round trip, old files without the section get the defaults
+        val cfg = AppConfig().let { it.copy(fireplace = it.fireplace.copy(address = "00:A0:50:12:34:56", name = "FI1234<Dimplex>", passkey = "123456")) }
+        assertEquals(cfg.fireplace, configFromJson(cfg.toJson()).fireplace)
+        assertEquals(FireplaceCfg(), configFromJson("{}").fireplace)
+    }
+
     @Test fun headsStayInsideTheirLimitsAndStrobeIsOffByDefault() {
         val cfg = AppConfig(); val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
         for (x in listOf(-5f, -1f, 0f, 1f, 5f)) for (y in listOf(-5f, 0f, 5f)) {

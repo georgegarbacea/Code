@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import ro.geovila.lightstudio.Fireplace
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.Effects
 import ro.geovila.lightstudio.core.MhProgram
@@ -90,7 +91,8 @@ fun AppRoot() {
         when {
             screen == "setup" && admin -> SetupScreen(onBack = { leaveSetup() }, onCalibrate = { screen = "calib" })
             screen == "calib" && admin -> CalibrationScreen(onDone = { ShowController.setTest(null); screen = "setup" })
-            else -> ConsoleScreen(onSetup = { screen = "setup" })
+            screen == "fire" -> FireplaceScreen(onBack = { screen = "console" })
+            else -> ConsoleScreen(onSetup = { screen = "setup" }, onFireplace = { screen = "fire" })
         }
     }
 }
@@ -100,13 +102,14 @@ private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno"
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable
-fun ConsoleScreen(onSetup: () -> Unit) {
+fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
     val ctx = LocalContext.current
     val frame by ShowController.frame.collectAsState()
     val st by ShowController.state.collectAsState()
     val status by ShowController.status.collectAsState()
     val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
+    val fire by Fireplace.state.collectAsState()
     var pinDialog by remember { mutableStateOf(false) }
     var strobeDialog by remember { mutableStateOf(false) }
 
@@ -134,6 +137,7 @@ fun ConsoleScreen(onSetup: () -> Unit) {
                 Text("GeoVila", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("LIGHT STUDIO", color = C.cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
             }
+            if (cfg.fireplace.enabled && (admin || cfg.fireplace.guests)) { Chip(if (admin) "🔥" else "🔥 Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(8.dp)) }
             if (admin) Chip("⚙ Setări", false) { onSetup() }
             Spacer(Modifier.width(8.dp))
             Chip(if (admin) "🔓 Admin" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
@@ -162,7 +166,7 @@ fun ConsoleScreen(onSetup: () -> Unit) {
             StatusDot("${frame.powerW.toInt()} W", C.muted)
             StatusDot("${status.fps.toInt()} fps", C.muted)
         }
-        WallView(frame)
+        WallView(frame, fire = fireDrawLevel(cfg.fireplace.enabled, fire))
         if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView(frame, cfg.headsWall, cfg.fixtures.map { it.side })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(frame.effect.ifEmpty { "—" }, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

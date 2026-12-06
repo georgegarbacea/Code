@@ -17,14 +17,15 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
 - **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE.
+- **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Mod turist** (simplificat) și **mod administrator** protejat cu PIN.
 - **Siguranță:** stroboscop dezactivat implicit, protecție anti-flash, limite de pan/tilt și de intensitate pe fiecare proiector, limită de putere pe LED-uri, butoanele OPREȘTE și STINGE TOT mereu vizibile în timpul spectacolului, blackout trimis la oprire.
 - **Fundal:** spectacolul rulează ca foreground service, cu notificare și buton OPREȘTE, doar după ce apeși PORNEȘTE LUMINILE.
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `ee015b9f3e62686e189890b492612ee6afbf8bec28f58361dc71d42b6a4a7901`
-- **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
+- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `107e2747d6fd775d13a2a770b9aefaad80b2c7cc459c036274e0b58189ce9a8b`
+- **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
 
@@ -57,8 +58,10 @@ app/src/main/java/ro/geovila/lightstudio/
     EffectBase.kt, Effects.kt   palete și cele 39 de efecte portate
     EffectsMore.kt      efectele noi (Winamp etc.), scenele fără muzică, ritmul intern
     MovingHeads.kt      codare DMX pe profil, limite, programe de mișcare
+    Fireplace.kt        registrele șemineului Opti-myst (protocol)
     ShowEngine.kt       motorul comun LED + proiectoare, directorul Party, calibrarea
   ArtNetLink.kt         socket UDP legat de rețeaua Wi-Fi, descoperire, reconectare
+  FireplaceLink.kt      legătura Bluetooth LE cu șemineul (căutare, împerechere, comenzi)
   ShowController.kt     starea spectacolului, firul motorului, microfonul
   ShowService.kt        foreground service
   ui/                   Compose: consola, peretele animat, setări administrator, asistent de calibrare

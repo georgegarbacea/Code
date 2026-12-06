@@ -39,10 +39,11 @@ Rulate la build (`./gradlew testDebugUnitTest`), toate trec:
 | Limite proiectoare | pan/tilt rămân în fereastra calibrată; fără strobe când e dezactivat; dimmer plafonat |
 | Scene fără muzică | fiecare dintre cele 24 de scene luminează cu microfonul închis; rotația automată trece prin mai multe scene |
 | Party fără muzică | pe ritmul intern: ≥6 efecte, toate secțiunile (calm, peak, drop), ≥3 programe de mișcare; stilul Winamp folosește doar familia Winamp |
+| Șemineu | octeții comenzilor (pornit, flacără, sunet), inițializarea sesiunii, citirea stării, codul de împerechere |
 | Blackout | toate universurile pe zero; dimmer 0 și shutter închis |
 | Calibrare | asistentul produce ordinea și sensul corecte |
 | Import Windows | preia maparea din `config.json`; export/import JSON identic |
-| Ecrane (7) | consola turist și admin, Chalet, scenele Lounge, Party fără muzică, setări, calibrare – randate cu codul real al aplicației |
+| Ecrane (8) | consola turist și admin, Chalet, scenele Lounge, Party fără muzică, șemineu, setări, calibrare – randate cu codul real al aplicației |
 
 În plus: APK-ul release a fost construit, semnat (schema v2) și verificat cu `apksigner`.
 
@@ -67,6 +68,7 @@ Aplicația **nu a rulat încă pe un telefon** și nu a trimis nimic către echi
 | 12 | *Arată centrul / limitele* | capetele rămân în zona setată |
 | 13 | Party cu proiectoare | mișcare pe tempo, culori potrivite cu LED-urile, simetrie stânga–dreapta |
 | 14 | Wi-Fi oprit 20 s, apoi pornit | apare mesajul de reconectare; spectacolul revine singur |
+| 15 | Șemineul prin Bluetooth | cele 6 verificări din [SEMINEU.md](SEMINEU.md) |
 
 Riscuri cunoscute, de urmărit la test:
 - **Microfonul:** față de aplicația Windows (care ascultă direct sunetul PC-ului), microfonul aude și vocile și zgomotul camerei. BPM-ul poate fi mai puțin stabil. Reglaje: *Sensibilitate microfon* și *Prag de zgomot*.
@@ -82,6 +84,7 @@ Riscuri cunoscute, de urmărit la test:
 
 ## 5. Utilizare de zi cu zi
 
+- **Șemineul:** butonul 🔥 din dreapta sus – aprinde / stinge, flacără, sunet (vezi [SEMINEU.md](SEMINEU.md)).
 - **Oaspeți (mod turist):** Chalet (patru nuanțe de lumină caldă), Lounge (scene cu pictograme, fără muzică), Party (stiluri; comutatorul „Fără muzică”), luminozitate, PORNEȘTE / OPREȘTE, STINGE TOT.
 - **Administrator:** în plus modul DJ, reglajele fine și *Setări*. Lacătul închide la loc modul administrator.
 - **Stroboscopul** apare doar dacă îl permiți din *Setări → Siguranță* și se activează separat, cu avertisment. La repornirea aplicației e din nou oprit.

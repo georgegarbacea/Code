@@ -1,5 +1,9 @@
 package ro.geovila.lightstudio.ui
 
+import ro.geovila.lightstudio.Fireplace
+import ro.geovila.lightstudio.core.FireLink
+import ro.geovila.lightstudio.core.FireProto
+import ro.geovila.lightstudio.core.FireplaceCfg
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -65,17 +69,50 @@ fun SetupScreen(onBack: () -> Unit, onCalibrate: () -> Unit) {
     val frame by ShowController.frame.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Header("Setări administrator", onBack)
-        ChipGroup(listOf("net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
+        ChipGroup(listOf("net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
         WallView(frame)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "net" -> NetworkTab()
                 "led" -> LedTab(onCalibrate)
                 "fix" -> FixturesTab()
+                "fire" -> FireplaceTab()
                 else -> SafetyTab()
             }
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+// ------------------------------------------------------------------------------------ fireplace
+@Composable
+private fun FireplaceTab() {
+    val cfg by ShowController.config.collectAsState()
+    val fs by Fireplace.state.collectAsState()
+    val fp = cfg.fireplace
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Fireplace.searchAgain() }
+    fun upd(f: (FireplaceCfg) -> FireplaceCfg) = ShowController.editConfig { it.copy(fireplace = f(it.fireplace)) }
+    Panel("Dimplex Opti-myst Cassette 400 / 600") {
+        ToggleRow("Comandă șemineul din aplicație", "Prin Bluetooth, direct din telefon", fp.enabled) { v -> upd { it.copy(enabled = v) }; if (!v) Fireplace.disconnect() }
+        ToggleRow("Oaspeții pot folosi șemineul", "Butonul 🔥 apare și în modul turist", fp.guests) { v -> upd { it.copy(guests = v) } }
+        Hint("Merge cu generația care are telecomandă Bluetooth cu afișaj și sunet (CAS400LNH / CAS600LNH, «Cassette 400/600 LED»). Modelele mai vechi, cu telecomandă simplă cu 3 butoane, nu au Bluetooth și nu pot fi comandate din telefon.")
+    }
+    Panel("Dispozitiv") {
+        Text(if (fp.address.isEmpty()) "Niciun șemineu memorat încă." else "${fp.name.ifEmpty { "Opti-myst" }} · ${fp.address}", color = C.text, fontSize = 14.sp)
+        if (fs.message.isNotEmpty()) Hint(fs.message, warn = fs.link == FireLink.ERROR)
+        else if (fs.link == FireLink.READY) Hint("Conectat. Stare: ${if (fs.on == true) "aprins" else "stins"}, flacără ${fs.level}, sunet ${fs.volume}.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigButton(if (fp.address.isEmpty()) "Caută șemineul" else "Caută din nou", Modifier.weight(1f), height = 46.dp, enabled = fp.enabled) {
+                if (Fireplace.hasPermission()) Fireplace.searchAgain() else perm.launch(Fireplace.permissions())
+            }
+            BigButton("Deconectează", Modifier.weight(1f), height = 46.dp) { Fireplace.disconnect() }
+        }
+        Hint("Stai lângă șemineu, cu întrerupătorul lui principal pornit, și nu folosi telecomanda lui în timpul căutării.")
+    }
+    Panel("Cod de împerechere") {
+        var txt by remember(fp.passkey) { mutableStateOf(fp.passkey) }
+        TextInput("Cod (6 cifre)", txt, Modifier.fillMaxWidth(), number = true) { v -> txt = v.filter(Char::isDigit).take(6); if (FireProto.validPasskey(txt)) upd { it.copy(passkey = txt) } }
+        Hint("Șemineul se împerechează cu un cod fix, pus din fabrică. Codul cunoscut este ${FireProto.DEFAULT_PASSKEY}; aplicația îl trimite singură. Dacă împerecherea eșuează mereu, unitatea ta poate avea alt cod.")
     }
 }
 
