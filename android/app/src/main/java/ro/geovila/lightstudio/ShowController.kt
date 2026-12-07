@@ -148,7 +148,11 @@ object ShowController {
     private fun ensureEngine() {
         synchronized(lock) {
             if (engineThread?.isAlive == true) return
-            engineThread = Thread({ loop() }, "show-engine").apply { priority = Thread.MAX_PRIORITY - 1; start() }
+            val t = Thread({ loop() }, "show-engine").apply { priority = Thread.MAX_PRIORITY - 1 }
+            engineThread = t
+            t.start()
+            // once a second, off the show thread: other phones, the speaker, discovery, the status line
+            Thread({ housekeeping(t) }, "show-housekeeping").apply { isDaemon = true; start() }
         }
     }
 
@@ -207,6 +211,7 @@ object ShowController {
             val (leds, dmx) = synchronized(lock) { engine.blackoutFrames() }
             val unis = engine.mapper.universes
             // network calls are not allowed on the main thread: send the blackout from a worker and wait briefly
+            l.dropQueued()                  // no show frame may arrive after the blackout
             val t = Thread({
                 repeat(4) {
                     if (cfg.ledNode.enabled) leds.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, unis[i], d) }
@@ -373,13 +378,42 @@ object ShowController {
 
     fun restartAudio() { if (live) { stopMic(); micRetryAt = 0L } }
 
+    @Volatile private var engineFps = 0f
+
+    /** The slow chores, once a second on their own thread so that they never hold up a frame. */
+    private fun housekeeping(engineT: Thread) {
+        while (engineThread === engineT) {
+            try { Thread.sleep(1000) } catch (_: InterruptedException) {}
+            if (engineThread !== engineT) break
+            try {
+                val cfg = config.value; val st = state.value; val l = link
+                val useDemo = demoAudio.value || cfg.audioSource == "demo"
+                if (live && l != null) {
+                    l.pollIfDue(5000, cfg.ledNode.ip, cfg.dmxNode.ip)
+                    autoMatch(l, cfg, System.currentTimeMillis())
+                }
+                if (live) Speaker.poll(app)
+                presenceTick()
+                _status.value = LinkStatus(
+                    live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
+                    dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
+                    error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = engineFps,
+                    nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
+                    testing = engine.test != null || dmxOverride != null,
+                )
+            } catch (_: Exception) {}
+        }
+        if (engineThread == null) { presence?.stop(); presence = null; otherController.value = null }
+    }
+
     // ------------------------------------------------------------------ engine loop
     private fun loop() {
         val synth = DemoSynth(44100)
         var demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
         val demoBuf = FloatArray(1470)
         var last = System.nanoTime()
-        var lastLed = 0L; var lastDmx = 0L; var frames = 0; var fpsT = last; var fps = 0f
+        var lastLed = 0L; var lastDmx = 0L; var frames = 0; var fpsT = last
+        var next = last
         var idleSince = 0L
         while (true) {
             val now = System.nanoTime()
@@ -405,33 +439,20 @@ object ShowController {
             val fr = synchronized(lock) { engine.step(dt, mic, stEff) }
             val a = fr.audio
             val l = link
-            if (live && l != null) {
+            if (live && l != null) {            // queued: the sender thread does the (possibly slow) Wi-Fi work
                 if (cfg.ledNode.enabled && ms - lastLed >= 1000 / cfg.ledNode.fps) {
                     lastLed = ms
-                    fr.universes.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
+                    fr.universes.forEachIndexed { i, d -> l.queueDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
                 }
                 val dmx = fr.dmx
                 if (dmx != null && ms - lastDmx >= 1000 / cfg.dmxNode.fps) {
                     lastDmx = ms
                     dmxOverride?.let { o -> for ((ch, v) in o) if (ch in 1..512) dmx[ch - 1] = v.toByte() }
-                    l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                    l.queueDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
                 }
-                l.pollIfDue(5000, cfg.ledNode.ip, cfg.dmxNode.ip)
-                autoMatch(l, cfg, ms)
             }
             frames++
-            if (live) Speaker.poll(app)
-            if (now - fpsT > 1_000_000_000L) {
-                try { presenceTick() } catch (_: Exception) {}
-                fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
-                _status.value = LinkStatus(
-                    live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
-                    dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
-                    error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = fps,
-                    nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
-                    testing = engine.test != null || dmxOverride != null,
-                )
-            }
+            if (now - fpsT > 1_000_000_000L) { engineFps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now }
             if (uiVisible) _frame.value = UiFrame(
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
@@ -441,9 +462,14 @@ object ShowController {
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {
                 presence?.stop(); presence = null; otherController.value = null
                 synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
-            val target = if (live || uiVisible) 33_000_000L else 200_000_000L
-            val spent = System.nanoTime() - now
-            if (spent < target) try { Thread.sleep((target - spent) / 1_000_000L, ((target - spent) % 1_000_000L).toInt()) } catch (_: InterruptedException) {}
+            // a steady beat of frames: each one is due a fixed time after the previous one was due (not after it
+            // finished), so a late frame does not push all the following ones and the motion stays even
+            val target = if (live || uiVisible) 33_333_333L else 200_000_000L
+            next += target
+            val after = System.nanoTime()
+            if (next < after - target) next = after              // far behind (the phone was busy): start the beat again
+            val wait = next - after
+            if (wait > 0) try { Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt()) } catch (_: InterruptedException) {}
         }
     }
 

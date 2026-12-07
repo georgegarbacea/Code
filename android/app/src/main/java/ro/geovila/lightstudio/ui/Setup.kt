@@ -66,11 +66,11 @@ fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.w
 @Composable
 fun SetupScreen(onBack: () -> Unit, onCalibrate: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("net") }
-    val frame by ShowController.frame.collectAsState()
+    val frameS = ShowController.frame.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Header("Setări administrator", onBack)
         ChipGroup(listOf("guest" to "Turiști", "net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
-        if (tab != "guest") WallView(frame)
+        if (tab != "guest") WallView({ frameS.value })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "guest" -> GuestTab()

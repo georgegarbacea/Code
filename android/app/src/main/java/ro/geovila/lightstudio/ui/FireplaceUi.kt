@@ -41,7 +41,7 @@ fun fireDrawLevel(enabled: Boolean, fs: FireState): Float = when {
 fun FireplaceScreen(onBack: () -> Unit) {
     val fs by Fireplace.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
-    val frame by ShowController.frame.collectAsState()
+    val frameS = ShowController.frame.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Fireplace.refresh() }
     fun ensure(action: () -> Unit) { if (Fireplace.hasPermission()) action() else perm.launch(Fireplace.permissions()) }
@@ -57,7 +57,7 @@ fun FireplaceScreen(onBack: () -> Unit) {
             Chip("←", false) { onBack() }
             Text("Șemineu", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
         }
-        WallView(frame, fire = fireDrawLevel(cfg.fireplace.enabled, fs))
+        WallView({ frameS.value }, fire = fireDrawLevel(cfg.fireplace.enabled, fs))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val (color, text) = when (fs.link) {
                 FireLink.SEARCHING, FireLink.CONNECTING, FireLink.PAIRING -> C.warn to fs.message

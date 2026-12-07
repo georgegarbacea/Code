@@ -28,8 +28,13 @@ class ArtNetLink(context: Context) {
     @Volatile private var running = false
     private var rxThread: Thread? = null
     private var multicastLock: WifiManager.MulticastLock? = null
-    private val seq = HashMap<Long, Int>()
-    private val addrCache = HashMap<String, InetAddress>()
+    private val seq = ConcurrentHashMap<Long, Int>()
+    private val addrCache = ConcurrentHashMap<String, InetAddress>()
+    // frames are handed to a sender thread, so a slow Wi-Fi send never stalls the show (or the picture on screen)
+    private class Out(val ip: String, val universe: Int, val data: ByteArray)
+    private val outbox = LinkedHashMap<Long, Out>()
+    private val outLock = Object()
+    private var txThread: Thread? = null
     val nodes = ConcurrentHashMap<String, ArtNet.Node>()
     @Volatile var wifiConnected = false; private set
     @Volatile var localIp = ""; private set
@@ -64,6 +69,26 @@ class ArtNetLink(context: Context) {
         val rq = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         try { cm.registerNetworkCallback(rq, callback) } catch (e: Exception) { lastError = "Rețea: ${e.message}" }
         rxThread = Thread({ receiveLoop() }, "artnet-rx").apply { isDaemon = true; start() }
+        txThread = Thread({ sendLoop() }, "artnet-tx").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1; start() }
+    }
+
+    /** Queue one universe for sending; a newer frame for the same universe replaces one not yet sent. */
+    fun queueDmx(ip: String, universe: Int, data: ByteArray) {
+        val key = (ip.hashCode().toLong() shl 16) or universe.toLong()
+        synchronized(outLock) { outbox[key] = Out(ip, universe, data.copyOf()); outLock.notify() }
+    }
+
+    fun dropQueued() { synchronized(outLock) { outbox.clear() } }
+
+    private fun sendLoop() {
+        while (running) {
+            val batch: List<Out>
+            synchronized(outLock) {
+                if (outbox.isEmpty()) try { outLock.wait(500) } catch (_: InterruptedException) {}
+                batch = outbox.values.toList(); outbox.clear()
+            }
+            for (o in batch) sendDmx(o.ip, o.universe, o.data)
+        }
     }
 
     fun stop() {
@@ -72,6 +97,8 @@ class ArtNetLink(context: Context) {
         closeSocket()
         try { multicastLock?.release() } catch (_: Exception) {}
         rxThread = null
+        synchronized(outLock) { outbox.clear(); outLock.notifyAll() }
+        txThread = null
         wifiConnected = false
     }
 

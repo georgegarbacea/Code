@@ -48,6 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import ro.geovila.lightstudio.UiFrame
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -115,7 +119,9 @@ private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(
 @Composable
 fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: () -> Unit = {}) {
     val ctx = LocalContext.current
-    val frame by ShowController.frame.collectAsState()
+    // 30 new frames a second: the pictures read them while drawing; the texts change only when what they say changes
+    val frameS = ShowController.frame.collectAsState()
+    val info by remember { derivedStateOf { LiveText.of(frameS.value) } }
     val st by ShowController.state.collectAsState()
     val status by ShowController.status.collectAsState()
     val cfg by ShowController.config.collectAsState()
@@ -204,7 +210,7 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                 HeadButton("⚙", "Setări", false) { if (admin) onSetup() else pinDialog = true }
             }
             // ---- one plain sentence about what is happening
-            val bpmText = if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else ""
+            val bpmText = info.bpm
             val (dot, msg) = when {
                 status.testing -> C.warn to "Test în curs (din Setări)"
                 !status.live && !wifiOk -> C.warn to "Conectează telefonul la Wi-Fi-ul cabanei"
@@ -216,9 +222,9 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                 cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Merge · controlerul LED nu răspunde"
                 st.needsMusic && status.mic == "fără semnal" -> C.warn to "Merge · microfonul e ocupat de altă aplicație"
                 st.needsMusic && status.mic.startsWith("eroare") || st.needsMusic && status.mic == "indisponibil" -> C.warn to "Merge · microfonul nu a pornit"
-                st.needsMusic && frame.learning -> C.ok to "Merge · ascult liniștea camerei…"
+                st.needsMusic && info.learning -> C.ok to "Merge · ascult liniștea camerei…"
                 st.needsMusic && status.mic == "telefon: fără acord" -> C.warn to "Merge · fără acces la sunetul telefonului"
-                st.needsMusic && frame.micSilent -> C.ok to (if (st.mode == Mode.PARTY || st.mode == Mode.DJ) "Merge · liniște, luminile stau pe loc" else "Merge · liniște")
+                st.needsMusic && info.micSilent -> C.ok to (if (st.mode == Mode.PARTY || st.mode == Mode.DJ) "Merge · liniște, luminile stau pe loc" else "Merge · liniște")
                 st.needsMusic -> C.ok to (if (st.source == "phone" && ShowController.phoneAudioPossible) "Merge · muzica din telefon" else "Merge · ascult muzica")
                 else -> C.ok to "Merge · fără muzică"
             }
@@ -228,9 +234,8 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
             }
             // ---- the wall, with the current effect written on it
             Box(Modifier.clickable { collapsed = if (collapsed > rangePx / 2f) 0f else rangePx }) {
-                WallView(frame, fire = fireDrawLevel(cfg.fireplace.enabled, fire), height = fullH - with(density) { collapsed.toDp() })
-                val name = listOfNotNull(frame.effect.ifEmpty { null }, frame.style.ifEmpty { null }, if (frame.standby) "aștept muzica" else null,
-                    if (frame.limited) "anti-flash" else null).joinToString(" · ")
+                WallView({ frameS.value }, fire = fireDrawLevel(cfg.fireplace.enabled, fire), height = fullH - with(density) { collapsed.toDp() })
+                val name = info.name
                 if (name.isNotEmpty()) Pill(name, Modifier.align(Alignment.TopStart).padding(6.dp).fillMaxWidth(0.72f).wrapContentWidth(Alignment.Start))
                 val showBpm = bpmText.isNotEmpty() && (st.mode == Mode.PARTY || st.mode == Mode.DJ)
                 if (frac > 0.5f) {                  // small strip: one pill on the right, nothing overlaps
@@ -241,8 +246,8 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                 }
             }
             if (frac < 0.2f) {
-                if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView(frame, cfg.headsWall, cfg.fixtures.map { it.side })
-                if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView(frame, height = 22.dp)
+                if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side })
+                if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView({ frameS.value }, height = 22.dp)
             }
 
             // ---- modes
@@ -383,19 +388,22 @@ fun MusicSource() {
 /** Live microphone level against the silence threshold – shows at a glance whether the app hears the music. */
 @Composable
 fun MicMeter() {
-    val frame by ShowController.frame.collectAsState()
+    val frameS = ShowController.frame.collectAsState()
+    val info by remember { derivedStateOf { LiveText.of(frameS.value) } }
     val st by ShowController.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
     val status by ShowController.status.collectAsState()
     if (status.mic == "demo") { Text("Simulare audio pornită (Setări → Siguranță): luminile urmează piesa demo, nu muzica din cameră.", color = C.warn, fontSize = 12.sp, lineHeight = 16.sp); return }
     fun pos(db: Float) = ((db + 90f) / 80f).coerceIn(0f, 1f)          // -90 … -10 dBFS across the bar
-    val gate = frame.gateDb                                           // room noise + margin, or the fixed threshold
-    val hears = !frame.micSilent
+    val hears = !info.micSilent
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("🎤", fontSize = 15.sp); Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(C.surface2)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(pos(frame.micDb)).background(if (hears) C.ok else C.muted))
-            Box(Modifier.fillMaxHeight().fillMaxWidth(pos(gate)).wrapContentWidth(Alignment.End)) { Box(Modifier.fillMaxHeight().width(2.dp).background(C.text)) }
+        // the level bar is drawn straight from the live frame; the white mark is the silence threshold
+        Canvas(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(C.surface2)) {
+            val f = frameS.value
+            drawRect(if (!f.micSilent) C.ok else C.muted, size = Size(size.width * pos(f.micDb), size.height))
+            val gx = size.width * pos(f.gateDb)
+            drawRect(C.text, Offset((gx - 2.dp.toPx()).coerceAtLeast(0f), 0f), Size(2.dp.toPx(), size.height))
         }
     }
     val phone = st.source == "phone" && ShowController.phoneAudioPossible
@@ -406,13 +414,13 @@ fun MicMeter() {
     }
     Text(when {
         status.mic == "fără semnal" -> "Microfonul e folosit de altă aplicație sau de un apel."
-        frame.learning -> "Ascult camera 3 secunde… păstrează liniștea."
+        info.learning -> "Ascult camera 3 secunde… păstrează liniștea."
         hears -> if (phone) "Primesc muzica din telefon." else "Aud muzica."
         phone -> "Nu cântă nimic pe telefon, luminile stau pe loc. Dacă muzica merge și bara rămâne goală, aplicația aceea nu dă voie să-i fie preluat sunetul: alege „Din cameră”."
         st.mode == Mode.PARTY || st.mode == Mode.DJ -> "Nu aud muzică, luminile stau pe loc."
         st.mode == Mode.LOUNGE -> "Nu aud muzică, scenele merg pe ritmul lor."
         else -> "Nu aud muzică, lumina rămâne constantă."
-    }, color = if (hears || frame.learning) C.ok else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+    }, color = if (hears || info.learning) C.ok else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
     if (!phone) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Se mișcă luminile și fără muzică? Oprește muzica și apasă:", color = C.muted, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
         BigButton("🤫 Liniște", Modifier.width(120.dp), height = 40.dp) { ShowController.learnSilence() }
@@ -486,5 +494,15 @@ fun XyPad(x: Float, y: Float, onChange: (Float, Float) -> Unit) {
         val dx = with(density) { ((x + 1f) / 2f * sz.width).toDp() } - 14.dp
         val dy = with(density) { ((1f - y) / 2f * sz.height).toDp() } - 14.dp
         Box(Modifier.offset(dx, dy).size(28.dp).clip(CircleShape).background(C.accent))
+    }
+}
+
+/** What the texts on the console say about the live frame (equal values: nothing to redraw). */
+data class LiveText(val bpm: String, val learning: Boolean, val micSilent: Boolean, val name: String) {
+    companion object {
+        fun of(f: UiFrame) = LiveText(
+            if (f.bpm > 0 && !f.silent) "${f.bpm.toInt()} BPM" else "", f.learning, f.micSilent,
+            listOfNotNull(f.effect.ifEmpty { null }, f.style.ifEmpty { null }, if (f.standby) "aștept muzica" else null,
+                if (f.limited) "anti-flash" else null).joinToString(" · "))
     }
 }

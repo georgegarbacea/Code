@@ -177,8 +177,14 @@ fun rgbColor(rgb: Int) = Color(0xFF000000.toInt() or rgb)
  * the installation. The moving heads hang on another wall and are shown in [RoomView].
  */
 @Composable
-fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null) {
+fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null) =
+    WallView({ frame }, modifier, highlight, fire, height)
+
+/** Same, reading the live frame only while drawing: a new frame redraws the picture, nothing else on the screen. */
+@Composable
+fun WallView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null) {
     Canvas((if (height != null) modifier.fillMaxWidth().height(height) else modifier.fillMaxWidth().aspectRatio(1.72f)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
+        val frame = frameOf()
         val w = size.width; val h = size.height
         val wallTop = h * 0.08f; val floorY = h * 0.93f
         val chL = w * 0.425f; val chR = w * 0.575f
@@ -317,9 +323,13 @@ fun <T> TileGrid(items: List<Triple<T, String, String>>, selected: T?, columns: 
  * the moving heads hang on another wall ([headsWall]: opposite | left | right) and throw their beams into the room.
  */
 @Composable
-fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) {
+fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) = RoomView({ frame }, headsWall, sides, modifier)
+
+@Composable
+fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
         Canvas(Modifier.matchParentSize()) {
+            val frame = frameOf()
             val w = size.width; val h = size.height
             val l = w * 0.03f; val r = w * 0.97f; val t = h * 0.12f; val b = h * 0.9f
             drawRect(Color(0xFF12141C), Offset(l, t), Size(r - l, b - t))
@@ -377,8 +387,12 @@ fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modi
 }
 
 @Composable
-fun SpectrumView(frame: UiFrame, modifier: Modifier = Modifier, height: Dp = 44.dp) {
+fun SpectrumView(frame: UiFrame, modifier: Modifier = Modifier, height: Dp = 44.dp) = SpectrumView({ frame }, modifier, height)
+
+@Composable
+fun SpectrumView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, height: Dp = 44.dp) {
     Canvas(modifier.fillMaxWidth().height(height)) {
+        val frame = frameOf()
         val n = frame.bands.size
         val bw = size.width / n
         for (i in 0 until n) {
