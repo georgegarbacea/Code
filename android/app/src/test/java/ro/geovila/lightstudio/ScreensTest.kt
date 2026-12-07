@@ -22,6 +22,7 @@ import ro.geovila.lightstudio.ui.C
 import ro.geovila.lightstudio.ui.CalibrationScreen
 import ro.geovila.lightstudio.ui.ConsoleScreen
 import ro.geovila.lightstudio.ui.FireplaceScreen
+import ro.geovila.lightstudio.ui.SpeakerScreen
 import ro.geovila.lightstudio.ui.GeoVilaTheme
 import ro.geovila.lightstudio.ui.SetupScreen
 
@@ -96,6 +97,12 @@ class ScreensTest {
         Fireplace.state.value = FireState(link = FireLink.READY, on = true, level = 4, volume = 2)
         shot("8-semineu", 3)
         Fireplace.state.value = FireState()
+    }
+
+    @Test fun speaker() {
+        prepare(Mode.PARTY, admin = false, dmx = false)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { SpeakerScreen {} } } }
+        shot("10-boxa", 2)
     }
 
     @Test fun setup() {

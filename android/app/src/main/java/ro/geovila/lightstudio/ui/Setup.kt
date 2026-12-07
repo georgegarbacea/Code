@@ -61,7 +61,7 @@ private fun Header(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.warn else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.warn else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
 
 @Composable
 fun SetupScreen(onBack: () -> Unit, onCalibrate: () -> Unit) {

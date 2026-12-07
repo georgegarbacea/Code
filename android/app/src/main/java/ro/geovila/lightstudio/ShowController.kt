@@ -71,7 +71,7 @@ object ShowController {
 
     private lateinit var engine: ShowEngine
     private var link: ArtNetLink? = null
-    @Volatile private var analyzer = AudioAnalyzer(44100, 512)
+    @Volatile private var analyzer = AudioAnalyzer(44100, 512).also { it.adaptive = false }
     @Volatile private var engineThread: Thread? = null
     @Volatile private var uiVisible = false
     @Volatile var live = false; private set
@@ -99,7 +99,8 @@ object ShowController {
             warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
             loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
             virtualBpm = prefs.getFloat("virtualBpm", 110f),
-            source = if (Build.VERSION.SDK_INT >= 29) prefs.getString("source", "phone")!! else "mic",
+            source = if (Build.VERSION.SDK_INT < 29) "mic" else if (!prefs.getBoolean("sourceV2", false)) "phone" else prefs.getString("source", "phone")!!,
+            lightDelayMs = prefs.getInt("lightDelay", -1),
         )
         initialised = true
     }
@@ -121,7 +122,7 @@ object ShowController {
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel)
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
-            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).apply()
+            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs).apply()
     }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
@@ -220,11 +221,16 @@ object ShowController {
     val phoneAudioAsk = MutableStateFlow(0)
     fun requestPhoneAudio() { phoneAudioAsk.value++ }
 
-    /** The user refused the phone's sound: fall back to the microphone so the show still follows music. */
-    fun phoneAudioRefused() { setState { it.copy(source = "mic") } }
+    /**
+     * The phone's sound was refused or could not start. The source stays "from the phone" (the user's choice):
+     * the screen shows a button to allow it, and the next START asks again.
+     */
+    @Volatile var phoneAudioDenied = false
+    fun phoneAudioRefused() { phoneAudioDenied = true; releaseMic(); micRetryAt = 0L }
 
     /** Called by the service right after it became a media-projection foreground service. */
     fun attachProjection(mp: MediaProjection) {
+        phoneAudioDenied = false
         val old = projection
         projection = mp
         mp.registerCallback(object : MediaProjection.Callback() {
@@ -279,11 +285,19 @@ object ShowController {
                 micState = "activ"
                 val pcm = ShortArray(512); val buf = FloatArray(512)
                 var zeros = 0
+                // the phone's sound is taken before it leaves for the speaker: a Bluetooth soundbar plays it ~0.2 s
+                // later, so the analysis waits as long (a delay line) and the lights land on the beat you hear
+                val ring = FloatArray(sr); var w = 0
                 while (live && micThread === Thread.currentThread()) {
                     val n = r.read(pcm, 0, pcm.size)       // processed in memory only – nothing is stored or sent
                     if (n <= 0) { Thread.sleep(5); continue }
                     var any = false
-                    for (i in 0 until n) { val v = pcm[i]; if (v.toInt() != 0) any = true; buf[i] = v / 32768f * gain }
+                    val d = if (phone) (Speaker.lightDelayMs(state.value.lightDelayMs) * sr / 1000).coerceIn(0, ring.size - 1) else 0
+                    for (i in 0 until n) {
+                        val v = pcm[i]; if (v.toInt() != 0) any = true
+                        val x = v / 32768f * gain
+                        if (d == 0) buf[i] = x else { ring[w] = x; buf[i] = ring[(w - d + ring.size) % ring.size]; w = (w + 1) % ring.size }
+                    }
                     // Android hands out pure zeros while another app or a call owns the microphone
                     // (from the phone's own sound zeros simply mean that nothing is playing)
                     zeros = if (any) 0 else zeros + 1
@@ -315,7 +329,7 @@ object ShowController {
     // ------------------------------------------------------------------ engine loop
     private fun loop() {
         val synth = DemoSynth(44100)
-        var demoAn = AudioAnalyzer(44100, 512)
+        var demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
         val demoBuf = FloatArray(1470)
         var last = System.nanoTime()
         var lastLed = 0L; var lastDmx = 0L; var frames = 0; var fpsT = last; var fps = 0f
@@ -338,7 +352,7 @@ object ShowController {
                 live && micThread != null -> analyzer.features
                 else -> AudioFeatures()
             }
-            if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512)
+            if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
             // before START the screen is only a preview: music modes are shown on the inner tempo
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val fr = synchronized(lock) { engine.step(dt, mic, stEff) }
@@ -359,6 +373,7 @@ object ShowController {
                 autoMatch(l, cfg, ms)
             }
             frames++
+            if (live) Speaker.poll(app)
             if (now - fpsT > 1_000_000_000L) { fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
                 _status.value = LinkStatus(
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,

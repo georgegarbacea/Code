@@ -102,7 +102,8 @@ fun AppRoot() {
             screen == "setup" && admin -> SetupScreen(onBack = { leaveSetup() }, onCalibrate = { screen = "calib" })
             screen == "calib" && admin -> CalibrationScreen(onDone = { ShowController.setTest(null); screen = "setup" })
             screen == "fire" -> FireplaceScreen(onBack = { screen = "console" })
-            else -> ConsoleScreen(onSetup = { screen = "setup" }, onFireplace = { screen = "fire" })
+            screen == "speaker" -> SpeakerScreen(onBack = { screen = "console" })
+            else -> ConsoleScreen(onSetup = { screen = "setup" }, onFireplace = { screen = "fire" }, onSpeaker = { screen = "speaker" })
         }
     }
 }
@@ -112,7 +113,7 @@ private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno"
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable
-fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
+fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: () -> Unit = {}) {
     val ctx = LocalContext.current
     val frame by ShowController.frame.collectAsState()
     val st by ShowController.state.collectAsState()
@@ -194,7 +195,8 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}) {
                     Text("LIGHT STUDIO", color = C.cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, maxLines = 1, softWrap = false)
                 }
                 if (cfg.fireplace.enabled && (admin || cfg.fireplace.guests)) { Chip(if (admin) "🔥" else "🔥 Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(8.dp)) }
-                if (admin) { Chip("⚙ Setări", false) { onSetup() }; Spacer(Modifier.width(8.dp)) }
+                Chip("🔊", false) { onSpeaker() }; Spacer(Modifier.width(8.dp))
+                if (admin) { Chip("⚙", false) { onSetup() }; Spacer(Modifier.width(8.dp)) }
                 Chip(if (admin) "🔓" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
             }
             // ---- one plain sentence about what is happening

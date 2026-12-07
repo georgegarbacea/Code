@@ -36,6 +36,7 @@ data class ShowState(
     val noMusic: Boolean = false,       // Party / DJ on the inner tempo instead of the microphone
     val virtualBpm: Float = 110f,
     val source: String = "phone",       // phone = the sound the phone itself plays (YouTube, Spotify…) | mic = the room
+    val lightDelayMs: Int = -1,         // lights wait this long for a Bluetooth speaker's sound; -1 = automatic
 ) {
     /** Every mode follows the music from the room unless "no music" is on. */
     val needsMusic: Boolean get() = !noMusic
