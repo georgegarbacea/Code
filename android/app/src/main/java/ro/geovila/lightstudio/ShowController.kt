@@ -94,7 +94,7 @@ object ShowController {
         Fireplace.init(app)
         val prefs = app.getSharedPreferences("show", Context.MODE_PRIVATE)
         state.value = ShowState(
-            mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET).let { if (it == Mode.DJ) Mode.PARTY else it },
+            mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET),
             brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 0.7f),
             warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
             loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
@@ -102,6 +102,7 @@ object ShowController {
             source = if (Build.VERSION.SDK_INT < 29) "mic" else if (!prefs.getBoolean("sourceV2", false)) "phone" else prefs.getString("source", "phone")!!,
             lightDelayMs = prefs.getInt("lightDelay", -1),
         )
+        welcome.value = !prefs.getBoolean("welcomeSeen", false)
         initialised = true
     }
 
@@ -129,15 +130,17 @@ object ShowController {
 
     // ------------------------------------------------------------------ admin PIN
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(("geovila:$s").toByteArray()).joinToString("") { "%02x".format(it) }
-    val pinIsDefault: Boolean get() = config.value.adminPinHash.isEmpty()
+    /** The PIN in force: the one set in Settings, else the owner's PIN built into the app (1234 only in test builds). */
+    private val pinHash: String get() = config.value.adminPinHash.ifEmpty { BuildConfig.DEFAULT_PIN_HASH }
+    val pinIsDefault: Boolean get() = pinHash.isEmpty()
     fun checkPin(pin: String): Boolean {
-        val h = config.value.adminPinHash
+        val h = pinHash
         val ok = if (h.isEmpty()) pin == "1234" else sha(pin) == h
         if (ok) adminUnlocked.value = true
         return ok
     }
     fun setPin(pin: String) = editConfig { it.copy(adminPinHash = sha(pin)) }
-    fun lockAdmin() { adminUnlocked.value = false; if (state.value.mode == Mode.DJ) setState { it.copy(mode = Mode.PARTY, strobe = false) } }
+    fun lockAdmin() { adminUnlocked.value = false }
 
     // ------------------------------------------------------------------ lifecycle
     fun onUiVisible(visible: Boolean) { uiVisible = visible; if (visible) ensureEngine() }
@@ -149,9 +152,40 @@ object ShowController {
         }
     }
 
+    // ---- one phone at a time (see Presence)
+    @Volatile private var presence: Presence? = null
+    @Volatile private var startedAt = 0L
+    /** Name of another phone that drives the lights right now (null: none). */
+    val otherController = MutableStateFlow<String?>(null)
+    /** Set when another phone took the lights over from this one. */
+    val takenOverBy = MutableStateFlow<String?>(null)
+    private val myId: String by lazy {
+        val p = app.getSharedPreferences("show", Context.MODE_PRIVATE)
+        p.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().take(12).also { p.edit().putString("deviceId", it).apply() }
+    }
+    private val myName: String by lazy {
+        (try { android.provider.Settings.Global.getString(app.contentResolver, "device_name") } catch (_: Exception) { null })
+            ?.takeIf { it.isNotBlank() } ?: Build.MODEL
+    }
+
+    /** Once a second from the engine loop: say whether we drive the lights, and give way to a newer START. */
+    private fun presenceTick() {
+        val pr = presence ?: Presence(app, myId, myName).also { presence = it; it.start() }
+        if (live) pr.announce(true, startedAt)
+        val other = pr.liveOther()
+        otherController.value = other?.name
+        if (live && other != null && Presence.yields(startedAt, myId, other.startedAt, other.id)) {
+            takenOverBy.value = other.name
+            stopLive(blackout = false)                // the other phone is already sending: no blink
+            try { app.stopService(Intent(app, ShowService::class.java)) } catch (_: Exception) {}
+        }
+    }
+
     /** START: called by the foreground service once it is running. */
     fun goLive() {
         if (live) return
+        startedAt = System.currentTimeMillis()
+        takenOverBy.value = null
         setState { it.copy(blackout = false) }
         link = ArtNetLink(app).also { it.start() }
         live = true
@@ -160,13 +194,15 @@ object ShowController {
     }
 
     /** STOP: lights off first (blackout frames), then the link and the microphone are released. */
-    fun stopLive() {
+    fun stopLive(blackout: Boolean = true) {
         if (!live) return
         live = false
         stopMic()
         dropProjection()
+        presence?.let { pr -> Thread({ pr.announce(false, startedAt) }, "presence-bye").start() }
         val l = link
-        if (l != null) {
+        if (l != null && !blackout) { Thread({ l.stop() }, "link-stop").start() }
+        else if (l != null) {
             val cfg = config.value
             val (leds, dmx) = synchronized(lock) { engine.blackoutFrames() }
             val unis = engine.mapper.universes
@@ -187,6 +223,17 @@ object ShowController {
         dmxOverride = null
         _status.value = _status.value.copy(live = false, ledOnline = false, dmxOnline = false, mic = "oprit", testing = false)
     }
+
+    /** First launch on a phone: three short steps for the guests (hidden once they tap "Am înțeles"). */
+    val welcome = MutableStateFlow(false)
+    fun dismissWelcome() { welcome.value = false; app.getSharedPreferences("show", Context.MODE_PRIVATE).edit().putBoolean("welcomeSeen", true).apply() }
+
+    /** Is the phone on a Wi-Fi network right now (the lights can only be reached through the chalet's Wi-Fi)? */
+    fun wifiNow(): Boolean = try {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true ||
+            cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+    } catch (_: Exception) { true }
 
     fun requestStart(context: Context) {
         ContextCompat.startForegroundService(context, Intent(context, ShowService::class.java))
@@ -374,7 +421,9 @@ object ShowController {
             }
             frames++
             if (live) Speaker.poll(app)
-            if (now - fpsT > 1_000_000_000L) { fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
+            if (now - fpsT > 1_000_000_000L) {
+                try { presenceTick() } catch (_: Exception) {}
+                fps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now
                 _status.value = LinkStatus(
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
                     dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
@@ -389,7 +438,9 @@ object ShowController {
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
-            if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) { synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
+            if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {
+                presence?.stop(); presence = null; otherController.value = null
+                synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
             val target = if (live || uiVisible) 33_000_000L else 200_000_000L
             val spent = System.nanoTime() - now
             if (spent < target) try { Thread.sleep((target - spent) / 1_000_000L, ((target - spent) % 1_000_000L).toInt()) } catch (_: InterruptedException) {}

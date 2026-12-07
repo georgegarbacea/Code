@@ -3,6 +3,9 @@ package ro.geovila.lightstudio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -33,13 +36,14 @@ import ro.geovila.lightstudio.ui.SetupScreen
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto") {
+    private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto", welcome: Boolean = false) {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // the owner's phone uses a large system font
         ShowController.init(ApplicationProvider.getApplicationContext())
         ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120")) }
         ShowController.adminUnlocked.value = admin
         ShowController.demoAudio.value = demo
         ShowController.setState { it.copy(mode = mode, blackout = false, noMusic = false, loungeScene = scene, partyStyle = "auto") }
+        ShowController.welcome.value = welcome          // the guests' first-launch steps: only on the first screen
         ShowController.onUiVisible(true)
     }
 
@@ -55,6 +59,24 @@ class ScreensTest {
         prepare(Mode.PARTY, admin = false)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
         shot("1-turist-party", 9)
+    }
+
+    @Test fun guestFirstLaunch() {                // a guest opens the freshly downloaded app
+        prepare(Mode.CHALET, admin = false, demo = false, welcome = true)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
+        shot("0-bun-venit", 2)
+    }
+
+    @Test fun guestCard() {
+        prepare(Mode.PARTY, admin = true)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) { ro.geovila.lightstudio.ui.GuestTab() } } } }
+        shot("11-card-turisti", 2)
+        // the printable card itself, as it is shared
+        val bmp = ro.geovila.lightstudio.ui.GuestCard.card(ro.geovila.lightstudio.ui.DOWNLOAD_URL, "GeoVila Chalet", "exemplu123")
+        java.io.File("build/screens/card-turisti.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(java.io.File("build/screens/card-turisti.png").length() > 10_000)
     }
 
     @Test fun adminDj() {

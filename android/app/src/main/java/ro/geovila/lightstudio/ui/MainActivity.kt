@@ -95,7 +95,7 @@ const val STROBE_WARNING = "Luminile intermitente rapide pot declanșa crize la 
 fun AppRoot() {
     var screen by rememberSaveable { mutableStateOf("console") }
     val admin by ShowController.adminUnlocked.collectAsState()
-    fun leaveSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; screen = "console" }
+    fun leaveSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin(); screen = "console" }
     BackHandler(screen != "console") { if (screen == "calib") { ShowController.setTest(null); screen = "setup" } else leaveSetup() }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D0B1A), C.bg, C.bg))).systemBarsPadding()) {
         when {
@@ -158,6 +158,11 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
         if (status.live && st.needsMusic && !granted(Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
     var djTab by rememberSaveable { mutableStateOf("fx") }
+    val welcome by ShowController.welcome.collectAsState()
+    val other by ShowController.otherController.collectAsState()
+    val takenBy by ShowController.takenOverBy.collectAsState()
+    var wifiOk by remember { mutableStateOf(true) }
+    LaunchedEffect(status.live) { while (!status.live) { wifiOk = ShowController.wifiNow(); kotlinx.coroutines.delay(2000) } }
     val scroll = rememberScrollState()
     LaunchedEffect(st.mode, djTab) { scroll.scrollTo(0) }
     val density = LocalDensity.current
@@ -185,7 +190,7 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
         // DJ is about picking effects: start with the picture small there (tap it to enlarge)
         LaunchedEffect(st.mode, rangePx) { collapsed = if (st.mode == Mode.DJ) rangePx else 0f }
         val frac = (collapsed / rangePx).coerceIn(0f, 1f)
-        val modes = Mode.entries.filter { it != Mode.DJ || admin }
+        val modes = Mode.entries
 
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // ---- header: one row
@@ -194,15 +199,16 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                     Text("GeoVila", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     Text("LIGHT STUDIO", color = C.cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, maxLines = 1, softWrap = false)
                 }
-                if (cfg.fireplace.enabled && (admin || cfg.fireplace.guests)) { Chip(if (admin) "🔥" else "🔥 Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(8.dp)) }
-                Chip("🔊", false) { onSpeaker() }; Spacer(Modifier.width(8.dp))
-                if (admin) { Chip("⚙", false) { onSetup() }; Spacer(Modifier.width(8.dp)) }
-                Chip(if (admin) "🔓" else "🔒", admin) { if (admin) ShowController.lockAdmin() else pinDialog = true }
+                if (cfg.fireplace.enabled && cfg.fireplace.guests) { HeadButton("🔥", "Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(6.dp)) }
+                HeadButton("🔊", "Boxă", false) { onSpeaker() }; Spacer(Modifier.width(6.dp))
+                HeadButton("⚙", "Setări", false) { if (admin) onSetup() else pinDialog = true }
             }
             // ---- one plain sentence about what is happening
             val bpmText = if (frame.bpm > 0 && !frame.silent) "${frame.bpm.toInt()} BPM" else ""
             val (dot, msg) = when {
                 status.testing -> C.warn to "Test în curs (din Setări)"
+                !status.live && !wifiOk -> C.warn to "Conectează telefonul la Wi-Fi-ul cabanei"
+                !status.live && other != null -> C.warn to "Luminile sunt controlate de pe $other"
                 !status.live -> C.muted to "Previzualizare · apasă PORNEȘTE"
                 st.blackout -> C.muted to "Stins · apasă APRINDE"
                 !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
@@ -219,8 +225,6 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(8.dp))
                 Text(msg, color = C.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (admin) Text(listOfNotNull(if (cfg.dmxNode.enabled && status.live) (if (status.dmxOnline) "DMX ✓" else "DMX ?") else null, "${frame.powerW.toInt()} W", "${status.fps.toInt()} fps").joinToString(" · "),
-                    color = C.muted, fontSize = 11.sp, maxLines = 1)
             }
             // ---- the wall, with the current effect written on it
             Box(Modifier.clickable { collapsed = if (collapsed > rangePx / 2f) 0f else rangePx }) {
@@ -242,14 +246,15 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
             }
 
             // ---- modes
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 for (m in modes) {
                     val sel = st.mode == m
-                    val wide = modes.size <= 3
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).then(if (sel) Modifier.background(C.accent) else Modifier.background(C.surface).border(1.dp, C.border, RoundedCornerShape(14.dp)))
-                        .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = if (wide) 7.dp else 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (wide) "${MODE_EMOJI[m]} ${m.label}" else m.label, color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, maxLines = 1, softWrap = false)
-                        if (wide) Text(m.hint, color = if (sel) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    val shape = RoundedCornerShape(14.dp)
+                    Column(Modifier.weight(1f).clip(shape).then(if (sel) Modifier.background(C.accent) else Modifier.background(C.surface).border(1.dp, C.border, shape))
+                        .clickable { ShowController.setState { it.copy(mode = m, blackout = false) } }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(MODE_EMOJI[m] ?: "", fontSize = if (frac > 0.5f) 15.sp else 19.sp, maxLines = 1)
+                        Text(m.label, color = if (sel) Color.White else C.text, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, softWrap = false)
+                        Text(m.hint, color = if (sel) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -258,6 +263,16 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
 
             // ---- controls of the current mode
             Column(Modifier.weight(1f).nestedScroll(conn).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (takenBy != null && !status.live) Panel {
+                    Text("Luminile sunt acum controlate de pe $takenBy. Apasă PREIA LUMINILE dacă vrei să le controlezi tu.", color = C.warn, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                if (welcome && !status.live) Panel("Bun venit în GeoVila 👋") {
+                    Step("📶", "Conectează telefonul la Wi-Fi-ul cabanei.")
+                    Step("👆", "Alege un mod: Chalet, Lounge, Party sau DJ.")
+                    Step("▶", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
+                    Step("🔥", "Sus ai șemineul, boxa și volumul.")
+                    BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
+                }
                 if (micMissing) Panel {
                     Text("Pentru show pe muzică aplicația are nevoie de microfon. Sunetul este analizat doar pe telefon și nu se înregistrează.", color = C.warn, fontSize = 12.5.sp, lineHeight = 17.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,7 +296,7 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                             TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
                             MusicSource()
                         }
-                        if (admin) Panel("Reglaje") {
+                        Panel("Reglaje") {
                             LabeledSlider("Intensitate efecte", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
                             if (!st.noMusic) LabeledSlider("Sensibilitate microfon", st.sensitivity, 0.3f..3f, "%.1f×".format(st.sensitivity)) { v -> ShowController.setState { it.copy(sensitivity = v) } }
                             ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
@@ -291,10 +306,10 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                 }
                 if (st.mode != Mode.DJ || djTab == "set") Panel {
                     LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
-                    if (cfg.dmxNode.enabled && (admin || st.mode != Mode.CHALET))
+                    if (cfg.dmxNode.enabled && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet))
                         LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
                 }
-                if (admin && cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
+                if (cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
                     ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) strobeDialog = true else ShowController.setState { it.copy(strobe = false) } }
                 }
                 if (status.live && status.error.isNotEmpty()) Text(status.error, color = C.warn, fontSize = 12.sp)
@@ -306,17 +321,36 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (status.live) {
                     BigButton("■  OPREȘTE", Modifier.weight(1f), color = C.surface2, height = 46.dp) { ShowController.requestStop(ctx) }
-                    BigButton(if (st.blackout) "💡  APRINDE" else "STINGE TOT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 46.dp) { ShowController.blackout(!st.blackout) }
-                } else BigButton("▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 50.dp) { start() }
+                    BigButton(if (st.blackout) "💡  APRINDE" else "🌑  STINGE", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 46.dp) { ShowController.blackout(!st.blackout) }
+                } else BigButton(if (other != null) "▶  PREIA LUMINILE" else "▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 50.dp) { start() }
             }
         }
     }
 
-    if (pinDialog) PinDialog(onClose = { pinDialog = false })
+    if (pinDialog) PinDialog(onClose = { pinDialog = false }, onOk = { pinDialog = false; onSetup() })
     if (strobeDialog) AlertDialog(onDismissRequest = { strobeDialog = false }, containerColor = C.surface,
         title = { Text("⚠ Stroboscop", color = C.warn) }, text = { Text(STROBE_WARNING, color = C.text) },
         confirmButton = { TextButton({ ShowController.setState { it.copy(strobe = true) }; strobeDialog = false }) { Text("Activez", color = C.warn) } },
         dismissButton = { TextButton({ strobeDialog = false }) { Text("Nu") } })
+}
+
+/** A header button: a picture with its name underneath, so a guest sees at once what it does. */
+@Composable
+fun HeadButton(icon: String, label: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.clip(shape).then(if (on) Modifier.background(C.accentCool) else Modifier.background(C.surface2).border(1.dp, C.border, shape))
+        .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(icon, fontSize = 17.sp, maxLines = 1)
+        Text(label, color = if (on) Color.White else C.muted, fontSize = 10.sp, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun Step(icon: String, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(icon, fontSize = 16.sp, modifier = Modifier.width(30.dp))
+        Text(text, color = C.text, fontSize = 13.5.sp, lineHeight = 18.sp)
+    }
 }
 
 /** Music from the room (microphone) or the app's own tempo – so a show also runs in a silent room. */
@@ -386,18 +420,18 @@ fun MicMeter() {
 }
 
 @Composable
-fun PinDialog(onClose: () -> Unit) {
+fun PinDialog(onClose: () -> Unit, onOk: () -> Unit = onClose) {
     var pin by remember { mutableStateOf("") }
     var err by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onClose, containerColor = C.surface, title = { Text("Mod administrator") },
+    AlertDialog(onDismissRequest = onClose, containerColor = C.surface, title = { Text("Setări") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (ShowController.pinIsDefault) "PIN implicit: 1234 (schimbă-l din Setări → Siguranță)." else "Introdu PIN-ul de administrator.", color = C.muted, fontSize = 13.sp)
+                Text("Setările instalației sunt doar pentru proprietar. Introdu PIN-ul.", color = C.muted, fontSize = 13.sp)
                 TextInput("PIN", pin, Modifier.fillMaxWidth(), number = true) { pin = it.filter(Char::isDigit).take(8); err = false }
                 if (err) Text("PIN greșit", color = C.danger, fontSize = 13.sp)
             }
         },
-        confirmButton = { TextButton({ if (ShowController.checkPin(pin)) onClose() else err = true }) { Text("Deblochează") } },
+        confirmButton = { TextButton({ if (ShowController.checkPin(pin)) onOk() else err = true }) { Text("Deschide") } },
         dismissButton = { TextButton(onClose) { Text("Renunță") } })
 }
 

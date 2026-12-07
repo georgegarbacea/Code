@@ -4,9 +4,9 @@ Aplicație Android nativă (Kotlin + Jetpack Compose) care controlează direct, 
 
 Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimbată. Aplicația Android îi reia algoritmii: analiza audio, efectele, directorul Party, maparea pixelilor și calibrarea.
 
-| Scene fără muzică (Lounge) | Party (mod turist) | DJ – alegerea efectelor |
-|---|---|---|
-| ![](docs/img/6-lounge-scene.jpg) | ![](docs/img/1-turist-party.jpg) | ![](docs/img/9-dj-efecte.jpg) |
+| Bun venit | Scene fără muzică (Lounge) | DJ – alegerea efectelor | Card QR pentru turiști |
+|---|---|---|---|
+| ![](docs/img/0-bun-venit.jpg) | ![](docs/img/6-lounge-scene.jpg) | ![](docs/img/9-dj-efecte.jpg) | ![](docs/img/11-card-turisti.jpg) |
 
 ## Ce face
 
@@ -20,13 +20,15 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje / Capete) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
 - **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Boxă și muzică (🔊):** pe ce boxă iese sunetul (de exemplu soundbar-ul Samsung prin Bluetooth) și alegerea ei, volumul (pe Bluetooth reglează și soundbar-ul, dacă boxa are volum sincronizat), ⏮ ⏯ ⏭ pentru aplicația care cântă și potrivirea luminilor cu întârzierea Bluetooth (automat ~220 ms sau reglată de mână). Setările interne ale soundbar-ului (sursă, mod de sunet) nu sunt accesibile prin Bluetooth.
-- **Mod turist** (simplificat) și **mod administrator** protejat cu PIN.
+- **Toate modurile la liber:** oricine are aplicația alege Chalet, Lounge, Party sau DJ, fără autentificare. Doar **⚙ Setări** (rețea, calibrare, proiectoare, siguranță) cere PIN-ul proprietarului. La prima deschidere, un card „Bun venit” explică pașii.
+- **Cod QR pentru turiști:** *Setări → Turiști* generează un card de printat sau trimis, cu un QR pentru Wi-Fi-ul cabanei (opțional; parola rămâne doar pe telefon) și un QR care descarcă aplicația de pe GitHub.
+- **Un singur telefon la un moment dat:** telefoanele din rețea se văd între ele; cine apasă ultimul PORNEȘTE preia luminile, iar celălalt se oprește fără să stingă camera și vede cine controlează acum.
 - **Siguranță:** stroboscop dezactivat implicit, protecție anti-flash, limite de pan/tilt și de intensitate pe fiecare proiector, limită de putere pe LED-uri, butoanele OPREȘTE și STINGE TOT mereu vizibile în timpul spectacolului, blackout trimis la oprire.
 - **Fundal:** spectacolul rulează ca foreground service, cu notificare și buton OPREȘTE, doar după ce apeși PORNEȘTE LUMINILE.
 
 ## Fișiere
 
-- **APK semnat:** `GeoVila-Light-Studio-Android.apk` (livrat separat, nu e în repo). SHA-256: `5d4cd7180329138e30cd3d584f1cc4303d3a089d7aa5b0c35cc45560304e5f25`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `f887d7f7dae22a925f6363d2639e50b18f13102a7485723b4fe2d99c12d13970`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -34,7 +36,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 12 teste de nucleu + 5 randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 19 teste de nucleu + 12 randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```

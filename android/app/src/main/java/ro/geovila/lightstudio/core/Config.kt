@@ -135,7 +135,8 @@ data class AppConfig(
     val audioSource: String = "mic",      // mic | demo
     val headsWall: String = "opposite",   // wall the moving heads hang on, seen from the LED wall: opposite | left | right
     val fireplace: FireplaceCfg = FireplaceCfg(),
-    val noiseGateDb: Float = -64f,       // dBFS below which the room counts as silent
+    val noiseGateDb: Float = -64f,
+    val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
     val version: Int = 2,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)

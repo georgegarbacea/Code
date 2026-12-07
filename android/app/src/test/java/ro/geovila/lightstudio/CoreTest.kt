@@ -193,6 +193,17 @@ class CoreTest {
         assertTrue("rotation $names", names.size >= 3)
     }
 
+    /** One phone at a time: the most recent START wins, and both phones agree on who that is. */
+    @Test fun theLatestStartDrivesTheLights() {
+        val msg = Presence.encode("abc123", "Galaxy | S23", 1_700_000_000_123L, true)
+        val p = Presence.decode(msg, msg.size, 42L)!!
+        assertEquals("abc123", p.id); assertEquals("Galaxy   S23", p.name); assertEquals(1_700_000_000_123L, p.startedAt); assertTrue(p.live); assertEquals(42L, p.seenAt)
+        assertEquals(null, Presence.decode("ArtNet\u0000junk".toByteArray(), 11, 0L))       // Art-Net and other traffic is ignored
+        val a = 1000L; val b = 2000L
+        assertTrue(Presence.yields(a, "x", b, "y")); assertFalse(Presence.yields(b, "y", a, "x"))    // exactly one gives way
+        assertTrue(Presence.yields(a, "x", a, "y") != Presence.yields(a, "y", a, "x"))              // even on a tie
+    }
+
     /** The room's own noise (fan, fireplace, people) is learned and never passes for music. */
     @Test fun roomNoiseIsLearnedAndIgnored() {
         val syn = DemoSynth(44100); val buf = FloatArray(512); val rnd = java.util.Random(7)

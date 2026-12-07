@@ -13,9 +13,9 @@ Actualizările se instalează peste aplicația existentă doar dacă sunt semnat
 
 ## 2. Prima pornire
 
-1. Aplicația pornește în **mod turist**, în **previzualizare**: peretele animat arată efectele, dar nu se trimite nimic.
-2. Apasă **PORNEȘTE LUMINILE**. Android cere permisiunile *Dispozitive din apropiere* și *Notificări*. *Microfonul* este cerut doar când folosești Party sau DJ pe muzică; Chalet, Lounge și „Fără muzică” merg fără el.
-3. Lacătul din dreapta sus deschide **modul administrator**. PIN implicit: **1234**. Schimbă-l din *Setări → Siguranță*.
+1. Aplicația pornește în **previzualizare**, cu un card „Bun venit” care explică pașii: peretele animat arată efectele, dar nu se trimite nimic. Toate modurile sunt disponibile oricui, fără autentificare.
+2. Apasă **PORNEȘTE LUMINILE**. Android cere permisiunile *Dispozitive din apropiere* și *Notificări*, iar pentru sunetul telefonului (implicit) acordul de preluare a sunetului. *Microfonul* e cerut doar dacă alegi sursa „Din cameră”.
+3. Butonul **⚙ Setări** din dreapta sus cere PIN-ul proprietarului (setat la build, din `keystore.properties`; se poate schimba din *Setări → Siguranță*). La ieșirea din Setări se cere din nou.
 4. *Setări → Rețea*: verifică IP-ul controlerului LED și completează convertorul DMX.
 5. *Setări → Benzi LED*: importă configurația din Windows sau rulează asistentul de calibrare.
 6. *Setări → Proiectoare*: verifică profilul DMX și calibrează unghiurile (vezi [ARTNET-DMX.md](ARTNET-DMX.md)).
@@ -55,7 +55,7 @@ Aplicația **nu a rulat încă pe un telefon** și nu a trimis nimic către echi
 |---|---|---|
 | 1 | Instalare și pornire | aplicația se deschide, peretele animat se mișcă |
 | 2 | PORNEȘTE LUMINILE + permisiuni | apare notificarea „Spectacolul de lumini rulează”; textul de stare devine „Luminile merg…” |
-| 3 | Legătura cu SP801E | în modul administrator chip-ul **LED** devine verde (răspuns ArtPoll) |
+| 3 | Legătura cu SP801E | textul de stare nu mai arată „controlerul LED nu răspunde” (răspuns ArtPoll) |
 | 4 | Chalet | toate profilele alb cald; cursorul de luminozitate funcționează |
 | 5 | Test *Porturi* | profilele 1–3 roșu, 4–6 verde, 7–9 albastru, 10–12 alb |
 | 6 | Test *Direcție* | roșu jos, albastru sus, punct alb care urcă pe toate profilele |
@@ -85,6 +85,8 @@ Riscuri cunoscute, de urmărit la test:
 ## 5. Utilizare de zi cu zi
 
 - **Șemineul:** butonul 🔥 din dreapta sus – aprinde / stinge, flacără, sunet (vezi [SEMINEU.md](SEMINEU.md)).
-- **Oaspeți (mod turist):** Chalet (patru nuanțe de lumină caldă), Lounge (scene cu pictograme, fără muzică), Party (stiluri; comutatorul „Fără muzică”), luminozitate, PORNEȘTE / OPREȘTE, STINGE TOT.
-- **Administrator:** în plus modul DJ, reglajele fine și *Setări*. Lacătul închide la loc modul administrator.
+- **Oricine are aplicația:** Chalet, Lounge, Party și DJ, reglajele, boxa (🔊), șemineul (🔥, dacă e activat), PORNEȘTE / OPREȘTE, STINGE.
+- **Proprietarul:** *Setări* (cu PIN) – rețea, benzi LED, proiectoare, siguranță și **Turiști**, unde se generează cardul cu coduri QR (Wi-Fi + descărcarea aplicației) de printat sau trimis.
+- **Turiștii** scanează QR-ul, descarcă APK-ul de pe GitHub și îl instalează (Android cere o dată „Permite instalarea din această sursă”). Pe iPhone aplicația nu există.
+- **Un singur telefon controlează luminile:** ultimul care apasă PORNEȘTE preia controlul; celălalt se oprește fără să stingă camera și vede cine controlează.
 - **Stroboscopul** apare doar dacă îl permiți din *Setări → Siguranță* și se activează separat, cu avertisment. La repornirea aplicației e din nou oprit.

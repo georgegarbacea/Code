@@ -5,9 +5,9 @@ import kotlin.random.Random
 
 enum class Mode(val label: String, val hint: String) {
     CHALET("Chalet", "Lumină caldă"),
-    LOUNGE("Lounge", "Scene liniștite"),
-    PARTY("Party", "Show automat"),
-    DJ("DJ", "Control manual"),
+    LOUNGE("Lounge", "Scene"),
+    PARTY("Party", "Automat"),
+    DJ("DJ", "Alegi tu"),
 }
 
 /** Live control state (what the operator can change while the show runs). */

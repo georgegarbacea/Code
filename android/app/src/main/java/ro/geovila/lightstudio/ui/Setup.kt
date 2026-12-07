@@ -69,10 +69,11 @@ fun SetupScreen(onBack: () -> Unit, onCalibrate: () -> Unit) {
     val frame by ShowController.frame.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Header("Setări administrator", onBack)
-        ChipGroup(listOf("net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
-        WallView(frame)
+        ChipGroup(listOf("guest" to "Turiști", "net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
+        if (tab != "guest") WallView(frame)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
+                "guest" -> GuestTab()
                 "net" -> NetworkTab()
                 "led" -> LedTab(onCalibrate)
                 "fix" -> FixturesTab()
@@ -391,7 +392,7 @@ private fun SafetyTab() {
         Hint("Sunetul este analizat doar în memoria telefonului (FFT, ritm). Nu se înregistrează și nu se trimite nicăieri.")
     }
     Panel("PIN administrator") {
-        if (ShowController.pinIsDefault) Hint("PIN-ul este încă cel implicit (1234). Schimbă-l.", warn = true)
+        if (ShowController.pinIsDefault) Hint("Aplicația aceasta (versiune de test) folosește PIN-ul implicit 1234. Schimbă-l.", warn = true)
         TextInput("PIN nou (4–8 cifre)", pin, Modifier.fillMaxWidth(), number = true) { pin = it.filter(Char::isDigit).take(8) }
         BigButton("Salvează PIN-ul", Modifier.fillMaxWidth(), height = 46.dp, enabled = pin.length >= 4) { ShowController.setPin(pin); pin = ""; pinMsg = "PIN schimbat." }
         if (pinMsg.isNotEmpty()) Text(pinMsg, color = C.ok, fontSize = 13.sp)
