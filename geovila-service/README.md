@@ -7,3 +7,4 @@ luni și statisticile pe etaje.
 - Nu păstrează parola Salus. Aplicația îi predă sesiunea după logare.
 - Datele pot fi citite doar cu logarea contului Salus care a conectat primul serviciul.
 - Se instalează singur din GitHub Actions; are nevoie de secretul `CLOUDFLARE_API_TOKEN` în depozit.
+
