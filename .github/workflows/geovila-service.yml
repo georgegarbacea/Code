@@ -1,0 +1,44 @@
+name: Deploy Geovila Climate service
+
+on:
+  push:
+    paths: ["geovila-service/**", ".github/workflows/geovila-service.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: geovila-service
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the Cloudflare token is set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Lipsește secretul CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - name: Deploy
+        run: |
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          URL=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1)
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          test -n "$URL"
+      - name: Publish the service address
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: geovila-service
+          name: Geovila Climate – serviciul de înregistrare
+          body: ${{ env.URL }}
+          make_latest: false
