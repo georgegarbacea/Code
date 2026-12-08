@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -17,6 +17,15 @@ const DEFAULT_SCENES = [
   { id: 'inghet', label: 'Antiîngheț', t: 7, color: '#F59A45' },
 ];
 const PRESETS = [12, 18, 20, 21, 22];
+const MIN = 60000, HOUR = 3600e3, DAY = 24 * HOUR;
+const RANGES = [
+  { h: 24, label: '24 h', name: 'ultimele 24 de ore', line: 5 * MIN, bar: HOUR, barName: 'pe oră' },
+  { h: 168, label: '7 zile', name: 'ultimele 7 zile', line: 30 * MIN, bar: DAY, barName: 'pe zi' },
+  { h: 720, label: '30 zile', name: 'ultimele 30 de zile', line: 2 * HOUR, bar: DAY, barName: 'pe zi' },
+  { h: 2160, label: '3 luni', name: 'ultimele 3 luni', line: 6 * HOUR, bar: 7 * DAY, barName: 'pe săptămână' },
+  { h: 4320, label: '6 luni', name: 'ultimele 6 luni', line: 12 * HOUR, bar: 7 * DAY, barName: 'pe săptămână' },
+  { h: 8760, label: '1 an', name: 'ultimul an', line: DAY, bar: 30 * DAY, barName: 'pe lună' },
+];
 const ZONE_COLORS = ['#F59A45', '#6EE7B7', '#C4A5FF', '#FDE68A'];
 const DIAL = { c: 125, r: 100, arc: 471.24, full: 628.32 };
 const MOIECIU = { lat: 45.4996, lon: 25.3333 };
@@ -37,6 +46,11 @@ const state = {
   range: 24, // history range in hours
   outsideHist: [], // [[ms, temp]]
   hist: {}, // code -> [[minute, temp, setpoint, running]]
+  service: null, // status of the recording service
+  serviceError: '',
+  remote: {}, // range hours -> { series, heat, stats, from, to, at }
+  remoteLoading: false,
+  outsideLong: [], // daily means for the past year
 };
 
 // ---------- helpers ----------
@@ -144,7 +158,57 @@ function chart(series, hours) {
 }
 const GAP = 45 * 60e3;
 const zonePoints = (code, col) => (state.hist[code] || []).map((r) => [r[0] * 60000, r[col]]);
-const outsideSeries = () => ({ label: 'Afară', color: '#5AB0FF', area: true, points: state.outsideHist });
+const outsideSeries = (hours = 24) => {
+  let points = state.outsideHist;
+  if (hours > 168 && state.outsideLong.length) {
+    const firstRecent = points.length ? points[0][0] : Infinity;
+    points = [...state.outsideLong.filter((p) => p[0] < firstRecent), ...points];
+  }
+  return { label: 'Afară', color: '#5AB0FF', area: true, points };
+};
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const fmt1 = (v) => (v == null ? '–' : v.toFixed(1).replace('.', ','));
+function heatText(min) {
+  if (!min) return '0 h';
+  if (min < 60) return `${min} min`;
+  if (min < 600) return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+  return `${Math.round(min / 60)} h`;
+}
+
+// Stacked bars: heating hours per bucket, one colour per zone.
+function barChart(rows, zones, from, to, bucket) {
+  const W = 340, H = 150, L = 36, R = 8, T = 8, B = 20;
+  const byT = new Map();
+  for (const r of rows) { if (!byT.has(r.t)) byT.set(r.t, {}); byT.get(r.t)[r.zone] = (r.heatMin || 0) / 60; }
+  const totals = [...byT.values()].map((o) => Object.values(o).reduce((a, b) => a + b, 0));
+  const max = Math.max(...totals, 0);
+  if (!max) return '<p class="small muted" style="padding:14px 0;text-align:center">Nicio zonă nu a încălzit în această perioadă.</p>';
+  const top = max <= 1 ? 1 : max <= 4 ? Math.ceil(max) : Math.ceil(max / 4) * 4;
+  const x = (t) => L + (t - from) / (to - from) * (W - L - R);
+  const y = (v) => T + (top - v) / top * (H - T - B);
+  const bw = Math.max(1.5, bucket / (to - from) * (W - L - R) * 0.72);
+  let g = '';
+  for (let i = 0; i <= 2; i++) {
+    const v = top * i / 2, yy = y(v).toFixed(1);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#1E2A40" stroke-dasharray="2 4"/><text x="${L - 5}" y="${(+yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#9AA8BF">${Number.isInteger(v) ? v : v.toFixed(1)} h</text>`;
+  }
+  for (const [t, o] of byT) {
+    let acc = 0;
+    const cx = x(Math.max(from, t) + (Math.min(to, t + bucket) - Math.max(from, t)) / 2);
+    zones.forEach((z, i) => {
+      const v = o[z.code] || 0; if (!v) return;
+      const y1 = y(acc + v), h = y(acc) - y1; acc += v;
+      g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.6, h).toFixed(1)}" rx="${Math.min(2, bw / 3).toFixed(1)}" fill="${ZONE_COLORS[i % 4]}"/>`;
+    });
+  }
+  const hours = (to - from) / HOUR;
+  for (let i = 0; i <= 4; i++) {
+    const t = from + (to - from) * i / 4, d = new Date(t);
+    const lab = i === 4 ? 'acum' : hours <= 48 ? d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit' });
+    g += `<text x="${x(t).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="10" fill="#9AA8BF">${lab}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ore de funcționare">${g}</svg>`;
+}
 
 let toastTimer;
 function toast(msg) {
@@ -338,6 +402,42 @@ async function loadWeather() {
   } catch { /* weather is optional */ }
 }
 
+async function connectService() {
+  try {
+    state.service = await salus.registerService();
+    state.serviceError = '';
+  } catch (e) {
+    state.serviceError = e && e.message === 'NOT_LOGGED_IN' ? '' : (e.message || String(e));
+  }
+  render();
+}
+
+async function loadRemote(force) {
+  const r = RANGES.find((x) => x.h === state.range) || RANGES[0];
+  const have = state.remote[r.h];
+  if (state.remoteLoading || (!force && have && Date.now() - have.at < 2 * MIN)) return;
+  state.remoteLoading = true; render();
+  try {
+    const to = Date.now(), from = to - r.h * HOUR, tz = -new Date().getTimezoneOffset();
+    const [series, heat, stats] = await Promise.all([salus.serviceSeries(from, to, r.line, tz), salus.serviceSeries(from, to, r.bar, tz), salus.serviceStats(from, to)]);
+    state.remote[r.h] = { series: series.rows || [], heat: heat.rows || [], stats: stats.stats || [], from, to, at: Date.now() };
+    state.serviceError = '';
+  } catch (e) {
+    if (e.message !== 'NOT_LOGGED_IN') state.serviceError = e.message || String(e);
+  }
+  state.remoteLoading = false; render();
+  if (r.h > 168 && !state.outsideLong.length) loadOutsideLong();
+}
+
+async function loadOutsideLong() {
+  try {
+    const d = (t) => new Date(t).toISOString().slice(0, 10);
+    const r = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&start_date=${d(Date.now() - 366 * DAY)}&end_date=${d(Date.now() - DAY)}&daily=temperature_2m_mean&timeformat=unixtime`);
+    const j = await r.json();
+    if (j?.daily?.time) { state.outsideLong = j.daily.time.map((t, i) => [t * 1000 + 12 * HOUR, j.daily.temperature_2m_mean[i]]).filter((p) => p[1] != null); render(); }
+  } catch { /* optional */ }
+}
+
 let pollTimer;
 function schedulePoll(ms) {
   clearTimeout(pollTimer);
@@ -466,20 +566,75 @@ function viewZone() {
       <div class="card soft"><span class="small muted">Legătură</span><b>${z.online === false ? 'Offline' : 'Online'}</b></div>
     </div>
     <div class="card soft"><h2 class="label" style="margin-bottom:8px">Ultimele 24 de ore</h2>
-      ${chart([{ label: z.label, color: '#FF9F43', points: zonePoints(z.code, 1), gapMs: GAP }, { label: 'Setat', color: '#9AA8BF', dashed: true, step: true, points: zonePoints(z.code, 2), gapMs: GAP }], 24)}
+      ${chart(zoneSeries(z), 24)}
     </div>
     <p class="small muted" style="text-align:center">Trage de bulina albă sau apasă − și +. Comanda pleacă atunci când te oprești.</p>
   </section>`;
 }
 
+function zoneSeries(z) {
+  const d = state.remote[24];
+  if (d && d.series.some((x) => x.zone === z.code)) {
+    const rows = d.series.filter((x) => x.zone === z.code);
+    return [{ label: z.label, color: '#F59A45', gapMs: 13 * MIN, points: rows.filter((x) => x.temp != null).map((x) => [x.t, x.temp]) },
+      { label: 'Setat', color: '#9AA8BF', dashed: true, step: true, gapMs: 13 * MIN, points: rows.filter((x) => x.setp != null).map((x) => [x.t, x.setp]) }];
+  }
+  return [{ label: z.label, color: '#F59A45', points: zonePoints(z.code, 1), gapMs: GAP }, { label: 'Setat', color: '#9AA8BF', dashed: true, step: true, points: zonePoints(z.code, 2), gapMs: GAP }];
+}
+
 function viewHistory() {
-  const series = state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], points: zonePoints(z.code, 1), gapMs: GAP }));
+  const r = RANGES.find((x) => x.h === state.range) || RANGES[0];
+  const data = state.remote[r.h];
+  const seg = `<div class="seg wide">${RANGES.map((x) => `<button data-act="range" data-h="${x.h}" class="${x.h === r.h ? 'active' : ''}">${x.label}</button>`).join('')}</div>`;
+  const out = outsideSeries(r.h);
+  const from = Date.now() - r.h * HOUR;
+  const outMean = mean(out.points.filter((p) => p[0] >= from).map((p) => p[1]));
+  let lines, body;
+  if (data) {
+    lines = state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], gapMs: r.line * 2.5,
+      points: data.series.filter((x) => x.zone === z.code && x.temp != null).map((x) => [Math.min(x.t + r.line / 2, Date.now()), x.temp]) }));
+    const st = (code) => data.stats.find((x) => x.zone === code) || {};
+    const maxHeat = Math.max(1, ...state.zones.map((z) => st(z.code).heatMin || 0));
+    const total = state.zones.reduce((a, z) => a + (st(z.code).heatMin || 0), 0);
+    const cover = Math.min(...state.zones.map((z) => st(z.code).coverage ?? 0));
+    const first = Math.min(...data.stats.map((x) => x.first).filter(Boolean));
+    const temps = state.zones.map((z) => st(z.code).avgTemp).filter((v) => v != null);
+    body = `
+    <div class="card soft">
+      <h2 class="label">Rezumat · ${r.name}</h2>
+      <div class="kpis">
+        <div><b>${heatText(total)}</b><span>încălzire, toate zonele</span></div>
+        <div><b>${fmt1(mean(temps))}°</b><span>medie în casă</span></div>
+        <div><b>${fmt1(outMean)}°</b><span>medie afară</span></div>
+      </div>
+    </div>
+    <div class="card soft">
+      <h2 class="label" style="margin-bottom:4px">Pe etaje</h2>
+      ${state.zones.map((z, i) => { const s = st(z.code); const c = ZONE_COLORS[i % 4]; const pct = s.n ? (s.heatMin || 0) / (s.n * 5) * 100 : 0; return `
+      <div class="zstat">
+        <div class="row between"><span class="row" style="gap:8px"><i class="swatch" style="background:${c}"></i><b>${esc(z.label)}</b></span><span class="zs-main"><b>${heatText(s.heatMin || 0)}</b> pornită · ${pct < 10 ? fmt1(pct) : Math.round(pct)}% din timp</span></div>
+        <div class="bar"><i style="width:${((s.heatMin || 0) / maxHeat * 100).toFixed(1)}%;background:${c}"></i></div>
+        <div class="zs-grid">
+          <span><em>Medie</em><b>${fmt1(s.avgTemp)}°</b></span>
+          <span><em>Min – max</em><b>${fmt1(s.minTemp)}° – ${fmt1(s.maxTemp)}°</b></span>
+          <span><em>Setat mediu</em><b>${fmt1(s.avgSet)}°</b></span>
+          <span><em>Porniri</em><b>${s.starts ?? '–'}</b></span>
+        </div>
+        ${s.avgTempHeating != null ? `<p class="zs-note">Când încălzește: ${fmt1(s.avgTempHeating)}° în cameră, setat ${fmt1(s.avgSetHeating)}°</p>` : ''}
+      </div>`; }).join('')}
+    </div>
+    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Ore de funcționare ${r.barName}</h2>${barChart(data.heat, state.zones, data.from, data.to, r.bar)}
+      <div class="legend small muted">${state.zones.map((z, i) => `<span class="row" style="gap:5px"><i class="swatch" style="background:${ZONE_COLORS[i % 4]}"></i>${esc(z.label)}</span>`).join('')}</div></div>
+    ${cover < 0.9 && Number.isFinite(first) ? `<p class="small muted">Înregistrarea continuă a început pe ${new Date(first).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })}, deci statistica acoperă ${Math.round(cover * 100)}% din perioadă. Orele de funcționare sunt măsurate din 5 în 5 minute.</p>` : '<p class="small muted">Orele de funcționare sunt măsurate din 5 în 5 minute, cât timp zona cere căldură.</p>'}`;
+  } else {
+    lines = r.h <= 168 ? state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], points: zonePoints(z.code, 1), gapMs: GAP })) : [];
+    body = `<div class="card soft"><p class="muted">${state.remoteLoading ? 'Se încarcă statistica…' : state.serviceError ? esc(state.serviceError) : 'Statistica apare după ce serviciul de înregistrare se conectează.'}</p>${!state.remoteLoading ? '<button class="ghost" data-act="reloadStats" style="width:100%;margin-top:10px">Încearcă din nou</button>' : ''}</div>`;
+  }
   return `<section class="screen">
-    <div class="row between"><h1 class="title">Istoric</h1>
-      <div class="seg"><button data-act="range" data-h="24" class="${state.range === 24 ? 'active' : ''}">24 h</button><button data-act="range" data-h="168" class="${state.range === 168 ? 'active' : ''}">7 zile</button></div></div>
-    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...series, outsideSeries()], state.range)}</div>
-    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Afară, la Moieciu</h2>${chart([outsideSeries()], state.range)}</div>
-    <p class="small muted">Temperaturile din zone se înregistrează pe telefon doar cât timp aplicația e deschisă, deci linia are goluri când e închisă. Temperatura de afară vine de la Open-Meteo și e completă.</p>
+    <div class="row between"><h1 class="title">Istoric</h1>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
+    ${seg}
+    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...lines, out], r.h)}</div>
+    ${body}
   </section>`;
 }
 
@@ -491,6 +646,12 @@ function viewSettings() {
       ${scenes().map((s, i) => `<div class="setrow"><span style="font-weight:600">${esc(s.label)}</span>
         <div class="mini"><button data-act="sc" data-i="${i}" data-d="-0.5" aria-label="Scade">−</button><b>${fmt(s.t)}°</b><button data-act="sc" data-i="${i}" data-d="0.5" aria-label="Crește">+</button></div></div>`).join('')}
       <button class="ghost" data-act="scReset" style="width:100%;margin-top:10px">Valorile inițiale</button>
+    </div>
+    <div class="card soft" style="display:flex;flex-direction:column;gap:6px">
+      <h2 class="label">Înregistrare continuă</h2>
+      ${state.service ? `<p><b style="color:${state.service.lastError ? 'var(--bad)' : 'var(--ok)'}">${state.service.lastError ? 'Cu probleme' : 'Activă'}</b> · ${state.service.samples || 0} citiri${state.service.first ? ' din ' + new Date(state.service.first).toLocaleDateString('ro-RO') : ''}</p>
+      <p class="small muted">${state.service.last ? 'Ultima citire la ' + new Date(state.service.last).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. ' : ''}Termostatele sunt citite la 5 minute, și cu aplicația închisă.</p>
+      ${state.service.lastError ? `<p class="small error">${esc(state.service.lastError)}</p>` : ''}` : `<p class="muted">${state.serviceError ? esc(state.serviceError) : 'Se conectează…'}</p>`}
     </div>
     <div class="card soft" style="display:flex;flex-direction:column;gap:10px">
       <h2 class="label">Cont Salus</h2>
@@ -545,9 +706,10 @@ $app.addEventListener('click', (ev) => {
   const act = el.dataset.act;
   if (act === 'refresh') refresh();
   else if (act === 'home' || act === 'settings' || act === 'history') goTab(act);
-  else if (act === 'range') { state.range = Number(el.dataset.h); render(); }
+  else if (act === 'range') { state.range = Number(el.dataset.h); render(); loadRemote(); }
+  else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
   else if (act === 'preset') { clearTimeout(stepTimer); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
-  else if (act === 'zone') { state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); }
+  else if (act === 'zone') { state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
   else if (act === 'scene') { state.modal = { i: Number(el.dataset.i) }; render(); }
   else if (act === 'sceneGo') applyScene(scenes()[Number(el.dataset.i)]);
   else if (act === 'closeModal') { state.modal = null; render(); }
@@ -580,6 +742,7 @@ function goTab(tab) {
   state.slide = next > cur ? 'from-right' : 'from-left';
   state.view = tab;
   render();
+  if (tab === 'history') loadRemote();
 }
 let swipe = null;
 $app.addEventListener('touchstart', (ev) => {
@@ -654,6 +817,7 @@ $app.addEventListener('submit', async (ev) => {
     state.view = 'home';
     await refresh();
     schedulePoll(30000);
+    connectService();
   } catch (e) {
     state.loading = false;
     state.error = e.message || 'Logarea a eșuat.';
@@ -675,6 +839,7 @@ document.addEventListener('visibilitychange', () => {
     state.view = 'home';
     await refresh();
     schedulePoll(30000);
+    connectService();
   } catch {
     state.view = 'login';
     render();

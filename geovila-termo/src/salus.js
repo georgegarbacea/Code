@@ -182,3 +182,39 @@ export async function setSetpoint(code, celsius) {
   }
   return t;
 }
+
+// ---------- Geovila recording service (continuous history and statistics) ----------
+const SERVICE = 'https://geovila-climate.george-garbacea.workers.dev';
+
+function refreshToken() {
+  const u = pool.getCurrentUser();
+  if (!u) return Promise.reject(new SalusError('NOT_LOGGED_IN'));
+  return new Promise((resolve, reject) => {
+    u.getSession((err, session) => {
+      if (err || !session) return reject(new SalusError('NOT_LOGGED_IN'));
+      resolve(session.getRefreshToken().getToken());
+    });
+  });
+}
+
+async function service(method, path, { params, body } = {}) {
+  const qs = params ? '?' + Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&') : '';
+  const res = await CapacitorHttp.request({
+    url: `${SERVICE}${path}${qs}`,
+    method,
+    headers: { Authorization: await idToken(), 'Content-Type': 'application/json', Accept: 'application/json' },
+    data: body,
+    connectTimeout: 15000,
+    readTimeout: 25000,
+  });
+  const data = typeof res.data === 'string' ? safeJson(res.data) : res.data;
+  if (res.status < 200 || res.status >= 300) throw new SalusError(`Serviciul de înregistrare: ${(data && data.error) || res.status}`);
+  return data;
+}
+
+// Hands the current Salus session to the service so it can keep recording while the app is closed.
+export async function registerService() {
+  return service('POST', '/register', { body: { refresh_token: await refreshToken() } });
+}
+export const serviceStats = (from, to) => service('GET', '/stats', { params: { from, to } });
+export const serviceSeries = (from, to, bucket, tz) => service('GET', '/series', { params: { from, to, bucket, tz } });
