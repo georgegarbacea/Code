@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -396,39 +396,38 @@ function viewHome() {
   const updated = state.lastUpdate ? state.lastUpdate.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : '–';
   const offline = zs.filter((z) => z.online === false).length;
   const zoneCard = (z, i) => {
-    const status = z.online === false ? '<span class="zstatus muted">Offline</span>'
+    const status = z.online === false ? '<span class="zstatus">Offline</span>'
       : z.pending ? '<span class="zstatus pending"><i class="dot"></i>Se trimite</span>'
       : z.confirmed ? `<span class="zstatus ok">${ICON.check}Confirmat</span>`
-      : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește</span>${z.heatMin ? `<span class="zdur">de ${durText(z.heatMin)}</span>` : ''}` : '';
+      : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește${z.heatMin ? ' · ' + durText(z.heatMin) : ''}</span>`
+      : '<span class="zstatus">În repaus</span>';
     return `<button class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''}" data-act="zone" data-i="${i}">
-      <span class="zhead"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b><i class="chev">${UI.chevron}</i></span>
+      <span class="zhead"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b></span>
       <span class="ztemp">${fmt(z.temp)}°</span>
       <span class="zset">${UI.thermo}Setat ${fmt(z.setpoint)}°</span>
       ${status}
     </button>`;
   };
   return `<section class="screen home">
-    <header class="hero">${heroArt()}
+    <header class="hero ${heating ? 'warm' : ''}">${heroArt()}
       <div class="hero-in">
         ${logo()}
-        <div class="outside">${UI.snowflake}<span class="vbar"></span><b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>afară</span></div>
+        <div class="outside">${UI.snowflake}<b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>afară</span></div>
       </div>
     </header>
 
     <div class="soft boiler ${heating ? 'on' : ''}">
       <div class="boiler-art">${boilerArt(heating > 0)}</div>
-      <span class="vline"></span>
       <div class="boiler-txt">
         <b>Ariston 65 kW</b>
-        <span class="bstate">${heating ? UI.okCircle : UI.idleCircle}${heating ? 'Pornită' : 'În repaus'}</span>
-        <span class="muted">${heating} din ${zs.length || 4} zone încălzesc</span>
+        <span class="bstate">${heating ? UI.okCircle : UI.idleCircle}${heating ? 'Pornită' : 'În repaus'}<i class="sep"></i><em>${heating} din ${zs.length || 4} zone</em></span>
       </div>
-      <div class="boiler-flame">${heating ? ICON.fire(44) : UI.flameOutline}</div>
+      <div class="boiler-flame">${heating ? '<i class="aura"></i><i class="aura a2"></i>' + ICON.fire(34) : UI.flameOutline}</div>
     </div>
 
     <div class="zones">${zs.length ? zs.map(zoneCard).join('') : `<p class="muted">${state.loading ? 'Se încarcă zonele…' : 'Nu am găsit termostate.'}</p>`}</div>
 
-    <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></span></button>`).join('')}</div>
+    <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
 
     <button class="updated" data-act="refresh">${ICON.refresh(state.loading)}<span>Actualizat la ${updated}${offline ? ` · ${offline} offline` : ''}</span></button>
   </section>`;
@@ -444,7 +443,7 @@ function viewZone() {
   return `<section class="screen">
     <div class="row">
       <button class="iconbtn soft" data-act="home" aria-label="Înapoi">${ICON.back}</button>
-      <div style="flex:1;min-width:0"><h1 class="title" style="font-size:24px">${esc(z.label)}</h1><p class="small muted">${esc(z.name)}</p></div>
+      <div style="flex:1;min-width:0"><h1 class="title">${esc(z.label)}</h1><p class="small muted">${esc(z.name)}</p></div>
       <span class="pill ${z.running ? 'on' : ''}">${status}</span>
     </div>
     <div class="dial ${z.running ? 'heating' : ''}" id="dial" role="slider" aria-label="Temperatura setată" aria-valuemin="5" aria-valuemax="30" aria-valuenow="${t}">
@@ -453,7 +452,7 @@ function viewZone() {
         <circle id="dialArc" cx="125" cy="125" r="100" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${g.len.toFixed(2)} ${DIAL.full}" transform="rotate(135 125 125)"/>
         <circle id="dialKnob" cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="15" fill="#fff" stroke="${color}" stroke-width="4"/>
       </svg>
-      <div class="center">${z.running ? ICON.fire(30) : ''}<span class="small muted">acum</span><span class="big">${fmt(z.temp)}°</span></div>
+      <div class="center">${z.running ? '<span class="dflame"><i class="aura"></i>' + ICON.fire(26) + '</span>' : ''}<span class="small muted">acum</span><span class="big">${fmt(z.temp)}°</span></div>
     </div>
     <div class="stepper">
       <button data-act="step" data-d="-0.5" aria-label="Scade temperatura">${ICON.minus}</button>
@@ -476,7 +475,7 @@ function viewZone() {
 function viewHistory() {
   const series = state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], points: zonePoints(z.code, 1), gapMs: GAP }));
   return `<section class="screen">
-    <div class="row between"><h1 class="title" style="font-size:26px">Istoric</h1>
+    <div class="row between"><h1 class="title">Istoric</h1>
       <div class="seg"><button data-act="range" data-h="24" class="${state.range === 24 ? 'active' : ''}">24 h</button><button data-act="range" data-h="168" class="${state.range === 168 ? 'active' : ''}">7 zile</button></div></div>
     <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...series, outsideSeries()], state.range)}</div>
     <div class="card soft"><h2 class="label" style="margin-bottom:8px">Afară, la Moieciu</h2>${chart([outsideSeries()], state.range)}</div>
@@ -486,7 +485,7 @@ function viewHistory() {
 
 function viewSettings() {
   return `<section class="screen">
-    <h1 class="title" style="font-size:26px">Setări</h1>
+    <h1 class="title">Setări</h1>
     <div class="card soft">
       <h2 class="label" style="margin-bottom:6px">Scenarii rapide</h2>
       ${scenes().map((s, i) => `<div class="setrow"><span style="font-weight:600">${esc(s.label)}</span>
@@ -533,6 +532,8 @@ function render() {
   else if (state.view === 'history') html = viewHistory();
   else html = viewHome();
   $app.innerHTML = html + viewNav() + viewModal();
+  if (state.slide && $app.firstElementChild) $app.firstElementChild.classList.add(state.slide);
+  state.slide = null;
 }
 
 // ---------- events ----------
@@ -543,12 +544,10 @@ $app.addEventListener('click', (ev) => {
   if (!el) return;
   const act = el.dataset.act;
   if (act === 'refresh') refresh();
-  else if (act === 'home') { state.view = 'home'; render(); }
-  else if (act === 'settings') { state.view = 'settings'; render(); }
-  else if (act === 'history') { state.view = 'history'; render(); }
+  else if (act === 'home' || act === 'settings' || act === 'history') goTab(act);
   else if (act === 'range') { state.range = Number(el.dataset.h); render(); }
   else if (act === 'preset') { clearTimeout(stepTimer); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
-  else if (act === 'zone') { state.selected = Number(el.dataset.i); state.view = 'zone'; render(); }
+  else if (act === 'zone') { state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); }
   else if (act === 'scene') { state.modal = { i: Number(el.dataset.i) }; render(); }
   else if (act === 'sceneGo') applyScene(scenes()[Number(el.dataset.i)]);
   else if (act === 'closeModal') { state.modal = null; render(); }
@@ -571,6 +570,33 @@ $app.addEventListener('click', (ev) => {
     salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
   }
 });
+
+// Tabs: tap or swipe left/right.
+const TABS = ['home', 'history', 'settings'];
+function goTab(tab) {
+  const cur = state.view === 'zone' ? -0.5 : TABS.indexOf(state.view);
+  const next = TABS.indexOf(tab);
+  if (state.view === tab) return;
+  state.slide = next > cur ? 'from-right' : 'from-left';
+  state.view = tab;
+  render();
+}
+let swipe = null;
+$app.addEventListener('touchstart', (ev) => {
+  swipe = null;
+  if (ev.touches.length !== 1 || state.modal || !['home', 'history', 'settings', 'zone'].includes(state.view)) return;
+  if (ev.target.closest('#dial, input, .seg')) return;
+  swipe = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+}, { passive: true });
+$app.addEventListener('touchend', (ev) => {
+  if (!swipe || state.dragging) return;
+  const t = ev.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < 64 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  if (state.view === 'zone') { if (dx > 0) goTab('home'); return; }
+  const i = TABS.indexOf(state.view) + (dx < 0 ? 1 : -1);
+  if (i >= 0 && i < TABS.length) { vibrate(6); goTab(TABS[i]); }
+}, { passive: true });
 
 // Dragging the dial knob.
 let dragTarget = null;

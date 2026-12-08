@@ -41,9 +41,26 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.2.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.3.${{ github.run_number }}\"/" android/app/build.gradle
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
+
+      - name: Ignore the phone's font-size setting (keeps the layout as designed)
+        run: |
+          cat > android/app/src/main/java/ro/geovila/termo/MainActivity.java <<'JAVA'
+          package ro.geovila.termo;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getBridge().getWebView().getSettings().setTextZoom(100);
+              }
+          }
+          JAVA
 
       - name: Use the fixed signing key (so updates install over the old app)
         run: |
@@ -65,9 +82,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: geovila-termo-v1.2.${{ github.run_number }}
+          tag_name: geovila-termo-v1.3.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Geovila Climate 1.2.${{ github.run_number }}
+          name: Geovila Climate 1.3.${{ github.run_number }}
           body: Aplicația Geovila Climate pentru termostatele Salus. Descarcă GeovilaClimate.apk pe telefon și instalează-l.
           files: geovila-termo/GeovilaClimate.apk
           make_latest: false
