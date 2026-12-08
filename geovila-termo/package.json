@@ -4,7 +4,7 @@
   "private": true,
   "description": "Geovila Termo - aplicatie Android pentru termostatele Salus (Moieciu)",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=iife --target=es2020 --minify --outfile=www/app.js",
+    "build": "esbuild src/app.js --bundle --format=iife --target=es2020 --minify --define:global=globalThis --outfile=www/app.js",
     "test": "node test/sigv4.test.mjs"
   },
   "dependencies": {

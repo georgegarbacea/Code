@@ -10,6 +10,18 @@
 <body>
   <main id="app" aria-live="polite"></main>
   <div id="toast" role="status" hidden></div>
+  <script>
+    // If the app fails to start, show the error instead of an empty screen.
+    window.addEventListener('error', function (e) {
+      var app = document.getElementById('app');
+      if (app && !app.children.length) {
+        var p = document.createElement('p');
+        p.style.cssText = 'margin:24px;color:#FF6B6B;font:14px system-ui';
+        p.textContent = 'Eroare la pornire: ' + (e.message || e.error) + ' – trimite o captură de ecran.';
+        app.appendChild(p);
+      }
+    });
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
