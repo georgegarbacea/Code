@@ -1,0 +1,14 @@
+{
+  "appId": "ro.geovila.termo",
+  "appName": "Geovila Termo",
+  "webDir": "www",
+  "backgroundColor": "#0B1322",
+  "android": {
+    "backgroundColor": "#0B1322"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}
