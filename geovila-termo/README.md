@@ -1,4 +1,4 @@
-# Geovila Termo
+# Geovila Climate
 
 Aplicație Android pentru cele 4 termostate Salus iT700TX de la Moieciu (Parter, Etaj 1, Mansardă, Casa mică)
 și centrala Ariston 65 kW.
@@ -9,7 +9,7 @@ Aplicație Android pentru cele 4 termostate Salus iT700TX de la Moieciu (Parter,
 
 ## Cum se obține APK-ul
 
-La fiecare modificare pe `main`, GitHub Actions construiește aplicația și publică `GeovilaTermo.apk`
+La fiecare modificare pe `main`, GitHub Actions construiește aplicația și publică `GeovilaClimate.apk`
 în secțiunea **Releases** a acestui depozit. Pe telefon: descarci fișierul și îl instalezi
 (Android cere o singură dată permisiunea de a instala aplicații din această sursă).
 

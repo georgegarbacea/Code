@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -12,12 +12,12 @@ const ZONES = [
   { key: 'casamica', match: /casa\s*mica|casamica/i, label: 'Casa mică' },
 ];
 const DEFAULT_SCENES = [
-  { id: 'vin', label: 'Vin la Moieciu', t: 21, color: '#FF9F43' },
-  { id: 'plec', label: 'Plecăm', t: 12, color: '#5AB0FF' },
-  { id: 'inghet', label: 'Antiîngheț', t: 7, color: '#7DD3FC' },
+  { id: 'vin', label: 'Sosire', t: 21, color: '#F59A45' },
+  { id: 'plec', label: 'Plecare', t: 12, color: '#F59A45' },
+  { id: 'inghet', label: 'Antiîngheț', t: 7, color: '#F59A45' },
 ];
 const PRESETS = [12, 18, 20, 21, 22];
-const ZONE_COLORS = ['#FF9F43', '#4ADE80', '#C084FC', '#FACC15'];
+const ZONE_COLORS = ['#F59A45', '#6EE7B7', '#C4A5FF', '#FDE68A'];
 const DIAL = { c: 125, r: 100, arc: 471.24, full: 628.32 };
 const MOIECIU = { lat: 45.4996, lon: 25.3333 };
 
@@ -46,7 +46,10 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('gt.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('gt.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
-function scenes() { return store.get('scenes', DEFAULT_SCENES); }
+function scenes() {
+  const saved = store.get('scenes', []);
+  return DEFAULT_SCENES.map((d) => { const s = saved.find((x) => x.id === d.id); return { ...d, t: s ? s.t : d.t }; });
+}
 
 function lerpHex(a, b, k) {
   const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
@@ -91,8 +94,10 @@ function heatingMinutes(code) {
 }
 function durText(min) { return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`; }
 
+let chartSeq = 0;
 function chart(series, hours) {
-  const W = 340, H = 190, L = 30, R = 8, T = 10, B = 22;
+  const cid = 'c' + (++chartSeq);
+  const W = 340, H = 200, L = 30, R = 8, T = 10, B = 22;
   const now = Date.now(), t0 = now - hours * 3600e3;
   const ss = series.map((s) => ({ ...s, points: s.points.filter((p) => p[0] >= t0 && p[0] <= now && p[1] != null) })).filter((s) => s.points.length);
   if (!ss.some((s) => s.points.length > 1)) return '<p class="small muted" style="padding:18px 0;text-align:center">Încă nu sunt destule date pentru grafic.</p>';
@@ -100,17 +105,18 @@ function chart(series, hours) {
   const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
   const x = (t) => L + (t - t0) / (now - t0) * (W - L - R);
   const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
-  let g = '';
+  let g = '', defs = '';
   for (let i = 0; i <= 4; i++) {
     const v = lo + (hi - lo) * i / 4, yy = y(v).toFixed(1);
-    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#22314E" stroke-width="1"/><text x="${L - 5}" y="${(+yy + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#9AA8BF">${Math.round(v)}°</text>`;
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#1E2A40" stroke-width="1" stroke-dasharray="2 4"/><text x="${L - 5}" y="${(+yy + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#9AA8BF">${Math.round(v)}°</text>`;
   }
   for (let i = 0; i <= 4; i++) {
     const t = t0 + (now - t0) * i / 4, d = new Date(t);
     const lab = i === 4 ? 'acum' : hours <= 48 ? d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit' });
     g += `<text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="10" fill="#9AA8BF">${lab}</text>`;
   }
-  for (const s of ss) {
+  const ordered = [...ss.filter((s) => s.area), ...ss.filter((s) => !s.area)];
+  ordered.forEach((s, si) => {
     let d = '', prev = null;
     for (const p of s.points) {
       const px = x(p[0]).toFixed(1), py = y(p[1]).toFixed(1);
@@ -118,14 +124,27 @@ function chart(series, hours) {
       else d += s.step ? `H${px}V${py}` : `L${px} ${py}`;
       prev = p;
     }
-    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.5 : 2.2}" stroke-linejoin="round" stroke-linecap="round" ${s.dashed ? 'stroke-dasharray="4 4"' : ''}/>`;
+    if (s.area) {
+      const gid = `${cid}a${si}`, base = (H - B).toFixed(1);
+      const pts = s.points, x0 = x(pts[0][0]).toFixed(1), x1 = x(pts[pts.length - 1][0]).toFixed(1);
+      defs += `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".45"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`;
+      g += `<path d="${d}L${x1} ${base}L${x0} ${base}Z" fill="url(#${gid})"/>`;
+    }
+    if (!s.dashed) g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".18"/>`;
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.5 : s.area ? 2 : 2.4}" stroke-linejoin="round" stroke-linecap="round" ${s.dashed ? 'stroke-dasharray="4 4"' : ''}/>`;
+  });
+  // marker on the latest value of each line
+  for (const s of ss) {
+    if (s.dashed) continue;
+    const last = s.points[s.points.length - 1];
+    g += `<circle cx="${x(last[0]).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3.5" fill="${s.color}" stroke="#0A111D" stroke-width="2"/>`;
   }
-  const legend = ss.map((s) => `<span class="row" style="gap:5px"><i style="width:14px;height:0;border-top:${s.dashed ? '2px dashed' : '3px solid'} ${s.color};display:inline-block"></i>${esc(s.label)}</span>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafic de temperatură">${g}</svg><div class="legend small muted">${legend}</div>`;
+  const legend = ss.map((s) => `<span class="row" style="gap:5px">${s.area ? `<i style="width:14px;height:10px;border-radius:3px;background:linear-gradient(${s.color}99,${s.color}11);border-top:2px solid ${s.color};display:inline-block"></i>` : `<i style="width:14px;height:0;border-top:${s.dashed ? '2px dashed' : '3px solid'} ${s.color};display:inline-block"></i>`}${esc(s.label)}${s.dashed ? '' : ` <b style="color:var(--ink)">${fmt(s.points[s.points.length - 1][1])}°</b>`}</span>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafic de temperatură"><defs>${defs}</defs>${g}</svg><div class="legend small muted">${legend}</div>`;
 }
 const GAP = 45 * 60e3;
 const zonePoints = (code, col) => (state.hist[code] || []).map((r) => [r[0] * 60000, r[col]]);
-const outsideSeries = () => ({ label: 'Afară', color: '#5AB0FF', dashed: true, points: state.outsideHist });
+const outsideSeries = () => ({ label: 'Afară', color: '#5AB0FF', area: true, points: state.outsideHist });
 
 let toastTimer;
 function toast(msg) {
@@ -158,6 +177,91 @@ const ICON = {
   gear: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
   snow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.9 6.9l14.2 10.2M19.1 6.9 4.9 17.1"/></svg>',
 };
+
+const ZICON = {
+  parter: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/></svg>',
+  etaj1: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="M2.5 12 12 17l9.5-5"/><path d="M2.5 16 12 21l9.5-5"/></svg>',
+  mansarda: '<svg width="28" height="26" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18 13 7l11 11"/><path d="M5 18h16"/><path d="M18.5 5.5l1-1.5M21 8l1.6-.6M16.5 4.5V3"/></svg>',
+  casamica: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg>',
+};
+const UI = {
+  chevron: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  thermo: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 15.5v-4"/></svg>',
+  waves: '<svg class="waves" width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20c-2-3 2-5 0-8s2-5 0-8"/><path d="M13 20c-2-3 2-5 0-8s2-5 0-8"/><path d="M21 20c-2-3 2-5 0-8s2-5 0-8"/></svg>',
+  okCircle: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7BC67E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.3l3 3 6-6.5"/></svg>',
+  idleCircle: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8A97AD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9v6M14.5 9v6"/></svg>',
+  flameOutline: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#4A5670" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-2.7 7-6.8 0-3.6-2.4-6-4.2-8.2-.6 2-1.8 3.2-3.3 3.6C11.8 7 10.6 4.3 8.5 2 8.3 6 5 8.6 5 13.4 5 18.6 8.2 22 12 22Z"/></svg>',
+  snowflake: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.6 10.4l3.4-.9-.9-3.4M20.4 13.6l-3.4.9.9 3.4M6.1 17.9l.9-3.4-3.4-.9M17.9 6.1l-.9 3.4 3.4.9"/></svg>',
+};
+ICON.scene = {
+  vin: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M8 7.5v12M16 7.5v12"/></svg>',
+  plec: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h7"/><path d="M10 12h11M17.5 8.5 21 12l-3.5 3.5"/></svg>',
+  inghet: UI.snowflake,
+};
+
+// Mountain night scene with the chalet (drawn, no images needed).
+function heroArt() {
+  let trees = '';
+  const tree = (x, y, h, c) => `<path d="M${x} ${y - h}l${h * 0.32} ${h * 0.45}h-${h * 0.12}l${h * 0.2} ${h * 0.3}h-${h * 0.12}l${h * 0.22} ${h * 0.25}h-${h * 1.0}l${h * 0.22}-${h * 0.25}h-${h * 0.12}l${h * 0.2}-${h * 0.3}h-${h * 0.12}z" fill="${c}"/>`;
+  for (let i = 0; i < 26; i++) { const x = i * 16 + (i % 3) * 4; trees += tree(x, 205 + (i % 4) * 3, 26 + (i * 7 % 13), '#0E1828'); }
+  for (let i = 0; i < 9; i++) { const x = 225 + i * 22; trees += tree(x, 150 + (i % 2) * 6, 30 + (i * 5 % 11), '#101B2C'); }
+  let stars = '';
+  for (let i = 0; i < 24; i++) stars += `<circle cx="${(i * 73) % 400}" cy="${(i * 37) % 70 + 6}" r="${i % 5 ? 0.7 : 1.1}" fill="#fff" opacity="${0.25 + (i % 4) * 0.12}"/>`;
+  const win = [[285, 168], [301, 168], [317, 168], [333, 168], [349, 168], [293, 146], [309, 146], [325, 146], [341, 146], [317, 126]];
+  const wins = win.map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="${y < 140 ? 13 : 18}" rx="1"/>`).join('');
+  return `<svg class="hero-art" viewBox="0 0 400 290" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="hSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16213A"/><stop offset=".7" stop-color="#0F182A"/><stop offset="1" stop-color="#0A111D"/></linearGradient>
+      <linearGradient id="hMt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B4B68"/><stop offset="1" stop-color="#18233A"/></linearGradient>
+      <linearGradient id="hWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset="1" stop-color="#F59A45"/></linearGradient>
+      <radialGradient id="hGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F59A45" stop-opacity=".45"/><stop offset="1" stop-color="#F59A45" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A111D" stop-opacity="0"/><stop offset="1" stop-color="#0A111D"/></linearGradient>
+      <filter id="hBlur"><feGaussianBlur stdDeviation="3"/></filter>
+    </defs>
+    <rect width="400" height="290" fill="url(#hSky)"/>${stars}
+    <path d="M150 160 205 92l22 18 30-50 26 30 24-40 30 34 22-14 41 46v84H150z" fill="url(#hMt)"/>
+    <path d="M257 60l-12 20 8-4 6 9 6-11 10 8zM307 30l-11 18 8-3 5 8 6-10 9 6zM205 92l-10 13 7-2 5 6 6-6zM337 64l-8 9 9-1 6 5 8-3z" fill="#D7E1F0" opacity=".85"/>
+    <path d="M0 185c40-30 80-38 120-28s70 8 110-6 90-14 170 10v129H0z" fill="#142036"/>
+    ${trees}
+    <ellipse cx="320" cy="200" rx="110" ry="34" fill="url(#hGlow)"/>
+    <g>
+      <path d="M262 192V150h126v42z" fill="#3A2A1F"/>
+      <path d="M272 150v-14l52-46 56 46v14z" fill="#463225"/>
+      <path d="M252 152 324 82l76 70-8 6-68-64-64 64z" fill="#2B2F38"/>
+      <path d="M252 152 324 82l76 70" fill="none" stroke="#E6EDF7" stroke-width="3" stroke-linejoin="round" opacity=".9"/>
+      <rect x="350" y="96" width="9" height="20" fill="#2B2F38"/>
+      <g fill="#F59A45" filter="url(#hBlur)" opacity=".8">${wins}</g>
+      <g fill="url(#hWin)">${wins}</g>
+      <path d="M276 166h108M276 162v8M296 162v8M316 162v8M336 162v8M356 162v8M376 162v8" stroke="#2A1D14" stroke-width="1.6"/>
+    </g>
+    <path d="M0 205c60-10 120-4 190 6s140 0 210-12v91H0z" fill="#1A2538"/>
+    <rect y="200" width="400" height="90" fill="url(#hFade)"/>
+  </svg>`;
+}
+
+function logo() {
+  return `<div class="logo">
+    <svg class="logo-roof" width="104" height="30" viewBox="0 0 104 30" aria-hidden="true"><path d="M4 28 52 4l48 24" fill="none" stroke="#F59A45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g fill="#F59A45"><rect x="47" y="15" width="4.5" height="4.5"/><rect x="52.5" y="15" width="4.5" height="4.5"/><rect x="47" y="20.5" width="4.5" height="4.5"/><rect x="52.5" y="20.5" width="4.5" height="4.5"/></g></svg>
+    <span class="logo-word">GeoVila</span>
+    <span class="logo-sub">Climate • Moieciu</span>
+  </div>`;
+}
+
+function boilerArt(on) {
+  return `<svg width="70" height="96" viewBox="0 0 70 96" aria-hidden="true">
+    <defs>
+      <linearGradient id="bBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3F5F8"/><stop offset=".55" stop-color="#C9CFD8"/><stop offset="1" stop-color="#9BA3AF"/></linearGradient>
+      <linearGradient id="bShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <ellipse cx="35" cy="92" rx="28" ry="3.5" fill="#000" opacity=".45"/>
+    <rect x="4" y="2" width="62" height="86" rx="9" fill="url(#bBody)"/>
+    <rect x="4" y="2" width="62" height="86" rx="9" fill="url(#bShine)"/>
+    <path d="M30 30l5-4.5 5 4.5v6h-10z" fill="none" stroke="#525B68" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="22" y="40" width="26" height="2.2" rx="1.1" fill="#7B8492"/>
+    <path d="M4 70h62v9a9 9 0 0 1-9 9H13a9 9 0 0 1-9-9z" fill="#2A2F37"/>
+    <rect x="28" y="77" width="14" height="3" rx="1.5" fill="${on ? '#F59A45' : '#5A6270'}" class="${on ? 'led' : ''}"/>
+  </svg>`;
+}
 
 function zoneView(z) {
   const live = state.live[z.code] || {};
@@ -265,22 +369,24 @@ async function applyScene(s) {
   results.forEach((r, i) => { if (r.status === 'rejected') delete state.pending[state.zones[i].code]; });
   const failed = results.filter((r) => r.status === 'rejected');
   if (failed.length) handleError(failed[0].reason);
-  else toast(`„${s.label}”: toate zonele pe ${fmt(t)}°.`);
+  else toast(`${s.label}: toate zonele pe ${fmt(t)}°.`);
   render();
   schedulePoll(5000);
 }
 
 // ---------- views ----------
 function viewLogin() {
-  return `<section class="screen login">
-    <div><p class="muted small">Încălzire Moieciu</p><h1 class="title" style="font-size:34px;margin-top:4px">Geovila Termo</h1></div>
-    <p class="muted">Intră cu același cont ca în aplicația Salus. Parola nu se salvează: telefonul păstrează doar sesiunea.</p>
-    <form id="loginForm" style="display:flex;flex-direction:column;gap:14px">
-      <label class="field"><span class="small muted">Email Salus</span><input id="email" type="email" autocomplete="username" required value="${esc(salus.currentEmail() || store.get('email', ''))}"></label>
-      <label class="field"><span class="small muted">Parolă</span><input id="password" type="password" autocomplete="current-password" required></label>
-      ${state.error ? `<p class="error">${esc(state.error)}</p>` : ''}
-      <button class="primary" type="submit" ${state.loading ? 'disabled' : ''}>${state.loading ? 'Se conectează…' : 'Intră în cont'}</button>
-    </form>
+  return `<section class="screen login-screen">
+    <header class="hero">${heroArt()}<div class="hero-in">${logo()}</div></header>
+    <div class="soft" style="padding:22px;display:flex;flex-direction:column;gap:14px;margin-top:-8px">
+      <p class="muted">Intră cu același cont ca în aplicația Salus. Parola nu se salvează: telefonul păstrează doar sesiunea.</p>
+      <form id="loginForm" style="display:flex;flex-direction:column;gap:14px">
+        <label class="field"><span class="small muted">Email Salus</span><input id="email" type="email" autocomplete="username" required value="${esc(salus.currentEmail() || store.get('email', ''))}"></label>
+        <label class="field"><span class="small muted">Parolă</span><input id="password" type="password" autocomplete="current-password" required></label>
+        ${state.error ? `<p class="error">${esc(state.error)}</p>` : ''}
+        <button class="primary" type="submit" ${state.loading ? 'disabled' : ''}>${state.loading ? 'Se conectează…' : 'Intră în cont'}</button>
+      </form>
+    </div>
   </section>`;
 }
 
@@ -289,37 +395,42 @@ function viewHome() {
   const heating = zs.filter((z) => z.running).length;
   const updated = state.lastUpdate ? state.lastUpdate.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : '–';
   const offline = zs.filter((z) => z.online === false).length;
-  return `<section class="screen">
-    <div class="row between" style="align-items:flex-start">
-      <div><p class="muted small" style="font-weight:500">Moieciu · ${greeting()}</p><h1 class="title" style="font-size:28px;margin-top:4px;white-space:nowrap">Geovila Termo</h1></div>
-      <div class="row" style="gap:8px">
-        ${state.outside != null ? `<div class="chip">${ICON.snow}<b>${fmt(Math.round(state.outside))}°</b><span class="small muted">afară</span></div>` : ''}
-        <button class="iconbtn" data-act="refresh" aria-label="Reîmprospătează">${ICON.refresh(state.loading)}</button>
+  const zoneCard = (z, i) => {
+    const status = z.online === false ? '<span class="zstatus muted">Offline</span>'
+      : z.pending ? '<span class="zstatus pending"><i class="dot"></i>Se trimite</span>'
+      : z.confirmed ? `<span class="zstatus ok">${ICON.check}Confirmat</span>`
+      : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește</span>${z.heatMin ? `<span class="zdur">de ${durText(z.heatMin)}</span>` : ''}` : '';
+    return `<button class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''}" data-act="zone" data-i="${i}">
+      <span class="zhead"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b><i class="chev">${UI.chevron}</i></span>
+      <span class="ztemp">${fmt(z.temp)}°</span>
+      <span class="zset">${UI.thermo}Setat ${fmt(z.setpoint)}°</span>
+      ${status}
+    </button>`;
+  };
+  return `<section class="screen home">
+    <header class="hero">${heroArt()}
+      <div class="hero-in">
+        ${logo()}
+        <div class="outside">${UI.snowflake}<span class="vbar"></span><b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>afară</span></div>
       </div>
+    </header>
+
+    <div class="soft boiler ${heating ? 'on' : ''}">
+      <div class="boiler-art">${boilerArt(heating > 0)}</div>
+      <span class="vline"></span>
+      <div class="boiler-txt">
+        <b>Ariston 65 kW</b>
+        <span class="bstate">${heating ? UI.okCircle : UI.idleCircle}${heating ? 'Pornită' : 'În repaus'}</span>
+        <span class="muted">${heating} din ${zs.length || 4} zone încălzesc</span>
+      </div>
+      <div class="boiler-flame">${heating ? ICON.fire(44) : UI.flameOutline}</div>
     </div>
 
-    <div class="card row boiler ${heating ? 'on' : ''}">
-      <div class="boiler-icon ${heating ? 'on' : ''}">${heating ? ICON.fire(26) : ICON.flame('#9AA8BF')}</div>
-      <div style="flex:1;min-width:0"><p style="font-weight:600">Ariston 65 kW</p><p class="small muted">${heating ? (heating === 1 ? '1 zonă cere căldură' : heating + ' zone cer căldură') : 'Nicio zonă nu cere căldură'}</p></div>
-      <span class="pill ${heating ? 'on' : ''}">${heating ? 'Pornită' : 'Repaus'}</span>
-    </div>
+    <div class="zones">${zs.length ? zs.map(zoneCard).join('') : `<p class="muted">${state.loading ? 'Se încarcă zonele…' : 'Nu am găsit termostate.'}</p>`}</div>
 
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <h2 class="label">Scenarii rapide</h2>
-      <div class="scenes">${scenes().map((s, i) => `<button class="scene" data-act="scene" data-i="${i}"><span class="row between" style="width:100%"><b style="color:${esc(s.color)}">${fmt(s.t)}°</b><i style="color:${esc(s.color)};display:flex">${ICON.scene[s.id] || ''}</i></span><span>${esc(s.label)}</span></button>`).join('')}</div>
-    </div>
+    <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></span></button>`).join('')}</div>
 
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div class="row between"><h2 class="label">Zone</h2><span class="small muted">${heating} din ${zs.length} încălzesc</span></div>
-      <div class="zones">${zs.length ? zs.map((z, i) => `
-        <button class="zone ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''}" data-act="zone" data-i="${i}">
-          <div class="row between" style="width:100%"><span style="font-weight:600">${esc(z.label)}</span>${z.running ? ICON.fire(26) : ''}</div>
-          <span class="temp">${fmt(z.temp)}<small>°</small></span>
-          <span class="row" style="gap:6px"><span class="small sub">setat</span><span class="set ${z.running ? 'heat' : ''}">${fmt(z.setpoint)}°</span>${z.pending ? '<span class="pending"><i class="dot"></i>se trimite</span>' : z.confirmed ? `<span class="ok">${ICON.check}confirmat</span>` : ''}</span>
-          <span class="small sub">${z.online === false ? 'offline' : z.running ? (z.heatMin ? 'încălzește de ' + durText(z.heatMin) : 'încălzește') : 'în repaus'}</span>
-        </button>`).join('') : `<p class="muted">${state.loading ? 'Se încarcă zonele…' : 'Nu am găsit termostate.'}</p>`}</div>
-      <p class="small muted" style="text-align:center">Actualizat la ${updated}${offline ? ` · ${offline} offline` : ''}</p>
-    </div>
+    <button class="updated" data-act="refresh">${ICON.refresh(state.loading)}<span>Actualizat la ${updated}${offline ? ` · ${offline} offline` : ''}</span></button>
   </section>`;
 }
 
@@ -332,7 +443,7 @@ function viewZone() {
   const status = z.pending ? 'Se trimite…' : z.confirmed ? 'Confirmat' : z.running ? (z.heatMin ? 'Încălzește de ' + durText(z.heatMin) : 'Încălzește') : 'În repaus';
   return `<section class="screen">
     <div class="row">
-      <button class="iconbtn" data-act="home" aria-label="Înapoi">${ICON.back}</button>
+      <button class="iconbtn soft" data-act="home" aria-label="Înapoi">${ICON.back}</button>
       <div style="flex:1;min-width:0"><h1 class="title" style="font-size:24px">${esc(z.label)}</h1><p class="small muted">${esc(z.name)}</p></div>
       <span class="pill ${z.running ? 'on' : ''}">${status}</span>
     </div>
@@ -351,11 +462,11 @@ function viewZone() {
     </div>
     <div class="presets">${PRESETS.map((p) => `<button data-act="preset" data-t="${p}" class="${t === p ? 'active' : ''}" style="--c:${tempColor(p)}">${p}°</button>`).join('')}</div>
     <div class="facts">
-      <div class="card"><span class="small muted">Mod</span><b>${holdLabel}</b></div>
-      <div class="card"><span class="small muted">Baterie</span><b>${z.battery == null ? '–' : z.battery >= 2 ? 'OK' : 'Slabă'}</b></div>
-      <div class="card"><span class="small muted">Legătură</span><b>${z.online === false ? 'Offline' : 'Online'}</b></div>
+      <div class="card soft"><span class="small muted">Mod</span><b>${holdLabel}</b></div>
+      <div class="card soft"><span class="small muted">Baterie</span><b>${z.battery == null ? '–' : z.battery >= 2 ? 'OK' : 'Slabă'}</b></div>
+      <div class="card soft"><span class="small muted">Legătură</span><b>${z.online === false ? 'Offline' : 'Online'}</b></div>
     </div>
-    <div class="card"><h2 class="label" style="margin-bottom:8px">Ultimele 24 de ore</h2>
+    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Ultimele 24 de ore</h2>
       ${chart([{ label: z.label, color: '#FF9F43', points: zonePoints(z.code, 1), gapMs: GAP }, { label: 'Setat', color: '#9AA8BF', dashed: true, step: true, points: zonePoints(z.code, 2), gapMs: GAP }], 24)}
     </div>
     <p class="small muted" style="text-align:center">Trage de bulina albă sau apasă − și +. Comanda pleacă atunci când te oprești.</p>
@@ -367,8 +478,8 @@ function viewHistory() {
   return `<section class="screen">
     <div class="row between"><h1 class="title" style="font-size:26px">Istoric</h1>
       <div class="seg"><button data-act="range" data-h="24" class="${state.range === 24 ? 'active' : ''}">24 h</button><button data-act="range" data-h="168" class="${state.range === 168 ? 'active' : ''}">7 zile</button></div></div>
-    <div class="card"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...series, outsideSeries()], state.range)}</div>
-    <div class="card"><h2 class="label" style="margin-bottom:8px">Afară, la Moieciu</h2>${chart([outsideSeries()], state.range)}</div>
+    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...series, outsideSeries()], state.range)}</div>
+    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Afară, la Moieciu</h2>${chart([outsideSeries()], state.range)}</div>
     <p class="small muted">Temperaturile din zone se înregistrează pe telefon doar cât timp aplicația e deschisă, deci linia are goluri când e închisă. Temperatura de afară vine de la Open-Meteo și e completă.</p>
   </section>`;
 }
@@ -376,36 +487,37 @@ function viewHistory() {
 function viewSettings() {
   return `<section class="screen">
     <h1 class="title" style="font-size:26px">Setări</h1>
-    <div class="card">
+    <div class="card soft">
       <h2 class="label" style="margin-bottom:6px">Scenarii rapide</h2>
       ${scenes().map((s, i) => `<div class="setrow"><span style="font-weight:600">${esc(s.label)}</span>
         <div class="mini"><button data-act="sc" data-i="${i}" data-d="-0.5" aria-label="Scade">−</button><b>${fmt(s.t)}°</b><button data-act="sc" data-i="${i}" data-d="0.5" aria-label="Crește">+</button></div></div>`).join('')}
       <button class="ghost" data-act="scReset" style="width:100%;margin-top:10px">Valorile inițiale</button>
     </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+    <div class="card soft" style="display:flex;flex-direction:column;gap:10px">
       <h2 class="label">Cont Salus</h2>
       <p>${esc(salus.currentEmail() || '')}</p>
       <button class="ghost" data-act="logout">Ieși din cont</button>
     </div>
-    <p class="small muted" style="text-align:center">Geovila Termo ${APP_VERSION} · conexiune neoficială la cloud-ul Salus</p>
+    <p class="small muted" style="text-align:center">Geovila Climate ${APP_VERSION} · conexiune neoficială la cloud-ul Salus</p>
   </section>`;
 }
 
 function viewNav() {
   if (!['home', 'settings', 'zone', 'history'].includes(state.view)) return '';
+  const b = (act, on, icon, label) => `<button class="${on ? 'active' : ''}" data-act="${act}">${icon}<span>${label}</span></button>`;
   return `<nav>
-    <button class="${['home', 'zone'].includes(state.view) ? 'active' : ''}" data-act="home">${ICON.home}Acasă</button>
-    <button class="${state.view === 'history' ? 'active' : ''}" data-act="history">${ICON.chart}Istoric</button>
-    <button class="${state.view === 'settings' ? 'active' : ''}" data-act="settings">${ICON.gear}Setări</button>
+    ${b('home', ['home', 'zone'].includes(state.view), ICON.home, 'Acasă')}
+    ${b('history', state.view === 'history', ICON.chart, 'Istoric')}
+    ${b('settings', state.view === 'settings', ICON.gear, 'Setări')}
   </nav>`;
 }
 
 function viewModal() {
   if (!state.modal) return '';
   const s = scenes()[state.modal.i];
-  return `<div class="modal" data-act="closeModal"><div class="card" data-stop>
+  return `<div class="modal" data-act="closeModal"><div class="card soft" data-stop>
     <h2 class="title" style="font-size:20px">${esc(s.label)}?</h2>
-    <p class="muted">Toate cele ${state.zones.length} zone vor fi setate la <b style="color:${esc(s.color)}">${fmt(s.t)}°</b>.</p>
+    <p class="muted">Toate cele ${state.zones.length} zone vor fi setate la <b style="color:${tempColor(s.t)}">${fmt(s.t)}°</b>.</p>
     <button class="primary" data-act="sceneGo" data-i="${state.modal.i}">Da, aplică</button>
     <button class="ghost" data-act="closeModal">Renunță</button>
   </div></div>`;
@@ -450,7 +562,7 @@ $app.addEventListener('click', (ev) => {
     clearTimeout(stepTimer);
     stepTimer = setTimeout(() => setZone(z, next), 1200);
   } else if (act === 'sc') {
-    const list = scenes().map((s) => ({ ...s }));
+    const list = scenes().map((s) => ({ id: s.id, t: s.t }));
     const s = list[Number(el.dataset.i)];
     s.t = Math.min(30, Math.max(5, s.t + Number(el.dataset.d)));
     store.set('scenes', list); render();

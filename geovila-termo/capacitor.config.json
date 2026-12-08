@@ -1,10 +1,10 @@
 {
   "appId": "ro.geovila.termo",
-  "appName": "Geovila Termo",
+  "appName": "Geovila Climate",
   "webDir": "www",
-  "backgroundColor": "#0B1322",
+  "backgroundColor": "#0A111D",
   "android": {
-    "backgroundColor": "#0B1322"
+    "backgroundColor": "#0A111D"
   },
   "plugins": {
     "CapacitorHttp": {

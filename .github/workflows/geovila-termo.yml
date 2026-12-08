@@ -1,4 +1,4 @@
-name: Build Geovila Termo (APK)
+name: Build Geovila Climate (APK)
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.2.${{ github.run_number }}\"/" android/app/build.gradle
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
 
@@ -55,19 +55,19 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../GeovilaTermo.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../GeovilaClimate.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GeovilaTermo-apk
-          path: geovila-termo/GeovilaTermo.apk
+          name: GeovilaClimate-apk
+          path: geovila-termo/GeovilaClimate.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: geovila-termo-v1.1.${{ github.run_number }}
+          tag_name: geovila-termo-v1.2.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Geovila Termo 1.1.${{ github.run_number }}
-          body: Aplicația Geovila Termo pentru termostatele Salus. Descarcă GeovilaTermo.apk pe telefon și instalează-l.
-          files: geovila-termo/GeovilaTermo.apk
+          name: Geovila Climate 1.2.${{ github.run_number }}
+          body: Aplicația Geovila Climate pentru termostatele Salus. Descarcă GeovilaClimate.apk pe telefon și instalează-l.
+          files: geovila-termo/GeovilaClimate.apk
           make_latest: false
