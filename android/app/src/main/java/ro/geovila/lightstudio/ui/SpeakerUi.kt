@@ -33,7 +33,7 @@ import ro.geovila.lightstudio.Speaker
 
 /** The speaker: which one plays, its volume, play / pause / next, and the lights' wait for Bluetooth sound. */
 @Composable
-fun SpeakerScreen(onBack: () -> Unit) {
+fun SpeakerScreen(onBack: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val st by ShowController.state.collectAsState()
     var out by remember { mutableStateOf(Speaker.output(ctx)) }
@@ -44,7 +44,7 @@ fun SpeakerScreen(onBack: () -> Unit) {
     fun setVol(v: Int) { Speaker.setVolume(ctx, v); vol = Speaker.volume(ctx) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack == null) TabTitle("Boxă și muzică") else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip("←", false) { onBack() }
             Text("Boxă și muzică", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
         }

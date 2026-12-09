@@ -48,6 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Size
@@ -97,17 +101,38 @@ const val STROBE_WARNING = "Luminile intermitente rapide pot declanșa crize la 
 
 @Composable
 fun AppRoot() {
-    var screen by rememberSaveable { mutableStateOf("console") }
+    val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
-    fun leaveSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin(); screen = "console" }
-    BackHandler(screen != "console") { if (screen == "calib") { ShowController.setTest(null); screen = "setup" } else leaveSetup() }
+    var calib by rememberSaveable { mutableStateOf(false) }
+    // the pages in the bar (the fireplace only when it is set up for the guests)
+    val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests) {
+        listOfNotNull(Tab.LIGHTS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
+    }
+    val pager = rememberPagerState { tabs.size }
+    val scope = rememberCoroutineScope()
+    fun lockSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin() }
+    val onSetup = tabs.getOrNull(pager.settledPage) == Tab.SETUP
+    // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN
+    LaunchedEffect(onSetup) { if (!onSetup && admin) lockSetup() }
+    BackHandler(calib || pager.currentPage != 0) {
+        if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
+    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D0B1A), C.bg, C.bg))).systemBarsPadding()) {
-        when {
-            screen == "setup" && admin -> SetupScreen(onBack = { leaveSetup() }, onCalibrate = { screen = "calib" })
-            screen == "calib" && admin -> CalibrationScreen(onDone = { ShowController.setTest(null); screen = "setup" })
-            screen == "fire" -> FireplaceScreen(onBack = { screen = "console" })
-            screen == "speaker" -> SpeakerScreen(onBack = { screen = "console" })
-            else -> ConsoleScreen(onSetup = { screen = "setup" }, onFireplace = { screen = "fire" }, onSpeaker = { screen = "speaker" })
+        if (calib && admin) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }); return@Box }
+        Column(Modifier.fillMaxSize()) {
+            HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
+                when (tabs[i]) {
+                    Tab.LIGHTS -> ConsoleScreen()
+                    Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
+                    Tab.SPEAKER -> SpeakerScreen()
+                    Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()
+                }
+            }
+            TabBar(tabs, pager.currentPage + pager.currentPageOffsetFraction, pager.targetPage,
+                Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp)) { i ->
+                // a tap jumps straight there (sliding through the pages in between would open them on the way)
+                scope.launch { if (kotlin.math.abs(i - pager.currentPage) > 1) pager.scrollToPage(i) else pager.animateScrollToPage(i) }
+            }
         }
     }
 }
@@ -117,7 +142,7 @@ private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno"
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable
-fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: () -> Unit = {}) {
+fun ConsoleScreen(onSetup: () -> Unit = {}) {
     val ctx = LocalContext.current
     // 30 new frames a second: the pictures read them while drawing; the texts change only when what they say changes
     val frameS = ShowController.frame.collectAsState()
@@ -127,7 +152,6 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
     val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     val fire by Fireplace.state.collectAsState()
-    var pinDialog by remember { mutableStateOf(false) }
     var strobeDialog by remember { mutableStateOf(false) }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
@@ -205,9 +229,6 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                     Text("GeoVila", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     Text("LIGHT STUDIO", color = C.cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, maxLines = 1, softWrap = false)
                 }
-                if (cfg.fireplace.enabled && cfg.fireplace.guests) { HeadButton("🔥", "Șemineu", fire.on == true) { onFireplace() }; Spacer(Modifier.width(6.dp)) }
-                HeadButton("🔊", "Boxă", false) { onSpeaker() }; Spacer(Modifier.width(6.dp))
-                HeadButton("⚙", "Setări", false) { if (admin) onSetup() else pinDialog = true }
             }
             // ---- one plain sentence about what is happening
             val bpmText = info.bpm
@@ -274,8 +295,8 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
                 if (welcome && !status.live) Panel("Bun venit în GeoVila 👋") {
                     Step("📶", "Conectează telefonul la Wi-Fi-ul cabanei.")
                     Step("👆", "Alege un mod: Chalet, Lounge, Party sau DJ.")
-                    Step("▶", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
-                    Step("🔥", "Sus ai șemineul, boxa și volumul.")
+                    Step("🎵", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
+                    Step("👇", "Jos ai șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
                     BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
                 }
                 if (micMissing) Panel {
@@ -332,7 +353,6 @@ fun ConsoleScreen(onSetup: () -> Unit, onFireplace: () -> Unit = {}, onSpeaker: 
         }
     }
 
-    if (pinDialog) PinDialog(onClose = { pinDialog = false }, onOk = { pinDialog = false; onSetup() })
     if (strobeDialog) AlertDialog(onDismissRequest = { strobeDialog = false }, containerColor = C.surface,
         title = { Text("⚠ Stroboscop", color = C.warn) }, text = { Text(STROBE_WARNING, color = C.text) },
         confirmButton = { TextButton({ ShowController.setState { it.copy(strobe = true) }; strobeDialog = false }) { Text("Activez", color = C.warn) } },

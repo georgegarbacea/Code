@@ -22,6 +22,11 @@ import ro.geovila.lightstudio.core.FireLink
 import ro.geovila.lightstudio.core.FireState
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.ui.C
+import ro.geovila.lightstudio.ui.AppRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import ro.geovila.lightstudio.ui.CalibrationScreen
 import ro.geovila.lightstudio.ui.ConsoleScreen
 import ro.geovila.lightstudio.ui.FireplaceScreen
@@ -57,13 +62,13 @@ class ScreensTest {
 
     @Test fun touristParty() {
         prepare(Mode.PARTY, admin = false)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
+        rule.setContent { GeoVilaTheme { AppRoot() } }
         shot("1-turist-party", 9)
     }
 
     @Test fun guestFirstLaunch() {                // a guest opens the freshly downloaded app
         prepare(Mode.CHALET, admin = false, demo = false, welcome = true)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ConsoleScreen({}) } } }
+        rule.setContent { GeoVilaTheme { AppRoot() } }
         shot("0-bun-venit", 2)
     }
 
@@ -114,7 +119,7 @@ class ScreensTest {
         prepare(Mode.LOUNGE, admin = false, dmx = false, demo = false, scene = "fireplace")
         org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
             .grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { FireplaceScreen {} } } }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { FireplaceScreen(onBack = {}) } } }
         Thread.sleep(1500)                    // no Bluetooth in the test: show the screen as it looks when connected
         Fireplace.state.value = FireState(link = FireLink.READY, on = true, level = 4, volume = 2)
         shot("8-semineu", 3)
@@ -131,6 +136,27 @@ class ScreensTest {
         prepare(Mode.LOUNGE, admin = true)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { SetupScreen({}, {}) } } }
         shot("4-setari", 3)
+    }
+
+    @Test fun swipeToTheSpeaker() {             // the bar at the bottom follows a swipe across the pages
+        prepare(Mode.PARTY, admin = false, dmx = false)
+        rule.setContent { GeoVilaTheme { AppRoot() } }
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // → Șemineu
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // → Boxă
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("Boxă și muzică").assertExists()
+        shot("12-taburi-boxa", 1)
+    }
+
+    @Test fun settingsAskForThePin() {
+        prepare(Mode.PARTY, admin = false, dmx = false)
+        rule.setContent { GeoVilaTheme { AppRoot() } }
+        rule.onNodeWithText("Setări").performClick()
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("Deschide setările").assertExists()
+        shot("13-setari-pin", 1)
     }
 
     @Test fun calibration() {

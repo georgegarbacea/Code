@@ -38,7 +38,7 @@ fun fireDrawLevel(enabled: Boolean, fs: FireState): Float = when {
 
 /** The fireplace remote: on / off, flame level, crackling sound. */
 @Composable
-fun FireplaceScreen(onBack: () -> Unit) {
+fun FireplaceScreen(onBack: (() -> Unit)? = null, active: Boolean = true) {
     val fs by Fireplace.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
     val frameS = ShowController.frame.collectAsState()
@@ -47,13 +47,14 @@ fun FireplaceScreen(onBack: () -> Unit) {
     fun ensure(action: () -> Unit) { if (Fireplace.hasPermission()) action() else perm.launch(Fireplace.permissions()) }
 
     // keep the state fresh while this screen is open; the link is released 20 s after the last command
-    LaunchedEffect(Unit) {
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect             // a page passed while swiping does not reach for Bluetooth
         if (Fireplace.hasPermission()) Fireplace.refresh() else perm.launch(Fireplace.permissions())
         while (true) { delay(8000); if (Fireplace.state.value.link == FireLink.READY) Fireplace.refresh() }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack == null) TabTitle("Șemineu") else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip("←", false) { onBack() }
             Text("Șemineu", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
         }

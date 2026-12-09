@@ -15,7 +15,7 @@ Actualizările se instalează peste aplicația existentă doar dacă sunt semnat
 
 1. Aplicația pornește în **previzualizare**, cu un card „Bun venit” care explică pașii: peretele animat arată efectele, dar nu se trimite nimic. Toate modurile sunt disponibile oricui, fără autentificare.
 2. Apasă **PORNEȘTE LUMINILE**. Android cere permisiunile *Dispozitive din apropiere* și *Notificări*, iar pentru sunetul telefonului (implicit) acordul de preluare a sunetului. *Microfonul* e cerut doar dacă alegi sursa „Din cameră”.
-3. Butonul **⚙ Setări** din dreapta sus cere PIN-ul proprietarului (setat la build, din `keystore.properties`; se poate schimba din *Setări → Siguranță*). La ieșirea din Setări se cere din nou.
+3. Fila **⚙ Setări** din bara de jos cere PIN-ul proprietarului (setat la build, din `keystore.properties`; se poate schimba din *Setări → Siguranță*). Când pleci din Setări (altă filă sau glisare) se închid, iar data viitoare se cere din nou PIN-ul.
 4. *Setări → Rețea*: verifică IP-ul controlerului LED și completează convertorul DMX.
 5. *Setări → Benzi LED*: importă configurația din Windows sau rulează asistentul de calibrare.
 6. *Setări → Proiectoare*: verifică profilul DMX și calibrează unghiurile (vezi [ARTNET-DMX.md](ARTNET-DMX.md)).
@@ -84,7 +84,7 @@ Riscuri cunoscute, de urmărit la test:
 
 ## 5. Utilizare de zi cu zi
 
-- **Șemineul:** butonul 🔥 din dreapta sus – aprinde / stinge, flacără, sunet (vezi [SEMINEU.md](SEMINEU.md)).
+- **Șemineul:** fila 🔥 Șemineu din bara de jos – aprinde / stinge, flacără, sunet (vezi [SEMINEU.md](SEMINEU.md)).
 - **Oricine are aplicația:** Chalet, Lounge, Party și DJ, reglajele, boxa (🔊), șemineul (🔥, dacă e activat), PORNEȘTE / OPREȘTE, STINGE.
 - **Proprietarul:** *Setări* (cu PIN) – rețea, benzi LED, proiectoare, siguranță și **Turiști**, unde se generează cardul cu coduri QR (Wi-Fi + descărcarea aplicației) de printat sau trimis.
 - **Turiștii** scanează QR-ul, descarcă APK-ul de pe GitHub și îl instalează (Android cere o dată „Permite instalarea din această sursă”). Pe iPhone aplicația nu există.

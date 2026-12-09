@@ -17,6 +17,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Fără muzică:** comutatorul „Fără muzică” (în orice mod) rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
+- **Bară de file jos**, ca în GeoVila Climate: 💡 Lumini, 🔥 Șemineu, 🔊 Boxă, ⚙ Setări, cu glisare stânga–dreapta între pagini; fila activă e evidențiată în violet–cyan.
 - **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje / Capete) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
 - **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Boxă și muzică (🔊):** pe ce boxă iese sunetul (de exemplu soundbar-ul Samsung prin Bluetooth) și alegerea ei, volumul (pe Bluetooth reglează și soundbar-ul, dacă boxa are volum sincronizat), ⏮ ⏯ ⏭ pentru aplicația care cântă și potrivirea luminilor cu întârzierea Bluetooth (automat ~220 ms sau reglată de mână). Setările interne ale soundbar-ului (sursă, mod de sunet) nu sunt accesibile prin Bluetooth.
@@ -28,7 +29,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `2fa3457c2a95759cd25ca2260b1588bef4338e1300cc5ff2d1487f959ae2f25f`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `66787a7e61b51fac7abc437716671c031d409d52c1ac65a23cfc9a0ad858c9f1`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -36,7 +37,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 19 teste de nucleu + 12 randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 19 teste de nucleu + 14 randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```

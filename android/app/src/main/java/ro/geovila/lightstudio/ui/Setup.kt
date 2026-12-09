@@ -64,11 +64,12 @@ private fun Header(title: String, onBack: () -> Unit) {
 fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.warn else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
 
 @Composable
-fun SetupScreen(onBack: () -> Unit, onCalibrate: () -> Unit) {
+fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> Unit)? = null) {
     var tab by rememberSaveable { mutableStateOf("net") }
     val frameS = ShowController.frame.collectAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Header("Setări administrator", onBack)
+        if (onBack != null) Header("Setări administrator", onBack)
+        else TabTitle("Setări", onLock?.let { "🔒 Închide" to it })
         ChipGroup(listOf("guest" to "Turiști", "net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
         if (tab != "guest") WallView({ frameS.value })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

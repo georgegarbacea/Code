@@ -17,7 +17,7 @@ Cum recunoști modelul bun: telecomanda are afișaj și se „împerechează” 
 ## Folosire
 
 1. Pornește șemineul de la **întrerupătorul lui principal** (se aude un bip).
-2. În aplicație apasă **🔥 Șemineu** (dreapta sus). La prima folosire Android cere permisiunea *Dispozitive din apropiere* (Bluetooth).
+2. În aplicație apasă fila **🔥 Șemineu** din bara de jos. La prima folosire Android cere permisiunea *Dispozitive din apropiere* (Bluetooth).
 3. Aplicația caută șemineul (apare ca `FI####<Dimplex>`), se împerechează singură și îi citește starea. Prima dată durează 10–20 de secunde; stai la câțiva metri de el.
 4. **APRINDE / STINGE**, **Flacără 1–6**, **Sunet**.
 
