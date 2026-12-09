@@ -248,3 +248,9 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 @keyframes rainfall { from { background-position: 0 0; } to { background-position: -15px 60px; } }
 .outside svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { .sun, .cloud, .snow, .rain { animation: none; } }
+
+/* 1.5.1: sky effects stay on the sky (masked); only rain and snow cover the whole picture */
+.wx-sky { position: absolute; inset: 0; -webkit-mask: url(sky-mask.png) 86% 62% / cover no-repeat; mask: url(sky-mask.png) 86% 62% / cover no-repeat; }
+.wx-sky > i { position: absolute; display: block; pointer-events: none; }
+.wx .hero-art { filter: brightness(calc(1 + var(--day) * .22)); }
+.wx-day { opacity: calc(var(--day) * .9); }

@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -330,9 +330,9 @@ function heroArt() {
   for (let i = 0; i < nClouds; i++) clouds += `<i class="cloud" style="top:${[6, 22, 12, 30][i]}%;--s:${[1, 0.7, 1.25, 0.85][i]};animation-duration:${[70, 95, 120, 84][i]}s;animation-delay:-${[10, 52, 85, 30][i]}s"></i>`;
   return `<div class="wx" style="--day:${day.toFixed(3)};--tw:${(k.twilight * (1 - k.cloud * 0.6)).toFixed(3)};--gray:${((k.day ? 0.38 : 0.2) * k.cloud + (k.fog ? 0.3 : 0)).toFixed(3)};--cloud:${cloudCol}">
     ${img}
-    <i class="wx-day"></i><i class="wx-dusk"></i>
+    <div class="wx-sky"><i class="wx-day"></i><i class="wx-dusk"></i>
     <i class="${k.day ? 'sun' : 'moon'}" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${dim.toFixed(2)}">${k.day ? '' : moonSvg()}</i>
-    <i class="wx-gray"></i>${clouds}
+    <i class="wx-gray"></i>${clouds}</div>
     ${k.snow ? '<i class="snow s1"></i><i class="snow s2"></i>' : ''}${k.rain ? `<i class="rain ${k.storm ? 'storm' : ''}"></i>` : ''}
   </div>`;
 }
