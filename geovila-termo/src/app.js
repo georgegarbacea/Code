@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -264,43 +264,9 @@ ICON.scene = {
 };
 
 // Mountain night scene with the chalet (drawn, no images needed).
+// Header picture: the chalet at night.
 function heroArt() {
-  let trees = '';
-  const tree = (x, y, h, c) => `<path d="M${x} ${y - h}l${h * 0.32} ${h * 0.45}h-${h * 0.12}l${h * 0.2} ${h * 0.3}h-${h * 0.12}l${h * 0.22} ${h * 0.25}h-${h * 1.0}l${h * 0.22}-${h * 0.25}h-${h * 0.12}l${h * 0.2}-${h * 0.3}h-${h * 0.12}z" fill="${c}"/>`;
-  for (let i = 0; i < 26; i++) { const x = i * 16 + (i % 3) * 4; trees += tree(x, 205 + (i % 4) * 3, 26 + (i * 7 % 13), '#0E1828'); }
-  for (let i = 0; i < 9; i++) { const x = 225 + i * 22; trees += tree(x, 150 + (i % 2) * 6, 30 + (i * 5 % 11), '#101B2C'); }
-  let stars = '';
-  for (let i = 0; i < 24; i++) stars += `<circle cx="${(i * 73) % 400}" cy="${(i * 37) % 70 + 6}" r="${i % 5 ? 0.7 : 1.1}" fill="#fff" opacity="${0.25 + (i % 4) * 0.12}"/>`;
-  const win = [[285, 168], [301, 168], [317, 168], [333, 168], [349, 168], [293, 146], [309, 146], [325, 146], [341, 146], [317, 126]];
-  const wins = win.map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="${y < 140 ? 13 : 18}" rx="1"/>`).join('');
-  return `<svg class="hero-art" viewBox="0 0 400 290" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="hSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16213A"/><stop offset=".7" stop-color="#0F182A"/><stop offset="1" stop-color="#0A111D"/></linearGradient>
-      <linearGradient id="hMt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B4B68"/><stop offset="1" stop-color="#18233A"/></linearGradient>
-      <linearGradient id="hWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset="1" stop-color="#F59A45"/></linearGradient>
-      <radialGradient id="hGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F59A45" stop-opacity=".45"/><stop offset="1" stop-color="#F59A45" stop-opacity="0"/></radialGradient>
-      <linearGradient id="hFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A111D" stop-opacity="0"/><stop offset="1" stop-color="#0A111D"/></linearGradient>
-      <filter id="hBlur"><feGaussianBlur stdDeviation="3"/></filter>
-    </defs>
-    <rect width="400" height="290" fill="url(#hSky)"/>${stars}
-    <path d="M150 160 205 92l22 18 30-50 26 30 24-40 30 34 22-14 41 46v84H150z" fill="url(#hMt)"/>
-    <path d="M257 60l-12 20 8-4 6 9 6-11 10 8zM307 30l-11 18 8-3 5 8 6-10 9 6zM205 92l-10 13 7-2 5 6 6-6zM337 64l-8 9 9-1 6 5 8-3z" fill="#D7E1F0" opacity=".85"/>
-    <path d="M0 185c40-30 80-38 120-28s70 8 110-6 90-14 170 10v129H0z" fill="#142036"/>
-    ${trees}
-    <ellipse cx="320" cy="200" rx="110" ry="34" fill="url(#hGlow)"/>
-    <g>
-      <path d="M262 192V150h126v42z" fill="#3A2A1F"/>
-      <path d="M272 150v-14l52-46 56 46v14z" fill="#463225"/>
-      <path d="M252 152 324 82l76 70-8 6-68-64-64 64z" fill="#2B2F38"/>
-      <path d="M252 152 324 82l76 70" fill="none" stroke="#E6EDF7" stroke-width="3" stroke-linejoin="round" opacity=".9"/>
-      <rect x="350" y="96" width="9" height="20" fill="#2B2F38"/>
-      <g fill="#F59A45" filter="url(#hBlur)" opacity=".8">${wins}</g>
-      <g fill="url(#hWin)">${wins}</g>
-      <path d="M276 166h108M276 162v8M296 162v8M316 162v8M336 162v8M356 162v8M376 162v8" stroke="#2A1D14" stroke-width="1.6"/>
-    </g>
-    <path d="M0 205c60-10 120-4 190 6s140 0 210-12v91H0z" fill="#1A2538"/>
-    <rect y="200" width="400" height="90" fill="url(#hFade)"/>
-  </svg>`;
+  return '<img class="hero-art" src="hero.jpg" alt="" aria-hidden="true">';
 }
 
 function logo() {

@@ -217,3 +217,10 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 .zs-grid em { font-style: normal; font-size: 10.5px; color: var(--muted); }
 .zs-grid b { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .zs-note { font-size: 11.5px; color: var(--faint); }
+
+/* 1.4.2: chalet picture in the header */
+.hero { height: calc(196px + env(safe-area-inset-top)); background: #0E1A33; }
+.hero-art { object-fit: cover; object-position: 86% 62%; display: block; }
+.hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10, 17, 29, .55) 0%, rgba(10, 17, 29, 0) 55%), linear-gradient(180deg, rgba(10, 17, 29, 0) 62%, #0A111D 100%); }
+.hero-in { z-index: 1; }
+.hero.warm .hero-art { animation: warm 3.2s ease-in-out infinite; }
