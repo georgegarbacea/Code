@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -349,6 +349,31 @@ function heroArt() {
     <i class="wx-shade" style="opacity:${(0.25 + 0.75 * light).toFixed(2)}"></i>
   </div>`;
 }
+// Big outside temperature under the logo: icy with icicles when it freezes, orange aura when it is hot.
+function outsideTemp() {
+  const dbg = store.get('wxDebug', null);
+  const t = dbg && typeof dbg.temp === 'number' ? dbg.temp : state.outside;
+  if (t == null) return '';
+  const r = Math.round(t);
+  const cls = r <= 0 ? 'frost' : r < 10 ? 'cold' : r < 22 ? 'mild' : r < 28 ? 'warm' : 'hot';
+  let ice = '';
+  if (cls === 'frost') {
+    const len = Math.min(1, 0.5 + Math.abs(r) / 14); // the colder, the longer the icicles
+    // [x, half-width, length]: irregular, like real icicles
+    const ic = [[5, 3.2, 12], [13, 2.2, 6], [21, 4.2, 30], [31, 2.6, 13], [40, 3.6, 22], [49, 2, 7], [57, 4.6, 36], [67, 2.8, 15], [76, 3.4, 25], [85, 2.2, 9], [94, 4, 28], [104, 2.6, 12], [113, 3, 18]];
+    const rim = 'M0 3C8 6 14 2 22 5S38 7 46 4 62 7 72 4 88 7 98 4 112 6 120 3V0H0Z';
+    ice = `<svg class="icicles" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="icg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#DDF1FF" stop-opacity=".95"/><stop offset="1" stop-color="#7FC0FF" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="ich" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      ${ic.map(([x, w, h]) => { const L = (h * len + 2).toFixed(1); return `<path d="M${x - w} 3C${x - w * 0.6} ${(L * 0.35).toFixed(1)} ${x - 0.5} ${(L * 0.75).toFixed(1)} ${x} ${L}C${x + 0.5} ${(L * 0.75).toFixed(1)} ${x + w * 0.6} ${(L * 0.35).toFixed(1)} ${x + w} 3Z" fill="url(#icg)"/><path d="M${x - w * 0.35} 4L${x - 0.2} ${(L * 0.7).toFixed(1)}" stroke="url(#ich)" stroke-width=".7" fill="none"/>`; }).join('')}
+      <path d="${rim}" fill="#F2FAFF"/>
+    </svg><i class="drip d1"></i><i class="drip d2"></i>`;
+  }
+  return `<div class="otemp ${cls}" aria-label="Afară ${r} grade"><span class="ot-num">${r < 0 ? '−' : ''}${Math.abs(r)}<sup>°</sup>${ice}</span><span class="ot-lab">afară</span></div>`;
+}
+
 const clockText = () => new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 setInterval(() => { const el = document.getElementById('clock'); if (el) el.textContent = clockText(); }, 5000);
 
@@ -566,12 +591,12 @@ function viewHome() {
     <header class="hero ${heating ? 'warm' : ''}">${heroArt()}
       <div class="hero-in">
         ${logo()}
-        
+        ${outsideTemp()}
       </div>
     </header>
     <div class="now soft">
       <b id="clock" class="now-time">${clockText()}</b><i class="now-sep"></i>
-      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><b class="now-temp">${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span class="now-lab">${k.known ? wxLabel(k.code) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
+      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><span class="now-lab">${k.known ? wxLabel(k.code) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
     </div>
 
     <div class="soft boiler ${heating ? 'on' : ''}">

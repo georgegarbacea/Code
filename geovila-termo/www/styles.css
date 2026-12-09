@@ -282,3 +282,42 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 
 /* 1.6.1: larger, brighter moon */
 .moon { width: 36px; height: 36px; margin: -18px 0 0 -18px; filter: drop-shadow(0 0 8px rgba(225, 235, 255, .9)) drop-shadow(0 0 22px rgba(180, 200, 255, .5)); }
+
+/* ---------- 1.7: big outside temperature under the logo ---------- */
+.hero { height: calc(214px + env(safe-area-inset-top)); }
+.hero-in { justify-content: flex-start; gap: 10px; }
+.otemp { position: relative; display: inline-flex; align-items: flex-end; gap: 8px; align-self: flex-start; padding: 0 4px 0 2px; }
+.ot-num { position: relative; z-index: 1; font-size: 50px; font-weight: 800; letter-spacing: -2px; line-height: .95; font-variant-numeric: tabular-nums; }
+.ot-num sup { font-size: .5em; vertical-align: top; position: relative; top: .12em; margin-left: 1px; letter-spacing: 0; }
+.ot-lab { position: relative; z-index: 1; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 7px; color: #D5DCE6; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.ot-num { color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
+
+/* frost: icy letters, cold glow, icicles */
+.otemp.frost .ot-num { background: linear-gradient(180deg, #FFFFFF 0%, #E2F3FF 40%, #8FCBFF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  filter: drop-shadow(0 0 10px rgba(130, 195, 255, .55)) drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.otemp.frost .ot-lab { color: #BFE3FF; }
+.icicles { position: absolute; left: -3px; right: -2px; top: calc(100% - 7px); width: calc(100% + 5px); height: 34px; filter: drop-shadow(0 0 4px rgba(150, 205, 255, .55)); pointer-events: none; }
+.drip { position: absolute; width: 3px; height: 4px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #CFEAFF; box-shadow: 0 0 4px rgba(170, 215, 255, .9); opacity: 0; top: calc(100% + 21px); animation: drip 4.6s ease-in infinite; }
+.drip.d1 { left: 47%; }
+.drip.d2 { left: 17%; top: calc(100% + 15px); animation-delay: 2.4s; animation-duration: 5.4s; }
+@keyframes drip { 0%, 70% { transform: translateY(0); opacity: 0; } 74% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+.otemp.frost::before { content: ""; position: absolute; left: -14px; top: -10px; width: 140px; height: 80px; border-radius: 50%; background: radial-gradient(ellipse, rgba(120, 190, 255, .28), rgba(120, 190, 255, 0) 70%); pointer-events: none; }
+
+/* cold and mild */
+.otemp.cold .ot-num { color: #CFE8FF; text-shadow: 0 0 12px rgba(120, 190, 255, .35), 0 2px 6px rgba(0, 0, 0, .55); }
+
+/* warm and hot: orange aura */
+.otemp.warm .ot-num, .otemp.hot .ot-num { background: linear-gradient(180deg, #FFE7B8 0%, #FFB45C 55%, #F07A2A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.otemp.warm::before, .otemp.hot::before { content: ""; position: absolute; left: -22px; top: -22px; width: 150px; height: 96px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse, rgba(255, 160, 60, .45) 0%, rgba(255, 130, 40, .18) 45%, rgba(255, 130, 40, 0) 72%); animation: heatAura 3.2s ease-in-out infinite; }
+.otemp.hot::before { background: radial-gradient(ellipse, rgba(255, 120, 40, .6) 0%, rgba(255, 90, 30, .25) 45%, rgba(255, 90, 30, 0) 72%); animation-duration: 2.2s; }
+.otemp.hot .ot-num { background: linear-gradient(180deg, #FFD08A 0%, #FF8A3D 55%, #E5482A 100%); -webkit-background-clip: text; background-clip: text; }
+.otemp.warm .ot-lab, .otemp.hot .ot-lab { color: #FFD9A8; }
+@keyframes heatAura { 0%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.08); opacity: 1; } }
+
+.now-lab { font-size: 13.5px; }
+@media (prefers-reduced-motion: reduce) { .drip, .otemp.warm::before, .otemp.hot::before { animation: none; } .drip { display: none; } }
+
+.otemp.frost .ot-num { -webkit-text-fill-color: transparent; }
+.otemp.frost .icicles, .otemp.frost .drip { -webkit-text-fill-color: initial; }
+.otemp.frost { margin-bottom: 18px; }
