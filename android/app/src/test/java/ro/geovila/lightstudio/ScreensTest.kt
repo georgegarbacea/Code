@@ -142,12 +142,21 @@ class ScreensTest {
         prepare(Mode.PARTY, admin = false, dmx = false)
         rule.setContent { GeoVilaTheme { AppRoot() } }
         rule.waitForIdle()
-        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // → Șemineu
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // → Proiectoare
         rule.waitForIdle()
-        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // → Boxă
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // Proiectoare → Șemineu → Boxă
         rule.mainClock.advanceTimeBy(1500)
-        rule.onNodeWithText("Boxă și muzică").assertExists()
+        rule.onNodeWithText("Alege boxa", substring = true).assertExists()
         shot("12-taburi-boxa", 1)
+    }
+
+    @Test fun movingHeadsPage() {
+        prepare(Mode.PARTY, admin = false)
+        rule.setContent { GeoVilaTheme { AppRoot() } }
+        rule.onNodeWithText("Proiectoare").performClick()
+        shot("14-proiectoare", 6)
     }
 
     @Test fun settingsAskForThePin() {

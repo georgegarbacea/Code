@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,11 +68,18 @@ fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.w
 fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> Unit)? = null) {
     var tab by rememberSaveable { mutableStateOf("net") }
     val frameS = ShowController.frame.collectAsState()
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val status by ShowController.status.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+    if (onBack == null) Hero()
+    Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onBack != null) Header("Setări administrator", onBack)
-        else TabTitle("Setări", onLock?.let { "🔒 Închide" to it })
+        else StatusCard("Setări proprietar",
+            when { !status.live -> "Previzualizare · luminile nu sunt pornite"; status.ledOnline -> "Controlerul LED răspunde"; else -> "Controlerul LED nu răspunde" },
+            when { !status.live -> C.muted; status.ledOnline -> C.ok; else -> C.warn },
+            lead = { TabIcon(Tab.SETUP, true, Modifier.size(32.dp)) },
+            trailing = onLock?.let { lock -> { Chip("🔒", false) { lock() } } })
         ChipGroup(listOf("guest" to "Turiști", "net" to "Rețea", "led" to "Benzi LED", "fix" to "Proiectoare", "fire" to "Șemineu", "safe" to "Siguranță"), tab) { tab = it; ShowController.setTest(null); ShowController.dmxOverride = null }
-        if (tab != "guest") WallView({ frameS.value })
+        if (onBack != null && tab != "guest") WallView({ frameS.value })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "guest" -> GuestTab()
@@ -84,6 +92,7 @@ fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> U
             Spacer(Modifier.height(12.dp))
         }
     }
+}
 }
 
 // ------------------------------------------------------------------------------------ fireplace

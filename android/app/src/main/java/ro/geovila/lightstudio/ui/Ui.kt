@@ -182,8 +182,8 @@ fun WallView(frame: UiFrame, modifier: Modifier = Modifier, highlight: Int = -1,
 
 /** Same, reading the live frame only while drawing: a new frame redraws the picture, nothing else on the screen. */
 @Composable
-fun WallView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null) {
-    Canvas((if (height != null) modifier.fillMaxWidth().height(height) else modifier.fillMaxWidth().aspectRatio(1.72f)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF050608))) {
+fun WallView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, highlight: Int = -1, fire: Float = 1f, height: Dp? = null, corner: Dp = 16.dp) {
+    Canvas((if (height != null) modifier.fillMaxWidth().height(height) else modifier.fillMaxWidth().aspectRatio(1.72f)).clip(RoundedCornerShape(corner)).background(Color(0xFF050608))) {
         val frame = frameOf()
         val w = size.width; val h = size.height
         val wallTop = h * 0.08f; val floorY = h * 0.93f

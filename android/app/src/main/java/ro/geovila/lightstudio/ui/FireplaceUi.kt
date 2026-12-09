@@ -2,6 +2,7 @@ package ro.geovila.lightstudio.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,7 +42,6 @@ fun fireDrawLevel(enabled: Boolean, fs: FireState): Float = when {
 fun FireplaceScreen(onBack: (() -> Unit)? = null, active: Boolean = true) {
     val fs by Fireplace.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
-    val frameS = ShowController.frame.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Fireplace.refresh() }
     fun ensure(action: () -> Unit) { if (Fireplace.hasPermission()) action() else perm.launch(Fireplace.permissions()) }
@@ -53,22 +53,23 @@ fun FireplaceScreen(onBack: (() -> Unit)? = null, active: Boolean = true) {
         while (true) { delay(8000); if (Fireplace.state.value.link == FireLink.READY) Fireplace.refresh() }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (onBack == null) TabTitle("Șemineu") else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val (color, text) = when (fs.link) {
+        FireLink.SEARCHING, FireLink.CONNECTING, FireLink.PAIRING -> C.warn to fs.message
+        FireLink.READY -> C.ok to ("Conectat" + if (cfg.fireplace.name.isNotEmpty()) " · ${cfg.fireplace.name}" else "")
+        FireLink.ERROR -> C.danger to fs.message
+        FireLink.IDLE -> C.muted to if (fs.on == null) "Neconectat" else "În așteptare · ultima stare cunoscută"
+    }
+    Column(Modifier.fillMaxSize()) {
+        if (onBack == null) Hero() else Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip("←", false) { onBack() }
             Text("Șemineu", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
         }
-        WallView({ frameS.value }, fire = fireDrawLevel(cfg.fireplace.enabled, fs))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val (color, text) = when (fs.link) {
-                FireLink.SEARCHING, FireLink.CONNECTING, FireLink.PAIRING -> C.warn to fs.message
-                FireLink.READY -> C.ok to ("Conectat" + if (cfg.fireplace.name.isNotEmpty()) " · ${cfg.fireplace.name}" else "")
-                FireLink.ERROR -> C.danger to fs.message
-                FireLink.IDLE -> C.muted to if (fs.on == null) "Neconectat" else "În așteptare · ultima stare cunoscută"
-            }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val title = if (fs.busy) "Trimit…" else when (fs.on) { true -> "Aprins" + (if (fs.level > 0) " · flacără ${fs.level}" else ""); false -> "Stins"; null -> "Șemineu" }
+            StatusCard(title, text, color, lead = {
+                if (fs.on == true && fs.level > 0) BigValue("${fs.level}", "FLACĂRĂ", C.warn) else TabIcon(Tab.FIRE, fs.on == true, Modifier.size(32.dp))
+            })
             Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(if (fs.busy) "Trimit…" else when (fs.on) { true -> "Aprins"; false -> "Stins"; null -> "—" }, color); Spacer(Modifier.padding(4.dp)) }
-                Text(text, color = if (fs.link == FireLink.ERROR) C.warn else C.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
                 if (fs.link == FireLink.ERROR) BigButton("Încearcă din nou", Modifier.fillMaxWidth(), height = 46.dp) { ensure { Fireplace.refresh() } }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BigButton("🔥  APRINDE", Modifier.weight(1f), brush = if (fs.on != true) C.accent else null, height = 58.dp) { ensure { Fireplace.setPower(true) } }

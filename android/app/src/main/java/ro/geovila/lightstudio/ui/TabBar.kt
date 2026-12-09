@@ -49,7 +49,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** One page of the app, reached from the bar at the bottom or by swiping. */
-enum class Tab(val label: String) { LIGHTS("Lumini"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
+enum class Tab(val label: String) { LIGHTS("Lumini"), HEADS("Proiectoare"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
 
 /**
  * The floating bar at the bottom: rounded, in the app's colours, with a violet–cyan pill under the current page
@@ -75,7 +75,7 @@ fun TabBar(tabs: List<Tab>, position: Float, selected: Int, modifier: Modifier =
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     TabIcon(t, on, Modifier.size(25.dp))
                     Spacer(Modifier.height(3.dp))
-                    Text(t.label, fontSize = 12.5.sp, maxLines = 1, softWrap = false,
+                    Text(t.label, fontSize = if (tabs.size >= 5) 10.5.sp else 12.5.sp, maxLines = 1, softWrap = false,
                         style = if (on) TextStyle(brush = C.accentCool, fontWeight = FontWeight.Bold) else TextStyle(color = C.muted, fontWeight = FontWeight.Medium))
                 }
             }
@@ -92,6 +92,7 @@ fun TabIcon(tab: Tab, on: Boolean, modifier: Modifier = Modifier) {
         val st = Stroke(width = size.minDimension * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (tab) {
             Tab.LIGHTS -> bulb(brush, st)
+            Tab.HEADS -> movingHead(brush, st)
             Tab.FIRE -> flame(brush, st)
             Tab.SPEAKER -> speaker(brush, st)
             Tab.SETUP -> gear(brush, st)
@@ -112,6 +113,18 @@ private fun DrawScope.bulb(b: Brush, st: Stroke) {
     drawPath(p, b, style = st)
     drawLine(b, Offset(w * 0.4f, h * 0.82f), Offset(w * 0.6f, h * 0.82f), st.width, StrokeCap.Round)
     drawLine(b, Offset(w * 0.44f, h * 0.93f), Offset(w * 0.56f, h * 0.93f), st.width, StrokeCap.Round)
+}
+
+private fun DrawScope.movingHead(b: Brush, st: Stroke) {
+    val w = size.width; val h = size.height
+    // the beam, the head in its yoke, the base
+    drawLine(b, Offset(w * 0.42f, h * 0.33f), Offset(w * 0.26f, h * 0.05f), st.width, StrokeCap.Round)
+    drawLine(b, Offset(w * 0.58f, h * 0.33f), Offset(w * 0.74f, h * 0.05f), st.width, StrokeCap.Round)
+    drawCircle(b, w * 0.17f, Offset(w * 0.5f, h * 0.5f), style = st)
+    val yoke = Path().apply { moveTo(w * 0.24f, h * 0.42f); lineTo(w * 0.24f, h * 0.8f); lineTo(w * 0.76f, h * 0.8f); lineTo(w * 0.76f, h * 0.42f) }
+    drawPath(yoke, b, style = st)
+    drawLine(b, Offset(w * 0.32f, h * 0.94f), Offset(w * 0.68f, h * 0.94f), st.width, StrokeCap.Round)
+    drawLine(b, Offset(w * 0.5f, h * 0.8f), Offset(w * 0.5f, h * 0.94f), st.width, StrokeCap.Round)
 }
 
 private fun DrawScope.flame(b: Brush, st: Stroke) {
@@ -172,11 +185,12 @@ fun TabTitle(title: String, action: Pair<String, () -> Unit>? = null) {
 fun SettingsLock() {
     var pin by remember { mutableStateOf("") }
     var err by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TabTitle("Setări")
+    Column(Modifier.fillMaxSize()) {
+      Hero()
+      Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatusCard("Setări", "Doar pentru proprietar", C.muted, lead = { TabIcon(Tab.SETUP, false, Modifier.size(32.dp)) })
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TabIcon(Tab.SETUP, true, Modifier.size(34.dp)); Spacer(Modifier.width(12.dp))
                 Text("Setările instalației (rețea, benzi LED, proiectoare, siguranță, cardul pentru turiști) sunt doar pentru proprietar.",
                     color = C.muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
@@ -185,5 +199,6 @@ fun SettingsLock() {
             BigButton("Deschide setările", Modifier.fillMaxWidth(), brush = C.accentCool, height = 50.dp) { if (!ShowController.checkPin(pin)) err = true else pin = "" }
         }
         Text("Luminile, șemineul și boxa merg fără PIN, din filele de jos.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+      }
     }
 }

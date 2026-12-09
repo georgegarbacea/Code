@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +91,8 @@ import ro.geovila.lightstudio.core.Scenes
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         ShowController.init(this)
         setContent { GeoVilaTheme { AppRoot() } }
     }
@@ -106,7 +110,7 @@ fun AppRoot() {
     var calib by rememberSaveable { mutableStateOf(false) }
     // the pages in the bar (the fireplace only when it is set up for the guests)
     val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests) {
-        listOfNotNull(Tab.LIGHTS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
+        listOfNotNull(Tab.LIGHTS, Tab.HEADS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
     }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
@@ -117,12 +121,13 @@ fun AppRoot() {
     BackHandler(calib || pager.currentPage != 0) {
         if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D0B1A), C.bg, C.bg))).systemBarsPadding()) {
-        if (calib && admin) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }); return@Box }
+    Box(Modifier.fillMaxSize().background(C.bg).navigationBarsPadding()) {      // the pictures on top go up under the status bar
+        if (calib && admin) { Box(Modifier.statusBarsPadding()) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }) }; return@Box }
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
                     Tab.LIGHTS -> ConsoleScreen()
+                    Tab.HEADS -> HeadsScreen()
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
                     Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()
@@ -197,7 +202,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
     LaunchedEffect(st.mode, djTab) { scroll.scrollTo(0) }
     val density = LocalDensity.current
 
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // The wall picture shrinks to a strip while the controls are scrolled, so the lists get the room
         // (drag back down or tap the picture to see it large again).
         val fullH = maxWidth / 1.72f
@@ -222,14 +227,13 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
         val frac = (collapsed / rangePx).coerceIn(0f, 1f)
         val modes = Mode.entries
 
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // ---- header: one row
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("GeoVila", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    Text("LIGHT STUDIO", color = C.cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, maxLines = 1, softWrap = false)
-                }
+        Column(Modifier.fillMaxSize()) {
+            // ---- the wall on top, edge to edge (tap: large / small)
+            Hero(wallHeight = fullH - with(density) { collapsed.toDp() }, logo = (1f - frac * 2.5f).coerceIn(0f, 1f),
+                onTap = { collapsed = if (collapsed > rangePx / 2f) 0f else rangePx }) {
+                Pill(if (frac > 0.5f) "▼" else "▲", Modifier.align(Alignment.BottomEnd).padding(8.dp), color = C.muted)
             }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // ---- one plain sentence about what is happening
             val bpmText = info.bpm
             val (dot, msg) = when {
@@ -249,25 +253,12 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                 st.needsMusic -> C.ok to (if (st.source == "phone" && ShowController.phoneAudioPossible) "Merge · muzica din telefon" else "Merge · ascult muzica")
                 else -> C.ok to "Merge · fără muzică"
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(8.dp))
-                Text(msg, color = C.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            }
-            // ---- the wall, with the current effect written on it
-            Box(Modifier.clickable { collapsed = if (collapsed > rangePx / 2f) 0f else rangePx }) {
-                WallView({ frameS.value }, fire = fireDrawLevel(cfg.fireplace.enabled, fire), height = fullH - with(density) { collapsed.toDp() })
-                val name = info.name
-                if (name.isNotEmpty()) Pill(name, Modifier.align(Alignment.TopStart).padding(6.dp).fillMaxWidth(0.72f).wrapContentWidth(Alignment.Start))
-                val showBpm = bpmText.isNotEmpty() && (st.mode == Mode.PARTY || st.mode == Mode.DJ)
-                if (frac > 0.5f) {                  // small strip: one pill on the right, nothing overlaps
-                    Pill(if (showBpm) "$bpmText  ▼" else "▼", Modifier.align(Alignment.CenterEnd).padding(6.dp), color = if (showBpm) C.pink else C.muted)
-                } else {
-                    if (showBpm) Pill(bpmText, Modifier.align(Alignment.TopEnd).padding(6.dp), color = C.pink)
-                    Pill("▲", Modifier.align(Alignment.BottomEnd).padding(6.dp), color = C.muted)
-                }
-            }
+            // ---- the bar under the picture: tempo, what plays, what is happening
+            val showBpm = bpmText.isNotEmpty() && st.needsMusic && !st.noMusic
+            StatusCard(info.name.ifEmpty { st.mode.label }, msg, dot, lead = {
+                if (showBpm) BigValue(bpmText.removeSuffix(" BPM"), "BPM") else Text(MODE_EMOJI[st.mode] ?: "", fontSize = 26.sp)
+            })
             if (frac < 0.2f) {
-                if (cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty() && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet)) RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side })
                 if (st.mode == Mode.PARTY || st.mode == Mode.DJ) SpectrumView({ frameS.value }, height = 22.dp)
             }
 
@@ -284,8 +275,8 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                     }
                 }
             }
-            if (st.mode == Mode.DJ) SegmentRow(listOfNotNull("fx" to "Efecte", "pal" to "Culori", "set" to "Reglaje", if (cfg.dmxNode.enabled) "mh" to "Capete" else null),
-                if (djTab == "mh" && !cfg.dmxNode.enabled) "fx" else djTab) { djTab = it }
+            if (st.mode == Mode.DJ) SegmentRow(listOf("fx" to "Efecte", "pal" to "Culori", "set" to "Reglaje"),     // the heads have their own page
+                if (djTab == "mh") "fx" else djTab) { djTab = it }
 
             // ---- controls of the current mode
             Column(Modifier.weight(1f).nestedScroll(conn).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,7 +287,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                     Step("📶", "Conectează telefonul la Wi-Fi-ul cabanei.")
                     Step("👆", "Alege un mod: Chalet, Lounge, Party sau DJ.")
                     Step("🎵", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
-                    Step("👇", "Jos ai șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
+                    Step("👇", "Jos ai proiectoarele, șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
                     BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
                 }
                 if (micMissing) Panel {
@@ -328,12 +319,10 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                             ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
                         }
                     }
-                    Mode.DJ -> DjPanel(if (djTab == "mh" && !cfg.dmxNode.enabled) "fx" else djTab, onStrobe = { strobeDialog = true })
+                    Mode.DJ -> DjPanel(if (djTab == "mh") "fx" else djTab, onStrobe = { strobeDialog = true })
                 }
                 if (st.mode != Mode.DJ || djTab == "set") Panel {
                     LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
-                    if (cfg.dmxNode.enabled && (st.mode != Mode.CHALET || cfg.safety.movingHeadsInChalet))
-                        LabeledSlider("Proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
                 }
                 if (cfg.safety.strobeAllowed && st.mode == Mode.PARTY) Panel {
                     ToggleRow("Stroboscop", "Dezactivat implicit", st.strobe, warn = true) { v -> if (v) strobeDialog = true else ShowController.setState { it.copy(strobe = false) } }
@@ -350,6 +339,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                     BigButton(if (st.blackout) "💡  APRINDE" else "🌑  STINGE", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 46.dp) { ShowController.blackout(!st.blackout) }
                 } else BigButton(if (other != null) "▶  PREIA LUMINILE" else "▶  PORNEȘTE LUMINILE", Modifier.weight(1f), brush = C.accentCool, height = 50.dp) { start() }
             }
+        }
         }
     }
 

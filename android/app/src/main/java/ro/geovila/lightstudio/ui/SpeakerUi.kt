@@ -43,21 +43,15 @@ fun SpeakerScreen(onBack: (() -> Unit)? = null) {
     LaunchedEffect(Unit) { while (true) { out = Speaker.output(ctx); vol = Speaker.volume(ctx); delay(800) } }
     fun setVol(v: Int) { Speaker.setVolume(ctx, v); vol = Speaker.volume(ctx) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (onBack == null) TabTitle("Boxă și muzică") else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize()) {
+        if (onBack == null) Hero() else Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip("←", false) { onBack() }
             Text("Boxă și muzică", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Panel("Sunetul iese pe") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (out.bluetooth) "🔊" else "📱", fontSize = 26.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(out.name, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (out.bluetooth) "Bluetooth" else "nu e conectată nicio boxă Bluetooth", color = C.muted, fontSize = 12.sp)
-                    }
-                }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatusCard(out.name, if (out.bluetooth) "Bluetooth · sunetul iese pe boxă" else "fără boxă Bluetooth",
+                if (out.bluetooth) C.ok else C.muted, lead = { BigValue("${vol * 100 / max.coerceAtLeast(1)}", "VOLUM %", C.cyan) })
+            Panel("Boxa") {
                 BigButton("🔈  Alege boxa", Modifier.fillMaxWidth(), brush = if (!out.bluetooth) C.accentCool else null, height = 48.dp) { Speaker.pickOutput(ctx) }
                 Hint("Prima dată soundbar-ul se împerechează din setările Bluetooth ale telefonului: pune soundbar-ul pe sursa BT și alege „[Samsung] Soundbar” din listă. După aceea îl alegi de aici.")
                 Text("Setări Bluetooth ›", color = C.cyan, fontSize = 13.sp, modifier = Modifier.clickable { Speaker.bluetoothSettings(ctx) }.padding(vertical = 6.dp))
