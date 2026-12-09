@@ -41,7 +41,7 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.4.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.5.${{ github.run_number }}\"/" android/app/build.gradle
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
 
@@ -82,9 +82,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: geovila-termo-v1.4.${{ github.run_number }}
+          tag_name: geovila-termo-v1.5.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Geovila Climate 1.4.${{ github.run_number }}
+          name: Geovila Climate 1.5.${{ github.run_number }}
           body: Aplicația Geovila Climate pentru termostatele Salus. Descarcă GeovilaClimate.apk pe telefon și instalează-l.
           files: geovila-termo/GeovilaClimate.apk
           make_latest: false

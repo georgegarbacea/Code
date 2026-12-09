@@ -224,3 +224,27 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10, 17, 29, .55) 0%, rgba(10, 17, 29, 0) 55%), linear-gradient(180deg, rgba(10, 17, 29, 0) 62%, #0A111D 100%); }
 .hero-in { z-index: 1; }
 .hero.warm .hero-art { animation: warm 3.2s ease-in-out infinite; }
+
+/* ---------- 1.5: live sky ---------- */
+.wx { position: absolute; inset: 0; overflow: hidden; --day: 0; --tw: 0; --gray: 0; }
+.wx > i { position: absolute; display: block; pointer-events: none; }
+.wx .hero-art { filter: brightness(calc(1 + var(--day) * .75)) contrast(calc(1 + var(--day) * .12)) saturate(calc(1 + var(--day) * .2)); transition: filter 1.5s; }
+.wx-day { inset: 0; background: linear-gradient(180deg, #2F7FD6 0%, #6FB2EC 45%, #BFDDF4 78%, rgba(191, 221, 244, 0) 100%); mix-blend-mode: screen; opacity: calc(var(--day) * .62); }
+.wx-dusk { inset: 0; background: linear-gradient(180deg, rgba(120, 70, 140, .35) 0%, rgba(255, 140, 70, .55) 55%, rgba(255, 190, 110, .25) 80%, rgba(255, 190, 110, 0) 100%); mix-blend-mode: screen; opacity: var(--tw); }
+.wx-gray { inset: 0; background: linear-gradient(180deg, #7E8A9C, #A9B2BF); opacity: var(--gray); }
+.sun { width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle, #FFFBE6 0%, #FFE08A 45%, #FFC247 100%); box-shadow: 0 0 22px 8px rgba(255, 214, 110, .75), 0 0 70px 30px rgba(255, 200, 90, .35); animation: sunPulse 4s ease-in-out infinite; transition: left 2s, top 2s; }
+@keyframes sunPulse { 50% { box-shadow: 0 0 26px 11px rgba(255, 214, 110, .8), 0 0 90px 40px rgba(255, 200, 90, .4); } }
+.moon { width: 28px; height: 28px; margin: -14px 0 0 -14px; filter: drop-shadow(0 0 10px rgba(220, 230, 255, .65)); transition: left 2s, top 2s; }
+.cloud { left: 0; width: 84px; height: 22px; border-radius: 40px; background: var(--cloud); filter: blur(4px); transform: translateX(-140px) scale(var(--s, 1)); animation: drift 80s linear infinite; box-shadow: 24px -9px 0 -2px var(--cloud), 50px -3px 0 -5px var(--cloud); }
+@keyframes drift { from { transform: translateX(-160px) scale(var(--s, 1)); } to { transform: translateX(110vw) scale(var(--s, 1)); } }
+.snow, .rain { inset: -60px 0 0 0; }
+.snow { background-repeat: repeat; }
+.snow.s1 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='52' cy='30' r='1.600'/%3E%3Ccircle cx='78' cy='8' r='2.200'/%3E%3Ccircle cx='30' cy='58' r='1.800'/%3E%3Ccircle cx='66' cy='72' r='2'/%3E%3Ccircle cx='8' cy='80' r='1.500'/%3E%3C/g%3E%3C/svg%3E"); opacity: .9; animation: fall1 7s linear infinite; }
+.snow.s2 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='8' cy='40' r='1'/%3E%3Ccircle cx='30' cy='10' r='1.200'/%3E%3Ccircle cx='48' cy='48' r='.900'/%3E%3Ccircle cx='22' cy='28' r='.800'/%3E%3C/g%3E%3C/svg%3E"); opacity: .6; animation: fall2 12s linear infinite; }
+@keyframes fall1 { from { background-position: 0 0; } to { background-position: 45px 270px; } }
+@keyframes fall2 { from { background-position: 0 0; } to { background-position: -30px 240px; } }
+.rain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='60'%3E%3Cg stroke='%23CFE4FF' stroke-width='1.200' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M8 4l-3 12M30 22l-3 12M44 2l-3 12M18 40l-3 12M40 44l-3 12'/%3E%3C/g%3E%3C/svg%3E"); animation: rainfall .55s linear infinite; opacity: .8; }
+.rain.storm { animation-duration: .35s; opacity: 1; }
+@keyframes rainfall { from { background-position: 0 0; } to { background-position: -15px 60px; } }
+.outside svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .sun, .cloud, .snow, .rain { animation: none; } }

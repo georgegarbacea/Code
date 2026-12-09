@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.5.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -264,9 +264,77 @@ ICON.scene = {
 };
 
 // Mountain night scene with the chalet (drawn, no images needed).
-// Header picture: the chalet at night.
+// ---------- live sky in the header: sun, moon, clouds, rain, snow ----------
+const WX_SNOW = [71, 73, 75, 77, 85, 86];
+const WX_RAIN = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+function wxLabel(code) {
+  if (code === 0) return 'Senin';
+  if (code === 1) return 'Mai mult senin';
+  if (code === 2) return 'Parțial noros';
+  if (code === 3) return 'Noros';
+  if (code === 45 || code === 48) return 'Ceață';
+  if (code >= 51 && code <= 57) return 'Burniță';
+  if (code >= 61 && code <= 67) return 'Ploaie';
+  if (code === 85 || code === 86) return 'Averse de ninsoare';
+  if (WX_SNOW.includes(code)) return 'Ninsoare';
+  if (code >= 80 && code <= 82) return 'Averse';
+  if (code >= 95) return 'Furtună';
+  return 'afară';
+}
+function sky() {
+  const dbg = store.get('wxDebug', null); // only for trying out a look
+  const wx = state.wx;
+  if (!wx && !dbg) return null;
+  const now = Date.now(), TW = 50 * MIN;
+  let day, p, twilight = 0;
+  if (dbg) { day = dbg.day; p = dbg.p; twilight = dbg.twilight || 0; } else {
+    day = now >= wx.sunrise && now < wx.sunset;
+    if (day) p = (now - wx.sunrise) / (wx.sunset - wx.sunrise);
+    else { const start = now < wx.sunrise ? wx.prevSunset : wx.sunset, end = now < wx.sunrise ? wx.sunrise : wx.sunrise + DAY; p = (now - start) / (end - start); }
+    twilight = Math.max(0, 1 - Math.abs(now - wx.sunrise) / TW, 1 - Math.abs(now - wx.sunset) / TW);
+  }
+  p = Math.max(0, Math.min(1, p));
+  const code = dbg ? dbg.code : wx.code, cloud = (dbg ? dbg.cloud : wx.cloud) / 100;
+  const light = day ? Math.min(1, Math.sin(Math.PI * p) * 3.2) : 0;
+  const snow = WX_SNOW.includes(code), rain = WX_RAIN.includes(code), fog = code === 45 || code === 48;
+  return { day, p, twilight, light, code, cloud, snow, rain, fog, storm: code >= 95,
+    x: 8 + p * 84, y: 58 - Math.sin(Math.PI * p) * 46,
+    kind: snow ? 'snow' : rain ? 'rain' : fog ? 'fog' : cloud > 0.6 ? 'cloud' : day ? 'sun' : 'moon' };
+}
+function moonSvg() {
+  let ph = (((Date.now() - 947182440000) / (29.530588853 * DAY)) % 1 + 1) % 1; // 0 new, .5 full
+  const waning = ph > 0.5; if (waning) ph = 1 - ph;
+  const r = 11, rx = Math.abs(Math.cos(2 * Math.PI * ph)) * r;
+  const lit = `M14 ${14 - r}A${r} ${r} 0 0 1 14 ${14 + r}A${rx.toFixed(2)} ${r} 0 0 ${ph < 0.25 ? 0 : 1} 14 ${14 - r}Z`;
+  return `<svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="${r}" fill="#3A4A70" opacity=".8"/><path d="${lit}" fill="#F4F1E4" ${waning ? 'transform="translate(28 0) scale(-1 1)"' : ''}/></svg>`;
+}
+const WXI = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="#FFD27A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="#FFD27A"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="#E9E6D6"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="#C9D6E8"><path d="M7 19a4.500 4.500 0 0 1-.600-8.960A6 6 0 0 1 18 10.500a4.250 4.250 0 0 1-.500 8.500z"/></svg>',
+  fog: '<svg viewBox="0 0 24 24" fill="none" stroke="#C9D6E8" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M6 13h14M4 17h12"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="#C9D6E8"><path d="M7 15a4 4 0 0 1-.500-7.970A5.500 5.500 0 0 1 17 7.500 3.750 3.750 0 0 1 16.500 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke="#7CC0FF" stroke-width="2" stroke-linecap="round"/></svg>',
+};
+WXI.snow = UI.snowflake;
+
+// Header picture: the chalet, with the sky following the real weather and time of day.
 function heroArt() {
-  return '<img class="hero-art" src="hero.jpg" alt="" aria-hidden="true">';
+  const k = sky();
+  const img = '<img class="hero-art" src="hero.jpg" alt="" aria-hidden="true">';
+  if (!k) return img;
+  const dim = k.snow || k.rain || k.fog ? 0.12 : 1 - k.cloud * 0.75;
+  const day = k.light * (1 - k.cloud * 0.35) * (k.snow || k.rain ? 0.75 : 1);
+  const nClouds = k.cloud > 0.8 ? 4 : k.cloud > 0.5 ? 3 : k.cloud > 0.2 ? 2 : 0;
+  const cloudCol = !k.day ? 'rgba(70,86,120,.55)' : k.rain || k.snow || k.cloud > 0.85 ? 'rgba(160,170,186,.7)' : `rgba(255,255,255,${(0.4 + 0.25 * k.cloud).toFixed(2)})`;
+  let clouds = '';
+  for (let i = 0; i < nClouds; i++) clouds += `<i class="cloud" style="top:${[6, 22, 12, 30][i]}%;--s:${[1, 0.7, 1.25, 0.85][i]};animation-duration:${[70, 95, 120, 84][i]}s;animation-delay:-${[10, 52, 85, 30][i]}s"></i>`;
+  return `<div class="wx" style="--day:${day.toFixed(3)};--tw:${(k.twilight * (1 - k.cloud * 0.6)).toFixed(3)};--gray:${((k.day ? 0.38 : 0.2) * k.cloud + (k.fog ? 0.3 : 0)).toFixed(3)};--cloud:${cloudCol}">
+    ${img}
+    <i class="wx-day"></i><i class="wx-dusk"></i>
+    <i class="${k.day ? 'sun' : 'moon'}" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${dim.toFixed(2)}">${k.day ? '' : moonSvg()}</i>
+    <i class="wx-gray"></i>${clouds}
+    ${k.snow ? '<i class="snow s1"></i><i class="snow s2"></i>' : ''}${k.rain ? `<i class="rain ${k.storm ? 'storm' : ''}"></i>` : ''}
+  </div>`;
 }
 
 function logo() {
@@ -359,9 +427,13 @@ function handleError(e) {
 
 async function loadWeather() {
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&current=temperature_2m&hourly=temperature_2m&past_days=7&forecast_days=1&timeformat=unixtime`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&current=temperature_2m,weather_code,cloud_cover&hourly=temperature_2m&daily=sunrise,sunset&past_days=7&forecast_days=1&timeformat=unixtime`);
     const d = await r.json();
     if (typeof d?.current?.temperature_2m === 'number') state.outside = d.current.temperature_2m;
+    const sr = d?.daily?.sunrise, ss = d?.daily?.sunset;
+    if (sr?.length && ss?.length) {
+      state.wx = { code: d.current.weather_code ?? 0, cloud: d.current.cloud_cover ?? 0, sunrise: sr[sr.length - 1] * 1000, sunset: ss[ss.length - 1] * 1000, prevSunset: (ss[ss.length - 2] || ss[ss.length - 1] - 86400) * 1000 };
+    }
     const h = d?.hourly;
     if (h?.time) state.outsideHist = h.time.map((t, i) => [t * 1000, h.temperature_2m[i]]).filter((p) => p[0] <= Date.now() && p[1] != null);
     render();
@@ -478,7 +550,7 @@ function viewHome() {
     <header class="hero ${heating ? 'warm' : ''}">${heroArt()}
       <div class="hero-in">
         ${logo()}
-        <div class="outside">${UI.snowflake}<b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>afară</span></div>
+        <div class="outside">${(() => { const k = sky(); return k ? WXI[k.kind] : UI.snowflake; })()}<b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>${(() => { const k = sky(); return k ? wxLabel(k.code) : 'afară'; })()}</span></div>
       </div>
     </header>
 
