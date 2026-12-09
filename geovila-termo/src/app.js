@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -281,23 +281,29 @@ function wxLabel(code) {
   if (code >= 95) return 'Furtună';
   return 'afară';
 }
+const ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 function sky() {
-  const dbg = store.get('wxDebug', null); // only for trying out a look
-  const wx = state.wx;
-  if (!wx && !dbg) return null;
-  const now = Date.now(), TW = 50 * MIN;
-  let day, p, twilight = 0;
-  if (dbg) { day = dbg.day; p = dbg.p; twilight = dbg.twilight || 0; } else {
-    day = now >= wx.sunrise && now < wx.sunset;
-    if (day) p = (now - wx.sunrise) / (wx.sunset - wx.sunrise);
-    else { const start = now < wx.sunrise ? wx.prevSunset : wx.sunset, end = now < wx.sunrise ? wx.sunrise : wx.sunrise + DAY; p = (now - start) / (end - start); }
-    twilight = Math.max(0, 1 - Math.abs(now - wx.sunrise) / TW, 1 - Math.abs(now - wx.sunset) / TW);
-  }
-  p = Math.max(0, Math.min(1, p));
-  const code = dbg ? dbg.code : wx.code, cloud = (dbg ? dbg.cloud : wx.cloud) / 100;
-  const light = day ? Math.min(1, Math.sin(Math.PI * p) * 3.2) : 0;
+  const dbg = store.get('wxDebug', null); // only for trying out a look: { t: 'HH:MM', code, cloud }
+  const at = (hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const now = dbg && dbg.t ? at(dbg.t) : Date.now();
+  // Sunrise and sunset: from the weather service (kept from the last run), else typical values.
+  const wx = state.wx || store.get('wx', null);
+  let sr = wx ? wx.sunrise : at('07:45'), ss = wx ? wx.sunset : at('16:40');
+  const day0 = (t) => new Date(t).setHours(0, 0, 0, 0);
+  const shift = Math.round((day0(now) - day0(sr)) / DAY) * DAY; sr += shift; ss += shift;
+  const fresh = wx && Date.now() - (wx.at || 0) < 3 * HOUR;
+  const code = dbg ? dbg.code : fresh ? wx.code : 0, cloud = (dbg ? dbg.cloud : fresh ? wx.cloud : 0) / 100;
+
+  const day = now >= sr && now < ss;
+  let p;
+  if (day) p = (now - sr) / (ss - sr);
+  else { const start = now < sr ? ss - DAY : ss, end = now < sr ? sr : sr + DAY; p = (now - start) / (end - start); }
+  // Which picture shows: night underneath, then day, dawn and dusk fading over it.
+  const dawn = Math.min(ramp(now, sr - 40 * MIN, sr + 10 * MIN), 1 - ramp(now, sr + 30 * MIN, sr + 150 * MIN));
+  const dusk = Math.min(ramp(now, ss - 120 * MIN, ss - 15 * MIN), 1 - ramp(now, ss + 5 * MIN, ss + 50 * MIN));
+  const dayPic = now >= sr + 10 * MIN && now < ss - 15 * MIN ? 1 : 0;
   const snow = WX_SNOW.includes(code), rain = WX_RAIN.includes(code), fog = code === 45 || code === 48;
-  return { day, p, twilight, light, code, cloud, snow, rain, fog, storm: code >= 95,
+  return { sr, ss, day, p, dawn, dusk, dayPic, code, cloud, snow, rain, fog, storm: code >= 95, known: !!(dbg || fresh),
     x: 8 + p * 84, y: 58 - Math.sin(Math.PI * p) * 46,
     kind: snow ? 'snow' : rain ? 'rain' : fog ? 'fog' : cloud > 0.6 ? 'cloud' : day ? 'sun' : 'moon' };
 }
@@ -317,25 +323,33 @@ const WXI = {
 };
 WXI.snow = UI.snowflake;
 
-// Header picture: the chalet, with the sky following the real weather and time of day.
+// Header: four paintings of the chalet (night, dawn, day, dusk) cross-faded by the real time of day,
+// with the sun and moon on their real paths and the current weather on top.
 function heroArt() {
   const k = sky();
-  const img = '<img class="hero-art" src="hero.jpg" alt="" aria-hidden="true">';
-  if (!k) return img;
-  const dim = k.snow || k.rain || k.fog ? 0.12 : 1 - k.cloud * 0.75;
-  const day = k.light * (1 - k.cloud * 0.35) * (k.snow || k.rain ? 0.75 : 1);
+  const dim = k.snow || k.rain || k.fog ? 0.1 : 1 - k.cloud * 0.75;
+  const sunOp = dim * (1 - k.dusk) * Math.min(1, k.p * 14);
+  const moonOp = dim * (1 - Math.max(k.dawn, k.dusk));
+  const light = Math.max(k.dayPic, k.dawn, k.dusk);
   const nClouds = k.cloud > 0.8 ? 4 : k.cloud > 0.5 ? 3 : k.cloud > 0.2 ? 2 : 0;
-  const cloudCol = !k.day ? 'rgba(70,86,120,.55)' : k.rain || k.snow || k.cloud > 0.85 ? 'rgba(160,170,186,.7)' : `rgba(255,255,255,${(0.4 + 0.25 * k.cloud).toFixed(2)})`;
+  const cloudCol = light < 0.5 ? 'rgba(70,86,120,.55)' : k.rain || k.snow || k.cloud > 0.85 ? 'rgba(170,178,192,.8)' : k.dusk > 0.5 ? 'rgba(255,190,150,.7)' : `rgba(255,255,255,${(0.6 + 0.3 * k.cloud).toFixed(2)})`;
   let clouds = '';
   for (let i = 0; i < nClouds; i++) clouds += `<i class="cloud" style="top:${[6, 22, 12, 30][i]}%;--s:${[1, 0.7, 1.25, 0.85][i]};animation-duration:${[70, 95, 120, 84][i]}s;animation-delay:-${[10, 52, 85, 30][i]}s"></i>`;
-  return `<div class="wx" style="--day:${day.toFixed(3)};--tw:${(k.twilight * (1 - k.cloud * 0.6)).toFixed(3)};--gray:${((k.day ? 0.38 : 0.2) * k.cloud + (k.fog ? 0.3 : 0)).toFixed(3)};--cloud:${cloudCol}">
-    ${img}
-    <div class="wx-sky"><i class="wx-day"></i><i class="wx-dusk"></i>
-    <i class="${k.day ? 'sun' : 'moon'}" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${dim.toFixed(2)}">${k.day ? '' : moonSvg()}</i>
-    <i class="wx-gray"></i>${clouds}</div>
+  const gray = (light > 0.5 ? 0.5 : 0.2) * Math.max(0, k.cloud - 0.3) / 0.7 + (k.fog ? 0.3 : 0) + (k.rain || k.snow ? 0.15 : 0);
+  return `<div class="wx" style="--gray:${Math.min(0.75, gray).toFixed(3)};--cloud:${cloudCol}">
+    <img class="hero-art" src="hero.jpg" alt="" aria-hidden="true">
+    <img class="hero-art lay" src="hero-day.jpg" alt="" aria-hidden="true" style="opacity:${k.dayPic}">
+    <img class="hero-art lay" src="hero-dawn.jpg" alt="" aria-hidden="true" style="opacity:${k.dawn.toFixed(3)}">
+    <img class="hero-art lay" src="hero-dusk.jpg" alt="" aria-hidden="true" style="opacity:${k.dusk.toFixed(3)}">
+    <div class="wx-sky"><i class="wx-gray"></i>
+    ${k.day ? `<i class="sun" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${sunOp.toFixed(2)}"></i>` : `<i class="moon" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${moonOp.toFixed(2)}">${moonSvg()}</i>`}
+    ${clouds}</div>
     ${k.snow ? '<i class="snow s1"></i><i class="snow s2"></i>' : ''}${k.rain ? `<i class="rain ${k.storm ? 'storm' : ''}"></i>` : ''}
+    <i class="wx-shade" style="opacity:${(0.25 + 0.75 * light).toFixed(2)}"></i>
   </div>`;
 }
+const clockText = () => new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+setInterval(() => { const el = document.getElementById('clock'); if (el) el.textContent = clockText(); }, 5000);
 
 function logo() {
   return `<div class="logo">
@@ -432,7 +446,8 @@ async function loadWeather() {
     if (typeof d?.current?.temperature_2m === 'number') state.outside = d.current.temperature_2m;
     const sr = d?.daily?.sunrise, ss = d?.daily?.sunset;
     if (sr?.length && ss?.length) {
-      state.wx = { code: d.current.weather_code ?? 0, cloud: d.current.cloud_cover ?? 0, sunrise: sr[sr.length - 1] * 1000, sunset: ss[ss.length - 1] * 1000, prevSunset: (ss[ss.length - 2] || ss[ss.length - 1] - 86400) * 1000 };
+      state.wx = { at: Date.now(), code: d.current.weather_code ?? 0, cloud: d.current.cloud_cover ?? 0, sunrise: sr[sr.length - 1] * 1000, sunset: ss[ss.length - 1] * 1000, prevSunset: (ss[ss.length - 2] || ss[ss.length - 1] - 86400) * 1000 };
+      store.set('wx', state.wx);
     }
     const h = d?.hourly;
     if (h?.time) state.outsideHist = h.time.map((t, i) => [t * 1000, h.temperature_2m[i]]).filter((p) => p[0] <= Date.now() && p[1] != null);
@@ -550,9 +565,13 @@ function viewHome() {
     <header class="hero ${heating ? 'warm' : ''}">${heroArt()}
       <div class="hero-in">
         ${logo()}
-        <div class="outside">${(() => { const k = sky(); return k ? WXI[k.kind] : UI.snowflake; })()}<b>${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span>${(() => { const k = sky(); return k ? wxLabel(k.code) : 'afară'; })()}</span></div>
+        
       </div>
     </header>
+    <div class="now soft">
+      <b id="clock" class="now-time">${clockText()}</b><i class="now-sep"></i>
+      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><b class="now-temp">${state.outside != null ? fmt(Math.round(state.outside)) + '°' : '–'}</b><span class="now-lab">${k.known ? wxLabel(k.code) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
+    </div>
 
     <div class="soft boiler ${heating ? 'on' : ''}">
       <div class="boiler-art">${boilerArt(heating > 0)}</div>
