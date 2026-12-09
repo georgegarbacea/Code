@@ -160,7 +160,9 @@ h1, h2, p { margin: 0; }
 .zone.heating > * { position: relative; }
 @keyframes ember { 0% { opacity: .45; transform: scaleX(.85); } 100% { opacity: 1; transform: scaleX(1.12); } }
 .zone.heating .zicon { color: #F7C08A; }
-.zone.offline { opacity: .55; }
+.zone.offline { border-color: rgba(255, 196, 107, .4); }
+.zstatus.warn { color: #FFC46B; }
+.zstatus.warn svg { width: 13px; height: 13px; }
 .waves path { animation: rise 1.6s ease-in-out infinite; }
 .waves path:nth-child(2) { animation-delay: .25s; }
 .waves path:nth-child(3) { animation-delay: .5s; }

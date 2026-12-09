@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -496,7 +496,7 @@ function viewHome() {
   const updated = state.lastUpdate ? state.lastUpdate.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : '–';
   const offline = zs.filter((z) => z.online === false).length;
   const zoneCard = (z, i) => {
-    const status = z.online === false ? '<span class="zstatus">Offline</span>'
+    const status = z.online === false ? '<span class="zstatus warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.300 3.900 2.500 17.500A2 2 0 0 0 4.200 20.500h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/></svg>Fără semnal</span>'
       : z.pending ? '<span class="zstatus pending"><i class="dot"></i>Se trimite</span>'
       : z.confirmed ? `<span class="zstatus ok">${ICON.check}Confirmat</span>`
       : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește${z.heatMin ? ' · ' + durText(z.heatMin) : ''}</span>`
@@ -529,7 +529,7 @@ function viewHome() {
 
     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
 
-    <button class="updated" data-act="refresh">${ICON.refresh(state.loading)}<span>Actualizat la ${updated}${offline ? ` · ${offline} offline` : ''}</span></button>
+    <button class="updated" data-act="refresh">${ICON.refresh(state.loading)}<span>Actualizat la ${updated}${offline ? ` · ${offline} fără semnal` : ''}</span></button>
   </section>`;
 }
 
