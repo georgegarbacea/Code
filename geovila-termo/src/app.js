@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -310,9 +310,10 @@ function sky() {
 function moonSvg() {
   let ph = (((Date.now() - 947182440000) / (29.530588853 * DAY)) % 1 + 1) % 1; // 0 new, .5 full
   const waning = ph > 0.5; if (waning) ph = 1 - ph;
+  ph = Math.max(ph, 0.07); // near new moon still draw a thin crescent, so the moon can be seen
   const r = 11, rx = Math.abs(Math.cos(2 * Math.PI * ph)) * r;
   const lit = `M14 ${14 - r}A${r} ${r} 0 0 1 14 ${14 + r}A${rx.toFixed(2)} ${r} 0 0 ${ph < 0.25 ? 0 : 1} 14 ${14 - r}Z`;
-  return `<svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="${r}" fill="#3A4A70" opacity=".8"/><path d="${lit}" fill="#F4F1E4" ${waning ? 'transform="translate(28 0) scale(-1 1)"' : ''}/></svg>`;
+  return `<svg width="36" height="36" viewBox="0 0 28 28"><circle cx="14" cy="14" r="${r}" fill="#4A5C88" opacity=".9"/><path d="${lit}" fill="#F4F1E4" ${waning ? 'transform="translate(28 0) scale(-1 1)"' : ''}/></svg>`;
 }
 const WXI = {
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="#FFD27A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="#FFD27A"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>',
@@ -342,7 +343,7 @@ function heroArt() {
     <img class="hero-art lay" src="hero-dawn.jpg" alt="" aria-hidden="true" style="opacity:${k.dawn.toFixed(3)}">
     <img class="hero-art lay" src="hero-dusk.jpg" alt="" aria-hidden="true" style="opacity:${k.dusk.toFixed(3)}">
     <div class="wx-sky"><i class="wx-gray"></i>
-    ${k.day ? `<i class="sun" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${sunOp.toFixed(2)}"></i>` : `<i class="moon" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${moonOp.toFixed(2)}">${moonSvg()}</i>`}
+    ${k.day ? `<i class="sun" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${sunOp.toFixed(2)}"></i>` : `<i class="moon" style="left:${(34 + k.p * 60).toFixed(1)}%;top:${(46 - Math.sin(Math.PI * k.p) * 36).toFixed(1)}%;opacity:${moonOp.toFixed(2)}">${moonSvg()}</i>`}
     ${clouds}</div>
     ${k.snow ? '<i class="snow s1"></i><i class="snow s2"></i>' : ''}${k.rain ? `<i class="rain ${k.storm ? 'storm' : ''}"></i>` : ''}
     <i class="wx-shade" style="opacity:${(0.25 + 0.75 * light).toFixed(2)}"></i>
