@@ -11,15 +11,16 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 ## Ce face
 
 - **Un singur motor audio** pentru benzi și proiectoare, cu două surse: **sunetul telefonului** (YouTube, Spotify… preluat direct, ca loopback-ul din aplicația Windows; Android cere acordul o dată la fiecare pornire, iar fiecare aplicație poate refuza preluarea) sau **microfonul** (muzica din cameră, cu zgomotul camerei învățat automat). Analiză: FFT → bass / medii / înalte, BPM, bătăi, kick, build-up, bass drop, liniște. Sunetul e procesat doar în memorie, nu se înregistrează.
-- **4 moduri, toate pe muzică:** Chalet (lumină caldă care respiră ușor pe muzică), Lounge (24 de scene care pulsează pe muzică și merg pe ritmul lor în liniște), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
-- **64 de efecte LED:** cele 39 portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”) plus 25 noi – familia **Winamp** (analizorul clasic verde–galben–roșu, Winamp Fire, osciloscop, MilkDrop, VU-metru), artificii, glob disco, caleidoscop, lava lamp, fulgere, ploaie digitală, ninsoare, Crăciun, cer înstelat, lumânări și altele.
+- **4 moduri, toate pe muzică:** Chalet (lumină caldă care respiră ușor pe muzică), Lounge (32 de scene care pulsează pe muzică și merg pe ritmul lor în liniște), Party (spectacol automat, Auto DJ sau stil ales), DJ (control manual: efect, paletă, mișcare, culoare, gobo, pad pan/tilt).
+- **77 de efecte LED:** cele 39 portate din aplicația Windows (inclusiv cele speciale pentru perete și „Lacrimi”) plus 38 noi – familia **Winamp** (analizorul clasic verde–galben–roșu, Winamp Fire, osciloscop, MilkDrop, VU-metru), artificii, glob disco, caleidoscop, lava lamp, fulgere, ploaie digitală, ninsoare, Crăciun, cer înstelat, lumânări și altele.
+- **Nou în 1.8 – 13 efecte:** Build-up & Drop (peretele se umple de jos pe build-up și explodează pe drop), Scara (câte un profil pe bătaie, de la șemineu spre margini), Ping-pong, Lasere, ADN, Culorile notelor, Jar din șemineu, Licurici, Viscol la Moieciu, Tricolor (1 Decembrie), Halloween, Paște și **Revelion**: pe 31 decembrie, cu 10 secunde înainte de miezul nopții (ceasul telefonului), peretele preia singur numărătoarea inversă – câte o cifră mare pe fiecare parte a șemineului – apoi artificii trei minute, indiferent de modul ales (luminile trebuie să fie pornite). Ales de mână în altă zi, rulează o demonstrație. ![](docs/img/15-efecte-noi.jpg)
 - **Fără sunet, fără mișcare:** în Party și DJ, cât timp nu e muzică, peretele rămâne pe o lumină slabă, nemișcată, iar proiectoarele se opresc din mișcare; pornesc la loc odată cu muzica. Un indicator de nivel arată pe ecran dacă aplicația aude muzica.
 - **Fără muzică:** comutatorul „Fără muzică” (în orice mod) rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
 - **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
 - **Design ca în GeoVila Climate:** sus, pe toată lățimea, peretele animat cu șemineul și numele GeoVila pe o plăcuță mică în colț; dedesubt o bară de stare rotunjită (BPM, efectul, ce se întâmplă); jos o bară de file – 💡 Lumini, 🎯 Proiectoare, 🔥 Șemineu, 🔊 Boxă, ⚙ Setări – cu glisare stânga–dreapta.
 - **Fila Proiectoare:** planul camerei cu razele, pornit / oprit și puterea; în DJ mișcarea, culoarea, gobo-ul și pad-ul pan/tilt.
-- **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje / Capete) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
+- **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
 - **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Boxă și muzică (🔊):** pe ce boxă iese sunetul (de exemplu soundbar-ul Samsung prin Bluetooth) și alegerea ei, volumul (pe Bluetooth reglează și soundbar-ul, dacă boxa are volum sincronizat), ⏮ ⏯ ⏭ pentru aplicația care cântă și potrivirea luminilor cu întârzierea Bluetooth (automat ~220 ms sau reglată de mână). Setările interne ale soundbar-ului (sursă, mod de sunet) nu sunt accesibile prin Bluetooth.
 - **Toate modurile la liber:** oricine are aplicația alege Chalet, Lounge, Party sau DJ, fără autentificare. Doar **⚙ Setări** (rețea, calibrare, proiectoare, siguranță) cere PIN-ul proprietarului. La prima deschidere, un card „Bun venit” explică pașii.
@@ -30,7 +31,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `84af6fd3f63ade9dcd7b8b27e3ba75b14a829ee87802ab7cd443d1bf31439a79`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `49da50b4e9c2dc880a749a981ebce534cff0560f8e3da8182937d12cff896a8d`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -38,7 +39,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 19 teste de nucleu + 15 randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 20 de teste de nucleu + 15 randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```
@@ -63,6 +64,7 @@ app/src/main/java/ro/geovila/lightstudio/
     Audio.kt            FFT, benzi, AGC, onset, BPM, fază bătăi, drop, liniște; piesă demo
     EffectBase.kt, Effects.kt   palete și cele 39 de efecte portate
     EffectsMore.kt      efectele noi (Winamp etc.), scenele fără muzică, ritmul intern
+    EffectsSeason.kt    efectele din 1.8 (Build-up & Drop, Lasere, Revelion, Tricolor, Paște…)
     MovingHeads.kt      codare DMX pe profil, limite, programe de mișcare
     Fireplace.kt        registrele șemineului Opti-myst (protocol)
     ShowEngine.kt       motorul comun LED + proiectoare, directorul Party, calibrarea

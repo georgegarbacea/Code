@@ -477,10 +477,18 @@ object Scenes {
         ScenePreset("disco", "💃", "Disco", "disco_ball", "candy", bpm = 112f, program = MhProgram.CIRCLE, calm = false),
         ScenePreset("comets", "☄\uFE0F", "Comete", "comet_chase", "neon", bpm = 100f, program = MhProgram.EIGHT, calm = false),
         ScenePreset("kaleido", "💠", "Caleidoscop", "kaleidoscope", "candy", speed = 0.6f, bpm = 90f, program = MhProgram.CIRCLE, calm = false),
+        ScenePreset("embers", "🪵", "Jar din șemineu", "embers", bpm = 70f),
+        ScenePreset("fireflies", "💫", "Licurici", "fireflies"),
+        ScenePreset("blizzard", "🌨\uFE0F", "Viscol la Moieciu", "blizzard", program = MhProgram.SYM_SWEEP),
+        ScenePreset("dna", "🧬", "ADN", "dna", "aurora", speed = 0.7f, bpm = 80f, program = MhProgram.SYM_SWEEP),
+        ScenePreset("new_year", "🎆", "Revelion", "new_year", "festival", bpm = 120f, program = MhProgram.CIRCLE, calm = false),
+        ScenePreset("tricolor", "🇷🇴", "Tricolor", "tricolor", bpm = 60f),
+        ScenePreset("halloween", "🎃", "Halloween", "halloween"),
+        ScenePreset("easter", "🐣", "Paște", "easter"),
     )
     fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id }
     /** Scenes the automatic Lounge rotation walks through. */
-    val rotation: List<ScenePreset> get() = ALL.filter { it.calm && it.id !in setOf("christmas", "snow", "candles") }
+    val rotation: List<ScenePreset> get() = ALL.filter { it.calm && it.id !in setOf("christmas", "snow", "candles", "blizzard", "new_year", "tricolor", "halloween", "easter") }
 }
 
 /**

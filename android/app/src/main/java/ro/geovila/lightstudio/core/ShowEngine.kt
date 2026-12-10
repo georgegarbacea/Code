@@ -49,31 +49,31 @@ object Party {
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
-            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce"),
-            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks"),
-            "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks")), 16, 1.2f),
+            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase"),
+            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers"),
+            "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop")), 16, 1.2f),
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
             "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
-            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce"),
-            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield"),
-            "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks")), 16, 1.1f),
+            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase"),
+            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers"),
+            "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop")), 16, 1.1f),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
             "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
-            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars"),
-            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop"),
-            "build" to listOf("scanner", "geometric", "theater_chase"),
+            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers"),
+            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers"),
+            "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop"),
             "drop" to listOf("geometric", "fireplace_burst", "lightning")), 16, 1.15f),
         PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
-            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield"),
-            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope"),
+            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield", "dna", "note_colors"),
+            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope", "note_colors", "dna"),
             "peak" to listOf("dual_waves", "beat_ripple", "freq_waves"),
             "build" to listOf("dual_waves", "freq_waves"),
             "drop" to listOf("beat_ripple", "dual_waves")), 64, 0.6f),
         PartyStyle("elegant", "Elegant", listOf("elegant", "golden", "royal"), mapOf(
-            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops", "lava"),
-            "groove" to listOf("cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat"),
+            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops", "lava", "embers"),
+            "groove" to listOf("cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat", "embers", "note_colors"),
             "peak" to listOf("cinematic", "fireplace_burst", "digital_flames", "starfield"),
             "build" to listOf("cinematic", "vertical_pulse"),
             "drop" to listOf("cinematic", "fireplace_burst")), 32, 0.75f),
@@ -208,6 +208,7 @@ class ShowEngine(cfg: AppConfig) {
     private var clock = 0f
     private var loungeT = 0f; private var loungeIdx = 0
     private var level = 0f
+    private var newYear = false; private var newYearCheck = 1f
     var test: TestPattern? = null
 
     private val virtual = VirtualAudio()
@@ -276,10 +277,14 @@ class ShowEngine(cfg: AppConfig) {
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
         }
+        // New Year's Eve: whatever is running, the last seconds before midnight count down on the wall, then fireworks
+        newYearCheck += dt
+        if (newYearCheck >= 0.25f) { newYearCheck = 0f; newYear = NewYear.active(WallClock.now()) }
+        if (newYear && !st.blackout) { effId = "new_year"; palName = "festival" }
         var info = Effects.info(effId)
         if (info.strobe && !strobeOk) { info = Effects.info("bass_pulse"); effId = info.id }
         if (effId != curId || cur == null) {
-            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET) 3f else 1.2f }
+            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET) 3f else 1.2f }
             cur = info.make(geometry); curId = effId
             if (dropFlash) flashT = 0.35f
         }
@@ -304,7 +309,7 @@ class ShowEngine(cfg: AppConfig) {
         if (flashT > 0f) { flashT -= dt; val b = (flashT / 0.35f).coerceIn(0f, 1f) * 0.7f; for (i in mix.d.indices step 3) { mix.d[i] += b; mix.d[i + 1] += b * 0.95f; mix.d[i + 2] += b * 0.85f } }
         // ---- no sound, no movement: while a music mode hears nothing, the wall holds a dim, still glow
         // (scenes picked in DJ are not music effects and keep running)
-        val quiet = (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic && a.silent && a.silenceS > 1.5f &&
+        val quiet = !newYear && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic && a.silent && a.silenceS > 1.5f &&
             !(st.mode == Mode.DJ && info.category == "ambient")
         still += ((if (quiet) 1f else 0f) - still) * min(1f, dt * (if (quiet) 1.5f else 8f))
         if (still > 0.002f) {
@@ -314,7 +319,7 @@ class ShowEngine(cfg: AppConfig) {
             }
         } else still = 0f
         // left / right synchronisation around the fireplace
-        if (st.symmetric && st.mode == Mode.PARTY && !director.standby) {
+        if (st.symmetric && st.mode == Mode.PARTY && !director.standby && !newYear) {
             val rows = mix.rows
             for (col in 6 until NUM_PROFILES) { val m = geometry.mirror[col]
                 for (r in 0 until rows) { val o = mix.idx(col, r); val q = mix.idx(m, r); for (ch in 0..2) mix.d[o + ch] = 0.5f * mix.d[o + ch] + 0.5f * mix.d[q + ch] } }
@@ -375,7 +380,7 @@ class ShowEngine(cfg: AppConfig) {
             }
         }
         val shown = mh.heads.map { HeadState(it.px, it.py, it.rgb, it.gobo, if (st.headsEnabled && !st.blackout) it.dimmer * st.headsLevel else 0f, it.strobe) }
-        return EngineFrame(preview, shown, universes, dmx, if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
+        return EngineFrame(preview, shown, universes, dmx, if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
             mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a)
     }
 

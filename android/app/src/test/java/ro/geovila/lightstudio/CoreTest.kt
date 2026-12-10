@@ -375,4 +375,45 @@ class CoreTest {
         assertEquals(0.8f, c.safety.maxLedBrightness, 1e-4f)
         assertEquals(c, configFromJson(c.toJson()))
     }
+
+    /** New Year's Eve: the countdown takes the wall by itself, shows the right digit, then fireworks, then gives the wall back. */
+    @Test fun newYearCountdownTakesTheWall() {
+        fun at(y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int, ms: Int = 0) =
+            java.util.Calendar.getInstance().apply { clear(); set(y, mo, d, h, mi, s); set(java.util.Calendar.MILLISECOND, ms) }.timeInMillis
+        val keep = WallClock.now
+        try {
+            assertNull(NewYear.offset(at(2026, java.util.Calendar.DECEMBER, 30, 23, 59, 55)))
+            assertEquals(5f, NewYear.offset(at(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 55))!!, 1e-3f)
+            assertFalse(NewYear.active(at(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 30)))
+            assertTrue(NewYear.active(at(2027, java.util.Calendar.JANUARY, 1, 0, 1, 0)))
+            // the digit itself: 4.5 s before midnight the wall shows "5" on both sides
+            var now = at(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 55, 500)
+            WallClock.now = { now }
+            val g = Geometry(28); val fx = Effects.info("new_year").make(g); val c = Ctx(g, pal = Palette.byId("festival"))
+            val f = fx.frame(c)
+            var checked = 0
+            for (col in 0 until NUM_PROFILES) for (r in 0 until g.rows) {
+                val fy = (g.y[r] - 0.16f) / 0.72f * 7f
+                if (fy < 0.1f || fy > 6.9f || abs(fy - fy.toInt() - 0.5f) > 0.4f) continue
+                val on = NewYearCountdown.pixel(5, if (col < 6) col else col - 6, 6 - fy.toInt())
+                val v = f.d[f.idx(col, r)]
+                if (on) assertTrue("col $col row $r should be lit", v > 0.4f) else assertTrue("col $col row $r should be dark", v < 0.2f)
+                checked++
+            }
+            assertTrue(checked > 100)
+            // the engine switches to it by itself, whatever the mode, and lets go after the fireworks
+            val eng = ShowEngine(AppConfig()); val st = ShowState(mode = Mode.CHALET)
+            now = at(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 40)
+            repeat(30) { assertFalse(eng.step(1f / 30f, AudioFeatures(), st).effectName.contains("Revelion")) }
+            now = at(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 52)
+            var name = ""; repeat(30) { name = eng.step(1f / 30f, AudioFeatures(), st).effectName }
+            assertTrue(name, name.contains("Revelion"))
+            now = at(2027, java.util.Calendar.JANUARY, 1, 0, 0, 2)
+            var lit = 0f; repeat(60) { val fr = eng.step(1f / 30f, AudioFeatures(), st); for (v in fr.preview.d) lit += v }
+            assertTrue(lit > 100f)
+            now = at(2027, java.util.Calendar.JANUARY, 1, 0, 5, 0)
+            repeat(30) { name = eng.step(1f / 30f, AudioFeatures(), st).effectName }
+            assertFalse(name, name.contains("Revelion"))
+        } finally { WallClock.now = keep }
+    }
 }
