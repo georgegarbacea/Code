@@ -570,11 +570,11 @@ function viewLogin() {
 }
 
 // The temperature digits of resting zones take the colour of the room temperature:
-// violet when cold, indigo when cool, pale yellow in the comfort zone (19–22°), red above it.
+// blue when cold, light blue when cool, pale yellow in the comfort zone (19–22°), orange above it, then red.
 const TINT = [
-  [12, [139, 92, 246], 1], [16, [91, 108, 255], 1], [17.5, [91, 108, 255], 0],
-  [17.5, [245, 200, 90], 0], [19, [245, 200, 90], 1.15], [22, [245, 200, 90], 1.15],
-  [22.5, [226, 59, 59], 1], [26, [200, 16, 46], 1],
+  [12, [64, 128, 255], 1], [16, [79, 195, 247], 1], [17.5, [79, 195, 247], 0],
+  [17.5, [245, 200, 90], 0], [19, [245, 200, 90], 1], [22, [245, 200, 90], 1],
+  [22.5, [255, 140, 60], 1], [24, [255, 110, 50], 1], [25.5, [235, 55, 50], 1], [27, [210, 25, 40], 1],
 ];
 function tempTint(t) {
   if (typeof t !== 'number' || !isFinite(t)) return null;
