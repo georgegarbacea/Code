@@ -569,6 +569,32 @@ function viewLogin() {
   </section>`;
 }
 
+// A subtle inner glow on resting zones, coloured by the room temperature:
+// violet when cold, indigo when cool, pale yellow in the comfort zone (19–22°), red above it.
+const TINT = [
+  [12, [139, 92, 246], 1], [16, [91, 108, 255], 1], [17.5, [91, 108, 255], 0],
+  [17.5, [245, 200, 90], 0], [19, [245, 200, 90], 1.15], [22, [245, 200, 90], 1.15],
+  [22.5, [226, 59, 59], 1], [26, [200, 16, 46], 1],
+];
+function tempTint(t) {
+  if (typeof t !== 'number' || !isFinite(t)) return null;
+  const n = TINT.length;
+  if (t <= TINT[0][0]) return { rgb: TINT[0][1], a: TINT[0][2] };
+  if (t >= TINT[n - 1][0]) return { rgb: TINT[n - 1][1], a: TINT[n - 1][2] };
+  for (let i = 0; i < n - 1; i++) {
+    const [t0, c0, a0] = TINT[i], [t1, c1, a1] = TINT[i + 1];
+    if (t < t0 || t > t1 || t1 === t0) continue;
+    const k = (t - t0) / (t1 - t0);
+    return { rgb: c0.map((v, j) => Math.round(v + (c1[j] - v) * k)), a: a0 + (a1 - a0) * k };
+  }
+  return null;
+}
+function tintStyle(z) {
+  if (z.running || z.online === false) return '';
+  const c = tempTint(z.temp);
+  return c && c.a > 0.01 ? ` style="--zt:${c.rgb.join(',')};--za:${c.a.toFixed(2)}"` : '';
+}
+
 function viewHome() {
   const zs = state.zones.map(zoneView);
   const heating = zs.filter((z) => z.running).length;
@@ -580,7 +606,8 @@ function viewHome() {
       : z.confirmed ? `<span class="zstatus ok">${ICON.check}Confirmat</span>`
       : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește${z.heatMin ? ' · ' + durText(z.heatMin) : ''}</span>`
       : '<span class="zstatus">În repaus</span>';
-    return `<button class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''}" data-act="zone" data-i="${i}">
+    const tint = tintStyle(z);
+    return `<button class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''} ${tint ? 'tinted' : ''}"${tint} data-act="zone" data-i="${i}">
       <span class="zhead"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b></span>
       <span class="ztemp">${fmt(z.temp)}°</span>
       <span class="zset">${UI.thermo}Setat ${fmt(z.setpoint)}°</span>

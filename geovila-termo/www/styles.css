@@ -161,6 +161,12 @@ h1, h2, p { margin: 0; }
 @keyframes ember { 0% { opacity: .45; transform: scaleX(.85); } 100% { opacity: 1; transform: scaleX(1.12); } }
 .zone.heating .zicon { color: #F7C08A; }
 .zone.offline { border-color: rgba(255, 196, 107, .4); }
+/* resting zones: a faint inner glow in the colour of the room temperature (set from app.js) */
+.zone.tinted > * { position: relative; z-index: 1; }
+.zone.tinted { border-color: rgba(var(--zt), calc(.24 * var(--za))); }
+.zone.tinted::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 26px -6px rgba(var(--zt), calc(.36 * var(--za)));
+  background: radial-gradient(120% 90% at 50% 115%, rgba(var(--zt), calc(.12 * var(--za))), rgba(var(--zt), 0) 70%); }
 .zstatus.warn { color: #FFC46B; }
 .zstatus.warn svg { width: 13px; height: 13px; }
 .waves path { animation: rise 1.6s ease-in-out infinite; }
