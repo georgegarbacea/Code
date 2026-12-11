@@ -592,7 +592,9 @@ function tempTint(t) {
 function tintStyle(z) {
   if (z.running || z.online === false) return '';
   const c = tempTint(z.temp);
-  return c && c.a > 0.01 ? ` style="--zt:${c.rgb.join(',')};--za:${c.a.toFixed(2)}"` : '';
+  if (!c || c.a <= 0.01) return '';
+  const light = c.rgb.map((v) => Math.round(v + (255 - v) * 0.55)).join(',');
+  return ` style="--zt:${c.rgb.join(',')};--zl:${light};--za:${Math.min(1, c.a).toFixed(2)}"`;
 }
 
 function viewHome() {
