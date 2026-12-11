@@ -569,7 +569,7 @@ function viewLogin() {
   </section>`;
 }
 
-// A subtle inner glow on resting zones, coloured by the room temperature:
+// The temperature digits of resting zones take the colour of the room temperature:
 // violet when cold, indigo when cool, pale yellow in the comfort zone (19–22°), red above it.
 const TINT = [
   [12, [139, 92, 246], 1], [16, [91, 108, 255], 1], [17.5, [91, 108, 255], 0],
@@ -593,8 +593,9 @@ function tintStyle(z) {
   if (z.running || z.online === false) return '';
   const c = tempTint(z.temp);
   if (!c || c.a <= 0.01) return '';
-  const light = c.rgb.map((v) => Math.round(v + (255 - v) * 0.55)).join(',');
-  return ` style="--zt:${c.rgb.join(',')};--zl:${light};--za:${Math.min(1, c.a).toFixed(2)}"`;
+  const a = Math.min(1, c.a);
+  const mix = (w) => c.rgb.map((v) => Math.round(v + (255 - v) * w)).join(',');
+  return ` style="--zt:${c.rgb.join(',')};--z1:${mix(1 - 0.45 * a)};--z2:${mix(1 - 0.8 * a)};--za:${a.toFixed(2)}"`;
 }
 
 function viewHome() {
