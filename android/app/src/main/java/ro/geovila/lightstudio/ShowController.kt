@@ -47,7 +47,7 @@ class UiFrame(
 
 data class LinkStatus(
     val live: Boolean = false, val wifi: Boolean = false, val ledOnline: Boolean = false, val dmxOnline: Boolean = false,
-    val mic: String = "oprit", val localIp: String = "", val error: String = "", val packets: Long = 0, val fps: Float = 0f,
+    val mic: String = "oprit", val localIp: String = "", val error: String = "", val packets: Long = 0, val fps: Float = 0f, val ledFps: Float = 0f,
     val nodes: List<String> = emptyList(), val testing: Boolean = false,
 )
 
@@ -379,6 +379,7 @@ object ShowController {
     fun restartAudio() { if (live) { stopMic(); micRetryAt = 0L } }
 
     @Volatile private var engineFps = 0f
+    @Volatile private var ledFps = 0f
 
     /** The slow chores, once a second on their own thread so that they never hold up a frame. */
     private fun housekeeping(engineT: Thread) {
@@ -397,7 +398,7 @@ object ShowController {
                 _status.value = LinkStatus(
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
                     dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
-                    error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = engineFps,
+                    error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = engineFps, ledFps = ledFps,
                     nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
                     testing = engine.test != null || dmxOverride != null,
                 )
@@ -412,7 +413,7 @@ object ShowController {
         var demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
         val demoBuf = FloatArray(1470)
         var last = System.nanoTime()
-        var lastLed = 0L; var lastDmx = 0L; var frames = 0; var fpsT = last
+        var ledAcc = 1f; var dmxAcc = 1f; var frames = 0; var fpsT = last; var ledSent = 0
         var next = last
         var idleSince = 0L
         while (true) {
@@ -440,19 +441,23 @@ object ShowController {
             val a = fr.audio
             val l = link
             if (live && l != null) {            // queued: the sender thread does the (possibly slow) Wi-Fi work
-                if (cfg.ledNode.enabled && ms - lastLed >= 1000 / cfg.ledNode.fps) {
-                    lastLed = ms
+                // frame budget in time, not in whole milliseconds: at 30 FPS every engine frame goes out
+                // (comparing "33 ms since the last one" with a jittery clock used to drop every other frame)
+                val ledInt = 1f / cfg.ledNode.fps; ledAcc = minOf(ledAcc + dt, 2f * ledInt)
+                if (cfg.ledNode.enabled && ledAcc >= ledInt - 0.004f) {
+                    ledAcc = (ledAcc - ledInt).coerceAtLeast(0f); ledSent++
                     fr.universes.forEachIndexed { i, d -> l.queueDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
                 }
                 val dmx = fr.dmx
-                if (dmx != null && ms - lastDmx >= 1000 / cfg.dmxNode.fps) {
-                    lastDmx = ms
+                val dmxInt = 1f / cfg.dmxNode.fps; dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
+                if (dmx != null && dmxAcc >= dmxInt - 0.004f) {
+                    dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)
                     dmxOverride?.let { o -> for ((ch, v) in o) if (ch in 1..512) dmx[ch - 1] = v.toByte() }
                     l.queueDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
                 }
             }
             frames++
-            if (now - fpsT > 1_000_000_000L) { engineFps = frames * 1e9f / (now - fpsT); frames = 0; fpsT = now }
+            if (now - fpsT > 1_000_000_000L) { engineFps = frames * 1e9f / (now - fpsT); ledFps = ledSent * 1e9f / (now - fpsT); frames = 0; ledSent = 0; fpsT = now }
             if (uiVisible) _frame.value = UiFrame(
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,

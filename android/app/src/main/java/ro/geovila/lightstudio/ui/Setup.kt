@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio.ui
 
+import kotlin.math.roundToInt
 import ro.geovila.lightstudio.Fireplace
 import ro.geovila.lightstudio.core.FireLink
 import ro.geovila.lightstudio.core.FireProto
@@ -133,7 +134,7 @@ private fun NetworkTab() {
     val cfg by ShowController.config.collectAsState()
     val status by ShowController.status.collectAsState()
     Panel("Stare") {
-        Text(if (status.live) "Transmisie activă · ${status.packets} pachete · telefon ${status.localIp.ifEmpty { "?" }}" else "Transmisia este oprită (simulator). Apasă PORNEȘTE pe ecranul principal.", color = C.text, fontSize = 13.sp)
+        Text(if (status.live) "Transmisie activă · ${status.ledFps.roundToInt()} cadre/s pe perete · ${status.packets} pachete · telefon ${status.localIp.ifEmpty { "?" }}" else "Transmisia este oprită (simulator). Apasă PORNEȘTE pe ecranul principal.", color = C.text, fontSize = 13.sp)
         if (status.live) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusDot(if (status.wifi) "Wi-Fi" else "Fără Wi-Fi", if (status.wifi) C.ok else C.danger)
             StatusDot(if (status.ledOnline) "Controler LED online" else "Controler LED fără răspuns", if (status.ledOnline) C.ok else C.warn)
