@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.4';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -72,13 +72,33 @@ function lerpHex(a, b, k) {
 }
 // Blue when cold, orange around 20°, red towards 30°.
 function tempColor(t) {
-  if (t <= 20) return lerpHex('#5AB0FF', '#FF9F43', Math.max(0, (t - 5) / 15));
-  return lerpHex('#FF9F43', '#FF5A4D', Math.min(1, (t - 20) / 10));
+  // light blue -> ice white -> gold -> orange -> red, without the grey a straight blue-orange mix gives
+  const stops = [[5, '#6CC8FF'], [11, '#BFE6FF'], [14.5, '#FFE3A3'], [20, '#FF9F43'], [30, '#FF4D3D']];
+  if (t <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) return lerpHex(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+  }
+  return stops[stops.length - 1][1];
 }
 function dialGeom(t) {
   const k = Math.max(0, Math.min(1, (t - 5) / 25));
   const a = (135 + k * 270) * Math.PI / 180;
   return { len: k * DIAL.arc, x: DIAL.c + DIAL.r * Math.cos(a), y: DIAL.c + DIAL.r * Math.sin(a) };
+}
+// The dial ring painted from light blue (5°) through orange (20°) to red (30°);
+// the set temperature reveals it up to the knob through a mask.
+let dialGradCache = '';
+function dialGradient() {
+  if (dialGradCache) return dialGradCache;
+  const N = 60, c = DIAL.c, r = DIAL.r, pt = (deg) => [c + r * Math.cos(deg * Math.PI / 180), c + r * Math.sin(deg * Math.PI / 180)];
+  let out = '';
+  for (let i = -2; i < N + 2; i++) {
+    const a0 = 135 + i * 270 / N - 0.4, a1 = 135 + (i + 1) * 270 / N + 0.4;
+    const k = Math.max(0, Math.min(1, (i + 0.5) / N));
+    const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+    out += `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="${tempColor(5 + 25 * k)}" stroke-width="20"/>`;
+  }
+  return (dialGradCache = out);
 }
 function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch { /* optional */ } }
 
@@ -662,7 +682,8 @@ function viewZone() {
     <div class="dial ${z.running ? 'heating' : ''}" id="dial" role="slider" aria-label="Temperatura setată" aria-valuemin="5" aria-valuemax="30" aria-valuenow="${t}">
       <svg width="250" height="250" viewBox="0 0 250 250" aria-hidden="true">
         <circle cx="125" cy="125" r="100" fill="none" stroke="#1F2D47" stroke-width="18" stroke-linecap="round" stroke-dasharray="${DIAL.arc} ${DIAL.full}" transform="rotate(135 125 125)"/>
-        <circle id="dialArc" cx="125" cy="125" r="100" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${g.len.toFixed(2)} ${DIAL.full}" transform="rotate(135 125 125)"/>
+        <defs><mask id="arcMask" maskUnits="userSpaceOnUse" x="0" y="0" width="250" height="250"><circle id="dialArc" cx="125" cy="125" r="100" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" stroke-dasharray="${g.len.toFixed(2)} ${DIAL.full}" transform="rotate(135 125 125)"/></mask></defs>
+        <g mask="url(#arcMask)">${dialGradient()}</g>
         <circle id="dialKnob" cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="15" fill="#fff" stroke="${color}" stroke-width="4"/>
       </svg>
       <div class="center">${z.running ? '<span class="dflame"><i class="aura"></i>' + ICON.fire(26) + '</span>' : ''}<span class="small muted">acum</span><span class="big">${fmt(z.temp)}°</span></div>
@@ -887,7 +908,7 @@ function dragMove(ev, dial) {
   vibrate(6);
   const g = dialGeom(t), c = tempColor(t);
   const arc = document.getElementById('dialArc'), knob = document.getElementById('dialKnob'), val = document.getElementById('setVal');
-  arc.setAttribute('stroke-dasharray', `${g.len.toFixed(2)} ${DIAL.full}`); arc.setAttribute('stroke', c);
+  arc.setAttribute('stroke-dasharray', `${g.len.toFixed(2)} ${DIAL.full}`);
   knob.setAttribute('cx', g.x.toFixed(1)); knob.setAttribute('cy', g.y.toFixed(1)); knob.setAttribute('stroke', c);
   val.textContent = fmt(t) + '°'; val.style.color = c;
 }
