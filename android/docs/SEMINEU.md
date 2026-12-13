@@ -25,7 +25,7 @@ Flăcările din desenul peretelui urmează starea reală a șemineului.
 
 De știut:
 - Șemineul acceptă **o singură legătură Bluetooth**. Cât timp aplicația e conectată, telecomanda lui nu răspunde (arată `NO PROD`). Aplicația eliberează legătura singură la 20 de secunde după ultima comandă.
-- Dacă telefonul afișează totuși o fereastră de împerechere, scrie codul **584936**.
+- Dacă telefonul afișează totuși o fereastră de împerechere, scrie codul **0000**.
 - La apă puțină șemineul dă două bipuri; aplicația arată un avertisment. Semnalul dispare doar după ce umpli rezervorul și oprești/pornești șemineul de la întrerupătorul principal.
 
 ## Setări (administrator)
@@ -34,7 +34,7 @@ De știut:
 - **Comandă șemineul din aplicație** – ascunde sau arată butonul 🔥.
 - **Oaspeții pot folosi șemineul** – butonul apare și în modul turist.
 - **Caută din nou / Deconectează** – pentru alt șemineu sau când legătura s-a blocat.
-- **Cod de împerechere** – implicit `584936`.
+- **Cod de împerechere** – implicit `0000` (codul șemineului GeoVila, FI0190; `000000` e același cod).
 
 ## Detalii tehnice
 
@@ -66,6 +66,6 @@ Dimplex nu publică protocolul acestei generații. Implementarea urmează docume
 | 6 | A doua conectare | merge fără să ștergi dispozitivul din setările Bluetooth ale telefonului |
 
 Riscuri cunoscute:
-- **Codul de împerechere** `584936` a fost confirmat pe un singur șemineu (CAS400LNH). Dacă al tău are alt cod, împerecherea eșuează; codul se poate afla doar cu un sniffer Bluetooth (pașii sunt în proiectul de mai sus).
+- **Codul de împerechere** diferă de la un șemineu la altul: autorul protocolului a găsit `584936` pe unitatea lui, iar șemineul GeoVila (FI0190, CAS400LNH) folosește **`0000`** (verificat cu nRF Connect). Dacă alt șemineu are alt cod, împerecherea eșuează; codul se poate afla doar cu un sniffer Bluetooth (pașii sunt în proiectul de mai sus).
 - **Împerecherea pe Android:** dacă pasul 6 eșuează, șterge `FI####<Dimplex>` din *Setări → Conexiuni → Bluetooth* și încearcă din nou; spune-mi ce mesaj apare.
 - **Cassette 600:** protocolul a fost descifrat pe modelul 400; modelul 600 din aceeași generație ar trebui să fie identic, dar nu e confirmat.

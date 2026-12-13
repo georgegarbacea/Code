@@ -123,8 +123,8 @@ private fun FireplaceTab() {
     }
     Panel("Cod de împerechere") {
         var txt by remember(fp.passkey) { mutableStateOf(fp.passkey) }
-        TextInput("Cod (6 cifre)", txt, Modifier.fillMaxWidth(), number = true) { v -> txt = v.filter(Char::isDigit).take(6); if (FireProto.validPasskey(txt)) upd { it.copy(passkey = txt) } }
-        Hint("Șemineul se împerechează cu un cod fix, pus din fabrică. Codul cunoscut este ${FireProto.DEFAULT_PASSKEY}; aplicația îl trimite singură. Dacă împerecherea eșuează mereu, unitatea ta poate avea alt cod.")
+        TextInput("Cod (cifre)", txt, Modifier.fillMaxWidth(), number = true) { v -> txt = v.filter(Char::isDigit).take(6); if (FireProto.validPasskey(txt)) upd { it.copy(passkey = txt) } }
+        Hint("Șemineul se împerechează cu un cod fix, pus din fabrică. Codul șemineului GeoVila este 0000 (la fel ca 000000); aplicația îl trimite singură. Alt cod cunoscut: ${FireProto.OTHER_KNOWN_PASSKEY}.")
     }
 }
 

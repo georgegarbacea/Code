@@ -317,7 +317,11 @@ class CoreTest {
         assertEquals(true, FireProto.isOn(byteArrayOf(0x06, 0x00))); assertEquals(false, FireProto.isOn(byteArrayOf(0x00))); assertNull(FireProto.isOn(ByteArray(0)))
         assertTrue(FireProto.lowWater(byteArrayOf(0x06, 0x01))); assertFalse(FireProto.lowWater(byteArrayOf(0x06, 0x00))); assertFalse(FireProto.lowWater(byteArrayOf(0x06)))
         // pairing code and device recognition
-        assertTrue(FireProto.validPasskey(FireProto.DEFAULT_PASSKEY)); assertFalse(FireProto.validPasskey("12345")); assertFalse(FireProto.validPasskey("12a456"))
+        assertTrue(FireProto.validPasskey(FireProto.DEFAULT_PASSKEY)); assertTrue(FireProto.validPasskey("0000")); assertFalse(FireProto.validPasskey("1234567")); assertFalse(FireProto.validPasskey("12a456"))
+        assertEquals("000000", FireProto.normPasskey("0000")); assertEquals("000000", FireProto.DEFAULT_PASSKEY)
+        // a phone that kept the old default switches to the GeoVila code; a code typed by the owner stays
+        assertEquals("000000", sanitize(AppConfig().let { it.copy(fireplace = it.fireplace.copy(passkey = "584936")) }).fireplace.passkey)
+        assertEquals("123456", sanitize(AppConfig().let { it.copy(fireplace = it.fireplace.copy(passkey = "123456")) }).fireplace.passkey)
         assertTrue(FireProto.looksLikeFireplace("FI1234<Dimplex>")); assertFalse(FireProto.looksLikeFireplace("Galaxy Buds")); assertFalse(FireProto.looksLikeFireplace(null))
         assertTrue(FireProto.validAddress("00:A0:50:12:34:56")); assertFalse(FireProto.validAddress("")); assertFalse(FireProto.validAddress("00:A0:50"))
         // configuration survives the JSON round trip, old files without the section get the defaults

@@ -68,7 +68,7 @@ object Fireplace {
     private var wantRefresh = false
 
     private const val MSG_NOT_FOUND = "Nu am găsit șemineul. Verifică întrerupătorul lui principal și apropie-te la câțiva metri. Dacă tocmai ai folosit telecomanda lui, așteaptă 20 de secunde."
-    private const val MSG_PAIR = "Împerecherea cu șemineul nu a reușit. Dacă telefonul cere un cod, scrie codul din Setări → Șemineu (implicit 584936)."
+    private const val MSG_PAIR = "Împerecherea cu șemineul nu a reușit. Dacă telefonul cere un cod, scrie codul din Setări → Șemineu (implicit 0000)."
 
     fun init(c: Context) {
         if (started) return
@@ -255,7 +255,7 @@ object Fireplace {
                     BluetoothDevice.ACTION_PAIRING_REQUEST -> {
                         // passkey entry: answer with the fire's fixed code so that no system dialog is needed
                         val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, BluetoothDevice.ERROR)
-                        val key = ShowController.config.value.fireplace.passkey.takeIf(FireProto::validPasskey) ?: FireProto.DEFAULT_PASSKEY
+                        val key = FireProto.normPasskey(ShowController.config.value.fireplace.passkey.takeIf(FireProto::validPasskey) ?: FireProto.DEFAULT_PASSKEY)
                         try {
                             val answered = when (variant) {
                                 BluetoothDevice.PAIRING_VARIANT_PIN -> dev.setPin(key.toByteArray())

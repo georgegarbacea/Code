@@ -22,7 +22,10 @@ data class FireplaceCfg(
 )
 
 object FireProto {
-    const val DEFAULT_PASSKEY = "584936"
+    /** The GeoVila fire (FI0190, CAS400LNH) pairs with 0000, i.e. passkey 000000. */
+    const val DEFAULT_PASSKEY = "000000"
+    /** Code published by the protocol's author for his unit; an earlier default here. */
+    const val OTHER_KNOWN_PASSKEY = "584936"
     const val NAME_MATCH = "Dimplex"                                   // advertised as FI####<Dimplex>
     const val SERVICE = "00060000-f8ce-11e4-abf4-0002a5d5c51c"
     const val LEVELS = 6
@@ -55,7 +58,9 @@ object FireProto {
     fun lowWater(v: ByteArray): Boolean = (v.getOrNull(1)?.toInt() ?: 0) != 0
     fun byte0(v: ByteArray): Int? = v.getOrNull(0)?.let { it.toInt() and 0xFF }
 
-    fun validPasskey(s: String) = s.length == 6 && s.all { it in '0'..'9' }
+    /** A BLE passkey is a number 0–999999; "0000" and "000000" are the same code. */
+    fun validPasskey(s: String) = s.length in 1..6 && s.all { it in '0'..'9' }
+    fun normPasskey(s: String) = s.padStart(6, '0')
     fun looksLikeFireplace(name: String?) = name != null && name.contains(NAME_MATCH, ignoreCase = true)
     fun validAddress(s: String) = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$").matches(s)
 }
