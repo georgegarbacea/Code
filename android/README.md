@@ -31,7 +31,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `5f3716a13bdfd60d8b1498b793eeb6104d629e424227f1f9a38d01cf8f13a51d`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `bbdd3fc34acde15ed70bca9fd7c044cbb9cab2865c940835a184ec61e1c246ee`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -39,7 +39,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 20 de teste de nucleu + 15 randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 21 de teste de nucleu + 15 randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```

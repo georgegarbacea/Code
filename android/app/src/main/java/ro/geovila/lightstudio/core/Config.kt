@@ -137,7 +137,7 @@ data class AppConfig(
     val fireplace: FireplaceCfg = FireplaceCfg(),
     val noiseGateDb: Float = -64f,
     val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
-    val version: Int = 2,
+    val version: Int = 3,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -145,9 +145,15 @@ data class AppConfig(
 }
 
 fun defaultProfiles(pixels: Int = 28): List<ProfileCfg> = List(NUM_PROFILES) { i ->
-    val pos = i % 3
+    val pos = defaultChainPos(i)
     ProfileCfg(index = i, port = i / 3 + 1, chainPos = pos, dataUp = pos % 2 == 0, pixels = pixels)
 }
+
+/**
+ * As wired at GeoVila: on the left panel (profiles 1-6, ports 1-2) DATA enters each group of three
+ * through its right-hand profile, on the right panel (ports 3-4) through the left-hand one.
+ */
+fun defaultChainPos(i: Int): Int = if (i < 6) 2 - i % 3 else i % 3
 
 /**
  * BeamZ Panther 40 LED Spot (150.461), 11-channel mode.
@@ -190,10 +196,13 @@ fun AppConfig.toJson(): String = ConfigJson.encodeToString(AppConfig.serializer(
 fun configFromJson(text: String): AppConfig = sanitize(ConfigJson.decodeFromString(AppConfig.serializer(), text))
 
 fun sanitize(c: AppConfig): AppConfig {
+    // up to version 2 the default chain order of the left panel ran left to right, the opposite of the real wiring;
+    // an untouched left panel is corrected once, a mapping somebody already changed is left alone
+    val fixLeft = c.version < 3 && c.profiles.size >= 6 && (0 until 6).all { c.profiles[it].port == it / 3 + 1 && c.profiles[it].chainPos == it % 3 }
     val profs = List(NUM_PROFILES) { i ->
         val p = c.profiles.getOrNull(i) ?: defaultProfiles()[i]
         p.copy(
-            index = i, port = p.port.coerceIn(1, 4), chainPos = p.chainPos.coerceAtLeast(0),
+            index = i, port = p.port.coerceIn(1, 4), chainPos = if (fixLeft && i < 6) defaultChainPos(i) else p.chainPos.coerceAtLeast(0),
             pixels = p.pixels.coerceIn(1, 1024), skip = p.skip.coerceIn(0, 512),
             brightness = p.brightness.coerceIn(0f, 1f),
         )
@@ -228,7 +237,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 2,
+        version = 3,
     )
 }
 

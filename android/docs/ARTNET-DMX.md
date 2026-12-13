@@ -24,16 +24,17 @@ Controlerul a fost verificat în sesiunile cu aplicația Windows: răspunde la A
 
 După orice modificare, închide aplicația BanlanX și verifică să fi rămas pe Art-Net.
 
-### Maparea din aplicație (identică cu cea din Windows)
+### Maparea din aplicație (ca în Windows, cu panoul din stânga inversat)
 
 | Port | Profile (implicit) | Sens DATA | Pixeli | Universuri |
 |---|---|---|---|---|
-| 1 | 1, 2, 3 | ↑ ↓ ↑ | 3 × 28 = 84 | 1, 2 |
-| 2 | 4, 5, 6 | ↑ ↓ ↑ | 84 | 3, 4 |
+| 1 | 3, 2, 1 | ↑ ↓ ↑ | 3 × 28 = 84 | 1, 2 |
+| 2 | 6, 5, 4 | ↑ ↓ ↑ | 84 | 3, 4 |
 | 3 | 7, 8, 9 | ↑ ↓ ↑ | 84 | 5, 6 |
 | 4 | 10, 11, 12 | ↑ ↓ ↑ | 84 | 7, 8 |
 
 - **28 de pixeli pe profil** este valoarea măsurată pe instalație.
+- **Panoul din stânga e cablat invers** (din 1.8.4 implicit): în fiecare grup de trei, DATA intră prin profilul din dreapta (3, respectiv 6). O instalare mai veche cu ordinea implicită neschimbată e corectată automat la actualizare; o ordine modificată de mână rămâne neatinsă.
 - SP801E aprinde un port doar după ce primește **toate** universurile lui. De aceea aplicația trimite mereu 2 universuri complete (512 canale) pe port, chiar dacă 84 de pixeli încap într-unul.
 - **Potrivire automată** (activă implicit): aplicația citește din răspunsurile ArtPoll universurile configurate în BanlanX și își potrivește singură porturile.
 - **Ordinea reală în lanț și sensul fiecărui profil** depind de cablare. Le preiei în unul din două feluri:

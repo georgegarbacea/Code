@@ -42,7 +42,7 @@ class CoreTest {
         val (u, ch) = m.address(0, 28)             // first DATA pixel of profile 2
         assertEquals(1, u)
         assertTrue((out[0][ch].toInt() and 0xFF) > 0)
-        f.clear(); f.set(0, 0, 0f, 1f, 0f)         // BOTTOM pixel of profile 1 (wired bottom → top)
+        f.clear(); f.set(2, 0, 0f, 1f, 0f)         // BOTTOM pixel of profile 3: first in the chain of port 1, wired bottom → top
         out = m.map(f, 1f)
         assertTrue((out[0][1].toInt() and 0xFF) > 0)
         assertEquals(0, out[0][0].toInt())
@@ -51,7 +51,7 @@ class CoreTest {
     @Test fun colourOrderAndPowerLimit() {
         var cfg = AppConfig()
         cfg = cfg.copy(ports = cfg.ports.mapIndexed { i, p -> if (i == 0) p.copy(colorOrder = "GRB") else p })
-        val f = Frame(cfg.rows); f.set(0, 0, 1f, 0f, 0f)
+        val f = Frame(cfg.rows); f.set(2, 0, 1f, 0f, 0f)      // profile 3 = first pixel of port 1
         val out = Mapper(cfg).map(f, 1f)
         assertEquals(0, out[0][0].toInt()); assertTrue((out[0][1].toInt() and 0xFF) > 0)
         val lim = AppConfig().let { it.copy(safety = it.safety.copy(powerLimitW = 60f)) }
@@ -369,6 +369,22 @@ class CoreTest {
         assertEquals(Triple(1, 0, true), Triple(c.profiles[2].port, c.profiles[2].chainPos, c.profiles[2].dataUp))
         assertEquals(Triple(4, 0, true), Triple(c.profiles[11].port, c.profiles[11].chainPos, c.profiles[11].dataUp))
         assertTrue(c.profiles.all { it.enabled && it.pixels == 28 })
+    }
+
+    @Test fun leftPanelChainOrderIsCorrectedOnce() {
+        val old = List(NUM_PROFILES) { i -> ProfileCfg(index = i, port = i / 3 + 1, chainPos = i % 3, dataUp = i % 3 != 1) }
+        fun pos(c: AppConfig) = c.profiles.map { it.chainPos }
+        val fixed = listOf(2, 1, 0, 2, 1, 0, 0, 1, 2, 0, 1, 2)
+        assertEquals(fixed, pos(AppConfig()))
+        val up = sanitize(AppConfig(profiles = old, version = 2))
+        assertEquals(fixed, pos(up)); assertEquals(3, up.version)
+        assertEquals(old.map { it.dataUp }, up.profiles.map { it.dataUp })
+        assertEquals(old.map { it.port }, up.profiles.map { it.port })
+        // a mapping the owner set on purpose after the update stays as it is
+        assertEquals(old.map { it.chainPos }, pos(sanitize(AppConfig(profiles = old, version = 3))))
+        // a left panel somebody already changed by hand is not touched either
+        val hand = old.map { if (it.index == 0) it.copy(chainPos = 2) else if (it.index == 2) it.copy(chainPos = 0) else it }
+        assertEquals(hand.map { it.chainPos }, pos(sanitize(AppConfig(profiles = hand, version = 2))))
     }
 
     @Test fun windowsConfigImportAndJsonRoundTrip() {
