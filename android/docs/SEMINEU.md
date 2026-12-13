@@ -66,6 +66,6 @@ Dimplex nu publică protocolul acestei generații. Implementarea urmează docume
 | 6 | A doua conectare | merge fără să ștergi dispozitivul din setările Bluetooth ale telefonului |
 
 Riscuri cunoscute:
-- **Codul de împerechere** diferă de la un șemineu la altul: autorul protocolului a găsit `584936` pe unitatea lui, iar șemineul GeoVila (FI0190, CAS400LNH) folosește **`0000`** (verificat cu nRF Connect). Dacă alt șemineu are alt cod, împerecherea eșuează; codul se poate afla doar cu un sniffer Bluetooth (pașii sunt în proiectul de mai sus).
+- **Codul de împerechere** diferă de la un șemineu la altul: autorul protocolului a găsit `584936` pe unitatea lui, iar șemineul GeoVila (FI0190, CAS400LNH) folosește **`0000`** (verificat cu nRF Connect; aplicația îl trimite exact așa, iar dacă împerecherea automată eșuează, la încercarea următoare telefonul cere codul în fereastra lui). Dacă alt șemineu are alt cod, împerecherea eșuează; codul se poate afla doar cu un sniffer Bluetooth (pașii sunt în proiectul de mai sus).
 - **Împerecherea pe Android:** dacă pasul 6 eșuează, șterge `FI####<Dimplex>` din *Setări → Conexiuni → Bluetooth* și încearcă din nou; spune-mi ce mesaj apare.
 - **Cassette 600:** protocolul a fost descifrat pe modelul 400; modelul 600 din aceeași generație ar trebui să fie identic, dar nu e confirmat.

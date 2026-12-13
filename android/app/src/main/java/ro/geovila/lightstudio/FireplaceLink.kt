@@ -68,7 +68,9 @@ object Fireplace {
     private var wantRefresh = false
 
     private const val MSG_NOT_FOUND = "Nu am găsit șemineul. Verifică întrerupătorul lui principal și apropie-te la câțiva metri. Dacă tocmai ai folosit telecomanda lui, așteaptă 20 de secunde."
-    private const val MSG_PAIR = "Împerecherea cu șemineul nu a reușit. Dacă telefonul cere un cod, scrie codul din Setări → Șemineu (implicit 0000)."
+    private const val MSG_PAIR = "Împerecherea cu șemineul nu a reușit. Apasă «Încearcă din nou»: telefonul îți va cere codul – scrie 0000."
+    /** After an automatic pairing failed, the next attempt leaves the code to the user in the system dialog. */
+    private var askUser = false
 
     fun init(c: Context) {
         if (started) return
@@ -180,6 +182,8 @@ object Fireplace {
         }, wait)
     }
 
+    private fun failPairing() { askUser = true; fail(MSG_PAIR) }
+
     private val connectTimeout = Runnable { if (linking && !ready) dropped(FireLink.CONNECTING) }
 
     private val discover = Runnable {
@@ -237,7 +241,7 @@ object Fireplace {
         when {
             wasIntentional -> set { it.copy(link = FireLink.IDLE, message = "", busy = false) }
             pendingWork && retries < 1 -> { retries++; for (w in lost) if (waiting.none { it.handle == w.handle }) waiting += w; h.postDelayed({ ensureLink() }, 900) }
-            stage == FireLink.PAIRING -> fail(MSG_PAIR)
+            stage == FireLink.PAIRING -> failPairing()
             stage == FireLink.CONNECTING || stage == FireLink.SEARCHING -> fail(MSG_NOT_FOUND)
             pendingWork -> fail("Legătura cu șemineul s-a întrerupt. Încearcă din nou.")
             else -> set { it.copy(link = FireLink.IDLE, message = "", busy = false) }
@@ -254,8 +258,9 @@ object Fireplace {
                 when (intent.action) {
                     BluetoothDevice.ACTION_PAIRING_REQUEST -> {
                         // passkey entry: answer with the fire's fixed code so that no system dialog is needed
+                        if (askUser) return                    // the system dialog asks for the code this time
                         val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, BluetoothDevice.ERROR)
-                        val key = FireProto.normPasskey(ShowController.config.value.fireplace.passkey.takeIf(FireProto::validPasskey) ?: FireProto.DEFAULT_PASSKEY)
+                        val key = ShowController.config.value.fireplace.passkey.takeIf(FireProto::validPasskey) ?: FireProto.DEFAULT_PASSKEY
                         try {
                             val answered = when (variant) {
                                 BluetoothDevice.PAIRING_VARIANT_PIN -> dev.setPin(key.toByteArray())
@@ -327,7 +332,7 @@ object Fireplace {
                 h.postDelayed(retryAfterPairing, 8_000)
                 return
             }
-            return fail(MSG_PAIR)
+            return failPairing()
         }
         current = null
         if (status == BluetoothGatt.GATT_SUCCESS && op is Op.R && value != null) when (op.handle) {

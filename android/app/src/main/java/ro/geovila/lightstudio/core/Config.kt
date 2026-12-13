@@ -222,9 +222,9 @@ fun sanitize(c: AppConfig): AppConfig {
             gamma = c.safety.gamma.coerceIn(1f, 3f),
         ),
         // version 1 shipped a gate of -52 dB, too high for a phone microphone: normal-volume music counted as silence
-        // the old default (584936) never worked on the GeoVila fire; its code is 0000
+        // the old defaults (584936, then 000000 in 1.8.2) did not pair with the GeoVila fire; its code is 0000
         fireplace = c.fireplace.copy(passkey = when {
-            !FireProto.validPasskey(c.fireplace.passkey) || c.fireplace.passkey == FireProto.OTHER_KNOWN_PASSKEY -> FireProto.DEFAULT_PASSKEY
+            !FireProto.validPasskey(c.fireplace.passkey) || c.fireplace.passkey == FireProto.OTHER_KNOWN_PASSKEY || c.fireplace.passkey == "000000" -> FireProto.DEFAULT_PASSKEY
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),

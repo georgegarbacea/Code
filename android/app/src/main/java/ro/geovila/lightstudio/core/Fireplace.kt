@@ -22,8 +22,12 @@ data class FireplaceCfg(
 )
 
 object FireProto {
-    /** The GeoVila fire (FI0190, CAS400LNH) pairs with 0000, i.e. passkey 000000. */
-    const val DEFAULT_PASSKEY = "000000"
+    /**
+     * The GeoVila fire (FI0190, CAS400LNH) paired with "0000" typed in the system dialog. The code is handed to
+     * Android exactly as typed (no zero padding): that is what the system dialog does, and the stack turns
+     * the typed digits into the passkey.
+     */
+    const val DEFAULT_PASSKEY = "0000"
     /** Code published by the protocol's author for his unit; an earlier default here. */
     const val OTHER_KNOWN_PASSKEY = "584936"
     const val NAME_MATCH = "Dimplex"                                   // advertised as FI####<Dimplex>
