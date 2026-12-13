@@ -371,6 +371,28 @@ class CoreTest {
         assertTrue(c.profiles.all { it.enabled && it.pixels == 28 })
     }
 
+    @Test fun relaxAndChristmasStyles() {
+        assertEquals(104, Effects.ALL.size)
+        val relax = Party.style("relax"); val xmas = Party.style("xmas")
+        assertTrue(relax.soft); assertFalse(xmas.soft)
+        // the relaxing style never reaches for the hard party effects, whatever the music does
+        for (pool in relax.pools.values) for (id in pool) assertTrue(id, "calm" in Effects.info(id).tags && !Effects.info(id).strobe)
+        assertTrue(Party.ROTATION.none { it.id == "xmas" } && Party.ROTATION.any { it.id == "relax" })
+        // a drop in the relaxing style changes the picture without the white flash
+        val eng = ShowEngine(AppConfig()); val va = VirtualAudio()
+        val st = ShowState(mode = Mode.PARTY, partyStyle = "relax")
+        val names = HashSet<String>(); var maxJump = 0f; var prev = -1f
+        repeat(30 * 80) {
+            val fr = eng.step(1f / 30f, va.step(1f / 30f, 124f, false), st)
+            names += fr.effectName; assertEquals("Relax", fr.styleName)
+            val lum = fr.preview.d.average().toFloat()
+            if (prev >= 0f) maxJump = maxOf(maxJump, lum - prev)
+            prev = lum
+        }
+        assertTrue("relax $names", names.size >= 2)
+        assertTrue("jump $maxJump", maxJump < 0.2f)
+    }
+
     @Test fun leftPanelChainOrderIsCorrectedOnce() {
         val old = List(NUM_PROFILES) { i -> ProfileCfg(index = i, port = i / 3 + 1, chainPos = i % 3, dataUp = i % 3 != 1) }
         fun pos(c: AppConfig) = c.profiles.map { it.chainPos }

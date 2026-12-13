@@ -43,36 +43,39 @@ data class ShowState(
 }
 
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
-                 val phraseBeats: Int, val speed: Float)
+                 val phraseBeats: Int, val speed: Float, val soft: Boolean = false)     // soft: slow fades, no flash on a drop
 
 object Party {
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
-            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase"),
-            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers"),
-            "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop")), 16, 1.2f),
+            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
+                "stadium_wave", "kick_columns", "checker", "disco_floor", "zipper", "color_flip", "elevator", "snake", "tetris", "center_eq"),
+            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
+                "confetti", "geysers", "color_wipe", "tracers", "kick_columns", "color_flip", "hourglass"),
+            "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase", "snake", "elevator", "radar", "zipper"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.2f),
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
             "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
-            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase"),
-            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers"),
-            "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop")), 16, 1.1f),
+            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
+                "stadium_wave", "confetti", "disco_floor", "snake", "tetris", "color_wipe", "hourglass"),
+            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
+            "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase", "elevator", "snake", "stadium_wave"),
+            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.1f),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
             "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
-            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers"),
-            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers"),
-            "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop"),
-            "drop" to listOf("geometric", "fireplace_burst", "lightning")), 16, 1.15f),
+            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq"),
+            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
+            "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop", "radar", "elevator", "zipper"),
+            "drop" to listOf("geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f),
         PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
-            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield", "dna", "note_colors"),
-            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope", "note_colors", "dna"),
+            "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield", "dna", "note_colors", "tide", "lanterns", "echo", "pond"),
+            "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope", "note_colors", "dna", "tide", "echo"),
             "peak" to listOf("dual_waves", "beat_ripple", "freq_waves"),
             "build" to listOf("dual_waves", "freq_waves"),
             "drop" to listOf("beat_ripple", "dual_waves")), 64, 0.6f),
         PartyStyle("elegant", "Elegant", listOf("elegant", "golden", "royal"), mapOf(
-            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops", "lava", "embers"),
+            "calm" to listOf("cinematic", "color_wash", "twinkle", "teardrops", "lava", "embers", "lanterns", "horizon", "breath"),
             "groove" to listOf("cinematic", "dual_waves", "spectrum_sym", "light_rain", "heartbeat", "embers", "note_colors"),
             "peak" to listOf("cinematic", "fireplace_burst", "digital_flames", "starfield"),
             "build" to listOf("cinematic", "vertical_pulse"),
@@ -83,8 +86,24 @@ object Party {
             "peak" to listOf("milkdrop", "winamp_bars", "winamp_fire"),
             "build" to listOf("oscilloscope", "milkdrop"),
             "drop" to listOf("milkdrop", "winamp_bars")), 16, 1f),
+        // relaxing with the music on: slow, soft pictures that only lean on the sound; nothing flashes, nothing jumps
+        PartyStyle("relax", "Relax", listOf("chill", "ocean", "candy", "sunset", "aurora", "golden"), mapOf(
+            "calm" to listOf("breath", "tide", "lanterns", "echo", "pond", "horizon", "lava", "color_wash"),
+            "groove" to listOf("tide", "lanterns", "echo", "pond", "horizon", "breath", "dna", "note_colors", "aurora"),
+            "peak" to listOf("echo", "pond", "tide", "aurora", "horizon"),
+            "build" to listOf("echo", "tide", "breath"),
+            "drop" to listOf("pond", "echo", "tide")), 96, 0.5f, soft = true),
+        // carols and Christmas songs: red, green and gold, all of it following the music
+        PartyStyle("xmas", "Crăciun", listOf("xmas"), mapOf(
+            "calm" to listOf("xmas_snow", "xmas_tree", "sleigh_bells", "twinkle"),
+            "groove" to listOf("xmas_garland", "xmas_tree", "candy_cane", "sleigh_bells", "xmas_snow"),
+            "peak" to listOf("candy_cane", "xmas_garland", "sleigh_bells", "confetti", "fireworks"),
+            "build" to listOf("candy_cane", "xmas_garland", "staircase"),
+            "drop" to listOf("confetti", "sleigh_bells", "fireworks")), 32, 0.9f),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
+    /** The styles the "auto" walk goes through when there is no music; the seasonal one is only picked by hand. */
+    val ROTATION: List<PartyStyle> = STYLES.filter { it.id != "xmas" }
 }
 
 /** Automatic show director: picks the LED effect and palette from the dynamics of the music. */
@@ -269,11 +288,11 @@ class ShowEngine(cfg: AppConfig) {
             }
             Mode.PARTY -> {
                 // without music the "auto" style walks through all styles, one every 128 beats
-                val styleId = if (st.noMusic && st.partyStyle == "auto") Party.STYLES[(a.beatCount / 128) % Party.STYLES.size].id else st.partyStyle
+                val styleId = if (st.noMusic && st.partyStyle == "auto") Party.ROTATION[(a.beatCount / 128) % Party.ROTATION.size].id else st.partyStyle
                 changed = director.update(a, beat, drop, dt, styleId)
                 effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
                 section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
-                dropFlash = changed && section == "drop"
+                dropFlash = changed && section == "drop" && !director.style.soft
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
         }
@@ -284,7 +303,7 @@ class ShowEngine(cfg: AppConfig) {
         var info = Effects.info(effId)
         if (info.strobe && !strobeOk) { info = Effects.info("bass_pulse"); effId = info.id }
         if (effId != curId || cur == null) {
-            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET) 3f else 1.2f }
+            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || (st.mode == Mode.PARTY && director.style.soft)) 3f else 1.2f }
             cur = info.make(geometry); curId = effId
             if (dropFlash) flashT = 0.35f
         }
@@ -347,7 +366,7 @@ class ShowEngine(cfg: AppConfig) {
         // ---- moving heads (same audio features, same palette)
         val anyProfile = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
-            mode = st.mode, section = section.ifEmpty { "groove" },
+            mode = st.mode, section = if (st.mode == Mode.PARTY && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program,
             colorRgb = if (st.mode == Mode.DJ) st.djHeadColor else null,
             gobo = if (st.mode == Mode.DJ) st.djGobo else null,
