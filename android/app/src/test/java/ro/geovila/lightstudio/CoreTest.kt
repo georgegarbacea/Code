@@ -372,12 +372,14 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(104, Effects.ALL.size)
+        assertEquals(120, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does
         for (pool in relax.pools.values) for (id in pool) assertTrue(id, "calm" in Effects.info(id).tags && !Effects.info(id).strobe)
-        assertTrue(Party.ROTATION.none { it.id == "xmas" } && Party.ROTATION.any { it.id == "relax" })
+        assertTrue(Party.ROTATION.none { it.id == "xmas" || it.id == "bday" } && Party.ROTATION.any { it.id == "relax" })
+        // the styles added in 1.10 are long: no pool for the main part of a song has fewer than ten effects
+        for (id in listOf("bday", "glow", "synth", "galaxy", "deep")) assertTrue(id, Party.style(id).id == id && Party.style(id).pools.getValue("groove").size >= 10)
         // a drop in the relaxing style changes the picture without the white flash
         val eng = ShowEngine(AppConfig()); val va = VirtualAudio()
         val st = ShowState(mode = Mode.PARTY, partyStyle = "relax")

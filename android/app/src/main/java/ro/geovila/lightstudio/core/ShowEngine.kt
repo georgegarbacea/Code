@@ -93,6 +93,41 @@ object Party {
             "peak" to listOf("echo", "pond", "tide", "aurora", "horizon"),
             "build" to listOf("echo", "tide", "breath"),
             "drop" to listOf("pond", "echo", "tide")), 96, 0.5f, soft = true),
+        // a birthday: cake and candles, balloons, streamers, sparklers and a lot of confetti
+        PartyStyle("bday", "La mulți ani", listOf("party", "candy", "rainbow"), mapOf(
+            "calm" to listOf("bday_cake", "balloons", "streamers", "lanterns", "twinkle", "glow_orbs"),
+            "groove" to listOf("balloons", "bday_cake", "streamers", "sparklers", "disco_floor", "confetti", "bounce", "stadium_wave", "color_flip", "checker", "disco_ball", "tetris"),
+            "peak" to listOf("confetti", "sparklers", "fireworks", "balloons", "color_wipe", "geysers", "disco_floor", "kick_columns", "particles"),
+            "build" to listOf("streamers", "staircase", "snake", "buildup_drop", "balloons"),
+            "drop" to listOf("confetti", "fireworks", "sparklers", "bday_cake")), 16, 1.05f),
+        // everything glows: neon tubes, glow sticks, fluorescent paint under black light
+        PartyStyle("glow", "Glow", listOf("glow", "neon", "club"), mapOf(
+            "calm" to listOf("glow_orbs", "black_light", "neon_tubes", "lava", "plasma", "neon_skyline"),
+            "groove" to listOf("glow_sticks", "neon_tubes", "glow_orbs", "black_light", "neon_skyline", "snake", "zipper", "elevator", "center_eq", "lasers", "kaleidoscope", "jellyfish"),
+            "peak" to listOf("glow_sticks", "neon_tubes", "black_light", "tracers", "lasers", "kick_columns", "color_flip", "confetti", "tunnel"),
+            "build" to listOf("neon_tubes", "glow_sticks", "snake", "radar", "buildup_drop"),
+            "drop" to listOf("black_light", "tracers", "kick_columns", "glow_sticks")), 16, 1.1f),
+        // the eighties: a striped sun over a neon grid, pink, purple and cyan
+        PartyStyle("synth", "Retro '80", listOf("synth", "club", "neon"), mapOf(
+            "calm" to listOf("synth_sun", "neon_skyline", "glow_orbs", "oscilloscope", "nebula"),
+            "groove" to listOf("synth_sun", "neon_skyline", "center_eq", "lasers", "elevator", "tracers", "checker", "oscilloscope", "neon_tubes", "eq_sym", "horizontal_pulse", "hourglass"),
+            "peak" to listOf("neon_skyline", "lasers", "tracers", "tunnel", "geometric", "color_flip", "kick_columns", "synth_sun"),
+            "build" to listOf("synth_sun", "scanner", "radar", "buildup_drop", "elevator"),
+            "drop" to listOf("tracers", "lasers", "fireplace_burst", "neon_tubes")), 16, 1.05f),
+        // space: gas clouds, planets around the fireplace, exploding stars
+        PartyStyle("galaxy", "Galaxie", listOf("cosmos", "aurora", "royal"), mapOf(
+            "calm" to listOf("nebula", "orbits", "twinkle", "aurora", "starfield", "glow_orbs"),
+            "groove" to listOf("orbits", "nebula", "supernova", "starfield", "meteor_shower", "comet_chase", "dna", "glow_orbs", "spiral", "beat_ripple", "radar"),
+            "peak" to listOf("supernova", "starfield", "meteor_shower", "tunnel", "fireworks", "tracers", "orbits"),
+            "build" to listOf("orbits", "spiral", "comet_chase", "radar", "buildup_drop"),
+            "drop" to listOf("supernova", "fireplace_burst", "fireworks")), 32, 0.9f),
+        // under water: jellyfish, bubbles, light falling through the waves
+        PartyStyle("deep", "Ocean adânc", listOf("ocean", "chill", "aurora"), mapOf(
+            "calm" to listOf("jellyfish", "caustics", "bubbles", "tide", "pond", "glow_orbs"),
+            "groove" to listOf("jellyfish", "bubbles", "caustics", "tide", "dual_waves", "light_rain", "echo", "dna", "glow_orbs", "waterfall", "freq_waves"),
+            "peak" to listOf("bubbles", "geysers", "jellyfish", "dual_waves", "beat_ripple", "particles", "caustics"),
+            "build" to listOf("bubbles", "tide", "dual_waves", "jellyfish"),
+            "drop" to listOf("geysers", "bubbles", "beat_ripple")), 32, 0.8f),
         // carols and Christmas songs: red, green and gold, all of it following the music
         PartyStyle("xmas", "Crăciun", listOf("xmas"), mapOf(
             "calm" to listOf("xmas_snow", "xmas_tree", "sleigh_bells", "twinkle"),
@@ -102,8 +137,8 @@ object Party {
             "drop" to listOf("confetti", "sleigh_bells", "fireworks")), 32, 0.9f),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
-    /** The styles the "auto" walk goes through when there is no music; the seasonal one is only picked by hand. */
-    val ROTATION: List<PartyStyle> = STYLES.filter { it.id != "xmas" }
+    /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */
+    val ROTATION: List<PartyStyle> = STYLES.filter { it.id != "xmas" && it.id != "bday" }
 }
 
 /** Automatic show director: picks the LED effect and palette from the dynamics of the music. */
