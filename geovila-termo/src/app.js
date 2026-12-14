@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -28,7 +28,8 @@ const RANGES = [
 ];
 const ZONE_COLORS = ['#F59A45', '#6EE7B7', '#C4A5FF', '#FDE68A'];
 const DIAL = { c: 125, r: 100, arc: 471.24, full: 628.32 };
-const MOIECIU = { lat: 45.4996, lon: 25.3333 };
+// Moieciu de Sus (GeoNames), with the house's real altitude so the temperature is corrected for 1100 m.
+const MOIECIU = { lat: 45.4433, lon: 25.3304, elev: 1100 };
 
 const state = {
   view: 'loading', // loading | login | home | zone | settings
@@ -600,7 +601,7 @@ function handleError(e) {
 
 async function loadWeather() {
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&current=temperature_2m,weather_code,cloud_cover&hourly=temperature_2m&daily=sunrise,sunset&past_days=7&forecast_days=1&timeformat=unixtime`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&elevation=${MOIECIU.elev}&current=temperature_2m,weather_code,cloud_cover&hourly=temperature_2m&daily=sunrise,sunset&past_days=7&forecast_days=1&timeformat=unixtime`);
     const d = await r.json();
     if (typeof d?.current?.temperature_2m === 'number') state.outside = d.current.temperature_2m;
     const sr = d?.daily?.sunrise, ss = d?.daily?.sunset;
@@ -644,7 +645,7 @@ async function loadRemote(force) {
 async function loadOutsideLong() {
   try {
     const d = (t) => new Date(t).toISOString().slice(0, 10);
-    const r = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&start_date=${d(Date.now() - 366 * DAY)}&end_date=${d(Date.now() - DAY)}&daily=temperature_2m_mean&timeformat=unixtime`);
+    const r = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${MOIECIU.lat}&longitude=${MOIECIU.lon}&elevation=${MOIECIU.elev}&start_date=${d(Date.now() - 366 * DAY)}&end_date=${d(Date.now() - DAY)}&daily=temperature_2m_mean&timeformat=unixtime`);
     const j = await r.json();
     if (j?.daily?.time) { state.outsideLong = j.daily.time.map((t, i) => [t * 1000 + 12 * HOUR, j.daily.temperature_2m_mean[i]]).filter((p) => p[1] != null); render(); }
   } catch { /* optional */ }
