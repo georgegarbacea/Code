@@ -1,6 +1,6 @@
 import * as salus from './salus.js';
 
-const APP_VERSION = '1.7.4';
+const APP_VERSION = '1.8.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -322,11 +322,124 @@ function sky() {
   const dawn = Math.min(ramp(now, sr - 40 * MIN, sr + 10 * MIN), 1 - ramp(now, sr + 30 * MIN, sr + 150 * MIN));
   const dusk = Math.min(ramp(now, ss - 120 * MIN, ss - 15 * MIN), 1 - ramp(now, ss + 5 * MIN, ss + 50 * MIN));
   const dayPic = now >= sr + 10 * MIN && now < ss - 15 * MIN ? 1 : 0;
-  const snow = WX_SNOW.includes(code), rain = WX_RAIN.includes(code), fog = code === 45 || code === 48;
-  return { sr, ss, day, p, dawn, dusk, dayPic, code, cloud, snow, rain, fog, storm: code >= 95, known: !!(dbg || fresh),
+  const temp = dbg && typeof dbg.temp === 'number' ? dbg.temp : state.outside;
+  let snow = WX_SNOW.includes(code), rain = WX_RAIN.includes(code);
+  const fog = code === 45 || code === 48;
+  let sleet = false;
+  if (typeof temp === 'number' && (snow || rain)) {
+    if (temp <= 0.5) { snow = true; rain = false; }
+    else if (temp <= 2) { sleet = true; snow = true; rain = true; }
+    else if (snow && temp >= 4) { snow = false; rain = true; }
+  }
+  // how hard it falls, 0..1, from the weather code
+  const amount = [51, 56, 61, 66, 71, 77, 80, 85].includes(code) ? 0.4 : [53, 63, 73, 81].includes(code) ? 0.7 : [55, 57, 65, 67, 75, 82, 86].includes(code) || code >= 95 ? 1 : 0.6;
+  const label = !(snow || rain) ? null : sleet ? 'Lapoviță' : snow ? (amount >= 1 ? 'Ninsoare puternică' : amount <= 0.4 ? 'Ninsoare slabă' : 'Ninsoare') : null;
+  return { sr, ss, day, p, dawn, dusk, dayPic, code, cloud, snow, rain, sleet, fog, amount, label, storm: code >= 95, known: !!(dbg || fresh),
     x: 8 + p * 84, y: 58 - Math.sin(Math.PI * p) * 46,
     kind: snow ? 'snow' : rain ? 'rain' : fog ? 'fog' : cloud > 0.6 ? 'cloud' : day ? 'sun' : 'moon' };
 }
+// ---------- rain and snow: a particle canvas that survives re-renders ----------
+const fx = { canvas: null, ctx: null, w: 0, h: 0, dpr: 1, parts: [], splashes: [], mode: '', amount: 0, storm: false, raf: 0, last: 0, t: 0, flake: null };
+const rnd = (a, b) => a + Math.random() * (b - a);
+function flakeSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(245,250,255,.85)'); gr.addColorStop(1, 'rgba(235,245,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c;
+}
+function newDrop(top) {
+  const z = Math.pow(Math.random(), 1.6) * 0.75 + 0.25; // depth: few close, many far
+  return { kind: 'rain', z, x: rnd(-0.1, 1.1) * fx.w, y: top ? rnd(-0.2, 1) * fx.h : rnd(-60, -10),
+    len: rnd(9, 22) * z * (fx.storm ? 1.35 : 1), v: rnd(620, 980) * (0.55 + 0.45 * z) * (fx.storm ? 1.3 : 1), a: rnd(0.28, 0.62) * z + 0.08,
+    ground: fx.h * rnd(0.72, 1.02) };
+}
+function newFlake(top) {
+  const z = Math.pow(Math.random(), 1.4) * 0.8 + 0.2;
+  return { kind: 'snow', z, x: rnd(-0.05, 1.05) * fx.w, y: top ? rnd(-0.1, 1) * fx.h : rnd(-30, -6),
+    r: rnd(0.9, 2.1) * (0.5 + z * 1.4), v: rnd(22, 46) * (0.45 + 0.75 * z), sway: rnd(4, 18) * z, f: rnd(0.25, 0.9), ph: rnd(0, 6.28), a: rnd(0.55, 0.95) * (0.45 + 0.55 * z) };
+}
+function fxTarget() {
+  const want = fx.mode === 'snow' ? 150 : fx.mode === 'rain' ? 240 : fx.mode === 'sleet' ? 150 : 0;
+  return Math.round(want * (0.35 + 0.65 * fx.amount) * Math.min(1.4, fx.w * fx.h / (390 * 214)));
+}
+function fxSpawn(top) {
+  if (fx.mode === 'sleet') return Math.random() < 0.55 ? newDrop(top) : newFlake(top);
+  return fx.mode === 'snow' ? newFlake(top) : newDrop(top);
+}
+function fxStep(now) {
+  fx.raf = 0;
+  if (!fx.canvas || !fx.canvas.isConnected || !fx.mode || document.hidden) { fx.last = 0; return; }
+  const dt = Math.min(0.05, fx.last ? (now - fx.last) / 1000 : 0.016); fx.last = now; fx.t += dt;
+  const { ctx, w, h } = fx;
+  // wind wanders slowly, gusts now and then
+  const wind = Math.sin(fx.t * 0.23) * 0.6 + Math.sin(fx.t * 0.071 + 1.3) * 0.4 + (fx.storm ? 0.9 : 0.25);
+  ctx.clearRect(0, 0, w, h);
+  const target = fxTarget();
+  while (fx.parts.length < target) fx.parts.push(fxSpawn(fx.parts.length < target * 0.6 && fx.t < 0.5));
+  if (fx.parts.length > target) fx.parts.length = target;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < fx.parts.length; i++) {
+    const p = fx.parts[i];
+    if (p.kind === 'rain') {
+      const vx = wind * 95 * p.z;
+      p.x += vx * dt; p.y += p.v * dt;
+      const k = p.len / p.v;
+      const gr = ctx.createLinearGradient(p.x - vx * k, p.y - p.len, p.x, p.y);
+      gr.addColorStop(0, 'rgba(200,220,245,0)'); gr.addColorStop(1, `rgba(215,232,255,${p.a.toFixed(3)})`);
+      ctx.strokeStyle = gr; ctx.lineWidth = 0.7 + p.z * 1.1;
+      ctx.beginPath(); ctx.moveTo(p.x - vx * k, p.y - p.len); ctx.lineTo(p.x, p.y); ctx.stroke();
+      if (p.y > p.ground) {
+        if (p.z > 0.55 && fx.splashes.length < 40) fx.splashes.push({ x: p.x, y: p.y, t: 0, r: rnd(2, 4.5) * p.z, a: p.a });
+        fx.parts[i] = newDrop(false);
+      }
+    } else {
+      p.ph += p.f * dt * 6.28;
+      p.x += (Math.sin(p.ph) * p.sway * p.f * 1.4 + wind * 22 * p.z) * dt;
+      p.y += p.v * dt * (0.85 + 0.15 * Math.sin(p.ph * 0.5));
+      const s = p.r * 4;
+      ctx.globalAlpha = p.a; ctx.drawImage(fx.flake, p.x - s / 2, p.y - s / 2, s, s); ctx.globalAlpha = 1;
+      if (p.y > h + 10 || p.x < -40 || p.x > w + 40) fx.parts[i] = newFlake(false);
+    }
+  }
+  for (let i = fx.splashes.length - 1; i >= 0; i--) {
+    const sp = fx.splashes[i]; sp.t += dt;
+    const q = sp.t / 0.28;
+    if (q >= 1) { fx.splashes.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(215,232,255,${(sp.a * (1 - q) * 0.9).toFixed(3)})`; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sp.r * (0.4 + q), sp.r * 0.35 * (0.4 + q), 0, Math.PI, 2 * Math.PI); ctx.stroke();
+  }
+  fx.raf = requestAnimationFrame(fxStep);
+}
+function fxSize() {
+  if (!fx.canvas) return;
+  const r = fx.canvas.getBoundingClientRect();
+  if (!r.width) return;
+  fx.dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (Math.abs(r.width - fx.w) > 1 || Math.abs(r.height - fx.h) > 1 || fx.canvas.width !== Math.round(r.width * fx.dpr)) {
+    const sx = fx.w ? r.width / fx.w : 1, sy = fx.h ? r.height / fx.h : 1;
+    fx.w = r.width; fx.h = r.height;
+    fx.canvas.width = Math.round(fx.w * fx.dpr); fx.canvas.height = Math.round(fx.h * fx.dpr);
+    fx.ctx.setTransform(fx.dpr, 0, 0, fx.dpr, 0, 0);
+    for (const p of fx.parts) { p.x *= sx; p.y *= sy; if (p.ground) p.ground *= sy; }
+  }
+}
+// Called after every render: moves the one canvas into the new header, so the drops keep falling.
+function attachFx() {
+  const slot = document.querySelector('.wx-fx-slot');
+  if (!slot) { if (fx.raf) cancelAnimationFrame(fx.raf); fx.raf = 0; fx.mode = ''; return; }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { slot.remove(); return; }
+  const k = sky();
+  const mode = k.sleet ? 'sleet' : k.snow ? 'snow' : 'rain';
+  if (!fx.canvas) { fx.canvas = document.createElement('canvas'); fx.canvas.className = 'wx-fx'; fx.canvas.setAttribute('aria-hidden', 'true'); fx.ctx = fx.canvas.getContext('2d'); fx.flake = flakeSprite(); }
+  if (mode !== fx.mode) { fx.parts = []; fx.splashes = []; fx.t = 0; }
+  fx.mode = mode; fx.amount = k.amount; fx.storm = k.storm;
+  slot.replaceWith(fx.canvas);
+  fxSize();
+  if (!fx.raf) { fx.last = 0; fx.raf = requestAnimationFrame(fxStep); }
+}
+window.addEventListener('resize', fxSize);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && fx.mode && !fx.raf) fx.raf = requestAnimationFrame(fxStep); });
+
 function moonSvg() {
   let ph = (((Date.now() - 947182440000) / (29.530588853 * DAY)) % 1 + 1) % 1; // 0 new, .5 full
   const waning = ph > 0.5; if (waning) ph = 1 - ph;
@@ -365,7 +478,7 @@ function heroArt() {
     <div class="wx-sky"><i class="wx-gray"></i>
     ${k.day ? `<i class="sun" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%;opacity:${sunOp.toFixed(2)}"></i>` : `<i class="moon" style="left:${(34 + k.p * 60).toFixed(1)}%;top:${(46 - Math.sin(Math.PI * k.p) * 36).toFixed(1)}%;opacity:${moonOp.toFixed(2)}">${moonSvg()}</i>`}
     ${clouds}</div>
-    ${k.snow ? '<i class="snow s1"></i><i class="snow s2"></i>' : ''}${k.rain ? `<i class="rain ${k.storm ? 'storm' : ''}"></i>` : ''}
+    ${k.snow || k.rain ? '<i class="wx-fx-slot"></i>' : ''}
     <i class="wx-shade" style="opacity:${(0.25 + 0.75 * light).toFixed(2)}"></i>
   </div>`;
 }
@@ -646,7 +759,7 @@ function viewHome() {
     </header>
     <div class="now soft">
       <b id="clock" class="now-time">${clockText()}</b><i class="now-sep"></i>
-      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><span class="now-lab">${k.known ? wxLabel(k.code) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
+      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><span class="now-lab">${k.known ? (k.label || wxLabel(k.code)) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
     </div>
 
     <div class="soft boiler ${heating ? 'on' : ''}">
@@ -829,6 +942,7 @@ function render() {
   $app.innerHTML = html + viewNav() + viewModal();
   if (state.slide && $app.firstElementChild) $app.firstElementChild.classList.add(state.slide);
   state.slide = null;
+  attachFx();
 }
 
 // ---------- events ----------

@@ -325,3 +325,6 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 .otemp.frost .ot-num { -webkit-text-fill-color: transparent; }
 .otemp.frost .icicles, .otemp.frost .drip { -webkit-text-fill-color: initial; }
 .otemp.frost { margin-bottom: 18px; }
+
+/* 1.8: natural rain and snow drawn on a canvas */
+.wx-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
