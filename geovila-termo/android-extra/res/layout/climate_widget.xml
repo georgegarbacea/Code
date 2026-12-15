@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/gw_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="8dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="GeoVila" android:textColor="#FFFFFFFF" android:textSize="17sp"
+                android:fontFamily="serif" android:textStyle="bold" android:includeFontPadding="false" />
+            <TextView android:id="@+id/gw_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Moieciu" android:textColor="#FF95A2B8" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <TextView android:id="@+id/gw_flame" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="●" android:textColor="#FFF59A45" android:textSize="12sp" android:paddingEnd="6dp" android:visibility="gone" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
+            <TextView android:id="@+id/gw_out" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="–" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold" android:includeFontPadding="false" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="AFARĂ" android:textColor="#FF95A2B8" android:textSize="9sp" android:letterSpacing="0.15" />
+        </LinearLayout>
+        <TextView android:id="@+id/gw_refresh" android:layout_width="36dp" android:layout_height="36dp"
+            android:gravity="center" android:text="⟳" android:textColor="#FF95A2B8" android:textSize="18sp" android:layout_marginStart="6dp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/gw_z0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginEnd="4dp" android:layout_marginBottom="4dp" android:background="@drawable/gw_cell" android:orientation="vertical" android:gravity="center" android:padding="6dp">
+                <TextView android:id="@+id/gw_z0_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFC9D1DD" android:textSize="11.5sp" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/gw_z0_temp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFFFFFFF" android:textSize="24sp" android:textStyle="bold" android:includeFontPadding="false" />
+                <TextView android:id="@+id/gw_z0_set" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FF8A97AD" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/gw_z1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginStart="4dp" android:layout_marginBottom="4dp" android:background="@drawable/gw_cell" android:orientation="vertical" android:gravity="center" android:padding="6dp">
+                <TextView android:id="@+id/gw_z1_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFC9D1DD" android:textSize="11.5sp" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/gw_z1_temp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFFFFFFF" android:textSize="24sp" android:textStyle="bold" android:includeFontPadding="false" />
+                <TextView android:id="@+id/gw_z1_set" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FF8A97AD" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+            <LinearLayout android:id="@+id/gw_z2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginEnd="4dp" android:layout_marginTop="4dp" android:background="@drawable/gw_cell" android:orientation="vertical" android:gravity="center" android:padding="6dp">
+                <TextView android:id="@+id/gw_z2_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFC9D1DD" android:textSize="11.5sp" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/gw_z2_temp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFFFFFFF" android:textSize="24sp" android:textStyle="bold" android:includeFontPadding="false" />
+                <TextView android:id="@+id/gw_z2_set" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FF8A97AD" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/gw_z3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginStart="4dp" android:layout_marginTop="4dp" android:background="@drawable/gw_cell" android:orientation="vertical" android:gravity="center" android:padding="6dp">
+                <TextView android:id="@+id/gw_z3_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFC9D1DD" android:textSize="11.5sp" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/gw_z3_temp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FFFFFFFF" android:textSize="24sp" android:textStyle="bold" android:includeFontPadding="false" />
+                <TextView android:id="@+id/gw_z3_set" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#FF8A97AD" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

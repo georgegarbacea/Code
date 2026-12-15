@@ -41,7 +41,7 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.8.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.9.${{ github.run_number }}\"/" android/app/build.gradle
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
 
@@ -56,11 +56,32 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(WidgetBridge.class);
                   super.onCreate(savedInstanceState);
                   getBridge().getWebView().getSettings().setTextZoom(100);
               }
           }
           JAVA
+
+      - name: Add the home-screen widget
+        run: |
+          cp android-extra/java/*.java android/app/src/main/java/ro/geovila/termo/
+          cp -r android-extra/res/. android/app/src/main/res/
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          r = """
+                  <receiver android:name=".ClimateWidget" android:exported="true" android:label="GeoVila Climate">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/climate_widget_info" />
+                  </receiver>
+              </application>"""
+          assert '</application>' in s
+          open(p, 'w').write(s.replace('</application>', r, 1))
+          PY
+          grep -n "receiver" android/app/src/main/AndroidManifest.xml
 
       - name: Use the fixed signing key (so updates install over the old app)
         run: |
@@ -82,9 +103,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: geovila-termo-v1.8.${{ github.run_number }}
+          tag_name: geovila-termo-v1.9.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Geovila Climate 1.8.${{ github.run_number }}
+          name: Geovila Climate 1.9.${{ github.run_number }}
           body: Aplicația Geovila Climate pentru termostatele Salus. Descarcă GeovilaClimate.apk pe telefon și instalează-l.
           files: geovila-termo/GeovilaClimate.apk
           make_latest: false

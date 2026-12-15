@@ -218,3 +218,13 @@ export async function registerService() {
 }
 export const serviceStats = (from, to) => service('GET', '/stats', { params: { from, to } });
 export const serviceSeries = (from, to, bucket, tz) => service('GET', '/series', { params: { from, to, bucket, tz } });
+
+// Session details for the home-screen widget (it refreshes the Salus session on its own).
+export async function widgetCreds() {
+  const u = pool.getCurrentUser();
+  if (!u) throw new SalusError('NOT_LOGGED_IN');
+  const token = await refreshToken();
+  let deviceKey = '';
+  try { deviceKey = localStorage.getItem(`CognitoIdentityServiceProvider.${CLIENT_ID}.${u.getUsername()}.deviceKey`) || ''; } catch { /* none */ }
+  return { refreshToken: token, deviceKey };
+}

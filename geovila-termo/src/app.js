@@ -1,6 +1,11 @@
 import * as salus from './salus.js';
+import { registerPlugin, Capacitor } from '@capacitor/core';
 
-const APP_VERSION = '1.8.1';
+// Native home-screen widget (Android); does nothing in a browser.
+const GeovilaWidget = registerPlugin('GeovilaWidget');
+const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+
+const APP_VERSION = '1.9.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -564,6 +569,7 @@ async function refresh({ quiet = false } = {}) {
     state.live = await salus.readStates(state.zones.map((z) => z.code));
     state.lastUpdate = new Date();
     record();
+    syncWidget();
     // Clear pending commands the thermostat has confirmed (or that are too old).
     for (const [code, p] of Object.entries(state.pending)) {
       const live = state.live[code];
@@ -649,6 +655,22 @@ async function loadOutsideLong() {
     const j = await r.json();
     if (j?.daily?.time) { state.outsideLong = j.daily.time.map((t, i) => [t * 1000 + 12 * HOUR, j.daily.temperature_2m_mean[i]]).filter((p) => p[1] != null); render(); }
   } catch { /* optional */ }
+}
+
+// Hands the latest readings and the session to the widget, so it shows the same values and can refresh itself.
+async function syncWidget() {
+  if (!isNative() || !state.zones.length) return;
+  try {
+    const c = await salus.widgetCreds();
+    const snapshot = { at: Date.now(), zones: state.zones.map((z) => {
+      const l = state.live[z.code] || {}, o = { label: z.label, run: !!l.running, online: l.online !== false };
+      if (l.temp != null) o.temp = l.temp;
+      if (l.setpoint != null) o.setp = l.setpoint;
+      return o;
+    }) };
+    if (state.outside != null) snapshot.outside = state.outside;
+    await GeovilaWidget.save({ refreshToken: c.refreshToken, deviceKey: c.deviceKey, zones: state.zones.map((z) => ({ code: z.code, label: z.label })), snapshot });
+  } catch { /* the widget keeps its last values */ }
 }
 
 let pollTimer;
@@ -978,6 +1000,7 @@ $app.addEventListener('click', (ev) => {
     store.set('scenes', list); render();
   } else if (act === 'scReset') { store.set('scenes', DEFAULT_SCENES); render(); }
   else if (act === 'logout') {
+    if (isNative()) GeovilaWidget.clear().catch(() => {});
     salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
   }
 });

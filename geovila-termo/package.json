@@ -1,6 +1,6 @@
 {
   "name": "geovila-termo",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Geovila Termo - aplicatie Android pentru termostatele Salus (Moieciu)",
   "scripts": {
