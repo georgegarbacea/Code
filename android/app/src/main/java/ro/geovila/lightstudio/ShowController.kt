@@ -24,7 +24,11 @@ import ro.geovila.lightstudio.core.ArtNet
 import ro.geovila.lightstudio.core.AudioAnalyzer
 import ro.geovila.lightstudio.core.AudioFeatures
 import ro.geovila.lightstudio.core.DemoSynth
+import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.HeadState
+import ro.geovila.lightstudio.core.MAX_USER_SCENES
+import ro.geovila.lightstudio.core.MhProgram
+import ro.geovila.lightstudio.core.UserScene
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
 import ro.geovila.lightstudio.core.ShowState
@@ -43,13 +47,18 @@ class UiFrame(
     val bands: FloatArray = FloatArray(32), val beatCount: Int = 0, val powerW: Float = 0f, val standby: Boolean = false,
     val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f, val micDb: Float = -120f,
     val gateDb: Float = -64f, val learning: Boolean = false, val micSilent: Boolean = true,
+    val beatPhase: Float = 0f, val dmx: ByteArray = ByteArray(0),      // the DMX universe the show generated (for the monitor)
 )
 
 data class LinkStatus(
     val live: Boolean = false, val wifi: Boolean = false, val ledOnline: Boolean = false, val dmxOnline: Boolean = false,
     val mic: String = "oprit", val localIp: String = "", val error: String = "", val packets: Long = 0, val fps: Float = 0f, val ledFps: Float = 0f,
     val nodes: List<String> = emptyList(), val testing: Boolean = false,
+    val sendErrors: Long = 0, val dmxFps: Float = 0f, val dmxSeenS: Float = -1f,      // seconds since the DMX node last answered, -1 = never
 )
+
+/** Result of "Testează conexiunea" and of a search for Art-Net nodes (Settings → Rețea). */
+data class NetCheck(val running: Boolean = false, val text: String = "", val ok: Boolean? = null, val nodes: List<ArtNet.Node> = emptyList())
 
 /**
  * Owns the show: configuration, live state, the engine thread, audio input and the Art-Net link.
@@ -95,7 +104,8 @@ object ShowController {
         val prefs = app.getSharedPreferences("show", Context.MODE_PRIVATE)
         state.value = ShowState(
             mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET),
-            brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 0.7f),
+            brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 1f), master = prefs.getFloat("master", 1f),
+            manual = List(maxOf(2, cfg.fixtures.size)) { HeadManual() },
             warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
             loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
             virtualBpm = prefs.getFloat("virtualBpm", 110f),
@@ -111,7 +121,7 @@ object ShowController {
         val s = sanitize(c)
         val old = config.value
         config.value = s
-        if (s.copy(fireplace = old.fireplace) != old) pendingConfig = s      // the fireplace is not part of the light engine
+        if (s.copy(fireplace = old.fireplace, userScenes = old.userScenes) != old) pendingConfig = s      // neither the fireplace nor the saved scenes are part of the light engine
         try { File(app.filesDir, "config.json").writeText(s.toJson()) } catch (_: Exception) {}
     }
 
@@ -121,7 +131,7 @@ object ShowController {
         val s = block(state.value)
         state.value = s
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
-            .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel)
+            .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel).putFloat("master", s.master)
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs).apply()
     }
@@ -215,7 +225,7 @@ object ShowController {
             val t = Thread({
                 repeat(4) {
                     if (cfg.ledNode.enabled) leds.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, unis[i], d) }
-                    if (dmx != null) l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                    if (dmx != null && cfg.dmxNode.ip.isNotBlank()) l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
                     try { Thread.sleep(40) } catch (_: InterruptedException) {}
                 }
                 l.stop()
@@ -252,6 +262,94 @@ object ShowController {
     fun blackout(on: Boolean) = setState { it.copy(blackout = on) }
 
     fun discover() { val l = link ?: return; val c = config.value; Thread({ l.poll(c.ledNode.ip, c.dmxNode.ip) }, "artpoll").start() }
+
+    // ------------------------------------------------------------------ the Art-Net → DMX node
+    val netCheck = MutableStateFlow(NetCheck())
+
+    /**
+     * Looks for the DMX node: ArtPoll (broadcast and straight to its address), then its web setup page.  Works before
+     * START too (a link of its own for the few seconds of the test), so the owner can check the node while setting it up.
+     */
+    fun checkDmxNode() {
+        if (netCheck.value.running) return
+        netCheck.value = NetCheck(running = true, text = "Caut convertorul în rețea…")
+        Thread({
+            val own = link
+            val l = own ?: ArtNetLink(app).also { it.start() }
+            try {
+                var n = 0
+                while (!l.wifiConnected && n++ < 30) Thread.sleep(100)
+                if (!l.wifiConnected) { netCheck.value = NetCheck(text = "Telefonul nu este conectat la Wi-Fi.", ok = false); return@Thread }
+                val ip = config.value.dmxNode.ip.trim()
+                repeat(3) { l.poll(config.value.ledNode.ip, ip); Thread.sleep(700) }
+                val nodes = l.recentNodes(10000).distinctBy { it.ip }
+                val reply = nodes.firstOrNull { it.ip == ip }
+                val web = ip.isNotEmpty() && reply == null && l.tcpReachable(ip, 80, 1500)
+                val want = config.value.dmxNode.universe
+                netCheck.value = when {
+                    ip.isEmpty() -> NetCheck(text = if (nodes.isEmpty()) "Niciun echipament Art-Net nu a răspuns. Scrie adresa IP a convertorului." else "Alege convertorul din lista de mai jos.", ok = null, nodes = nodes)
+                    reply != null && reply.universes.isNotEmpty() && want !in reply.universes ->
+                        NetCheck(text = "${reply.shortName.ifBlank { "Convertorul" }} răspunde, dar ascultă universul ${reply.universes.joinToString(", ")}, nu $want.", ok = false, nodes = nodes)
+                    reply != null -> NetCheck(text = "${reply.shortName.ifBlank { "Convertorul" }} răspunde la $ip. Conexiunea este bună.", ok = true, nodes = nodes)
+                    web -> NetCheck(text = "Convertorul este în rețea la $ip (pagina lui de configurare răspunde), dar nu a răspuns la ArtPoll. Datele DMX se trimit oricum.", ok = true, nodes = nodes)
+                    else -> NetCheck(text = "Nimic nu răspunde la $ip. Verifică alimentarea, dacă ledul NET ACTIVE stă aprins și adresa IP.", ok = false, nodes = nodes)
+                }
+            } catch (e: Exception) { netCheck.value = NetCheck(text = "Eroare la test: ${e.message}", ok = false) }
+            finally { if (own == null) l.stop() }
+        }, "dmx-check").start()
+    }
+
+    /** Take a node found in the network as the DMX node: its address and the universe it listens to. */
+    fun useNode(n: ArtNet.Node) = editConfig { it.copy(dmxNode = it.dmxNode.copy(ip = n.ip, enabled = true, universe = n.universes.firstOrNull() ?: it.dmxNode.universe)) }
+
+    /**
+     * Fixture reset (the head tests and re-homes all its motors): only from Settings, only on purpose.  The reset value
+     * is held for the time the profile asks for, then the channel goes back to its idle value.
+     */
+    fun resetFixture(index: Int): Boolean {
+        val c = config.value
+        val fx = c.fixtures.getOrNull(index) ?: return false
+        val p = c.profile(fx.profileId) ?: return false
+        if (!live || p.reset <= 0 || p.simulated) return false
+        val ch = fx.address + p.reset - 1
+        dmxOverride = mapOf(ch to p.resetValue)
+        Thread({
+            try { Thread.sleep((p.resetHoldS * 1000).toLong()) } catch (_: InterruptedException) {}
+            if (dmxOverride?.get(ch) == p.resetValue && dmxOverride?.size == 1) dmxOverride = null
+        }, "fixture-reset").start()
+        return true
+    }
+
+    // ------------------------------------------------------------------ scenes saved from the manual console
+    fun saveScene(name: String) {
+        val st = state.value
+        val n = name.trim().take(24).ifEmpty { "Scena ${config.value.userScenes.size + 1}" }
+        val scene = UserScene(n, st.djEffect, st.djPalette, st.djProgram.name, st.symmetric, st.brightness, st.headsLevel, st.intensity, st.speed, st.manual)
+        editConfig { c -> c.copy(userScenes = (c.userScenes.filter { it.name != n } + scene).takeLast(MAX_USER_SCENES)) }
+    }
+
+    fun applyScene(sc: UserScene) = setState { st ->
+        st.copy(mode = Mode.DJ, blackout = false, djEffect = sc.effect, djPalette = sc.palette,
+            djProgram = runCatching { MhProgram.valueOf(sc.program) }.getOrDefault(MhProgram.MANUAL), symmetric = sc.symmetric,
+            brightness = sc.brightness, headsLevel = sc.headsLevel, intensity = sc.intensity, speed = sc.speed,
+            manual = List(maxOf(st.manual.size, sc.heads.size)) { sc.heads.getOrNull(it) ?: st.manual.getOrElse(it) { HeadManual() } })
+    }
+
+    fun deleteScene(name: String) = editConfig { c -> c.copy(userScenes = c.userScenes.filter { it.name != name }) }
+
+    /** Change what the hand console holds for the selected fixture – or for all of them, mirrored when "symmetric" is on. */
+    fun editManual(f: (HeadManual) -> HeadManual) = setState { st ->
+        val n = maxOf(st.manual.size, config.value.fixtures.size)
+        val cur = List(n) { st.manual.getOrElse(it) { HeadManual() } }
+        if (st.manualSel in 0 until n) return@setState st.copy(manual = cur.mapIndexed { i, m -> if (i == st.manualSel) f(m) else m })
+        // all together: the first one is the model; the others take its values, with pan mirrored by their side of the wall
+        val lead = f(cur[0])
+        val s0 = config.value.fixtures.getOrNull(0)?.side ?: -1
+        st.copy(manual = List(n) { i ->
+            val si = config.value.fixtures.getOrNull(i)?.side ?: if (i % 2 == 0) -1 else 1
+            if (i == 0) lead else lead.copy(x = if (st.symmetric && si != s0) -lead.x else lead.x)
+        })
+    }
 
     // ------------------------------------------------------------------ audio
     fun hasMicPermission() = ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -380,6 +478,7 @@ object ShowController {
 
     @Volatile private var engineFps = 0f
     @Volatile private var ledFps = 0f
+    @Volatile private var dmxFps = 0f
 
     /** The slow chores, once a second on their own thread so that they never hold up a frame. */
     private fun housekeeping(engineT: Thread) {
@@ -399,6 +498,7 @@ object ShowController {
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
                     dmxOnline = l?.online(cfg.dmxNode.ip) ?: false, mic = if (useDemo) "demo" else if (!st.needsMusic) "nefolosit" else micState, localIp = l?.localIp ?: "",
                     error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = engineFps, ledFps = ledFps,
+                    sendErrors = l?.sendErrors ?: 0, dmxFps = dmxFps, dmxSeenS = l?.lastSeenMs(cfg.dmxNode.ip)?.let { it / 1000f } ?: -1f,
                     nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
                     testing = engine.test != null || dmxOverride != null,
                 )
@@ -413,7 +513,8 @@ object ShowController {
         var demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
         val demoBuf = FloatArray(1470)
         var last = System.nanoTime()
-        var ledAcc = 1f; var dmxAcc = 1f; var frames = 0; var fpsT = last; var ledSent = 0
+        var ledAcc = 1f; var dmxAcc = 1f; var frames = 0; var fpsT = last; var ledSent = 0; var dmxSent = 0
+        var lastDmx: ByteArray? = null; var sameFor = 0f
         var next = last
         var idleSince = 0L
         while (true) {
@@ -448,20 +549,28 @@ object ShowController {
                     ledAcc = (ledAcc - ledInt).coerceAtLeast(0f); ledSent++
                     fr.universes.forEachIndexed { i, d -> l.queueDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
                 }
-                val dmx = fr.dmx
+                val dmx = fr.dmxOut
                 val dmxInt = 1f / cfg.dmxNode.fps; dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
-                if (dmx != null && dmxAcc >= dmxInt - 0.004f) {
+                if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {
                     dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)
                     dmxOverride?.let { o -> for ((ch, v) in o) if (ch in 1..512) dmx[ch - 1] = v.toByte() }
-                    l.queueDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                    // a look that does not change (Relax, Off, a parked head) is only refreshed four times a second:
+                    // the node keeps its last frame, and the Wi-Fi stays free for the LED wall
+                    sameFor = if (lastDmx?.contentEquals(dmx) == true) sameFor + dmxInt else 0f
+                    if (sameFor == 0f || sameFor >= 0.25f) {
+                        if (sameFor > 0f) sameFor = dmxInt
+                        lastDmx = dmx; dmxSent++
+                        l.queueDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                    }
                 }
             }
             frames++
-            if (now - fpsT > 1_000_000_000L) { engineFps = frames * 1e9f / (now - fpsT); ledFps = ledSent * 1e9f / (now - fpsT); frames = 0; ledSent = 0; fpsT = now }
+            if (now - fpsT > 1_000_000_000L) { engineFps = frames * 1e9f / (now - fpsT); ledFps = ledSent * 1e9f / (now - fpsT); dmxFps = dmxSent * 1e9f / (now - fpsT); frames = 0; ledSent = 0; dmxSent = 0; fpsT = now }
             if (uiVisible) _frame.value = UiFrame(
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
+                beatPhase = a.beatPhase, dmx = fr.dmx,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {

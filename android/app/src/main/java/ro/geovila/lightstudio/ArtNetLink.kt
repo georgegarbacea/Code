@@ -157,6 +157,16 @@ class ArtNetLink(context: Context) {
         return ip.isNotBlank() && nodes.values.any { it.ip == ip && now - it.seenAt < withinMs }
     }
 
+    /** Milliseconds since the node at [ip] last answered an ArtPoll, or null if it never did. */
+    fun lastSeenMs(ip: String): Long? = nodes.values.filter { it.ip == ip }.maxOfOrNull { it.seenAt }?.let { System.currentTimeMillis() - it }
+
+    /** Can a TCP connection be opened to [ip]:[port] over the Wi-Fi (the web setup page of a node, for instance)? */
+    fun tcpReachable(ip: String, port: Int, timeoutMs: Int): Boolean {
+        val n = network ?: return false
+        val a = addr(ip) ?: return false
+        return try { n.socketFactory.createSocket().use { it.connect(InetSocketAddress(a, port), timeoutMs); true } } catch (_: Exception) { false }
+    }
+
     fun recentNodes(withinMs: Long = 20000): List<ArtNet.Node> {
         val now = System.currentTimeMillis()
         return nodes.values.filter { now - it.seenAt < withinMs }

@@ -323,11 +323,11 @@ fun <T> TileGrid(items: List<Triple<T, String, String>>, selected: T?, columns: 
  * the moving heads hang on another wall ([headsWall]: opposite | left | right) and throw their beams into the room.
  */
 @Composable
-fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) = RoomView({ frame }, headsWall, sides, modifier)
+fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp) = RoomView({ frame }, headsWall, sides, modifier, height)
 
 @Composable
-fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
+fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp) {
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
         Canvas(Modifier.matchParentSize()) {
             val frame = frameOf()
             val w = size.width; val h = size.height

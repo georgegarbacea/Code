@@ -55,14 +55,23 @@ data class LedNodeCfg(
 data class DmxNodeCfg(
     val ip: String = "",
     val enabled: Boolean = false,
-    val universe: Int = 0,
+    val universe: Int = 0,          // 15-bit Art-Net port address: net · 256 + subnet · 16 + universe
     val fps: Int = 30,
-)
+) {
+    val net: Int get() = universe shr 8 and 0x7F
+    val subnet: Int get() = universe shr 4 and 0x0F
+    val uni: Int get() = universe and 0x0F
+    fun withAddress(net: Int = this.net, subnet: Int = this.subnet, uni: Int = this.uni) =
+        copy(universe = (net.coerceIn(0, 127) shl 8) or (subnet.coerceIn(0, 15) shl 4) or uni.coerceIn(0, 15))
+}
 
 @Serializable
 data class WheelSlot(val name: String, val dmx: Int, val rgb: Int = 0xFFFFFF)
 
-/** DMX personality of a fixture type. Channel numbers are 1-based, 0 = not present. */
+/**
+ * DMX personality of a fixture type. Channel numbers are 1-based, 0 = not present, so a new kind of
+ * device (wash, derby, PAR, dimmer) is only data: the channels it has and the values of its wheels.
+ */
 @Serializable
 data class FixtureProfile(
     val id: String,
@@ -89,6 +98,85 @@ data class FixtureProfile(
     val extra: Map<Int, Int> = emptyMap(),   // fixed values for other channels (1-based)
     val verified: Boolean = false,      // false: values were not checked against the printed manual
     val notes: String = "",
+    val kind: String = "head",          // head | wash | effect | dimmer
+    val speedSlowest: Int = 255,        // value of the speed channel for the slowest movement
+    val prism: Int = 0,
+    val prisms: List<WheelSlot> = emptyList(),   // values of the prism channel; the first one is "no prism"
+    val focus: Int = 0,
+    val ring: Int = 0,                  // LED ring driven by one channel (fixed colours / programs)…
+    val rings: List<WheelSlot> = emptyList(),    // …its values; the first one is "ring off"
+    val ringR: Int = 0, val ringG: Int = 0, val ringB: Int = 0,     // …or by three colour channels
+    val red: Int = 0, val green: Int = 0, val blue: Int = 0, val white: Int = 0,   // colour mixing (wash, PAR)
+    val reset: Int = 0,                 // channel of the reset / service functions: the show never touches it
+    val resetValue: Int = 0,
+    val resetHoldS: Float = 5f,
+    val simulated: Boolean = false,     // a made-up device for trying the app: shown on screen, never transmitted
+) {
+    /** Enough of the DMX table is known to drive the device. */
+    val ready: Boolean get() = when (kind) {
+        "head" -> pan > 0 && tilt > 0 && (dimmer > 0 || shutter > 0)
+        else -> dimmer > 0 || red > 0 || green > 0 || blue > 0 || white > 0
+    }
+}
+
+/** The functions a channel can have – for the channel finder and the profile editor. */
+object FixtureRoles {
+    class Role(val key: String, val label: String, val get: (FixtureProfile) -> Int, val set: (FixtureProfile, Int) -> FixtureProfile)
+    val ALL: List<Role> = listOf(
+        Role("pan", "Pan", { it.pan }, { p, c -> p.copy(pan = c) }),
+        Role("panFine", "Pan fin", { it.panFine }, { p, c -> p.copy(panFine = c) }),
+        Role("tilt", "Tilt", { it.tilt }, { p, c -> p.copy(tilt = c) }),
+        Role("tiltFine", "Tilt fin", { it.tiltFine }, { p, c -> p.copy(tiltFine = c) }),
+        Role("speed", "Viteză pan/tilt", { it.speed }, { p, c -> p.copy(speed = c) }),
+        Role("dimmer", "Dimmer", { it.dimmer }, { p, c -> p.copy(dimmer = c) }),
+        Role("shutter", "Shutter / strobe", { it.shutter }, { p, c -> p.copy(shutter = c) }),
+        Role("color", "Roată culori", { it.color }, { p, c -> p.copy(color = c) }),
+        Role("gobo", "Roată gobo", { it.gobo }, { p, c -> p.copy(gobo = c) }),
+        Role("prism", "Prismă", { it.prism }, { p, c -> p.copy(prism = c) }),
+        Role("focus", "Focus", { it.focus }, { p, c -> p.copy(focus = c) }),
+        Role("ring", "Inel LED (un canal)", { it.ring }, { p, c -> p.copy(ring = c) }),
+        Role("ringR", "Inel roșu", { it.ringR }, { p, c -> p.copy(ringR = c) }),
+        Role("ringG", "Inel verde", { it.ringG }, { p, c -> p.copy(ringG = c) }),
+        Role("ringB", "Inel albastru", { it.ringB }, { p, c -> p.copy(ringB = c) }),
+        Role("red", "Roșu", { it.red }, { p, c -> p.copy(red = c) }),
+        Role("green", "Verde", { it.green }, { p, c -> p.copy(green = c) }),
+        Role("blue", "Albastru", { it.blue }, { p, c -> p.copy(blue = c) }),
+        Role("white", "Alb", { it.white }, { p, c -> p.copy(white = c) }),
+        Role("reset", "Reset / funcții", { it.reset }, { p, c -> p.copy(reset = c) }),
+    )
+    fun of(p: FixtureProfile, channel: Int): Role? = if (channel <= 0) null else ALL.firstOrNull { it.get(p) == channel }
+    /** Give [channel] the function [key] (null: none); a channel has one function and a function one channel. */
+    fun assign(p: FixtureProfile, channel: Int, key: String?): FixtureProfile {
+        var q = p
+        for (r in ALL) if (r.get(q) == channel) q = r.set(q, 0)
+        val role = ALL.firstOrNull { it.key == key } ?: return q
+        return role.set(q, channel)
+    }
+}
+
+/** A place the beam is parked on: a wall, the ceiling, the floor (show space, -1..1 inside the fixture's window). */
+@Serializable
+data class SavedPos(val name: String, val x: Float, val y: Float)
+
+/** A part of the fixture's window where the light is switched off while the beam crosses it (the sofas, a doorway). */
+@Serializable
+data class Zone(val x0: Float = -0.3f, val y0: Float = -1f, val x1: Float = 0.3f, val y1: Float = -0.5f) {
+    fun contains(x: Float, y: Float) = x >= minOf(x0, x1) && x <= maxOf(x0, x1) && y >= minOf(y0, y1) && y <= maxOf(y0, y1)
+}
+
+/** What one head does when it is driven by hand; null = let the show decide. */
+@Serializable
+data class HeadManual(
+    val x: Float = 0f, val y: Float = 0f, val dimmer: Float = 1f, val speed: Float = 1f,
+    val color: Int? = null, val gobo: Int? = null, val prism: Int? = null, val focus: Float? = null, val ring: Int? = null,
+)
+
+/** A look saved from the manual console: the LED effect and everything the heads were doing. */
+@Serializable
+data class UserScene(
+    val name: String, val effect: String = "color_wash", val palette: String = "auto", val program: String = "MANUAL",
+    val symmetric: Boolean = true, val brightness: Float = 0.7f, val headsLevel: Float = 1f, val intensity: Float = 1f,
+    val speed: Float = 1f, val heads: List<HeadManual> = emptyList(),
 )
 
 @Serializable
@@ -105,6 +193,9 @@ data class FixtureCfg(
     val panSpanDeg: Float = 60f,        // allowed movement: centre ± span
     val tiltSpanDeg: Float = 35f,
     val maxDimmer: Float = 0.8f,
+    val focus: Float = 0.5f,            // focus for the distance to the surfaces it projects on (fixtures with a focus channel)
+    val positions: List<SavedPos> = emptyList(),
+    val avoid: Zone? = null,
 )
 
 @Serializable
@@ -115,6 +206,7 @@ data class SafetyCfg(
     val gamma: Float = 2.0f,
     val strobeAllowed: Boolean = false,   // admin switch; the live strobe toggle is never persisted as on
     val movingHeadsInChalet: Boolean = false,
+    val maxHeadDimmer: Float = 0.8f,      // ceiling for every DMX fixture, whatever the show asks for
 )
 
 @Serializable
@@ -123,11 +215,8 @@ data class AppConfig(
     val ports: List<PortCfg> = listOf(PortCfg(1), PortCfg(3), PortCfg(5), PortCfg(7)),
     val ledNode: LedNodeCfg = LedNodeCfg(),
     val dmxNode: DmxNodeCfg = DmxNodeCfg(),
-    val fixtureProfiles: List<FixtureProfile> = listOf(panther40Profile(), genericDimmerProfile()),
-    val fixtures: List<FixtureCfg> = listOf(
-        FixtureCfg("Moving Head stânga", "beamz_panther40_11ch", address = 1, side = -1),
-        FixtureCfg("Moving Head dreapta", "beamz_panther40_11ch", address = 12, side = 1, invertPan = true),
-    ),
+    val fixtureProfiles: List<FixtureProfile> = listOf(soloray100Profile(), simHeadProfile(), genericDimmerProfile()),
+    val fixtures: List<FixtureCfg> = defaultFixtures(),
     val safety: SafetyCfg = SafetyCfg(),
     val adminPinHash: String = "",        // SHA-256 of the admin PIN; empty = default 1234 must be changed
     val touristMode: Boolean = true,
@@ -137,7 +226,8 @@ data class AppConfig(
     val fireplace: FireplaceCfg = FireplaceCfg(),
     val noiseGateDb: Float = -64f,
     val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
-    val version: Int = 3,
+    val userScenes: List<UserScene> = emptyList(),
+    val version: Int = 4,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -154,6 +244,58 @@ fun defaultProfiles(pixels: Int = 28): List<ProfileCfg> = List(NUM_PROFILES) { i
  * through its right-hand profile, on the right panel (ports 3-4) through the left-hand one.
  */
 fun defaultChainPos(i: Int): Int = if (i < 6) 2 - i % 3 else i % 3
+
+const val SOLORAY_ID = "fractal_soloray100_13ch"
+const val SIM_HEAD_ID = "sim_head_13ch"
+
+/** The two SOLORAY heads above the sofas: 13 channels each, so addresses 1 and 14. */
+fun defaultFixtures() = listOf(
+    FixtureCfg("Moving Head stânga", SOLORAY_ID, address = 1, side = -1, panCenterDeg = 270f, tiltCenterDeg = 135f, panSpanDeg = 45f, tiltSpanDeg = 30f),
+    FixtureCfg("Moving Head dreapta", SOLORAY_ID, address = 14, side = 1, invertPan = true, panCenterDeg = 270f, tiltCenterDeg = 135f, panSpanDeg = 45f, tiltSpanDeg = 30f),
+)
+
+/**
+ * Fractal Lights SOLORAY 100W LED + LED ring (L1910214).
+ *
+ * Only what the manufacturer publishes is filled in (fractallights.com, December 2026): DMX512 with 13 channels,
+ * pan 540°, tilt 270°, 9 colours + white, 13 gobos + open, one 6+12 prism, an RGB LED ring.  The manual with the
+ * channel table could not be downloaded (the link on the product page was deleted by its owner), so NO channel is
+ * assigned and no wheel value is given here: they are entered from the printed manual, or found with the channel
+ * finder (Setări → Proiectoare).  Until then the show sends nothing to these fixtures.
+ */
+fun soloray100Profile() = FixtureProfile(
+    id = SOLORAY_ID,
+    name = "Fractal Lights SOLORAY 100W (13 canale)",
+    channels = 13,
+    panRangeDeg = 540f, tiltRangeDeg = 270f,
+    verified = false,
+    notes = "Tabelul de canale lipsește: completează-l din manualul tipărit sau cu «Găsește canalele».",
+)
+
+/**
+ * A made-up 13-channel moving head for trying the app without equipment (simulation): it lets the manual console,
+ * the show engine and the DMX monitor be tested.  It is NOT the SOLORAY table and it is never transmitted.
+ */
+fun simHeadProfile() = FixtureProfile(
+    id = SIM_HEAD_ID,
+    name = "Simulare – cap mobil generic",
+    channels = 13,
+    pan = 1, panFine = 2, tilt = 3, tiltFine = 4, speed = 5, dimmer = 6, shutter = 7, color = 8, gobo = 9, prism = 10, focus = 11, ring = 12, reset = 13,
+    panRangeDeg = 540f, tiltRangeDeg = 270f, speedFastest = 0, speedSlowest = 255,
+    shutterOpen = 255, shutterClosed = 0, strobeSlow = 16, strobeFast = 239,
+    colors = listOf(
+        WheelSlot("Alb", 0, 0xFFFFFF), WheelSlot("Roșu", 20, 0xFF2010), WheelSlot("Portocaliu", 40, 0xFF8010), WheelSlot("Galben", 60, 0xFFE020),
+        WheelSlot("Verde", 80, 0x20FF30), WheelSlot("Cyan", 100, 0x30E0FF), WheelSlot("Albastru", 120, 0x2040FF), WheelSlot("Violet", 140, 0x8030FF),
+        WheelSlot("Magenta", 160, 0xFF30C0), WheelSlot("Roz", 180, 0xFF70A0),
+    ),
+    gobos = listOf(WheelSlot("Deschis", 0)) + List(13) { WheelSlot("Gobo ${it + 1}", 10 + it * 10) },
+    prisms = listOf(WheelSlot("Fără prismă", 0), WheelSlot("Prismă 6", 100), WheelSlot("Prismă 12", 200)),
+    rings = listOf(WheelSlot("Stins", 0, 0x000000), WheelSlot("Roșu", 30, 0xFF0000), WheelSlot("Verde", 60, 0x00FF00), WheelSlot("Albastru", 90, 0x0000FF),
+        WheelSlot("Galben", 120, 0xFFD000), WheelSlot("Magenta", 150, 0xFF00C0), WheelSlot("Cyan", 180, 0x00E0FF), WheelSlot("Alb", 210, 0xFFFFFF)),
+    resetValue = 255, resetHoldS = 5f,
+    verified = true, simulated = true,
+    notes = "Dispozitiv inventat, doar pentru simulare. Nu se trimite către echipamente.",
+)
 
 /**
  * BeamZ Panther 40 LED Spot (150.461), 11-channel mode.
@@ -215,21 +357,31 @@ fun sanitize(c: AppConfig): AppConfig {
             colorOrder = if (p.colorOrder in COLOR_ORDERS) p.colorOrder else "RGB",
         )
     }
-    val fixtures = c.fixtures.map {
+    // up to version 3 the app was prepared for two BeamZ Panther 40 with a template nobody had checked; the heads that
+    // were actually installed are SOLORAY 100W.  An untouched template is replaced, a profile somebody verified stays.
+    val panther = c.fixtureProfiles.firstOrNull { it.id == "beamz_panther40_11ch" }
+    val swap = c.version < 4 && panther != null && !panther.verified && c.fixtures.all { it.profileId == panther.id }
+    var profilesList = if (swap) c.fixtureProfiles.filter { it.id != panther!!.id } else c.fixtureProfiles
+    for (def in listOf(soloray100Profile(), simHeadProfile(), genericDimmerProfile()))
+        if (profilesList.none { it.id == def.id }) profilesList = profilesList + def
+    profilesList = profilesList.map { p -> p.copy(channels = p.channels.coerceIn(1, 64), resetHoldS = p.resetHoldS.coerceIn(1f, 15f),
+        simulated = p.simulated || p.id == SIM_HEAD_ID) }
+    val fixtures = (if (swap) defaultFixtures() else c.fixtures).map {
         it.copy(
             address = it.address.coerceIn(1, 512), panSpanDeg = it.panSpanDeg.coerceIn(0f, 270f),
             tiltSpanDeg = it.tiltSpanDeg.coerceIn(0f, 135f), maxDimmer = it.maxDimmer.coerceIn(0f, 1f),
+            focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8),
         )
     }
-    val profilesList = if (c.fixtureProfiles.isEmpty()) listOf(panther40Profile()) else c.fixtureProfiles
     return c.copy(
         profiles = profs, ports = ports, fixtures = fixtures, fixtureProfiles = profilesList,
         ledNode = c.ledNode.copy(fps = c.ledNode.fps.coerceIn(5, 44), universesPerPort = c.ledNode.universesPerPort.coerceIn(0, 16)),
         dmxNode = c.dmxNode.copy(fps = c.dmxNode.fps.coerceIn(5, 40), universe = c.dmxNode.universe.coerceIn(0, 32767)),
         safety = c.safety.copy(
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
-            gamma = c.safety.gamma.coerceIn(1f, 3f),
+            gamma = c.safety.gamma.coerceIn(1f, 3f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
         ),
+        userScenes = c.userScenes.take(MAX_USER_SCENES),
         // version 1 shipped a gate of -52 dB, too high for a phone microphone: normal-volume music counted as silence
         // the old defaults (584936, then 000000 in 1.8.2) did not pair with the GeoVila fire; its code is 0000
         fireplace = c.fireplace.copy(passkey = when {
@@ -237,9 +389,11 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 3,
+        version = 4,
     )
 }
+
+const val MAX_USER_SCENES = 12
 
 val COLOR_ORDERS = listOf("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")
 

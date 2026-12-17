@@ -14,6 +14,10 @@ import kotlin.math.abs
 
 /** Software tests (no hardware): mapping, Art-Net packets, audio analysis, effects, moving heads, safety. */
 class CoreTest {
+    /** The installation with the made-up simulation head in place of the real ones (whose DMX table is not known yet). */
+    private fun simCfg(node: Boolean = true): AppConfig { val c = AppConfig()
+        return c.copy(dmxNode = c.dmxNode.copy(enabled = node, ip = "192.168.68.120"), fixtures = c.fixtures.map { it.copy(profileId = SIM_HEAD_ID) }) }
+
     private fun analyse(seconds: Float, from: Float = 0f): AudioAnalyzer {
         val an = AudioAnalyzer(44100, 512)
         val syn = DemoSynth(44100)
@@ -148,26 +152,26 @@ class CoreTest {
     }
 
     @Test fun partyShowRunsLedsAndHeadsTogether() {
-        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val cfg = simCfg()
         val eng = ShowEngine(cfg); val an = AudioAnalyzer(44100, 512); val syn = DemoSynth(44100); val buf = FloatArray(1470)
         val st = ShowState(mode = Mode.PARTY)
         val effects = HashSet<String>(); val programs = HashSet<MhProgram>(); val sections = HashSet<String>()
         var standby = false; var headMoved = false; var maxDim = 0
-        val fx = cfg.fixtures[0]
+        val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
         repeat(30 * 146) {
             syn.render(buf); an.process(buf)
             val fr = eng.step(1f / 30f, an.features, st)
             effects += fr.effectName; programs += fr.program; sections += fr.section; standby = standby || fr.standby
-            val dmx = fr.dmx!!
+            val dmx = fr.dmx
             if (abs(fr.heads[0].px) > 0.3f) headMoved = true
-            maxDim = maxOf(maxDim, dmx[fx.address - 1 + 8 - 1].toInt() and 0xFF)
+            maxDim = maxOf(maxDim, dmx[fx.address - 1 + p.dimmer - 1].toInt() and 0xFF)
             assertEquals(8, fr.universes.size)
         }
         assertTrue("effects $effects", effects.size >= 6)
         assertTrue("programs $programs", programs.size >= 3)
         assertTrue("sections $sections", "drop" in sections)
         assertTrue(standby); assertTrue(headMoved)
-        assertTrue("dimmer capped by maxDimmer", maxDim in 1..(0.8f * 255 * 0.7f + 2).toInt())
+        assertTrue("dimmer capped by maxDimmer: $maxDim", maxDim in 1..(0.8f * 255 + 1).toInt())
     }
 
     @Test fun scenesRunWithoutAnyMusic() {
@@ -276,7 +280,7 @@ class CoreTest {
     }
 
     @Test fun partyWithoutMusicRunsOnTheInnerTempo() {
-        var cfg = AppConfig(); cfg = cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120"))
+        val cfg = simCfg()
         val eng = ShowEngine(cfg); val st = ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f)
         val effects = HashSet<String>(); val styles = HashSet<String>(); val sections = HashSet<String>(); val programs = HashSet<MhProgram>()
         var lit = 0f; var maxDim = 0; var bpm = 0f
@@ -286,7 +290,7 @@ class CoreTest {
             effects += fr.effectName; styles += fr.styleName; sections += fr.section; programs += fr.program; bpm = fr.audio.bpm
             assertFalse(fr.standby)
             for (v in fr.preview.d) lit += v
-            maxDim = maxOf(maxDim, fr.dmx!![fx.address - 1 + p.dimmer - 1].toInt() and 0xFF)
+            maxDim = maxOf(maxDim, fr.dmx[fx.address - 1 + p.dimmer - 1].toInt() and 0xFF)
         }
         assertEquals(120f, bpm, 0.01f)
         assertTrue("effects $effects", effects.size >= 6)
@@ -332,7 +336,7 @@ class CoreTest {
     }
 
     @Test fun headsStayInsideTheirLimitsAndStrobeIsOffByDefault() {
-        val cfg = AppConfig(); val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
+        val cfg = simCfg(); val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!
         for (x in listOf(-5f, -1f, 0f, 1f, 5f)) for (y in listOf(-5f, 0f, 5f)) {
             val (pan, tilt) = FixtureDmx.angles(fx, p, x, y)
             assertTrue(pan in (fx.panCenterDeg - fx.panSpanDeg - 0.01f)..(fx.panCenterDeg + fx.panSpanDeg + 0.01f))
@@ -401,7 +405,7 @@ class CoreTest {
         val fixed = listOf(2, 1, 0, 2, 1, 0, 0, 1, 2, 0, 1, 2)
         assertEquals(fixed, pos(AppConfig()))
         val up = sanitize(AppConfig(profiles = old, version = 2))
-        assertEquals(fixed, pos(up)); assertEquals(3, up.version)
+        assertEquals(fixed, pos(up)); assertEquals(4, up.version)
         assertEquals(old.map { it.dataUp }, up.profiles.map { it.dataUp })
         assertEquals(old.map { it.port }, up.profiles.map { it.port })
         // a mapping the owner set on purpose after the update stays as it is
@@ -460,5 +464,207 @@ class CoreTest {
             repeat(30) { name = eng.step(1f / 30f, AudioFeatures(), st).effectName }
             assertFalse(name, name.contains("Revelion"))
         } finally { WallClock.now = keep }
+    }
+
+    // ------------------------------------------------------------------ Party Studio: SOLORAY 100W + freeDMX AP
+    @Test fun solorayProfileHoldsOnlyPublishedFactsAndSendsNothing() {
+        val cfg = AppConfig()
+        assertEquals(listOf(1, 14), cfg.fixtures.map { it.address })               // 13 channels each: 001 and 014
+        assertEquals(listOf(-1, 1), cfg.fixtures.map { it.side })
+        val p = cfg.profile(SOLORAY_ID)!!
+        assertEquals(13, p.channels); assertEquals(540f, p.panRangeDeg, 0f); assertEquals(270f, p.tiltRangeDeg, 0f)
+        // no channel and no wheel value is assumed: the table comes from the printed manual
+        assertTrue(FixtureRoles.ALL.all { it.get(p) == 0 })
+        assertTrue(p.colors.isEmpty() && p.gobos.isEmpty() && p.prisms.isEmpty() && p.rings.isEmpty() && p.extra.isEmpty())
+        assertFalse(p.ready); assertFalse(p.verified); assertFalse(p.simulated)
+        val eng = ShowEngine(cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120")))
+        var moved = false
+        repeat(30 * 40) {
+            val fr = eng.step(1f / 30f, AudioFeatures(), ShowState(mode = Mode.PARTY, noMusic = true))
+            assertTrue(fr.dmx.all { it.toInt() == 0 }); assertTrue(fr.dmxOut!!.all { it.toInt() == 0 })
+            assertEquals(2, fr.heads.size); if (abs(fr.heads[0].px) > 0.2f) moved = true
+        }
+        assertTrue("the heads still play in the simulator", moved)
+        // once the owner has entered the table, the same show drives the fixture
+        val known = FixtureRoles.assign(FixtureRoles.assign(FixtureRoles.assign(p, 3, "pan"), 5, "tilt"), 7, "dimmer")
+        assertTrue(known.ready)
+        val dmx = ByteArray(512)
+        FixtureDmx.encode(cfg.fixtures[1], known, HeadState(dimmer = 0.5f), dmx, strobeOk = false, master = 1f)
+        assertEquals(128, dmx[14 - 1 + 7 - 1].toInt() and 0xFF)
+        assertEquals(128, dmx[14 - 1 + 3 - 1].toInt() and 0xFF)                    // pan centre 270° of 540°
+    }
+
+    @Test fun simulatedHeadIsGeneratedButNeverTransmitted() {
+        val cfg = simCfg(); val eng = ShowEngine(cfg)
+        var seen = false
+        repeat(30 * 20) {
+            val fr = eng.step(1f / 30f, AudioFeatures(), ShowState(mode = Mode.PARTY, noMusic = true))
+            if (fr.dmx.any { it.toInt() != 0 }) seen = true
+            assertTrue(fr.dmxOut!!.all { it.toInt() == 0 })
+        }
+        assertTrue(seen)
+        assertNull(ShowEngine(simCfg(node = false)).step(1f / 30f, AudioFeatures(), ShowState()).dmxOut)
+        assertNull(ShowEngine(simCfg(node = false)).blackoutFrames().second)
+    }
+
+    @Test fun everyFunctionOfAHeadIsEncodedFromItsProfile() {
+        val cfg = simCfg(); val fx = cfg.fixtures[0].copy(focus = 0.25f); val p = cfg.profile(SIM_HEAD_ID)!!
+        fun at(ch: Int, d: ByteArray) = d[fx.address - 1 + ch - 1].toInt() and 0xFF
+        val d = ByteArray(512)
+        FixtureDmx.encode(fx, p, HeadState(dimmer = 1f, rgb = 0xFF0000, gobo = 3, prism = 2, ring = 0x0000FF, speed = 0.5f), d, strobeOk = true, master = 1f, cap = 0.6f)
+        assertEquals((0.6f * 255).toInt(), at(p.dimmer, d))                         // the installation's ceiling wins over the fixture's 80 %
+        assertEquals(p.colors.first { it.name == "Roșu" }.dmx, at(p.color, d))
+        assertEquals(p.gobos[3].dmx, at(p.gobo, d)); assertEquals(p.prisms[2].dmx, at(p.prism, d))
+        assertEquals(64, at(p.focus, d))                                            // the focus calibrated for the fixture
+        assertEquals(p.rings.first { it.name == "Albastru" }.dmx, at(p.ring, d))
+        assertEquals(128, at(p.speed, d)); assertEquals(p.shutterOpen, at(p.shutter, d))
+        assertEquals(0, at(p.reset, d))                                             // a show never touches the reset channel
+        FixtureDmx.encode(fx, p, HeadState(dimmer = 1f, focus = 1f, ring = 0), d, strobeOk = false, master = 1f)
+        assertEquals(255, at(p.focus, d)); assertEquals(p.rings[0].dmx, at(p.ring, d)); assertEquals(p.prisms[0].dmx, at(p.prism, d))
+        // a protected zone (the sofas): the beam goes dark while it crosses it
+        val guarded = fx.copy(avoid = Zone(-0.2f, -1f, 0.2f, -0.4f))
+        FixtureDmx.encode(guarded, p, HeadState(px = 0f, py = -0.7f, dimmer = 1f), d, strobeOk = false, master = 1f)
+        assertEquals(0, at(p.dimmer, d)); assertEquals(p.shutterClosed, at(p.shutter, d))
+        FixtureDmx.encode(guarded, p, HeadState(px = 0.6f, py = -0.7f, dimmer = 1f), d, strobeOk = false, master = 1f)
+        assertTrue(at(p.dimmer, d) > 0)
+        // colour mixing fixtures (wash, PAR) and an RGB ring are only data in a profile
+        val wash = FixtureProfile("w", "Wash", 6, dimmer = 1, red = 2, green = 3, blue = 4, ringR = 5, kind = "wash")
+        assertTrue(wash.ready)
+        val w = ByteArray(512)
+        FixtureDmx.encode(FixtureCfg("w", "w", address = 101, maxDimmer = 1f), wash, HeadState(dimmer = 1f, rgb = 0x204080, ring = 0xFF0000), w, false, 0.5f)
+        assertEquals(listOf(128, 0x20, 0x40, 0x80, 128), (100..104).map { w[it].toInt() and 0xFF })
+    }
+
+    @Test fun maxHeadIntensityIsACeilingForEveryMode() {
+        val base = simCfg(); val cfg = base.copy(safety = base.safety.copy(maxHeadDimmer = 0.4f))
+        val p = cfg.profile(SIM_HEAD_ID)!!; val eng = ShowEngine(cfg)
+        var max = 0
+        val st = ShowState(mode = Mode.DJ, djProgram = MhProgram.MANUAL, manual = listOf(HeadManual(dimmer = 1f), HeadManual(dimmer = 1f)))
+        repeat(90) { val fr = eng.step(1f / 30f, AudioFeatures(), st); for (fx in cfg.fixtures) max = maxOf(max, fr.dmx[fx.address - 1 + p.dimmer - 1].toInt() and 0xFF) }
+        assertEquals((0.4f * 255).toInt(), max)
+    }
+
+    @Test fun studioPresetsMapOntoTheOneEngine() {
+        for (pr in StudioPreset.entries) assertEquals(pr, StudioPreset.of(pr.apply(ShowState())))
+        assertEquals(listOf("RELAX", "LOUNGE", "PARTY", "DISCO", "MANUAL", "OFF"), StudioPreset.entries.map { it.name })
+        assertEquals(Mode.CHALET, StudioPreset.RELAX.apply(ShowState()).mode)
+        assertTrue(StudioPreset.OFF.apply(ShowState()).blackout)
+        assertEquals("auto", StudioPreset.PARTY.apply(ShowState(partyStyle = "disco")).partyStyle)
+        assertEquals("techno", StudioPreset.PARTY.apply(ShowState(partyStyle = "techno")).partyStyle)
+        // Disco is a full Party style: every effect it names exists
+        val disco = Party.STYLES.first { it.id == "disco" }
+        assertEquals("disco", disco.heads)
+        for ((sec, pool) in disco.pools) for (id in pool) assertTrue("$sec: $id", Effects.ALL.any { it.id == id })
+        for (pal in disco.palettes) assertTrue(pal, Palette.ALL.any { it.id == pal })
+    }
+
+    private fun headsRun(st: ShowState, seconds: Int, cfg: AppConfig = simCfg(), audio: (Int) -> AudioFeatures = { AudioFeatures() }, each: (EngineFrame, Int) -> Unit) {
+        val eng = ShowEngine(cfg)
+        repeat(30 * seconds) { i -> each(eng.step(1f / 30f, audio(i), st), i) }
+    }
+
+    @Test fun relaxLoungeAndOffBehaveAsTheOwnerAsked() {
+        val cfg = simCfg(); val p = cfg.profile(SIM_HEAD_ID)!!
+        fun dim(fr: EngineFrame, k: Int = 0) = fr.dmx[cfg.fixtures[k].address - 1 + p.dimmer - 1].toInt() and 0xFF
+        // Relax: warm wall, heads dark
+        headsRun(StudioPreset.RELAX.apply(ShowState()), 5) { fr, _ -> assertEquals(0, dim(fr)); assertEquals(p.shutterClosed, fr.dmx[cfg.fixtures[0].address - 1 + p.shutter - 1].toInt() and 0xFF) }
+        // Lounge: 15–30 %, slow, always a gobo, never the prism, never a strobe
+        var maxD = 0; val gobos = HashSet<Int>(); var maxStep = 0f; var lastX = 0f; var lit = 0
+        headsRun(StudioPreset.LOUNGE.apply(ShowState(strobe = true)), 120) { fr, i ->
+            if (i > 60) { maxD = maxOf(maxD, dim(fr)); if (dim(fr) > 0) { lit++; gobos += fr.heads[0].gobo }; maxStep = maxOf(maxStep, abs(fr.heads[0].px - lastX)) }
+            lastX = fr.heads[0].px
+            assertEquals(0, fr.heads[0].prism); assertEquals(0f, fr.heads[0].strobe, 0f)
+            assertTrue("a colour, never black", fr.heads.all { h -> maxOf(h.rgb shr 16 and 255, h.rgb shr 8 and 255, h.rgb and 255) == 255 })
+        }
+        assertTrue("lounge dimmer $maxD", maxD in (0.15f * 255).toInt()..(0.30f * 255 + 1).toInt())
+        assertTrue(lit > 30 * 100); assertFalse("a pattern, not the open beam: $gobos", 0 in gobos)
+        assertTrue("slow: $maxStep per frame", maxStep < 0.035f)
+        for (pal in Palette.ALL) for (k in 0..20) assertTrue(pal.id, brightRgb(litColour(pal, k / 20f)) != 0)
+        // Off: everything dark through DMX, the heads keep their place
+        var fr0: EngineFrame? = null
+        headsRun(StudioPreset.OFF.apply(ShowState(mode = Mode.PARTY, noMusic = true)), 4) { fr, _ -> fr0 = fr }
+        assertEquals(0, dim(fr0!!)); assertEquals(0, dim(fr0!!, 1)); assertTrue(fr0!!.universes.all { u -> u.all { it.toInt() == 0 } })
+    }
+
+    @Test fun partyAndDiscoChangeLooksOnPhrasesNotOnEveryBeat() {
+        val cfg = simCfg(); val p = cfg.profile(SIM_HEAD_ID)!!
+        // counted where it matters: every change is a turn of the real colour / gobo wheel
+        fun run(st: ShowState): Triple<Int, Int, Set<MhProgram>> {
+            var colours = 0; var gobos = 0; var lastC = -1; var lastG = -1; val progs = HashSet<MhProgram>()
+            headsRun(st, 240, cfg) { fr, _ ->
+                val c = fr.dmx[p.color - 1].toInt() and 0xFF; val g = fr.dmx[p.gobo - 1].toInt() and 0xFF
+                if (c != lastC) { colours++; lastC = c }; if (g != lastG) { gobos++; lastG = g }
+                progs += fr.program
+            }
+            return Triple(colours, gobos, progs)
+        }
+        val beats = 240 * 2                                                         // 120 BPM
+        val (pc, pg, pp) = run(ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f, partyStyle = "club"))
+        assertTrue("party colours $pc", pc in beats / 32..beats / 8); assertTrue("party gobos $pg", pg in beats / 64..beats / 8); assertTrue("$pp", pp.size >= 4)
+        val (dc, dg, dp) = run(ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f, partyStyle = "disco"))
+        assertTrue("disco is livelier: $dc vs $pc", dc > pc && dc <= beats / 4); assertTrue("disco gobos $dg vs $pg", dg in pg..beats / 4)
+        assertFalse("disco never jumps at random: $dp", MhProgram.RANDOM in dp); assertTrue("$dp", dp.size >= 3)
+        // the prism comes in Disco, and in Party only for the big moments
+        var prism = 0; var frames = 0
+        headsRun(ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f, partyStyle = "disco"), 120) { fr, _ -> frames++; if (fr.heads[0].prism > 0) prism++ }
+        assertTrue("disco prism $prism of $frames", prism in frames / 10..frames * 9 / 10)
+        // the colours picked by hand are the ones both the wall and the heads use
+        val names = HashSet<String>()
+        headsRun(ShowState(mode = Mode.PARTY, noMusic = true, partyPalette = "ice"), 30) { fr, _ -> names += fr.effectName }
+        assertTrue(names.isNotEmpty())
+    }
+
+    @Test fun mirroredAndComplementaryMovesAndTheManualConsole() {
+        // symmetric programs mirror the two heads around the middle of the room
+        headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.SYM_SWEEP), 20) { fr, i -> if (i > 30) { assertEquals(-fr.heads[0].px, fr.heads[1].px, 1e-3f); assertEquals(fr.heads[0].rgb, fr.heads[1].rgb) } }
+        // complementary: same direction, opposite colours of the palette
+        var differ = false
+        headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.PARALLEL), 20) { fr, i -> if (i > 30) { assertEquals(fr.heads[0].px, fr.heads[1].px, 1e-3f); if (fr.heads[0].rgb != fr.heads[1].rgb) differ = true } }
+        assertTrue(differ)
+        // by hand: each head on its own
+        val cfg = simCfg(); val p = cfg.profile(SIM_HEAD_ID)!!
+        val st = ShowState(mode = Mode.DJ, djProgram = MhProgram.MANUAL, manual = listOf(
+            HeadManual(x = -0.8f, y = 0.5f, dimmer = 0.5f, color = 0x20FF30, gobo = 4, prism = 1, focus = 0.8f, ring = 0xFF0000, speed = 0.25f),
+            HeadManual(x = 0.3f, y = -0.2f, dimmer = 0f)))
+        var last: EngineFrame? = null
+        headsRun(st, 6, cfg) { fr, _ -> last = fr }
+        val fr = last!!; fun at(k: Int, ch: Int) = fr.dmx[cfg.fixtures[k].address - 1 + ch - 1].toInt() and 0xFF
+        assertEquals(-0.8f, fr.heads[0].px, 0.01f); assertEquals(0.5f, fr.heads[0].py, 0.01f); assertEquals(0.3f, fr.heads[1].px, 0.01f)
+        assertEquals(127.5f, at(0, p.dimmer).toFloat(), 1f); assertEquals(0, at(1, p.dimmer))
+        assertEquals(p.colors.first { it.name == "Verde" }.dmx, at(0, p.color)); assertEquals(p.gobos[4].dmx, at(0, p.gobo)); assertEquals(p.prisms[1].dmx, at(0, p.prism))
+        assertEquals(204, at(0, p.focus)); assertEquals(p.rings.first { it.name == "Roșu" }.dmx, at(0, p.ring)); assertEquals(191, at(0, p.speed))
+        // the tour walks through the places saved at calibration
+        val places = listOf(SavedPos("Tavan", 0.1f, 0.9f), SavedPos("Perete", -0.7f, 0.2f), SavedPos("Podea", 0.4f, -0.8f))
+        val toured = cfg.copy(fixtures = cfg.fixtures.map { it.copy(positions = places) })
+        val reached = HashSet<String>()
+        headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.TOUR, noMusic = true, virtualBpm = 120f), 40, toured) { f, _ ->
+            places.firstOrNull { abs(it.x - f.heads[0].px) < 0.05f && abs(it.y - f.heads[0].py) < 0.05f }?.let { reached += it.name } }
+        assertEquals(setOf("Tavan", "Perete", "Podea"), reached)
+    }
+
+    @Test fun artNetAddressFixtureRolesAndTheUpdateFromTheOldTemplate() {
+        // freeDMX AP: Net 0, Subnet 0, Universe 0 from the factory
+        assertEquals(0, DmxNodeCfg().universe)
+        val n = DmxNodeCfg().withAddress(net = 1, subnet = 2, uni = 3)
+        assertEquals(0x123, n.universe); assertEquals(listOf(1, 2, 3), listOf(n.net, n.subnet, n.uni))
+        val pkt = ArtNet.dmx(n.universe, ByteArray(512), 1)
+        assertEquals(0x23, pkt[14].toInt() and 0xFF); assertEquals(1, pkt[15].toInt()); assertEquals(18 + 512, pkt.size)
+        // a channel has one function and a function one channel
+        var p = FixtureRoles.assign(soloray100Profile(), 1, "pan")
+        p = FixtureRoles.assign(p, 2, "pan"); assertEquals(2, p.pan); assertNull(FixtureRoles.of(p, 1))
+        p = FixtureRoles.assign(p, 2, "tilt"); assertEquals(0, p.pan); assertEquals(2, p.tilt)
+        p = FixtureRoles.assign(p, 2, null); assertEquals(0, p.tilt)
+        // the untouched Panther template of the versions up to 1.10 becomes the two SOLORAY at 001 and 014
+        val old = AppConfig(version = 3, fixtureProfiles = listOf(panther40Profile(), genericDimmerProfile()),
+            fixtures = listOf(FixtureCfg("Moving Head stânga", "beamz_panther40_11ch", address = 1), FixtureCfg("Moving Head dreapta", "beamz_panther40_11ch", address = 12, side = 1)))
+        val up = sanitize(old)
+        assertEquals(4, up.version); assertEquals(listOf(1, 14), up.fixtures.map { it.address }); assertTrue(up.fixtures.all { it.profileId == SOLORAY_ID })
+        assertNull(up.profile("beamz_panther40_11ch")); assertNotNull(up.profile(SIM_HEAD_ID)); assertTrue(up.profile(SIM_HEAD_ID)!!.simulated)
+        // a profile the owner had verified himself is kept
+        val kept = sanitize(old.copy(fixtureProfiles = listOf(panther40Profile().copy(verified = true), genericDimmerProfile())))
+        assertTrue(kept.fixtures.all { it.profileId == "beamz_panther40_11ch" }); assertEquals(12, kept.fixtures[1].address)
+        // scenes saved from the manual console travel with the configuration
+        val withScene = AppConfig().copy(userScenes = listOf(UserScene("Seara", heads = listOf(HeadManual(x = 0.5f, gobo = 2)))))
+        assertEquals(withScene, configFromJson(withScene.toJson()))
     }
 }

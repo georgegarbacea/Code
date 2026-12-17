@@ -49,7 +49,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** One page of the app, reached from the bar at the bottom or by swiping. */
-enum class Tab(val label: String) { LIGHTS("Lumini"), HEADS("Proiectoare"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
+enum class Tab(val label: String) { LIGHTS("Lumini"), HEADS("Studio"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
 
 /**
  * The floating bar at the bottom: rounded, in the app's colours, with a violet–cyan pill under the current page

@@ -44,11 +44,7 @@ import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.COLOR_ORDERS
 import ro.geovila.lightstudio.core.Calibration
-import ro.geovila.lightstudio.core.FixtureCfg
-import ro.geovila.lightstudio.core.FixtureProfile
 import ro.geovila.lightstudio.core.Mapper
-import ro.geovila.lightstudio.core.MhProgram
-import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.TestPattern
 import ro.geovila.lightstudio.core.configFromJson
 import ro.geovila.lightstudio.core.importWindowsConfig
@@ -138,7 +134,7 @@ private fun NetworkTab() {
         if (status.live) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusDot(if (status.wifi) "Wi-Fi" else "Fără Wi-Fi", if (status.wifi) C.ok else C.danger)
             StatusDot(if (status.ledOnline) "Controler LED online" else "Controler LED fără răspuns", if (status.ledOnline) C.ok else C.warn)
-            if (cfg.dmxNode.enabled) StatusDot(if (status.dmxOnline) "Nod DMX online" else "Nod DMX fără răspuns", if (status.dmxOnline) C.ok else C.warn)
+            if (cfg.dmxNode.enabled) StatusDot(if (status.dmxOnline) "Convertor DMX online" else "Convertor DMX fără răspuns", if (status.dmxOnline) C.ok else C.warn)
         }
         if (status.error.isNotEmpty()) Hint(status.error, warn = true)
     }
@@ -152,18 +148,48 @@ private fun NetworkTab() {
         }
         Hint("SP801E trebuie să fie în modul Art-Net (aplicația BanlanX), cu 510 canale pe univers. Controlerul aprinde un port doar după ce primește toate universurile lui, de aceea «Universuri / port» trebuie să fie egal cu «Uni Count».")
     }
-    Panel("Nod Art-Net → DMX (moving head-uri)") {
-        ToggleRow("Trimite către proiectoare", checked = cfg.dmxNode.enabled) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = v)) } }
+    val check by ShowController.netCheck.collectAsState()
+    Panel("Convertor Wi-Fi → DMX · Eurolite freeDMX AP") {
+        ToggleRow("Trimite către proiectoare", "Art-Net direct către convertor (unicast, portul 6454)", cfg.dmxNode.enabled) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = v)) } }
         TextInput("Adresă IP convertor", cfg.dmxNode.ip, Modifier.fillMaxWidth()) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(ip = v.trim())) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IntInput("Univers Art-Net", cfg.dmxNode.universe, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(universe = v)) } }
-            IntInput("FPS", cfg.dmxNode.fps, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(fps = v)) } }
+            IntInput("Net", cfg.dmxNode.net, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.withAddress(net = v)) } }
+            IntInput("Subnet", cfg.dmxNode.subnet, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.withAddress(subnet = v)) } }
+            IntInput("Univers", cfg.dmxNode.uni, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.withAddress(uni = v)) } }
+            IntInput("Cadre/s", cfg.dmxNode.fps, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(fps = v)) } }
         }
-        Hint("Universul trebuie să fie cel setat în convertor și diferit de cele ale benzilor LED (${Mapper(cfg).universes.joinToString(", ")}).")
+        Hint("Net, Subnet și Univers trebuie să fie aceleași ca în pagina convertorului (fila «Artnet»; din fabrică 0, 0, 0). 30 de cadre pe secundă ajung pentru mișcări line fără să încarce Wi-Fi-ul; convertorul scoate DMX la 44 Hz.")
+        BigButton(if (check.running) "Caut…" else "Testează conexiunea", Modifier.fillMaxWidth(), brush = C.accentCool, height = 46.dp, enabled = !check.running) { ShowController.checkDmxNode() }
+        if (check.text.isNotEmpty()) Hint((when (check.ok) { true -> "✓ "; false -> "✕ "; else -> "" }) + check.text, warn = check.ok == false)
+        for (n in check.nodes.filter { it.ip != cfg.ledNode.ip }.distinctBy { it.ip }) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.surface2).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(n.shortName.ifBlank { "Echipament Art-Net" }, color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${n.ip} · univers ${n.universes.joinToString(", ").ifEmpty { "?" }}", color = C.muted, fontSize = 12.sp)
+            }
+            if (n.ip == cfg.dmxNode.ip) Text("folosit", color = C.ok, fontSize = 12.sp) else Chip("Folosește", false) { ShowController.useNode(n) }
+        }
+    }
+    if (cfg.dmxNode.enabled) Panel("Diagnostic DMX") {
+        Text(if (!status.live) "Transmisia este oprită. Valorile DMX se generează doar pentru simulare." else
+            "Cadre DMX trimise: ${status.dmxFps.roundToInt()}/s · erori de trimitere: ${status.sendErrors} · ultimul răspuns al convertorului: " +
+                (if (status.dmxSeenS < 0f) "niciunul" else "acum ${status.dmxSeenS.roundToInt()} s"), color = C.text, fontSize = 13.sp, lineHeight = 18.sp)
+        if (status.live && cfg.dmxNode.ip.isBlank()) Hint("Lipsește adresa IP a convertorului.", warn = true)
+        if (status.live && status.sendErrors > 0) Hint("Unele pachete nu au putut fi trimise (Wi-Fi slab sau întrerupt). Aplicația reia singură transmisia când revine legătura.", warn = true)
+        Hint("Dacă telefonul pierde Wi-Fi-ul, aplicația nu mai poate trimite nimic: proiectoarele fac ce este ales în pagina convertorului, la «DMX → Connection loss» (păstrează ultimele valori sau oprește semnalul DMX). La revenirea Wi-Fi-ului transmisia se reia singură.")
+    }
+    Panel("Cum pui convertorul în Wi-Fi-ul cabanei") {
+        for ((i, t) in listOf(
+            "Alimentează freeDMX AP. Din fabrică își face rețeaua lui: «freeDMX_AP_…», fără parolă.",
+            "Conectează telefonul la rețeaua aceea și deschide în browser 192.168.4.1.",
+            "Fila «Network»: alege Wi-Fi-ul cabanei (doar 2,4 GHz), scrie parola, lasă adresa pe DHCP și salvează. Ledul NET ACTIVE clipește, apoi rămâne aprins.",
+            "Întoarce telefonul pe Wi-Fi-ul cabanei și apasă aici «Testează conexiunea»: convertorul apare în listă, cu adresa lui.",
+            "În router, rezervă-i adresa (DHCP reservation), ca să nu se schimbe.",
+            "Cabluri: DMX OUT al convertorului → primul proiector (DMX IN) → al doilea proiector → terminatorul în DMX OUT-ul ultimului.",
+        ).withIndex()) Text("${i + 1}. $t", color = C.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
     }
     Panel("Echipamente găsite în rețea (ArtPoll)") {
         BigButton("Caută acum", Modifier.fillMaxWidth(), enabled = status.live) { ShowController.discover() }
-        if (!status.live) Hint("Căutarea funcționează după PORNEȘTE.")
+        if (!status.live) Hint("Lista se actualizează după START. Convertorul DMX se poate căuta oricând cu «Testează conexiunea».")
         if (status.nodes.isEmpty() && status.live) Hint("Niciun răspuns încă. Unele convertoare nu răspund la ArtPoll, dar primesc date pe IP.")
         for (n in status.nodes) Text("• $n", color = C.text, fontSize = 13.sp)
     }
@@ -260,125 +286,6 @@ private fun ProfileDialog(cfg: AppConfig, index: Int, onClose: () -> Unit) {
         confirmButton = { TextButton(onClose) { Text("Gata") } })
 }
 
-// ------------------------------------------------------------------------------------ fixtures
-@Composable
-private fun FixturesTab() {
-    val cfg by ShowController.config.collectAsState()
-    val status by ShowController.status.collectAsState()
-    var sel by remember { mutableIntStateOf(0) }
-    var raw by remember { mutableStateOf(mapOf<Int, Int>()) }
-    var showProfile by remember { mutableStateOf(false) }
-    fun updFx(f: (FixtureCfg) -> FixtureCfg) = ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, x -> if (i == sel) f(x) else x }) }
-    fun aim(p: MhProgram) { ShowController.dmxOverride = null; raw = emptyMap(); ShowController.setState { it.copy(mode = Mode.DJ, djProgram = p, djHeadColor = 0xFFFFFF, djGobo = 0, blackout = false, headsEnabled = true) } }
-
-    if (!cfg.dmxNode.enabled) Panel { Hint("Activează întâi «Nod Art-Net → DMX» în fila Rețea.", warn = true) }
-    if (cfg.fixtures.isEmpty()) { Panel { BigButton("+ Adaugă echipament", Modifier.fillMaxWidth()) { ShowController.editConfig { it.copy(fixtures = it.fixtures + FixtureCfg("Echipament 1", it.fixtureProfiles[0].id)) } } }; return }
-    sel = sel.coerceIn(0, cfg.fixtures.size - 1)
-    val fx = cfg.fixtures[sel]
-    val prof = cfg.profile(fx.profileId)
-    Panel("Unde sunt montate proiectoarele") {
-        Hint("Peretele cu LED-uri este cel de la intrarea în living. Alege pe ce perete atârnă proiectoarele, privind cu fața spre peretele cu LED-uri. Contează pentru desenul din aplicație; direcția reală a fasciculelor se reglează mai jos, la calibrare.")
-        ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
-    }
-    Panel("Echipamente DMX") {
-        ChipGroup(cfg.fixtures.mapIndexed { i, f -> i to f.name }, sel) { sel = it; ShowController.dmxOverride = null; raw = emptyMap() }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("+ Adaugă", Modifier.weight(1f), height = 44.dp) {
-                ShowController.editConfig { c -> val next = (c.fixtures.maxOfOrNull { f -> f.address + (c.profile(f.profileId)?.channels ?: 1) } ?: 1)
-                    c.copy(fixtures = c.fixtures + FixtureCfg("Echipament ${c.fixtures.size + 1}", c.fixtureProfiles[0].id, address = next.coerceAtMost(512))) }
-            }
-            BigButton("Șterge", Modifier.weight(1f), height = 44.dp) { ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.filterIndexed { i, _ -> i != sel }) } }
-        }
-    }
-    Panel(fx.name) {
-        ToggleRow("Activ", checked = fx.enabled) { v -> updFx { it.copy(enabled = v) } }
-        TextInput("Nume", fx.name, Modifier.fillMaxWidth()) { v -> updFx { it.copy(name = v) } }
-        Text("Profil DMX", color = C.muted, fontSize = 12.sp)
-        ChipGroup(cfg.fixtureProfiles.map { it.id to it.name }, fx.profileId) { v -> updFx { it.copy(profileId = v) } }
-        IntInput("Adresă DMX de start (1–512)", fx.address, Modifier.fillMaxWidth()) { v -> updFx { it.copy(address = v) } }
-        Text("Poziția pe peretele proiectoarelor (pentru mișcările în oglindă)", color = C.muted, fontSize = 12.sp)
-        ChipGroup(listOf(-1 to "Stânga", 1 to "Dreapta"), fx.side) { v -> updFx { it.copy(side = v) } }
-        if (prof != null && !prof.verified) Hint("Profilul «${prof.name}» nu a fost verificat cu manualul tipărit. Folosește «Test canale» de mai jos, compară cu tabelul DMX din manual și corectează canalele în «Editează profilul».", warn = true)
-        BigButton("Editează profilul DMX", Modifier.fillMaxWidth(), height = 44.dp) { showProfile = true }
-    }
-    if (prof != null && prof.pan > 0) Panel("Calibrarea unghiurilor de proiecție") {
-        Hint("1. «Arată centrul», apoi reglează Pan / Tilt centru până când fasciculul bate în punctul dorit. 2. Setează cât are voie să se miște (±). 3. «Arată limitele» plimbă capul pe marginea zonei permise. Capul nu iese niciodată din această zonă.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Arată centrul", Modifier.weight(1f), height = 46.dp, enabled = status.live) { aim(MhProgram.HOME) }
-            BigButton("Arată limitele", Modifier.weight(1f), height = 46.dp, enabled = status.live) { aim(MhProgram.CIRCLE) }
-        }
-        LabeledSlider("Pan centru", fx.panCenterDeg, 0f..prof.panRangeDeg, "${fx.panCenterDeg.toInt()}°") { v -> updFx { it.copy(panCenterDeg = v) } }
-        LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..prof.tiltRangeDeg, "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
-        LabeledSlider("Limită pan ±", fx.panSpanDeg, 0f..180f, "±${fx.panSpanDeg.toInt()}°") { v -> updFx { it.copy(panSpanDeg = v) } }
-        LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..90f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
-        LabeledSlider("Intensitate maximă", fx.maxDimmer, 0.05f..1f, "${(fx.maxDimmer * 100).toInt()}%") { v -> updFx { it.copy(maxDimmer = v) } }
-        ToggleRow("Inversează pan", checked = fx.invertPan) { v -> updFx { it.copy(invertPan = v) } }
-        ToggleRow("Inversează tilt", checked = fx.invertTilt) { v -> updFx { it.copy(invertTilt = v) } }
-        if (!status.live) Hint("Butoanele de test au nevoie de PORNEȘTE.", warn = true)
-    }
-    if (prof != null) Panel("Test canale DMX (valori brute)") {
-        Hint("Mișcă un cursor și urmărește ce face proiectorul: așa afli ce canal comandă pan, tilt, culoare, gobo, dimmer, shutter. Atenție la pan/tilt: valorile brute ocolesc limitele de mișcare.", warn = true)
-        for (ch in 1..prof.channels) {
-            val abs = fx.address + ch - 1
-            val role = listOf(prof.pan to "pan", prof.panFine to "pan fin", prof.tilt to "tilt", prof.tiltFine to "tilt fin", prof.speed to "viteză", prof.dimmer to "dimmer",
-                prof.shutter to "shutter", prof.color to "culoare", prof.gobo to "gobo").firstOrNull { it.first == ch }?.second ?: "—"
-            LabeledSlider("Canal $ch (DMX $abs) · $role", (raw[abs] ?: 0).toFloat(), 0f..255f, "${raw[abs] ?: 0}") { v ->
-                raw = raw + (abs to v.toInt()); ShowController.dmxOverride = raw
-            }
-        }
-        BigButton("Oprește testul de canale", Modifier.fillMaxWidth(), height = 44.dp) { raw = emptyMap(); ShowController.dmxOverride = null }
-    }
-    if (showProfile && prof != null) ProfileEditor(prof) { showProfile = false }
-}
-
-@Composable
-private fun ProfileEditor(prof: FixtureProfile, onClose: () -> Unit) {
-    fun upd(f: (FixtureProfile) -> FixtureProfile) = ShowController.editConfig { c -> c.copy(fixtureProfiles = c.fixtureProfiles.map { if (it.id == prof.id) f(it) else it }) }
-    AlertDialog(onDismissRequest = onClose, containerColor = C.surface, title = { Text(prof.name, fontSize = 17.sp) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Hint("Numărul canalului pentru fiecare funcție (0 = nu există). Valorile se iau din tabelul DMX al manualului.")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntInput("Canale", prof.channels, Modifier.weight(1f)) { v -> upd { it.copy(channels = v.coerceIn(1, 64)) } }
-                    IntInput("Pan", prof.pan, Modifier.weight(1f)) { v -> upd { it.copy(pan = v) } }
-                    IntInput("Pan fin", prof.panFine, Modifier.weight(1f)) { v -> upd { it.copy(panFine = v) } }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntInput("Tilt", prof.tilt, Modifier.weight(1f)) { v -> upd { it.copy(tilt = v) } }
-                    IntInput("Tilt fin", prof.tiltFine, Modifier.weight(1f)) { v -> upd { it.copy(tiltFine = v) } }
-                    IntInput("Viteză", prof.speed, Modifier.weight(1f)) { v -> upd { it.copy(speed = v) } }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntInput("Dimmer", prof.dimmer, Modifier.weight(1f)) { v -> upd { it.copy(dimmer = v) } }
-                    IntInput("Shutter", prof.shutter, Modifier.weight(1f)) { v -> upd { it.copy(shutter = v) } }
-                    IntInput("Culoare", prof.color, Modifier.weight(1f)) { v -> upd { it.copy(color = v) } }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntInput("Gobo", prof.gobo, Modifier.weight(1f)) { v -> upd { it.copy(gobo = v) } }
-                    FloatInput("Pan total °", prof.panRangeDeg, Modifier.weight(1f)) { v -> upd { it.copy(panRangeDeg = v.coerceIn(1f, 720f)) } }
-                    FloatInput("Tilt total °", prof.tiltRangeDeg, Modifier.weight(1f)) { v -> upd { it.copy(tiltRangeDeg = v.coerceIn(1f, 360f)) } }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IntInput("Shutter deschis", prof.shutterOpen, Modifier.weight(1f)) { v -> upd { it.copy(shutterOpen = v) } }
-                    IntInput("Shutter închis", prof.shutterClosed, Modifier.weight(1f)) { v -> upd { it.copy(shutterClosed = v) } }
-                    IntInput("Viteză max.", prof.speedFastest, Modifier.weight(1f)) { v -> upd { it.copy(speedFastest = v) } }
-                }
-                Text("Valori DMX roată de culori", color = C.muted, fontSize = 12.sp)
-                prof.colors.chunked(3).forEachIndexed { row, chunk -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chunk.forEachIndexed { k, s -> val i = row * 3 + k
-                        IntInput(s.name, s.dmx, Modifier.weight(1f)) { v -> upd { p -> p.copy(colors = p.colors.mapIndexed { j, c -> if (j == i) c.copy(dmx = v.coerceIn(0, 255)) else c }) } } }
-                } }
-                Text("Valori DMX roată de gobo-uri", color = C.muted, fontSize = 12.sp)
-                prof.gobos.chunked(3).forEachIndexed { row, chunk -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chunk.forEachIndexed { k, s -> val i = row * 3 + k
-                        IntInput(s.name, s.dmx, Modifier.weight(1f)) { v -> upd { p -> p.copy(gobos = p.gobos.mapIndexed { j, c -> if (j == i) c.copy(dmx = v.coerceIn(0, 255)) else c }) } } }
-                } }
-                ToggleRow("Profil verificat cu manualul", checked = prof.verified) { v -> upd { it.copy(verified = v) } }
-            }
-        },
-        confirmButton = { TextButton(onClose) { Text("Gata") } })
-}
-
 // ------------------------------------------------------------------------------------ safety
 @Composable
 private fun SafetyTab() {
@@ -393,8 +300,9 @@ private fun SafetyTab() {
         LabeledSlider("Limită de putere LED", cfg.safety.powerLimitW, 40f..400f, "${cfg.safety.powerLimitW.toInt()} W") { v -> safe { it.copy(powerLimitW = v) } }
         ToggleRow("Permite stroboscopul", "Oprit: nici benzile, nici proiectoarele nu fac flash-uri; activ: apare comutatorul, cu avertisment", cfg.safety.strobeAllowed, warn = true) { v ->
             if (v) strobeAsk = true else { safe { it.copy(strobeAllowed = false) }; ShowController.setState { it.copy(strobe = false) } } }
-        ToggleRow("Proiectoare aprinse în modul Chalet", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
-        Hint("Limitele de mișcare și intensitatea maximă a fiecărui proiector se setează în fila Proiectoare.")
+        LabeledSlider("Intensitate maximă proiectoare", cfg.safety.maxHeadDimmer, 0.1f..1f, "${(cfg.safety.maxHeadDimmer * 100).toInt()}%") { v -> safe { it.copy(maxHeadDimmer = v) } }
+        ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
+        Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
     }
     Panel("Sunet") {
         ToggleRow("Simulare audio (piesă demo)", "Pentru teste fără muzică și fără microfon", demo) { v -> ShowController.demoAudio.value = v; ShowController.restartAudio() }

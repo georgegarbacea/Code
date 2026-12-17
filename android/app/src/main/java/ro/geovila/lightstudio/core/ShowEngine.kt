@@ -14,7 +14,8 @@ enum class Mode(val label: String, val hint: String) {
 data class ShowState(
     val mode: Mode = Mode.CHALET,
     val brightness: Float = 0.7f,
-    val headsLevel: Float = 0.7f,
+    val headsLevel: Float = 1f,
+    val master: Float = 1f,             // general intensity: the LED wall and every DMX fixture together
     val headsEnabled: Boolean = true,
     val intensity: Float = 1f,
     val speed: Float = 1f,
@@ -25,10 +26,9 @@ data class ShowState(
     val djEffect: String = "spectrum_sym",
     val djPalette: String = "auto",
     val djProgram: MhProgram = MhProgram.SYM_SWEEP,
-    val djHeadColor: Int? = null,       // null = follow the palette
-    val djGobo: Int? = null,            // null = automatic
-    val djPanX: Float = 0f,
-    val djPanY: Float = 0f,
+    val manual: List<HeadManual> = listOf(HeadManual(), HeadManual()),     // per fixture: what the hand console set
+    val manualSel: Int = -1,            // the fixture the hand console works on, -1 = all of them
+    val partyPalette: String = "auto",  // colours picked by hand for Party / Disco; auto = the style decides
     val symmetric: Boolean = true,
     val strobe: Boolean = false,        // live toggle, never persisted
     val blackout: Boolean = false,
@@ -43,7 +43,40 @@ data class ShowState(
 }
 
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
-                 val phraseBeats: Int, val speed: Float, val soft: Boolean = false)     // soft: slow fades, no flash on a drop
+                 val phraseBeats: Int, val speed: Float, val soft: Boolean = false,     // soft: slow fades, no flash on a drop
+                 val heads: String = "normal")                                          // how the moving heads play: normal | disco
+
+/**
+ * The six big cards of the Party Studio. They are not a second set of modes: each one is a setting of the show
+ * that already exists (mode, style, blackout), so the wall and the heads always follow the same engine.
+ */
+enum class StudioPreset(val emoji: String, val label: String, val hint: String) {
+    RELAX("🛋️", "Relax", "Lumină caldă · proiectoare stinse"),
+    LOUNGE("🌙", "Lounge", "Lent și elegant · gobo pe pereți"),
+    PARTY("🎉", "Party", "Pe ritmul muzicii"),
+    DISCO("🕺", "Disco", "Rapid · prismă și gobo"),
+    MANUAL("🎛️", "Manual", "Comanzi tu fiecare proiector"),
+    OFF("🌑", "Off", "Totul stins");
+
+    fun apply(st: ShowState): ShowState = when (this) {
+        RELAX -> st.copy(mode = Mode.CHALET, blackout = false)
+        LOUNGE -> st.copy(mode = Mode.LOUNGE, blackout = false)
+        PARTY -> st.copy(mode = Mode.PARTY, partyStyle = if (st.partyStyle == "disco") "auto" else st.partyStyle, blackout = false)
+        DISCO -> st.copy(mode = Mode.PARTY, partyStyle = "disco", blackout = false)
+        MANUAL -> st.copy(mode = Mode.DJ, blackout = false)
+        OFF -> st.copy(blackout = true)
+    }
+
+    companion object {
+        fun of(st: ShowState): StudioPreset = when {
+            st.blackout -> OFF
+            st.mode == Mode.CHALET -> RELAX
+            st.mode == Mode.LOUNGE -> LOUNGE
+            st.mode == Mode.PARTY -> if (st.partyStyle == "disco") DISCO else PARTY
+            else -> MANUAL
+        }
+    }
+}
 
 object Party {
     val STYLES: List<PartyStyle> = listOf(
@@ -68,6 +101,13 @@ object Party {
             "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
             "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop", "radar", "elevator", "zipper"),
             "drop" to listOf("geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f),
+        // the disco floor: mirror ball, coloured squares, lasers; the moving heads play faster, with prism and gobos
+        PartyStyle("disco", "Disco", listOf("club", "party", "neon", "rainbow"), mapOf(
+            "calm" to listOf("disco_ball", "color_wash", "dual_waves", "glow_orbs"),
+            "groove" to listOf("disco_ball", "disco_floor", "color_flip", "checker", "stadium_wave", "bounce", "ping_pong", "spectrum_sym", "beat_ripple", "glow_sticks", "kick_columns", "lasers"),
+            "peak" to listOf("disco_floor", "lasers", "tracers", "confetti", "kick_columns", "color_flip", "fireworks", "color_wipe", "disco_ball"),
+            "build" to listOf("scanner", "staircase", "buildup_drop", "stadium_wave", "zipper"),
+            "drop" to listOf("confetti", "fireworks", "tracers", "disco_floor")), 16, 1.2f, heads = "disco"),
         PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
             "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield", "dna", "note_colors", "tide", "lanterns", "echo", "pond"),
             "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope", "note_colors", "dna", "tide", "echo"),
@@ -223,7 +263,9 @@ class PartyDirector(seed: Int = 5) {
 
 /** One rendered frame of the whole installation. */
 class EngineFrame(
-    val preview: Frame, val heads: List<HeadState>, val universes: Array<ByteArray>, val dmx: ByteArray?,
+    val preview: Frame, val heads: List<HeadState>, val universes: Array<ByteArray>,
+    val dmx: ByteArray,                 // the DMX universe the show generated (always, also in simulation: the monitor shows it)
+    val dmxOut: ByteArray?,             // what goes to the Art-Net node: null while it is switched off, simulated fixtures left out
     val effectName: String, val section: String, val styleName: String, val program: MhProgram, val powerW: Float,
     val standby: Boolean, val safetyLimited: Boolean,
     val audio: AudioFeatures = AudioFeatures(),      // the features that drove this frame (microphone or inner tempo)
@@ -328,6 +370,7 @@ class ShowEngine(cfg: AppConfig) {
                 effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
                 section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
                 dropFlash = changed && section == "drop" && !director.style.soft
+                if (st.partyPalette != "auto") palName = st.partyPalette
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
         }
@@ -394,20 +437,20 @@ class ShowEngine(cfg: AppConfig) {
         lumPrev = lum
         prevOut.copyFrom(mix)
 
-        val target = if (st.blackout) 0f else bright
+        val target = if (st.blackout) 0f else bright * st.master.coerceIn(0f, 1f)
         level += (target - level) * min(1f, dt * 6f)
         if (st.blackout && level < 0.01f) level = 0f
 
         // ---- moving heads (same audio features, same palette)
-        val anyProfile = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
+        val anyProfile = cfg.fixtures.firstNotNullOfOrNull { fx -> cfg.profile(fx.profileId)?.takeIf { it.kind == "head" } }
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
             mode = st.mode, section = if (st.mode == Mode.PARTY && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program,
-            colorRgb = if (st.mode == Mode.DJ) st.djHeadColor else null,
-            gobo = if (st.mode == Mode.DJ) st.djGobo else null,
-            manualX = st.djPanX, manualY = st.djPanY, dimmer = 1f, speed = st.speed, symmetric = st.symmetric,
+            dimmer = 1f, speed = st.speed, symmetric = st.symmetric,
             palette = pal, goboCount = anyProfile?.gobos?.size ?: 0, strobe = strobeOk,
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = still,
+            feel = if (st.mode == Mode.PARTY) director.style.heads else "normal",
+            prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), IntArray(cfg.fixtures.size) { cfg.fixtures[it].side })
 
         // ---- outputs
@@ -423,29 +466,38 @@ class ShowEngine(cfg: AppConfig) {
             val k = level * cfg.safety.maxLedBrightness * mapper.lastScale
             for (i in mix.d.indices) preview.d[i] = mix.d[i] * k
         }
-        var dmx: ByteArray? = null
-        if (cfg.dmxNode.enabled) {
-            dmx = ByteArray(512)
-            val headsOn = st.headsEnabled && !st.blackout && tp == null
-            cfg.fixtures.forEachIndexed { i, fx ->
-                val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
-                if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, strobeOk, st.headsLevel)
-                else FixtureDmx.encodeBlackout(fx, prof, mh.heads[i], dmx)
-            }
+        val dmx = ByteArray(512)
+        val headsOn = st.headsEnabled && !st.blackout && tp == null
+        val headsMaster = st.headsLevel * st.master.coerceIn(0f, 1f)
+        cfg.fixtures.forEachIndexed { i, fx ->
+            val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
+            if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, strobeOk, headsMaster, cfg.safety.maxHeadDimmer)
+            else FixtureDmx.encodeBlackout(fx, prof, mh.heads[i], dmx)
         }
-        val shown = mh.heads.map { HeadState(it.px, it.py, it.rgb, it.gobo, if (st.headsEnabled && !st.blackout) it.dimmer * st.headsLevel else 0f, it.strobe) }
-        return EngineFrame(preview, shown, universes, dmx, if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
+        val shown = mh.heads.mapIndexed { i, it ->
+            val lit = headsOn && cfg.fixtures.getOrNull(i)?.let { fx -> fx.enabled && fx.avoid?.contains(it.px, it.py) != true } != false
+            it.copy(dimmer = if (lit) it.dimmer * headsMaster else 0f, ring = if (headsOn) it.ring else 0)
+        }
+        return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
             mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a)
+    }
+
+    /** The universe as it is transmitted: nothing while the node is off, and never the channels of a simulated fixture. */
+    private fun outgoing(dmx: ByteArray): ByteArray? {
+        if (!cfg.dmxNode.enabled) return null
+        val out = dmx.copyOf()
+        for (fx in cfg.fixtures) {
+            val p = cfg.profile(fx.profileId) ?: continue
+            if (p.simulated) for (ch in 0 until p.channels) { val i = fx.address - 1 + ch; if (i in out.indices) out[i] = 0 }
+        }
+        return out
     }
 
     /** Frames that switch everything off (sent a few times when the show stops). */
     fun blackoutFrames(): Pair<Array<ByteArray>, ByteArray?> {
-        var dmx: ByteArray? = null
-        if (cfg.dmxNode.enabled) {
-            dmx = ByteArray(512)
-            cfg.fixtures.forEachIndexed { i, fx -> cfg.profile(fx.profileId)?.let { FixtureDmx.encodeBlackout(fx, it, mh.heads[i], dmx) } }
-        }
-        return mapper.blackout() to dmx
+        val dmx = ByteArray(512)
+        cfg.fixtures.forEachIndexed { i, fx -> cfg.profile(fx.profileId)?.let { FixtureDmx.encodeBlackout(fx, it, mh.heads[i], dmx) } }
+        return mapper.blackout() to outgoing(dmx)
     }
 }
 

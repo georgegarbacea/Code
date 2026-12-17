@@ -18,7 +18,7 @@ Actualizările se instalează peste aplicația existentă doar dacă sunt semnat
 3. Fila **⚙ Setări** din bara de jos cere PIN-ul proprietarului (setat la build, din `keystore.properties`; se poate schimba din *Setări → Siguranță*). Când pleci din Setări (altă filă sau glisare) se închid, iar data viitoare se cere din nou PIN-ul.
 4. *Setări → Rețea*: verifică IP-ul controlerului LED și completează convertorul DMX.
 5. *Setări → Benzi LED*: importă configurația din Windows sau rulează asistentul de calibrare.
-6. *Setări → Proiectoare*: verifică profilul DMX și calibrează unghiurile (vezi [ARTNET-DMX.md](ARTNET-DMX.md)).
+6. *Setări → Proiectoare*: completează tabelul DMX al proiectoarelor și calibrează unghiurile (vezi [ARTNET-DMX.md](ARTNET-DMX.md)).
 
 ## 3. Ce a fost testat și ce nu
 
@@ -63,8 +63,8 @@ Aplicația **nu a rulat încă pe un telefon** și nu a trimis nimic către echi
 | 7a | Lounge și Party „Fără muzică” | scenele și spectacolul merg în liniște, fără cererea de microfon |
 | 8 | Ecran stins 5 minute | spectacolul continuă |
 | 9 | OPREȘTE și STINGE TOT | LED-urile se sting imediat |
-| 10 | Convertor DMX | chip-ul **DMX** verde (dacă răspunde la ArtPoll) |
-| 11 | *Test canale DMX* | fiecare canal face ce scrie în manual; corectezi profilul |
+| 10 | Convertor freeDMX AP | *Setări → Rețea → Testează conexiunea* îl găsește; în Party Studio punctul «Convertor DMX» e verde |
+| 11 | *Găsește canalele* | fiecare canal face ce scrie în manualul tipărit; completezi profilul SOLORAY |
 | 12 | *Arată centrul / limitele* | capetele rămân în zona setată |
 | 13 | Party cu proiectoare | mișcare pe tempo, culori potrivite cu LED-urile, simetrie stânga–dreapta |
 | 14 | Wi-Fi oprit 20 s, apoi pornit | apare mesajul de reconectare; spectacolul revine singur |
@@ -72,7 +72,7 @@ Aplicația **nu a rulat încă pe un telefon** și nu a trimis nimic către echi
 
 Riscuri cunoscute, de urmărit la test:
 - **Microfonul:** față de aplicația Windows (care ascultă direct sunetul PC-ului), microfonul aude și vocile și zgomotul camerei. BPM-ul poate fi mai puțin stabil. Reglaje: *Sensibilitate microfon* și *Prag de zgomot*.
-- **Profilul Panther 40** e un șablon neverificat (pasul 11).
+- **Profilul SOLORAY 100W** nu are încă tabelul de canale (manualul producătorului nu a putut fi descărcat): până nu este completat din manualul tipărit, proiectoarele nu sunt comandate (pasul 11). Party Studio a fost încercat doar în simulare.
 - **Rata prin Wi-Fi:** implicit 30 de cadre pe secundă pentru fiecare echipament. Dacă SP801E se blochează, coboară FPS-ul la 20–25 în *Setări → Rețea*.
 - **Economisirea bateriei (Samsung):** dacă spectacolul se oprește cu ecranul stins, scoate aplicația din optimizare: *Setări → Aplicații → GeoVila Light Studio → Baterie → Nerestricționat*.
 

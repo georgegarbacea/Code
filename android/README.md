@@ -1,12 +1,12 @@
 # GeoVila Light Studio – Android
 
-Aplicație Android nativă (Kotlin + Jetpack Compose) care controlează direct, prin Wi-Fi și Art-Net, sistemul de iluminat din GeoVila Chalet: cele 12 profile LED WS2811 (controler BanlanX SP801E) și două moving head-uri BeamZ Panther 40 (printr-un convertor Art-Net–DMX). Nu are nevoie de calculator, server sau internet.
+Aplicație Android nativă (Kotlin + Jetpack Compose) care controlează direct, prin Wi-Fi și Art-Net, sistemul de iluminat din GeoVila Chalet: cele 12 profile LED WS2811 (controler BanlanX SP801E) și două moving head-uri Fractal Lights SOLORAY 100W (prin convertorul Wi-Fi Eurolite freeDMX AP). Nu are nevoie de calculator, server sau internet.
 
 Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimbată. Aplicația Android îi reia algoritmii: analiza audio, efectele, directorul Party, maparea pixelilor și calibrarea.
 
-| Lumini (Party) | Proiectoare | DJ – alegerea efectelor | Card QR pentru turiști |
+| Lumini (Party) | Party Studio | DJ – alegerea efectelor | Card QR pentru turiști |
 |---|---|---|---|
-| ![](docs/img/1-turist-party.jpg) | ![](docs/img/14-proiectoare.jpg) | ![](docs/img/9-dj-efecte.jpg) | ![](docs/img/11-card-turisti.jpg) |
+| ![](docs/img/1-turist-party.jpg) | ![](docs/img/14-party-studio.jpg) | ![](docs/img/9-dj-efecte.jpg) | ![](docs/img/11-card-turisti.jpg) |
 
 ## Ce face
 
@@ -16,12 +16,13 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Nou în 1.8 – 13 efecte:** Build-up & Drop (peretele se umple de jos pe build-up și explodează pe drop), Scara (câte un profil pe bătaie, de la șemineu spre margini), Ping-pong, Lasere, ADN, Culorile notelor, Jar din șemineu, Licurici, Viscol la Moieciu, Tricolor (1 Decembrie), Halloween, Paște și **Revelion**: pe 31 decembrie, cu 10 secunde înainte de miezul nopții (ceasul telefonului), peretele preia singur numărătoarea inversă – câte o cifră mare pe fiecare parte a șemineului – apoi artificii trei minute, indiferent de modul ales (luminile trebuie să fie pornite). Ales de mână în altă zi, rulează o demonstrație. ![](docs/img/15-efecte-noi.jpg)
 - **Nou în 1.9 – 27 de efecte și două stiluri Party:** 16 efecte de petrecere (Val de stadion, Coloane de bas, Tablă de șah, Confetti, Cortine de culoare, Șerpi de lumină, Bas jos–înalte sus, Egalizator din mijloc, Ring de dans, Fermoar, Cărămizi, Blocuri de culoare, Gheizere, Radar, Lift, Trasoare), stilul **Relax** 🧘 pentru muzică liniștită (Respirație, Maree, Lampioane, Ecou, Lac liniștit, Apus pe muzică – treceri lente, fără flash la drop, proiectoarele rămân domoale) și stilul **Crăciun** 🎄 pentru colinde (Brad de Crăciun, Ghirlandă de beculețe, Acadea, Clopoței, Ninsoare pe colinde). ![](docs/img/16-efecte-party.jpg)
 - **Nou în 1.10 – cinci stiluri Party și 16 efecte cu „glow”:** **La mulți ani** 🎂 (Tort cu lumânări care se sting la drop, Baloane, Artificii de tort, Serpentine), **Glow** 🔮 (Tuburi neon, Sfere de lumină, Bețe luminoase, Lumină UV), **Retro '80** 🕹️ (Apus retro, Linie neon), **Galaxie** 🌌 (Nebuloasă, Planete, Supernovă) și **Ocean adânc** 🐠 (Meduze, Bule de aer, Raze prin apă). Fiecare stil are liste lungi de efecte pe secțiuni, iar efectele noi folosesc un halou moale în jurul luminilor. „La mulți ani” și „Crăciun” nu intră în rotația automată – se aleg de mână. ![](docs/img/17-stiluri-noi.jpg)
+- **Nou în 2.0 – Party Studio:** panourile LED și cele două moving head-uri (2 × Fractal Lights SOLORAY 100W, prin Eurolite freeDMX AP, totul pe Wi-Fi) într-un singur sistem, pe același motor și aceeași analiză a muzicii. Șase cartonașe mari: **Relax** (lumină caldă, proiectoare stinse), **Lounge** (mișcări lente, 15–30 %, gobo pe pereți și tavan), **Party** (pe ritm, mișcări în oglindă sau complementare, culori comune, gobo / prismă schimbate la schimbările piesei), **Disco** (mai rapid, prismă și gobo, fără sărituri la întâmplare), **Manual** (fiecare proiector sau amândouă: poziție, viteză, intensitate, culoare, gobo, prismă, focus, inel LED; scene salvate) și **Off**. START / STOP PARTY, BLACKOUT, intensitate generală, viteza efectelor, alegerea paletei, ritmul muzicii, planul camerei cu cele 12 profile și cele două proiectoare, starea conexiunilor. Tehnic, în spatele PIN-ului: test și căutare a convertorului, diagnostic DMX, profile DMX editabile (și pentru Derby / Wash), «Găsește canalele», monitor DMX, poziții salvate, zonă fără lumină, plafon de intensitate, reset protejat. **Tabelul de canale al SOLORAY 100W nu a putut fi obținut de la producător și nu a fost inventat** – se completează din manualul tipărit; până atunci proiectoarele apar doar în simulare. Vezi [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md). ![](docs/img/18-party-studio.jpg)
 - **Fără sunet, fără mișcare:** în Party și DJ, cât timp nu e muzică, peretele rămâne pe o lumină slabă, nemișcată, iar proiectoarele se opresc din mișcare; pornesc la loc odată cu muzica. Un indicator de nivel arată pe ecran dacă aplicația aude muzica.
 - **Fără muzică:** comutatorul „Fără muzică” (în orice mod) rulează pe ritmul intern al aplicației (60–160 BPM, cu fraze, build-up și drop). Microfonul se deschide doar în modurile care ascultă muzica.
-- **Moving head-uri:** 10 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie…), culoare luată din paleta LED-urilor, gobo, intensitate după energie.
+- **Moving head-uri:** 11 programe de mișcare sincronizate pe tempo (simetric, complementar, încrucișat, cercuri, opt, evantai, puls pe bătaie, tur al pozițiilor salvate…), culoare luată din paleta LED-urilor, gobo, prismă, inel LED, intensitate după energie; culoarea și gobo-ul se schimbă pe fraze, nu la fiecare bătaie.
 - **Perete animat** cu șemineul și cele 12 profile, desenat din cadrele trimise instalației. Proiectoarele sunt pe alt perete și apar într-un **plan al camerei** (peretele lor se alege din *Setări → Proiectoare*). Funcționează și ca simulator, fără echipamente.
-- **Design ca în GeoVila Climate:** sus, pe toată lățimea, peretele animat cu șemineul și numele GeoVila pe o plăcuță mică în colț; dedesubt o bară de stare rotunjită (BPM, efectul, ce se întâmplă); jos o bară de file – 💡 Lumini, 🎯 Proiectoare, 🔥 Șemineu, 🔊 Boxă, ⚙ Setări – cu glisare stânga–dreapta.
-- **Fila Proiectoare:** planul camerei cu razele, pornit / oprit și puterea; în DJ mișcarea, culoarea, gobo-ul și pad-ul pan/tilt.
+- **Design ca în GeoVila Climate:** sus, pe toată lățimea, peretele animat cu șemineul și numele GeoVila pe o plăcuță mică în colț; dedesubt o bară de stare rotunjită (BPM, efectul, ce se întâmplă); jos o bară de file – 💡 Lumini, 🎯 Studio (Party Studio), 🔥 Șemineu, 🔊 Boxă, ⚙ Setări – cu glisare stânga–dreapta.
+- **Fila Studio (Party Studio):** vezi „Nou în 2.0”; pe tabletă ecranul se împarte în două coloane.
 - **Ecran simplu:** butoane mari cu pictograme pentru scene, stiluri și lumina caldă, o propoziție care spune ce se întâmplă și un singur buton mare, PORNEȘTE LUMINILE. Imaginea peretelui se micșorează singură când derulezi (o atingere o mărește la loc), iar în DJ pornește mică: efectele stau pe file (Efecte / Culori / Reglaje) și pe categorii (Winamp / Muzică / Speciale / Scene), cu butoane mari pe două coloane. Fonturile mari din setările telefonului sunt plafonate, ca textele să nu se rupă.
 - **Șemineul Dimplex Opti-myst Cassette 400/600** (generația cu telecomandă Bluetooth): pornit / oprit, flacără 1–6 și sunet, direct din telefon prin Bluetooth LE. Vezi [docs/SEMINEU.md](docs/SEMINEU.md).
 - **Boxă și muzică (🔊):** pe ce boxă iese sunetul (de exemplu soundbar-ul Samsung prin Bluetooth) și alegerea ei, volumul (pe Bluetooth reglează și soundbar-ul, dacă boxa are volum sincronizat), ⏮ ⏯ ⏭ pentru aplicația care cântă și potrivirea luminilor cu întârzierea Bluetooth (automat ~220 ms sau reglată de mână). Setările interne ale soundbar-ului (sursă, mod de sunet) nu sunt accesibile prin Bluetooth.
@@ -33,7 +34,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `ea46e967d3f156a269fe8df509cfc2d85f742f718533a4275ff132812de02bce`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `8bb9982e1217de4769534486357bf4ed15cf1cd3c1879a231341240906d202c9`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -41,7 +42,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 22 de teste de nucleu + 15 randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 31 de teste de nucleu + 19 randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```
@@ -69,13 +70,13 @@ app/src/main/java/ro/geovila/lightstudio/
     EffectsSeason.kt    efectele din 1.8 (Build-up & Drop, Lasere, Revelion, Tricolor, Paște…)
     EffectsParty.kt     efectele din 1.9 (party, stilul Relax, stilul Crăciun)
     EffectsStyles.kt    efectele din 1.10 (La mulți ani, Glow, Retro '80, Galaxie, Ocean adânc)
-    MovingHeads.kt      codare DMX pe profil, limite, programe de mișcare
+    MovingHeads.kt      codare DMX pe profil (pan/tilt, roți, prismă, focus, inel, RGBW), limite, programe de mișcare
     Fireplace.kt        registrele șemineului Opti-myst (protocol)
     ShowEngine.kt       motorul comun LED + proiectoare, directorul Party, calibrarea
   ArtNetLink.kt         socket UDP legat de rețeaua Wi-Fi, descoperire, reconectare
   FireplaceLink.kt      legătura Bluetooth LE cu șemineul (căutare, împerechere, comenzi)
   ShowController.kt     starea spectacolului, firul motorului, microfonul
   ShowService.kt        foreground service
-  ui/                   Compose: consola, peretele animat, setări administrator, asistent de calibrare
+  ui/                   Compose: consola, Party Studio (PartyStudio.kt), setări (Setup.kt, SetupFixtures.kt), asistent de calibrare
 app/src/test/           CoreTest (nucleu) și ScreensTest (ecrane randate pe JVM)
 ```

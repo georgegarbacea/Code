@@ -127,7 +127,7 @@ fun AppRoot() {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
                     Tab.LIGHTS -> ConsoleScreen()
-                    Tab.HEADS -> HeadsScreen()
+                    Tab.HEADS -> PartyStudioScreen()
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
                     Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()
@@ -160,32 +160,12 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
     var strobeDialog by remember { mutableStateOf(false) }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
-    // the phone's own sound (YouTube, Spotify…): Android asks once per show in its own dialog
-    val phoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val data = r.data
-        if (r.resultCode == Activity.RESULT_OK && data != null) ShowController.pendingProjection = r.resultCode to data
-        else ShowController.phoneAudioRefused()
-        ShowController.requestStart(ctx)      // the service picks the consent up (or runs on the microphone)
-    }
-    /** Starts – or re-starts – the show service, asking for the phone's sound first when it is the chosen source. */
-    fun launchService() {
-        val s = ShowController.state.value
-        val phone = s.needsMusic && s.source == "phone" && ShowController.phoneAudioPossible && ShowController.projection == null &&
-            granted(Manifest.permission.RECORD_AUDIO)
-        if (phone) try { phoneLauncher.launch(ShowController.captureIntent(ctx)); return } catch (_: Exception) { ShowController.phoneAudioRefused() }
-        ShowController.requestStart(ctx)
-    }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchService() }
+    val starter = rememberStarter()
+    fun launchService() = starter.launchService()
+    fun start() = starter.start()
     // the microphone permission (needed for the phone's sound too) is asked for only when a mode listens to music;
     // once granted the running service is started again so that Android lets it listen with the screen off
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && ShowController.live) launchService() }
-    fun start() {
-        val wanted = buildList {
-            if (st.needsMusic) add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
-        }.filter { !granted(it) }
-        if (wanted.isEmpty()) launchService() else permLauncher.launch(wanted.toTypedArray())
-    }
     val phoneAsk by ShowController.phoneAudioAsk.collectAsState()
     LaunchedEffect(phoneAsk) { if (phoneAsk > 0 && ShowController.live) launchService() }
     val micMissing = status.live && st.needsMusic && status.mic == "fără permisiune"
@@ -275,8 +255,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                     }
                 }
             }
-            if (st.mode == Mode.DJ) SegmentRow(listOf("fx" to "Efecte", "pal" to "Culori", "set" to "Reglaje"),     // the heads have their own page
-                if (djTab == "mh") "fx" else djTab) { djTab = it }
+            if (st.mode == Mode.DJ) SegmentRow(listOf("fx" to "Efecte", "pal" to "Culori", "set" to "Reglaje"), djTab) { djTab = it }     // the heads: in Party Studio
 
             // ---- controls of the current mode
             Column(Modifier.weight(1f).nestedScroll(conn).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -287,7 +266,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                     Step("📶", "Conectează telefonul la Wi-Fi-ul cabanei.")
                     Step("👆", "Alege un mod: Chalet, Lounge, Party sau DJ.")
                     Step("🎵", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
-                    Step("👇", "Jos ai proiectoarele, șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
+                    Step("👇", "Jos ai Party Studio (panourile și proiectoarele împreună), șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
                     BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
                 }
                 if (micMissing) Panel {
@@ -319,7 +298,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                             ToggleRow("Simetrie stânga / dreapta", "Profilele 1–6 și 7–12 se oglindesc față de șemineu", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
                         }
                     }
-                    Mode.DJ -> DjPanel(if (djTab == "mh") "fx" else djTab, onStrobe = { strobeDialog = true })
+                    Mode.DJ -> DjPanel(djTab, onStrobe = { strobeDialog = true })
                 }
                 if (st.mode != Mode.DJ || djTab == "set") Panel {
                     LabeledSlider("Luminozitate", st.brightness, 0.05f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
@@ -453,12 +432,11 @@ fun PinDialog(onClose: () -> Unit, onOk: () -> Unit = onClose) {
         dismissButton = { TextButton(onClose) { Text("Renunță") } })
 }
 
-/** Manual console, one tab at a time: LED effect, colours, fine tuning, moving heads. */
+/** Manual console of the LED wall, one tab at a time: effect, colours, fine tuning (the heads: [ManualConsole]). */
 @Composable
 fun DjPanel(tab: String, onStrobe: () -> Unit) {
     val st by ShowController.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
-    val prof = cfg.fixtures.firstOrNull()?.let { cfg.profile(it.profileId) }
     var cat by rememberSaveable { mutableStateOf(Effects.info(st.djEffect).category) }
     when (tab) {
         "fx" -> Panel {
@@ -468,17 +446,6 @@ fun DjPanel(tab: String, onStrobe: () -> Unit) {
         "pal" -> Panel("Culorile efectului") {
             ButtonGrid(listOf("auto" to "Automat") + Palette.ALL.map { it.id to it.name }, st.djPalette,
                 colors = { id -> Palette.ALL.firstOrNull { it.id == id }?.let { rgbColor(it.stopsRgb[it.stopsRgb.size / 2]) } }) { v -> ShowController.setState { it.copy(djPalette = v) } }
-        }
-        "mh" -> {
-            Panel("Mișcare") {
-                ButtonGrid(MhProgram.entries.map { it to it.label }, st.djProgram) { v -> ShowController.setState { it.copy(djProgram = v) } }
-                ToggleRow("Mișcare simetrică", "Oprit = ambele capete se mișcă în aceeași direcție", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
-                if (st.djProgram == MhProgram.MANUAL) XyPad(st.djPanX, st.djPanY) { x, y -> ShowController.setState { it.copy(djPanX = x, djPanY = y) } }
-            }
-            if (prof != null) Panel("Culoare și gobo") {
-                ChipGroup(listOf<Pair<Int?, String>>(null to "Auto") + prof.colors.map { it.rgb as Int? to it.name }, st.djHeadColor, colors = { it?.let(::rgbColor) }) { v -> ShowController.setState { it.copy(djHeadColor = v) } }
-                ChipGroup(listOf<Pair<Int?, String>>(null to "Gobo auto") + prof.gobos.mapIndexed { i, g -> i as Int? to g.name }, st.djGobo) { v -> ShowController.setState { it.copy(djGobo = v) } }
-            }
         }
         else -> Panel("Reglaje") {
             LabeledSlider("Intensitate", st.intensity, 0.2f..1.5f, "${(st.intensity * 100).toInt()}%") { v -> ShowController.setState { it.copy(intensity = v) } }
