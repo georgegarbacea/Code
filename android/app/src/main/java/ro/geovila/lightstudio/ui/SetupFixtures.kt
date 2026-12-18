@@ -42,11 +42,15 @@ import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.SIM_HEAD_ID
+import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
 import ro.geovila.lightstudio.core.SOLORAY_ID
 import ro.geovila.lightstudio.core.SavedPos
 import ro.geovila.lightstudio.core.WheelSlot
 import ro.geovila.lightstudio.core.Zone
 
+/** The colours a wheel slot can be named after, as the owner sees them on the wall. */
+private val WHEEL_NAMES = listOf(0xFF2010 to "Roșu", 0xFF8010 to "Portocaliu", 0xFFE020 to "Galben", 0x9AFF30 to "Verde deschis", 0x20FF30 to "Verde",
+    0x30E0FF to "Cyan", 0x2040FF to "Albastru", 0x8030FF to "Violet", 0xFF30C0 to "Magenta", 0xFF70A0 to "Roz")
 private val BASIC_COLORS = listOf(0xFFFFFF, 0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0, 0x000000)
 
 // ------------------------------------------------------------------------------------ DMX fixtures (owner only)
@@ -124,6 +128,33 @@ fun FixturesTab() {
         if (cfg.profile(SIM_HEAD_ID) != null) BigButton("Încearcă aplicația în simulare", Modifier.fillMaxWidth(), height = 44.dp) {
             ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { if (it.profileId == prof.id) it.copy(profileId = SIM_HEAD_ID) else it }) } }
     } else if (prof != null && !prof.verified) Panel { Hint("Profilul «${prof.name}» nu este încă bifat ca verificat cu manualul tipărit («Editează profilul DMX»).", warn = true) }
+
+    if (prof != null && prof.kind == "head" && prof.color > 0 && prof.colors.size > 1 && !prof.simulated) Panel("Culorile roții") {
+        val unknown = prof.colors.count { it.name.startsWith(SOLORAY_COLOR_PREFIX) }
+        Hint("Manualul numerotează culorile (1–9) fără să spună care e care. Apasă «Arată» la fiecare: proiectorul pune culoarea aceea, iar tu atingi bulina care seamănă cu ce vezi pe perete. Culorile încă nenumite nu sunt folosite – până atunci fasciculul rămâne alb, iar culoarea vine din inelul LED.",
+            warn = unknown > 0)
+        if (!status.live || !cfg.dmxNode.enabled) Hint("Se vede pe proiector doar cu convertorul activat (Rețea) și după START.")
+        for ((i, slot) in prof.colors.withIndex()) {
+            if (i == 0) continue
+            val known = !slot.name.startsWith(SOLORAY_COLOR_PREFIX)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.surface2).padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Culoarea $i", color = C.muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.width(104.dp))
+                    Text(if (known) slot.name else "nenumită", color = if (known) C.text else C.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Chip("Arată", false) {
+                        aim(MhProgram.HOME)
+                        raw = mapOf(fx.address + prof.color - 1 to slot.dmx); ShowController.dmxOverride = raw
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for ((rgb, name) in WHEEL_NAMES) Box(Modifier.size(26.dp).clip(CircleShape).background(rgbColor(rgb))
+                        .border(if (known && slot.rgb == rgb) 3.dp else 1.dp, if (known && slot.rgb == rgb) C.text else C.border, CircleShape)
+                        .clickable { updProf(prof.id) { p -> p.copy(colors = p.colors.mapIndexed { j, c -> if (j == i) c.copy(name = name, rgb = rgb) else c }) } })
+                }
+            }
+        }
+        if (raw.isNotEmpty()) BigButton("Gata, oprește proba", Modifier.fillMaxWidth(), height = 42.dp) { stopRaw() }
+    }
 
     if (prof != null && prof.kind == "head") {
         Panel("Calibrarea unghiurilor de proiecție") {

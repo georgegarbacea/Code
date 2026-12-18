@@ -80,18 +80,33 @@ Adresa se pune din meniul fiecărui proiector și trebuie să fie aceeași în *
 
 Proiectoarele nu sunt pe peretele cu LED-uri, ci deasupra canapelelor. În *Setări → Proiectoare → Unde sunt montate proiectoarele* alegi peretele; alegerea schimbă doar planul camerei desenat în aplicație.
 
-### Profilul DMX al SOLORAY 100W – tabelul de canale LIPSEȘTE
+### Profilul DMX al SOLORAY 100W – din manualul tipărit (modul 13 canale)
 
-Ce publică producătorul (fractallights.com, produsul L1910214) și este în aplicație: DMX512 cu **13 canale**, pan **540°**, tilt **270°**, modul LED alb de 100 W, 9 culori + alb, 13 gobo-uri + deschis, o prismă 6+12, inel LED RGB, dimmer 0–100 %, stroboscop. **Nu are focus motorizat menționat.**
+Tabelul vine din manualul găsit în cutie („Channel description: 13”). Pagina lui tehnică se potrivește cu ce publică producătorul pentru L1910214: 180 W, LED alb 100 W, 13 modele + alb, 9 culori + alb, inel LED 6×12/17 3-în-1, DMX512 cu 13 canale, X 540°, Y 270°, prismă 6+12. Aplicația trimite valoarea din **mijlocul** fiecărui interval.
 
-Ce nu a putut fi obținut: **tabelul celor 13 canale** (ce canal face ce și valorile DMX ale fiecărei culori, gobo și prisme). Linkul „Download manual” de pe pagina producătorului duce la un fișier șters de proprietar, iar altă sursă oficială nu există. De aceea profilul din aplicație **nu are niciun canal atribuit și nicio valoare de roată**: nimic nu a fost ghicit. Cât timp profilul este incomplet, aplicația nu comandă proiectoarele (trimite doar zero pe canalele lor), iar în Party Studio ele apar doar în simulare.
+| Canal | Funcție | Valori din manual | Ce trimite aplicația |
+|---|---|---|---|
+| 1 | Pan (X) | 0–255 | poziția, pe 16 biți, în limitele calibrate |
+| 2 | Pan fin | 0–255 | |
+| 3 | Tilt (Y) | 0–255 | |
+| 4 | Tilt fin | 0–255 | |
+| 5 | Viteză X/Y | 0–255, de la rapid la lent | 0 = cel mai rapid … 255 = cel mai lent |
+| 6 | Dimmer | 0–255, de la stins la maxim | plafonat de „Intensitate maximă” |
+| 7 | Stroboscop | 0 fără; 1–255 de la lent la rapid (1–25 Hz) | 0; strobe doar dacă este permis din Siguranță |
+| 8 | Roata de culori | 0–12 alb; Color 1…9 = 13–25, 26–38, 39–51, 52–64, 65–77, 78–90, 91–103, 104–116, 117–127; 128–255 rotație automată | 6 (alb), 19, 32, 45, 58, 71, 84, 97, 110, 122 – fără rotație automată |
+| 9 | Roata de modele (gobo) | 0–10 deschis; Pattern 1…13 = 11–19, 20–28, … , 119–127; 128–255 rotație | 5 (deschis), 15, 24, 33 … 123 |
+| 10 | Prismă | 0–7 închisă; 8–127 introdusă; 128–255 se rotește, de la lent la rapid | 3, 60, 160 |
+| 11 | Inel LED („light belt”) | 0–7 stins; 8–18 roșu; 19–29 verde; 30–40 albastru; 41–51 R+G; 52–62 R+B; 63–73 G+B; 74–79 R+G+B; 80–255 efectele 1–17 | 3, 13, 24, 35, 46, 57, 68, 76 – efectele interne nu sunt folosite |
+| 12 | Macro | 0–49 control DMX (canalele 1–10); 50–199 automat; 200–255 pe sunet | mereu **0** |
+| 13 | Reset | 0–240 nimic; 241–255 reset, după 5 s | mereu 0; doar butonul protejat „Reset” trimite 248 timp de 6 s |
 
-Cum se completează, din manualul tipărit din cutie (pagina cu tabelul DMX, modul 13 canale):
-1. *Setări → Proiectoare → Editează profilul DMX*: scrii numărul canalului pentru fiecare funcție (Pan, Pan fin, Tilt, Tilt fin, Viteză, Dimmer, Shutter, Culoare, Gobo, Prismă, Inel, Reset) și valorile DMX ale fiecărei poziții de pe roți.
-2. Sau, fără manual: *Găsește canalele* – miști câte un canal, te uiți ce face aparatul, atingi ✎ și îi alegi funcția; la roți oprești cursorul pe fiecare poziție și apeși *Memorează*.
-3. Verifici în *Monitor DMX* și cu *Arată centrul / limitele*, apoi bifezi **Profil verificat cu manualul**.
+**Culorile roții:** manualul le numește doar „Color 1…9”, fără să spună ce culoare e fiecare. Aplicația nu le ghicește: până când nu sunt numite, fasciculul rămâne alb, iar culoarea vine din inelul LED. La montaj, în *Setări → Proiectoare → Culorile roții*, apeși **Arată** la fiecare culoare și atingi bulina care seamănă cu ce vezi pe perete; din acel moment show-ul o folosește.
 
-**Simulare:** profilul «Simulare – cap mobil generic» este un aparat inventat, cu 13 canale, pentru a încerca aplicația fără echipamente (*Setări → Proiectoare → Încearcă aplicația în simulare*). Valorile lui se văd în Party Studio și în monitorul DMX, dar **nu se transmit niciodată** către convertor. Nu este tabelul SOLORAY.
+**Pe afișajul fiecărui proiector:** `Addr` = A001 (stânga) și A014 (dreapta), `CHnd` = 13CH, `SLnd` = modul DMX. Pentru proiectorul montat în oglindă, sensul se inversează din aplicație („Inversează pan”), nu din meniul aparatului.
+
+Ce mai rămâne de verificat pe aparatele reale (nu se poate face fără ele): sensul pan / tilt și centrul (calibrare, mai jos), numele celor 9 culori și, cu *Găsește canalele*, că fiecare canal face ce scrie în tabel.
+
+**Simulare:** profilul «Simulare – cap mobil generic» este un aparat inventat, cu 13 canale, pentru a încerca aplicația fără echipamente (*Setări → Proiectoare → Încearcă aplicația în simulare*). Valorile lui se văd în Party Studio și în monitorul DMX, dar **nu se transmit niciodată** către convertor.
 
 ### Calibrare (Setări → Proiectoare, pentru fiecare proiector)
 1. **Arată centrul**, apoi reglează *Pan centru* și *Tilt centru* până când fasciculul bate unde vrei să fie mijlocul.

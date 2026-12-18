@@ -26,6 +26,7 @@ import ro.geovila.lightstudio.ui.AppRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import ro.geovila.lightstudio.ui.CalibrationScreen
@@ -156,7 +157,7 @@ class ScreensTest {
     /** The two heads as they are tried without equipment: the made-up simulation profile. */
     private fun simHeads() = ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { it.copy(profileId = ro.geovila.lightstudio.core.SIM_HEAD_ID) }) }
 
-    @Test fun partyStudioPage() {                  // as installed: the SOLORAY table is still missing
+    @Test fun partyStudioPage() {                  // as installed: the two SOLORAY with the printed table
         prepare(Mode.PARTY, admin = false)
         rule.setContent { GeoVilaTheme { AppRoot() } }
         rule.onNodeWithText("Studio").performClick()
@@ -207,8 +208,10 @@ class ScreensTest {
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { SetupScreen({}, {}) } } }
         rule.onNodeWithText("Proiectoare").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("nu ghicește valori", substring = true).assertExists()
+        rule.onNodeWithText("fără să spună care e care", substring = true).assertExists()
         shot("18-setari-proiectoare", 2)
+        rule.onAllNodesWithText("Culoarea 5")[0].performScrollTo()
+        shot("18b-culorile-rotii", 1)
     }
 
     @Test fun settingsAskForThePin() {

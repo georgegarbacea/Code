@@ -60,6 +60,7 @@ import ro.geovila.lightstudio.UiFrame
 import ro.geovila.lightstudio.core.FixtureProfile
 import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.MAX_USER_SCENES
+import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
 import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.Palette
@@ -322,7 +323,7 @@ fun ManualConsole(prof: FixtureProfile?) {
         if (prof != null && prof.focus > 0) LabeledSlider("Focus", m.focus ?: fx?.focus ?: 0.5f, 0f..1f, "${((m.focus ?: fx?.focus ?: 0.5f) * 100).toInt()}%") { v -> ShowController.editManual { it.copy(focus = v) } }
         if (prof != null && prof.colors.isNotEmpty()) {
             Text("Culoare", color = C.muted, fontSize = 12.sp)
-            ChipGroup(listOf<Pair<Int?, String>>(null to "Auto") + prof.colors.map { it.rgb as Int? to it.name }, m.color, colors = { it?.let(::rgbColor) }) { v -> ShowController.editManual { it.copy(color = v) } }
+            ChipGroup(listOf<Pair<Int?, String>>(null to "Auto") + prof.colors.filter { !it.name.startsWith(SOLORAY_COLOR_PREFIX) }.distinctBy { it.rgb }.map { it.rgb as Int? to it.name }, m.color, colors = { it?.let(::rgbColor) }) { v -> ShowController.editManual { it.copy(color = v) } }
         }
         if (prof != null && prof.gobos.isNotEmpty()) {
             Text("Gobo", color = C.muted, fontSize = 12.sp)

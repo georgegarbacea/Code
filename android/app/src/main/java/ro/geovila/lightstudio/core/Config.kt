@@ -255,22 +255,45 @@ fun defaultFixtures() = listOf(
 )
 
 /**
- * Fractal Lights SOLORAY 100W LED + LED ring (L1910214).
+ * Fractal Lights SOLORAY 100W LED + LED ring (L1910214), 13-channel mode – from the manual printed in the box
+ * ("Channel description: 13"; its technical page matches the product: 180 W, 13 patterns + white, 9 colours + white,
+ * light belt 6×12/17 3-in-1, DMX512 13 channels, X 540°, Y 270°, prism 6+12).
  *
- * Only what the manufacturer publishes is filled in (fractallights.com, December 2026): DMX512 with 13 channels,
- * pan 540°, tilt 270°, 9 colours + white, 13 gobos + open, one 6+12 prism, an RGB LED ring.  The manual with the
- * channel table could not be downloaded (the link on the product page was deleted by its owner), so NO channel is
- * assigned and no wheel value is given here: they are entered from the printed manual, or found with the channel
- * finder (Setări → Proiectoare).  Until then the show sends nothing to these fixtures.
+ *  1 X  ·  2 X fine  ·  3 Y  ·  4 Y fine  ·  5 X/Y speed (0 fast → 255 slow)  ·  6 dimmer (dark → bright)
+ *  7 strobe: 0 none, 1–255 slow → fast (1–25 Hz)
+ *  8 colour wheel: 0–12 white, then Color 1…9 in steps of 13 (13–25 … 117–127), 128–255 automatic rotation
+ *  9 pattern (gobo) wheel: 0–10 white (open), Pattern 1…13 in steps of 9 (11–19 … 119–127), 128–255 rotation
+ * 10 prism: 0–7 closed, 8–127 in, 128–255 rotating slow → fast
+ * 11 light belt (LED ring): 0–7 off, red, green, blue, R+G, R+B, G+B, R+G+B, 80–255 effects 1…17
+ * 12 macro: 0–49 DMX (channels 1–10), 50–199 self-propelled, 200–255 sound  → kept at 0
+ * 13 reset: 0–240 nothing, 241–255 reset after 5 s
+ *
+ * Every slot below sits in the middle of its range.  The manual names the wheel colours only "Color 1…9", so their
+ * real colour is not known here: they stay white (the head stays white, the ring brings the colour) until the owner
+ * looks at each one and names it in Setări → Proiectoare → Culorile roții.
  */
 fun soloray100Profile() = FixtureProfile(
     id = SOLORAY_ID,
     name = "Fractal Lights SOLORAY 100W (13 canale)",
     channels = 13,
-    panRangeDeg = 540f, tiltRangeDeg = 270f,
-    verified = false,
-    notes = "Tabelul de canale lipsește: completează-l din manualul tipărit sau cu «Găsește canalele».",
+    pan = 1, panFine = 2, tilt = 3, tiltFine = 4, speed = 5, dimmer = 6, shutter = 7, color = 8, gobo = 9, prism = 10, ring = 11, reset = 13,
+    panRangeDeg = 540f, tiltRangeDeg = 270f, speedFastest = 0, speedSlowest = 255,
+    shutterOpen = 0, shutterClosed = 0, strobeSlow = 1, strobeFast = 255,
+    colors = listOf(WheelSlot("Alb", 6, 0xFFFFFF)) + List(9) { WheelSlot(SOLORAY_COLOR_PREFIX + (it + 1), 19 + it * 13, 0xFFFFFF) },
+    gobos = listOf(WheelSlot("Deschis", 5)) + List(13) { WheelSlot("Model ${it + 1}", 15 + it * 9) },
+    prisms = listOf(WheelSlot("Fără prismă", 3), WheelSlot("Prismă", 60), WheelSlot("Prismă care se rotește", 160)),
+    rings = listOf(
+        WheelSlot("Stins", 3, 0x000000), WheelSlot("Roșu", 13, 0xFF0000), WheelSlot("Verde", 24, 0x00FF00), WheelSlot("Albastru", 35, 0x0000FF),
+        WheelSlot("Galben", 46, 0xFFFF00), WheelSlot("Magenta", 57, 0xFF00FF), WheelSlot("Cyan", 68, 0x00FFFF), WheelSlot("Alb", 76, 0xFFFFFF),
+    ),
+    extra = mapOf(12 to 0),
+    resetValue = 248, resetHoldS = 6f,
+    verified = true,
+    notes = "Din manualul tipărit (13 canale). Culorile 1–9 ale roții nu au nume în manual: se aleg la «Culorile roții».",
 )
+
+/** Name of a colour-wheel slot whose real colour has not been looked at yet. */
+const val SOLORAY_COLOR_PREFIX = "Culoarea "
 
 /**
  * A made-up 13-channel moving head for trying the app without equipment (simulation): it lets the manual console,
@@ -362,6 +385,8 @@ fun sanitize(c: AppConfig): AppConfig {
     val panther = c.fixtureProfiles.firstOrNull { it.id == "beamz_panther40_11ch" }
     val swap = c.version < 4 && panther != null && !panther.verified && c.fixtures.all { it.profileId == panther.id }
     var profilesList = if (swap) c.fixtureProfiles.filter { it.id != panther!!.id } else c.fixtureProfiles
+    // 2.0 shipped the SOLORAY profile without its channel table; once the printed table is known, an empty one is replaced
+    profilesList = profilesList.map { if (it.id == SOLORAY_ID && it.pan == 0 && it.tilt == 0 && it.dimmer == 0 && it.shutter == 0) soloray100Profile() else it }
     for (def in listOf(soloray100Profile(), simHeadProfile(), genericDimmerProfile()))
         if (profilesList.none { it.id == def.id }) profilesList = profilesList + def
     profilesList = profilesList.map { p -> p.copy(channels = p.channels.coerceIn(1, 64), resetHoldS = p.resetHoldS.coerceIn(1f, 15f),

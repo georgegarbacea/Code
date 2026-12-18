@@ -530,31 +530,57 @@ class CoreTest {
     }
 
     // ------------------------------------------------------------------ Party Studio: SOLORAY 100W + freeDMX AP
-    @Test fun solorayProfileHoldsOnlyPublishedFactsAndSendsNothing() {
+    @Test fun solorayProfileFollowsThePrintedManual() {
         val cfg = AppConfig()
         assertEquals(listOf(1, 14), cfg.fixtures.map { it.address })               // 13 channels each: 001 and 014
         assertEquals(listOf(-1, 1), cfg.fixtures.map { it.side })
         val p = cfg.profile(SOLORAY_ID)!!
         assertEquals(13, p.channels); assertEquals(540f, p.panRangeDeg, 0f); assertEquals(270f, p.tiltRangeDeg, 0f)
-        // no channel and no wheel value is assumed: the table comes from the printed manual
-        assertTrue(FixtureRoles.ALL.all { it.get(p) == 0 })
-        assertTrue(p.colors.isEmpty() && p.gobos.isEmpty() && p.prisms.isEmpty() && p.rings.isEmpty() && p.extra.isEmpty())
-        assertFalse(p.ready); assertFalse(p.verified); assertFalse(p.simulated)
+        // the channel numbers as printed in "Channel description: 13"
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13),
+            listOf(p.pan, p.panFine, p.tilt, p.tiltFine, p.speed, p.dimmer, p.shutter, p.color, p.gobo, p.prism, p.ring, p.reset))
+        assertEquals(mapOf(12 to 0), p.extra)                                      // macro 0–49: DMX control
+        assertTrue(p.ready); assertTrue(p.verified); assertFalse(p.simulated)
+        assertEquals(0, p.speedFastest); assertEquals(255, p.speedSlowest)           // "speed from fast to slow"
+        // every value sits inside the range the manual gives for it
+        fun inside(slots: List<WheelSlot>, ranges: List<IntRange>) { assertEquals(ranges.size, slots.size); for ((s, r) in slots.zip(ranges)) assertTrue("${s.name} ${s.dmx} !in $r", s.dmx in r) }
+        inside(p.colors, listOf(0..12) + List(9) { 13 + it * 13..minOf(127, 25 + it * 13) })
+        inside(p.gobos, listOf(0..10) + List(13) { 11 + it * 9..19 + it * 9 })
+        inside(p.prisms, listOf(0..7, 8..127, 128..255))
+        inside(p.rings, listOf(0..7, 8..18, 19..29, 30..40, 41..51, 52..62, 63..73, 74..79))
+        assertTrue(p.resetValue in 241..255 && p.resetHoldS >= 5f)
+        // the manual does not say which colour "Color 1…9" is: until the owner names them the beam stays white
+        assertEquals(9, p.colors.count { it.name.startsWith(SOLORAY_COLOR_PREFIX) })
+        val dmx = ByteArray(512); val fx = cfg.fixtures[1]; fun ch(c: Int) = dmx[fx.address - 1 + c - 1].toInt() and 0xFF
+        FixtureDmx.encode(fx, p, HeadState(dimmer = 0.5f, rgb = 0xFF0000, gobo = 3, prism = 2, ring = 0xFF0000), dmx, strobeOk = false, master = 1f)
+        assertEquals(128, ch(1))                                                    // pan centre 270° of 540°
+        assertEquals(128, ch(6)); assertEquals(0, ch(7)); assertEquals(6, ch(8))
+        assertEquals(33, ch(9)); assertEquals(160, ch(10)); assertEquals(13, ch(11)); assertEquals(0, ch(12)); assertEquals(0, ch(13))
+        val named = p.copy(colors = p.colors.mapIndexed { i, c -> if (i == 3) c.copy(name = "Roșu", rgb = 0xFF2010) else c })
+        FixtureDmx.encode(fx, named, HeadState(dimmer = 0.5f, rgb = 0xFF0000), dmx, strobeOk = false, master = 1f)
+        assertEquals(45, ch(8))
+        FixtureDmx.encode(fx, p, HeadState(dimmer = 0.5f, strobe = 1f), dmx, strobeOk = true, master = 1f)
+        assertEquals(255, ch(7))
+        // the show drives both heads, inside the manual's DMX ranges: no automatic wheel rotation, no macro, never a reset
         val eng = ShowEngine(cfg.copy(dmxNode = cfg.dmxNode.copy(enabled = true, ip = "192.168.68.120")))
-        var moved = false
-        repeat(30 * 40) {
+        val pans = HashSet<Int>(); var lit = 0
+        repeat(30 * 60) {
             val fr = eng.step(1f / 30f, AudioFeatures(), ShowState(mode = Mode.PARTY, noMusic = true))
-            assertTrue(fr.dmx.all { it.toInt() == 0 }); assertTrue(fr.dmxOut!!.all { it.toInt() == 0 })
-            assertEquals(2, fr.heads.size); if (abs(fr.heads[0].px) > 0.2f) moved = true
+            val out = fr.dmxOut!!
+            for (f in cfg.fixtures) {
+                fun v(c: Int) = out[f.address - 1 + c - 1].toInt() and 0xFF
+                pans += v(1); if (v(6) > 0) lit++
+                assertTrue(v(6) <= (0.8f * 255).toInt() + 1); assertEquals(0, v(7))
+                assertTrue(v(8) <= 127); assertTrue(v(9) <= 127); assertTrue(v(11) <= 79)
+                assertEquals(0, v(12)); assertTrue(v(13) <= 240)
+            }
         }
-        assertTrue("the heads still play in the simulator", moved)
-        // once the owner has entered the table, the same show drives the fixture
-        val known = FixtureRoles.assign(FixtureRoles.assign(FixtureRoles.assign(p, 3, "pan"), 5, "tilt"), 7, "dimmer")
-        assertTrue(known.ready)
-        val dmx = ByteArray(512)
-        FixtureDmx.encode(cfg.fixtures[1], known, HeadState(dimmer = 0.5f), dmx, strobeOk = false, master = 1f)
-        assertEquals(128, dmx[14 - 1 + 7 - 1].toInt() and 0xFF)
-        assertEquals(128, dmx[14 - 1 + 3 - 1].toInt() and 0xFF)                    // pan centre 270° of 540°
+        assertTrue("pan values ${pans.size}", pans.size > 10); assertTrue(lit > 100)
+        // an installation updated from 2.0, where the profile had no table, gets the printed one; an edited table stays
+        val empty = FixtureProfile(SOLORAY_ID, "Fractal Lights SOLORAY 100W (13 canale)", 13, panRangeDeg = 540f, tiltRangeDeg = 270f)
+        val up = sanitize(AppConfig(fixtureProfiles = listOf(empty, simHeadProfile(), genericDimmerProfile())))
+        assertEquals(soloray100Profile(), up.profile(SOLORAY_ID))
+        assertEquals(named, sanitize(AppConfig(fixtureProfiles = listOf(named))).profile(SOLORAY_ID))
     }
 
     @Test fun simulatedHeadIsGeneratedButNeverTransmitted() {
