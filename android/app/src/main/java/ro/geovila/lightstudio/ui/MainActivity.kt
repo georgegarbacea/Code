@@ -143,7 +143,7 @@ fun AppRoot() {
 }
 
 private val MODE_EMOJI = mapOf(Mode.CHALET to "🏠", Mode.LOUNGE to "🌙", Mode.PARTY to "🎉", Mode.DJ to "🎛️")
-private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄")
+private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄")
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable

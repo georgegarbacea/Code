@@ -83,7 +83,7 @@ object Party {
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
             "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
-                "stadium_wave", "kick_columns", "checker", "disco_floor", "zipper", "color_flip", "elevator", "snake", "tetris", "center_eq"),
+                "stadium_wave", "kick_columns", "checker", "disco_floor", "zipper", "color_flip", "elevator", "snake", "tetris", "center_eq", "numbers"),
             "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
                 "confetti", "geysers", "color_wipe", "tracers", "kick_columns", "color_flip", "hourglass"),
             "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase", "snake", "elevator", "radar", "zipper"),
@@ -91,13 +91,13 @@ object Party {
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
             "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
             "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
-                "stadium_wave", "confetti", "disco_floor", "snake", "tetris", "color_wipe", "hourglass"),
+                "stadium_wave", "confetti", "disco_floor", "snake", "tetris", "color_wipe", "hourglass", "numbers"),
             "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
             "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase", "elevator", "snake", "stadium_wave"),
             "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.1f),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
             "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
-            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq"),
+            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq", "numbers"),
             "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
             "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop", "radar", "elevator", "zipper"),
             "drop" to listOf("geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f),
@@ -122,7 +122,7 @@ object Party {
             "drop" to listOf("cinematic", "fireplace_burst")), 32, 0.75f),
         PartyStyle("retro", "Winamp", listOf("neon", "fire", "club"), mapOf(
             "calm" to listOf("oscilloscope", "winamp_fire", "vu_meter"),
-            "groove" to listOf("winamp_bars", "oscilloscope", "winamp_fire", "spectrum", "vu_meter"),
+            "groove" to listOf("winamp_bars", "oscilloscope", "winamp_fire", "spectrum", "vu_meter", "white_xmas"),
             "peak" to listOf("milkdrop", "winamp_bars", "winamp_fire"),
             "build" to listOf("oscilloscope", "milkdrop"),
             "drop" to listOf("milkdrop", "winamp_bars")), 16, 1f),
@@ -150,7 +150,7 @@ object Party {
         // the eighties: a striped sun over a neon grid, pink, purple and cyan
         PartyStyle("synth", "Retro '80", listOf("synth", "club", "neon"), mapOf(
             "calm" to listOf("synth_sun", "neon_skyline", "glow_orbs", "oscilloscope", "nebula"),
-            "groove" to listOf("synth_sun", "neon_skyline", "center_eq", "lasers", "elevator", "tracers", "checker", "oscilloscope", "neon_tubes", "eq_sym", "horizontal_pulse", "hourglass"),
+            "groove" to listOf("synth_sun", "neon_skyline", "center_eq", "lasers", "elevator", "tracers", "checker", "oscilloscope", "neon_tubes", "eq_sym", "horizontal_pulse", "hourglass", "numbers"),
             "peak" to listOf("neon_skyline", "lasers", "tracers", "tunnel", "geometric", "color_flip", "kick_columns", "synth_sun"),
             "build" to listOf("synth_sun", "scanner", "radar", "buildup_drop", "elevator"),
             "drop" to listOf("tracers", "lasers", "fireplace_burst", "neon_tubes")), 16, 1.05f),
@@ -170,15 +170,22 @@ object Party {
             "drop" to listOf("geysers", "bubbles", "beat_ripple")), 32, 0.8f),
         // carols and Christmas songs: red, green and gold, all of it following the music
         PartyStyle("xmas", "Crăciun", listOf("xmas"), mapOf(
-            "calm" to listOf("xmas_snow", "xmas_tree", "sleigh_bells", "twinkle"),
-            "groove" to listOf("xmas_garland", "xmas_tree", "candy_cane", "sleigh_bells", "xmas_snow"),
+            "calm" to listOf("xmas_snow", "xmas_tree", "sleigh_bells", "twinkle", "white_xmas"),
+            "groove" to listOf("xmas_garland", "xmas_tree", "candy_cane", "sleigh_bells", "xmas_snow", "white_xmas"),
             "peak" to listOf("candy_cane", "xmas_garland", "sleigh_bells", "confetti", "fireworks"),
             "build" to listOf("candy_cane", "xmas_garland", "staircase"),
             "drop" to listOf("confetti", "sleigh_bells", "fireworks")), 32, 0.9f),
+        // a white Christmas: white analyser bars under the snow, icy colours, numbers running over the wall in white
+        PartyStyle("whitexmas", "White X-mas", listOf("ice", "mono"), mapOf(
+            "calm" to listOf("white_xmas", "twinkle", "light_rain", "white_xmas", "starfield"),
+            "groove" to listOf("white_xmas", "numbers", "light_rain", "waterfall", "meteor_shower", "white_xmas", "comet_chase", "twinkle"),
+            "peak" to listOf("white_xmas", "meteor_shower", "starfield", "numbers", "lightning", "white_xmas"),
+            "build" to listOf("white_xmas", "numbers", "comet_chase"),
+            "drop" to listOf("white_xmas", "meteor_shower", "starfield")), 32, 0.9f),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */
-    val ROTATION: List<PartyStyle> = STYLES.filter { it.id != "xmas" && it.id != "bday" }
+    val ROTATION: List<PartyStyle> = STYLES.filter { it.id != "xmas" && it.id != "whitexmas" && it.id != "bday" }
 }
 
 /** Automatic show director: picks the LED effect and palette from the dynamics of the music. */

@@ -485,6 +485,8 @@ object Scenes {
         ScenePreset("tricolor", "🇷🇴", "Tricolor", "tricolor", bpm = 60f),
         ScenePreset("halloween", "🎃", "Halloween", "halloween"),
         ScenePreset("easter", "🐣", "Paște", "easter"),
+        ScenePreset("white_xmas", "⛄", "White X-mas", "white_xmas", "ice", bpm = 96f, program = MhProgram.SYM_SWEEP, calm = false),
+        ScenePreset("numbers", "🔢", "Numere", "numbers", "festival", bpm = 110f, program = MhProgram.FAN, calm = false),
     )
     fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id }
     /** Scenes the automatic Lounge rotation walks through. */

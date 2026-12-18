@@ -376,12 +376,12 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(120, Effects.ALL.size)
+        assertEquals(122, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does
         for (pool in relax.pools.values) for (id in pool) assertTrue(id, "calm" in Effects.info(id).tags && !Effects.info(id).strobe)
-        assertTrue(Party.ROTATION.none { it.id == "xmas" || it.id == "bday" } && Party.ROTATION.any { it.id == "relax" })
+        assertTrue(Party.ROTATION.none { it.id == "xmas" || it.id == "whitexmas" || it.id == "bday" } && Party.ROTATION.any { it.id == "relax" })
         // the styles added in 1.10 are long: no pool for the main part of a song has fewer than ten effects
         for (id in listOf("bday", "glow", "synth", "galaxy", "deep")) assertTrue(id, Party.style(id).id == id && Party.style(id).pools.getValue("groove").size >= 10)
         // a drop in the relaxing style changes the picture without the white flash
@@ -423,6 +423,69 @@ class CoreTest {
         assertEquals(2, c.profiles[0].chainPos); assertEquals(0, c.profiles[2].chainPos); assertEquals("192.168.68.103", c.ledNode.ip)
         assertEquals(0.8f, c.safety.maxLedBrightness, 1e-4f)
         assertEquals(c, configFromJson(c.toJson()))
+    }
+
+    /** White X-mas: white and ice bars with snow falling from the top; the numbers run from the left panel to the right and turn negative. */
+    @Test fun whiteXmasAndRunningNumbers() {
+        val g = Geometry(28)
+        fun run(id: String, pal: String, seconds: Int, audio: (Int) -> AudioFeatures, each: (Frame, Effect) -> Unit) {
+            val fx = Effects.info(id).make(g); val c = Ctx(g, pal = Palette.byId(pal)); var last = -1
+            repeat(30 * seconds) { i ->
+                c.a = audio(i); c.beat = c.a.beatCount != last && i > 0; c.kick = c.beat; last = c.a.beatCount
+                c.drop = false
+                each(fx.frame(c), fx)
+            }
+        }
+        val va = VirtualAudio()
+        var lit = 0; var top = 0; var tall = 0f
+        run("white_xmas", "ice", 20, { va.step(1f / 30f, 120f, false) }) { f, _ ->
+            for (col in 0 until NUM_PROFILES) for (r in 0 until g.rows) {
+                val i = f.idx(col, r); val red = f.d[i]; val gr = f.d[i + 1]; val b = f.d[i + 2]
+                if (maxOf(red, gr, b) < 0.1f) continue
+                lit++
+                // white or icy blue, never a colour of its own
+                assertTrue("col $col row $r: $red $gr $b", b >= 0.95f * maxOf(red, gr) && red >= 0.5f * b && gr >= 0.7f * b)
+                if (r.toFloat() / g.rows > 0.6f) tall = maxOf(tall, r.toFloat() / g.rows)
+            }
+        }
+        assertTrue(lit > 5000); assertTrue("bars $tall", tall > 0.6f)
+        // with the music quiet the bars fall and only the snow is left, falling from the top
+        run("white_xmas", "ice", 6, { AudioFeatures(silent = false) }) { f, _ ->
+            for (col in 0 until NUM_PROFILES) for (r in g.rows * 3 / 4 until g.rows) if (f.d[f.idx(col, r) + 2] > 0.3f) top++
+        }
+        assertTrue("snow $top", top > 30)
+
+        // the numbers: they come in on the left panel and carry on over the right one; the wall turns into its negative
+        val va2 = VirtualAudio()
+        var firstLeft = -1; var firstRight = -1; var frame = 0; var negSeen = false; var posSeen = false
+        run("numbers", "festival", 40, { va2.step(1f / 30f, 124f, false) }) { f, fx ->
+            val neg = (fx as NumberTicker).negative
+            fun ink(cols: IntRange) = cols.sumOf { col -> (0 until g.rows).count { r -> f.d.let { d -> val i = f.idx(col, r); d[i] + d[i + 1] + d[i + 2] } > 0.6f } }
+            if (neg < 0.01f) {
+                posSeen = true
+                if (firstLeft < 0 && ink(0..5) > 0) firstLeft = frame
+                if (firstRight < 0 && ink(6..11) > 0) firstRight = frame
+                // positive: the wall is dark around the numbers
+                assertTrue(f.d.average() < 0.2)
+            }
+            if (neg > 0.99f) {
+                negSeen = true
+                // negative: the wall is lit and the numbers are cut out of it in black
+                var dark = 0; var bright = 0
+                for (col in 0 until NUM_PROFILES) for (r in 0 until g.rows) {
+                    val y = g.y[r]; if (y < 0.12f || y > 0.88f) continue
+                    val i = f.idx(col, r); val v = f.d[i] + f.d[i + 1] + f.d[i + 2]
+                    if (v < 0.03f) dark++ else if (v > 0.3f) bright++
+                }
+                assertTrue("bright $bright", bright > 80)
+                if (dark > 0) assertTrue(dark < bright)
+            }
+            frame++
+        }
+        assertTrue(posSeen); assertTrue(negSeen)
+        assertTrue("left $firstLeft right $firstRight", firstLeft in 0 until firstRight)
+        // the glyph of a "1": its middle column is the full stem
+        assertEquals(0b1111111, NumberTicker.glyphColumn(1, 2))
     }
 
     /** New Year's Eve: the countdown takes the wall by itself, shows the right digit, then fireworks, then gives the wall back. */
