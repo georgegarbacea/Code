@@ -157,38 +157,28 @@ class RainbowBars(g: Geometry) : Effect(g) {
 }
 
 /**
- * The colour organ: lows, mids and highs each have their own colour – red, green, blue – and the wall mixes them
- * as the music plays.  A bass line turns it red, a voice or a guitar green and yellow, cymbals blue and white; the
- * brightness is the loudness of each band in the same frame.  The bass is strongest by the fireplace, the mids in
- * the middle of each panel and the highs at the outer edges, so the three can also be told apart by where they light.
+ * The colour organ: the twelve bars lit plainly, nothing moving – only their colour changes, and it changes exactly
+ * with the music.  Lows (45–200 Hz) are red, mids (200 Hz – 2.5 kHz) green, highs (2.5–14 kHz) blue, each as bright
+ * as that range is loud right now, mixed into one colour: a bass line pulls the wall to red, a voice to green and
+ * yellow, cymbals to blue and white, silence to dark.  The ranges are read straight from the spectrum of every
+ * audio hop (about 12 ms), they rise in the same frame and fall within some 50 ms, and each one is measured against
+ * its own loudest moment of the last seconds, so a soft hi-hat is as visible as a heavy kick.
  */
 class ColorOrgan(g: Geometry) : Effect(g) {
-    private var b = 0f; private var m = 0f; private var h = 0f; private var kickF = 0f
+    private companion object { val RANGES = listOf(2..9, 10..20, 21..31) }
+    private val lv = FloatArray(3)
     private val top = FloatArray(3)
 
     override fun render(c: Ctx) {
-        fun follow(cur: Float, v: Float, rel: Float) = if (v > cur) v else cur + (v - cur) * min(1f, c.dt * rel)
-        // each band against its own recent loudest moment: a quiet hi-hat still reaches full blue, the loudest bass full red
-        fun agc(i: Int, v: Float): Float { top[i] = max(v, top[i] - c.dt * 0.06f); return (v / max(top[i], 0.2f)).coerceIn(0f, 1f) }
-        b = follow(b, boost(agc(0, max(c.a.bass, c.a.sub)), c.intensity), 9f)
-        m = follow(m, boost(agc(1, c.a.mid), c.intensity), 12f)
-        h = follow(h, boost(agc(2, c.a.high), c.intensity), 16f)
-        if (c.kick) kickF = 1f
-        kickF *= exp(-c.dt * 10f)
-        for (col in 0 until N) {
-            val d = g.dist[col]
-            val wb = 0.35f + 0.65f * gauss(d, 0.35f)
-            val wm = 0.35f + 0.65f * gauss(d - 0.5f, 0.3f)
-            val wh = 0.35f + 0.65f * gauss(d - 1f, 0.35f)
-            for (r in 0 until g.rows) {
-                val y = g.y[r]
-                // bass from the floor up, highs from the top down, mids everywhere
-                val lb = b * wb * (0.55f + 0.45f * smoothstep(b + 0.15f, b - 0.25f, y)) * (1f + 0.35f * kickF)
-                val lm = m * wm * 0.7f
-                val lh = h * wh * (0.45f + 0.55f * smoothstep(1f - h - 0.15f, 1f - h + 0.25f, y))
-                out.add(col, r, lb + 0.25f * lm + 0.1f * lh, 0.1f * lb + lm + 0.35f * lh, 0.12f * lb + 0.1f * lm + lh)
-            }
+        for (k in 0..2) {
+            var mx = 0f; var sum = 0f; val r = RANGES[k]
+            for (b in r) { val v = c.a.bands[b]; mx = max(mx, v); sum += v }
+            val raw = 0.6f * mx + 0.4f * sum / (r.last - r.first + 1)
+            top[k] = max(raw, top[k] - c.dt * 0.06f)
+            val v = boost((raw / max(top[k], 0.2f)).coerceIn(0f, 1f), c.intensity)
+            lv[k] = if (v > lv[k]) v else lv[k] + (v - lv[k]) * min(1f, c.dt * 20f)
         }
+        for (col in 0 until N) for (r in 0 until g.rows) out.set(col, r, lv[0], lv[1], lv[2])
     }
 }
 

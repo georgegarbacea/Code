@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.FixtureCfg
+import ro.geovila.lightstudio.core.FLOOR_TILT_SPAN
+import ro.geovila.lightstudio.core.placeHeads
 import ro.geovila.lightstudio.core.FixtureProfile
 import ro.geovila.lightstudio.core.FixtureRoles
 import ro.geovila.lightstudio.core.HeadManual
@@ -70,6 +72,7 @@ fun FixturesTab() {
     var resetAsk by remember { mutableStateOf(false) }
     var posName by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
+    var placeMsg by remember { mutableStateOf("") }
     fun updFx(f: (FixtureCfg) -> FixtureCfg) = ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, x -> if (i == sel) f(x) else x }) }
     fun updProf(id: String, f: (FixtureProfile) -> FixtureProfile) = ShowController.editConfig { c -> c.copy(fixtureProfiles = c.fixtureProfiles.map { if (it.id == id) f(it) else it }) }
     fun stopRaw() { raw = emptyMap(); ShowController.dmxOverride = null }
@@ -90,6 +93,11 @@ fun FixturesTab() {
     Panel("Unde sunt montate proiectoarele") {
         Hint("Peretele cu LED-uri este cel de la intrarea în living. Alege pe ce perete atârnă proiectoarele, privind cu fața spre peretele cu LED-uri. Contează pentru desenul din aplicație; direcția reală a fasciculelor se reglează mai jos, la calibrare.")
         ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
+        val floor = cfg.fixtures.any { it.onFloor }
+        ChipGroup(listOf(false to "⬇ Agățate sus", true to "⬆ Așezate pe podea"), floor) { v -> stopRaw(); ShowController.editConfig { placeHeads(it, v) }
+            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${FLOOR_TILT_SPAN.toInt()}° – fasciculul rămâne deasupra capetelor." else "Gata: setările pentru aparatele agățate sus." }
+        Hint(if (floor) "Pe podea: fasciculul pornește spre tavan și se înclină cel mult ${FLOOR_TILT_SPAN.toInt()}° în orice parte, ca să nu ajungă în ochii oamenilor. Pune-le la 20–30 cm de perete. Pozițiile salvate au fost șterse – salvează-le din nou, dacă vrei." else "Agățate sus, cu capul în jos: fasciculul pornește spre podea.")
+        if (placeMsg.isNotEmpty()) Hint(placeMsg)
     }
     Panel("Echipamente DMX") {
         ChipGroup(cfg.fixtures.mapIndexed { i, f -> i to f.name }, sel) { sel = it; stopRaw() }

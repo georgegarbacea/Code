@@ -198,6 +198,7 @@ data class FixtureCfg(
     val focus: Float = 0.5f,            // focus for the distance to the surfaces it projects on (fixtures with a focus channel)
     val positions: List<SavedPos> = emptyList(),
     val avoid: Zone? = null,
+    val onFloor: Boolean = false,       // standing on the floor, beam up, instead of hanging from above
 )
 
 @Serializable
@@ -256,6 +257,26 @@ fun defaultFixtures() = listOf(
     FixtureCfg("Moving Head stânga", SOLORAY_ID, address = 1, side = -1, panCenterDeg = 270f, tiltCenterDeg = 135f, panSpanDeg = 45f, tiltSpanDeg = 30f),
     FixtureCfg("Moving Head dreapta", SOLORAY_ID, address = 14, side = 1, invertPan = true, panCenterDeg = 270f, tiltCenterDeg = 135f, panSpanDeg = 45f, tiltSpanDeg = 30f),
 )
+
+/** How far a head standing on the floor may lean from straight up: the beam stays above the heads of the guests. */
+const val FLOOR_TILT_SPAN = 40f
+
+/**
+ * Every moving head set for standing on the floor (beam to the ceiling, leaning at most [FLOOR_TILT_SPAN] degrees
+ * so it never comes down to eye level, turning wide to cover the ceiling and the walls) or for hanging from above
+ * (the original settings).  Saved positions and protected zones are kept; the address and the colours too.
+ */
+fun placeHeads(c: AppConfig, floor: Boolean): AppConfig {
+    val def = defaultFixtures()
+    return c.copy(fixtures = c.fixtures.mapIndexed { i, f ->
+        val p = c.profile(f.profileId)
+        if (p == null || p.kind != "head") f
+        else if (floor) f.copy(onFloor = true, invertTilt = false, tiltCenterDeg = p.tiltRangeDeg / 2f, tiltSpanDeg = FLOOR_TILT_SPAN,
+            panSpanDeg = 90f, positions = emptyList())
+        else { val d = def.getOrNull(i) ?: def[0]
+            f.copy(onFloor = false, invertTilt = d.invertTilt, tiltCenterDeg = d.tiltCenterDeg, tiltSpanDeg = d.tiltSpanDeg, panSpanDeg = d.panSpanDeg) }
+    })
+}
 
 /**
  * Fractal Lights SOLORAY 100W LED + LED ring (L1910214), 13-channel mode – from the manual printed in the box

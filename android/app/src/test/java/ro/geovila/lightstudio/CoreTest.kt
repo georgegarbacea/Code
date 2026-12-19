@@ -417,6 +417,23 @@ class CoreTest {
         assertTrue(total(AudioFeatures()).sum() < 1f)
     }
 
+    /** On the floor the beam starts at the ceiling and never leans down to the guests' eyes; back up, as before. */
+    @Test fun headsStandingOnTheFloor() {
+        val c0 = AppConfig()
+        val c = placeHeads(c0, true)
+        for (f in c.fixtures) {
+            val p = c.profile(f.profileId)!!
+            assertTrue(f.onFloor)
+            for (y in listOf(-1f, 0f, 1f)) for (x in listOf(-1f, 1f)) {
+                val (_, tilt) = FixtureDmx.angles(f, p, x, y)
+                assertTrue("tilt $tilt", kotlin.math.abs(tilt - p.tiltRangeDeg / 2f) <= FLOOR_TILT_SPAN + 0.01f)
+            }
+        }
+        val back = placeHeads(c, false)
+        assertEquals(c0.fixtures.map { Triple(it.tiltCenterDeg, it.tiltSpanDeg, it.panSpanDeg) }, back.fixtures.map { Triple(it.tiltCenterDeg, it.tiltSpanDeg, it.panSpanDeg) })
+        assertEquals(c0.fixtures.map { it.address }, back.fixtures.map { it.address })
+    }
+
     @Test fun relaxAndChristmasStyles() {
         assertEquals(126, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
