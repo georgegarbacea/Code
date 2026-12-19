@@ -487,6 +487,8 @@ object Scenes {
         ScenePreset("easter", "🐣", "Paște", "easter"),
         ScenePreset("white_xmas", "⛄", "White X-mas", "white_xmas", "ice", bpm = 96f, program = MhProgram.SYM_SWEEP, calm = false),
         ScenePreset("numbers", "🔢", "Numere", "numbers", "festival", bpm = 110f, program = MhProgram.FAN, calm = false),
+        ScenePreset("rainbow_bars", "🌈", "Curcubeu pe frecvențe", "rainbow_bars", "rainbow", bpm = 120f, program = MhProgram.SYM_SWEEP, calm = false),
+        ScenePreset("color_organ", "🎹", "Orgă de lumini", "color_organ", "rainbow", bpm = 120f, program = MhProgram.FAN, calm = false),
     )
     fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id }
     /** Scenes the automatic Lounge rotation walks through. */

@@ -108,9 +108,95 @@ class BeatBlocks(g: Geometry) : Effect(g) {
     }
 }
 
+/**
+ * A rainbow analyser that answers at once: one bar per frequency band, bass red by the fireplace, mids yellow and
+ * green in the middle of each panel, treble blue and violet at the outer edges.  The bar jumps up with the sound in
+ * the same frame and falls fast, a white cap marks the last peak, and the colour of each bar always belongs to its
+ * frequency (whatever the palette), so you can read lows, mids and highs from across the room.
+ */
+class RainbowBars(g: Geometry) : Effect(g) {
+    private companion object { val GROUPS = listOf(3..7, 8..11, 12..15, 16..19, 20..24, 25..31) }
+    private val lv = FloatArray(N); private val pk = FloatArray(N); private val pkHold = FloatArray(N)
+    private val raw = FloatArray(N)
+    private val rainbow = Palette.byId("rainbow")
+    private val col3 = FloatArray(3)
+
+    override fun render(c: Ctx) {
+        // six groups by what the ear hears, not by equal shares of the band list: kick and bass (55–120 Hz), bass line
+        // and low voices, warm mids, voices and guitars, presence, cymbals and hi-hats
+        for (col in 0 until N) {
+            val grp = GROUPS[g.inner[col]]
+            var m = 0f
+            for (b in grp.first..grp.last) m = max(m, c.a.bands[b])
+            raw[col] = boost(m, c.intensity)
+        }
+        for (col in 0 until N) {
+            val v = raw[col]
+            lv[col] = if (v > lv[col]) v else lv[col] + (v - lv[col]) * min(1f, c.dt * 11f)
+            if (lv[col] >= pk[col]) { pk[col] = lv[col]; pkHold[col] = 0.35f }
+            else if (pkHold[col] > 0f) pkHold[col] -= c.dt
+            else pk[col] = max(lv[col], pk[col] - c.dt * 0.7f)
+        }
+        val segs = 14
+        for (col in 0 until N) {
+            rainbow.rgb(g.dist[col] * 0.78f, col3)
+            val top = 0.03f + 0.97f * lv[col]
+            for (r in 0 until g.rows) {
+                val y = g.y[r]
+                // segmented like a hi-fi display; the bar is brighter the louder its band is
+                val seg = if (((y * segs) % 1f) > 0.82f) 0.25f else 1f
+                val body = smoothstep(top + 0.02f, top - 0.02f, y) * (0.45f + 0.55f * lv[col]) * seg
+                val glow = 0.04f + 0.1f * lv[col]
+                val k = body + glow
+                out.add(col, r, col3[0] * k, col3[1] * k, col3[2] * k)
+                val cap = gauss(y - pk[col], g.yw(0.018f)) * (if (pk[col] > 0.06f) 0.9f else 0f)
+                if (cap > 0.02f) out.add(col, r, cap, cap, cap)
+            }
+        }
+    }
+}
+
+/**
+ * The colour organ: lows, mids and highs each have their own colour – red, green, blue – and the wall mixes them
+ * as the music plays.  A bass line turns it red, a voice or a guitar green and yellow, cymbals blue and white; the
+ * brightness is the loudness of each band in the same frame.  The bass is strongest by the fireplace, the mids in
+ * the middle of each panel and the highs at the outer edges, so the three can also be told apart by where they light.
+ */
+class ColorOrgan(g: Geometry) : Effect(g) {
+    private var b = 0f; private var m = 0f; private var h = 0f; private var kickF = 0f
+    private val top = FloatArray(3)
+
+    override fun render(c: Ctx) {
+        fun follow(cur: Float, v: Float, rel: Float) = if (v > cur) v else cur + (v - cur) * min(1f, c.dt * rel)
+        // each band against its own recent loudest moment: a quiet hi-hat still reaches full blue, the loudest bass full red
+        fun agc(i: Int, v: Float): Float { top[i] = max(v, top[i] - c.dt * 0.06f); return (v / max(top[i], 0.2f)).coerceIn(0f, 1f) }
+        b = follow(b, boost(agc(0, max(c.a.bass, c.a.sub)), c.intensity), 9f)
+        m = follow(m, boost(agc(1, c.a.mid), c.intensity), 12f)
+        h = follow(h, boost(agc(2, c.a.high), c.intensity), 16f)
+        if (c.kick) kickF = 1f
+        kickF *= exp(-c.dt * 10f)
+        for (col in 0 until N) {
+            val d = g.dist[col]
+            val wb = 0.35f + 0.65f * gauss(d, 0.35f)
+            val wm = 0.35f + 0.65f * gauss(d - 0.5f, 0.3f)
+            val wh = 0.35f + 0.65f * gauss(d - 1f, 0.35f)
+            for (r in 0 until g.rows) {
+                val y = g.y[r]
+                // bass from the floor up, highs from the top down, mids everywhere
+                val lb = b * wb * (0.55f + 0.45f * smoothstep(b + 0.15f, b - 0.25f, y)) * (1f + 0.35f * kickF)
+                val lm = m * wm * 0.7f
+                val lh = h * wh * (0.45f + 0.55f * smoothstep(1f - h - 0.15f, 1f - h + 0.25f, y))
+                out.add(col, r, lb + 0.25f * lm + 0.1f * lh, 0.1f * lb + lm + 0.35f * lh, 0.12f * lb + 0.1f * lm + lh)
+            }
+        }
+    }
+}
+
 object ReactiveEffects {
     val LIST: List<EffectInfo> = listOf(
         EffectInfo("music_pulse", "Puls pe muzică", "music", "club", setOf("calm", "groove", "peak", "build")) { MusicPulse(it) },
         EffectInfo("beat_blocks", "Tobe pe perete", "music", "festival", setOf("groove", "peak")) { BeatBlocks(it) },
+        EffectInfo("rainbow_bars", "Curcubeu pe frecvențe", "winamp", "rainbow", setOf("calm", "groove", "peak", "build")) { RainbowBars(it) },
+        EffectInfo("color_organ", "Orgă de lumini", "music", "rainbow", setOf("calm", "groove", "peak", "build")) { ColorOrgan(it) },
     )
 }

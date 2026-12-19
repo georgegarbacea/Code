@@ -387,8 +387,38 @@ class CoreTest {
         assertTrue(c.profiles.all { it.enabled && it.pixels == 28 })
     }
 
+    /** Lows, mids and highs each show up where and in the colour they belong, in the frame they are heard. */
+    @Test fun rainbowBarsAndColorOrganFollowLowsMidsAndHighs() {
+        val g = Geometry(28)
+        fun lowsOnly() = AudioFeatures(level = 0.8f, bass = 0.9f, sub = 0.9f, bands = FloatArray(NUM_BANDS) { if (it < 5) 0.9f else 0f }, silent = false)
+        fun highsOnly() = AudioFeatures(level = 0.6f, high = 0.9f, bands = FloatArray(NUM_BANDS) { if (it in 22..27) 0.9f else 0f }, silent = false)
+        fun midsOnly() = AudioFeatures(level = 0.6f, mid = 0.9f, bands = FloatArray(NUM_BANDS) { if (it in 10..16) 0.9f else 0f }, silent = false)
+        fun sum(f: Frame, col: Int, ch: Int) = (0 until 28).sumOf { f.d[f.idx(col, it) + ch].toDouble() }.toFloat()
+        val inner = (0 until NUM_PROFILES).first { g.inner[it] == 0 }; val outer = (0 until NUM_PROFILES).first { g.inner[it] == 5 }
+        // the bars: one frame of bass lights the bars by the fireplace, red; treble the outer ones, blue-violet
+        val bars = Effects.info("rainbow_bars").make(g)
+        var f = bars.frame(Ctx(g, a = lowsOnly(), pal = Palette.byId("ice")))
+        assertTrue(sum(f, inner, 0) > 3 * sum(f, outer, 0) + 1f)
+        assertTrue("red bass", sum(f, inner, 0) > sum(f, inner, 2))
+        val bars2 = Effects.info("rainbow_bars").make(g)
+        f = bars2.frame(Ctx(g, a = highsOnly(), pal = Palette.byId("ice")))
+        val o = sum(f, outer, 0) + sum(f, outer, 1) + sum(f, outer, 2); val i = sum(f, inner, 0) + sum(f, inner, 1) + sum(f, inner, 2)
+        assertTrue("treble outside $o $i", o > 3 * i)
+        assertTrue("blue treble", sum(f, outer, 2) > sum(f, outer, 1))
+        // the organ: bass red, mids green, highs blue – and dark at once when the music stops
+        val org = Effects.info("color_organ").make(g)
+        fun total(a: AudioFeatures): FloatArray { val fr = org.frame(Ctx(g, a = a)); return FloatArray(3) { ch -> (0 until NUM_PROFILES).map { sum(fr, it, ch) }.sum() } }
+        total(lowsOnly()).let { assertTrue("red ${it.toList()}", it[0] > 2 * it[1] && it[0] > 2 * it[2]) }
+        repeat(30) { org.frame(Ctx(g, a = AudioFeatures())) }
+        total(midsOnly()).let { assertTrue("green ${it.toList()}", it[1] > 2 * it[0] && it[1] > 2 * it[2]) }
+        repeat(30) { org.frame(Ctx(g, a = AudioFeatures())) }
+        total(highsOnly()).let { assertTrue("blue ${it.toList()}", it[2] > 2 * it[0] && it[2] > 1.5f * it[1]) }
+        repeat(15) { org.frame(Ctx(g, a = AudioFeatures())) }
+        assertTrue(total(AudioFeatures()).sum() < 1f)
+    }
+
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(124, Effects.ALL.size)
+        assertEquals(126, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does
