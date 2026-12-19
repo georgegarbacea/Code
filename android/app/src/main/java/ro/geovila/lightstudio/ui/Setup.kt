@@ -304,6 +304,10 @@ private fun SafetyTab() {
         ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
         Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
     }
+    Panel("Pornire") {
+        ToggleRow("Aprinde luminile la deschiderea aplicației", "Ca și cum ai apăsa PORNEȘTE LUMINILE; nu preia luminile de la alt telefon care le comandă deja", cfg.autoStart) { v ->
+            ShowController.editConfig { it.copy(autoStart = v) } }
+    }
     Panel("Sunet") {
         ToggleRow("Simulare audio (piesă demo)", "Pentru teste fără muzică și fără microfon", demo) { v -> ShowController.demoAudio.value = v; ShowController.restartAudio() }
         LabeledSlider("Prag de zgomot microfon", cfg.noiseGateDb, -80f..-30f, "${cfg.noiseGateDb.toInt()} dB") { v -> ShowController.editConfig { it.copy(noiseGateDb = v) } }

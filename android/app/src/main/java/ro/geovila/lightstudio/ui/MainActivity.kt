@@ -116,6 +116,17 @@ fun AppRoot() {
     val scope = rememberCoroutineScope()
     fun lockSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin() }
     val onSetup = tabs.getOrNull(pager.settledPage) == Tab.SETUP
+    // opening the app lights the room (once per opening, not when the phone is turned); another phone that drives the
+    // lights already keeps them: the first seconds are used to hear it
+    val starter = rememberStarter()
+    var autoTried by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (autoTried) return@LaunchedEffect
+        autoTried = true
+        if (!ShowController.config.value.autoStart || ShowController.status.value.live) return@LaunchedEffect
+        kotlinx.coroutines.delay(2500)
+        if (!ShowController.status.value.live && ShowController.otherController.value == null) starter.start()
+    }
     // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN
     LaunchedEffect(onSetup) { if (!onSetup && admin) lockSetup() }
     BackHandler(calib || pager.currentPage != 0) {
@@ -143,7 +154,7 @@ fun AppRoot() {
 }
 
 private val MODE_EMOJI = mapOf(Mode.CHALET to "🏠", Mode.LOUNGE to "🌙", Mode.PARTY to "🎉", Mode.DJ to "🎛️")
-private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄")
+private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄", "pulse" to "🔊")
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable

@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -163,6 +164,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var ease = 1f                  // 0 right after a change of figure, 1 once the heads have glided into it
     private var hold = 0f                  // short dark gap while a wheel turns
     private var flash = 0f
+    private var kickEnv = 0f               // 1 on a kick, gone after a fraction of a second
     private val target = Array(count) { floatArrayOf(0f, 0f) }
     private val rnd = Array(count) { floatArrayOf(0f, 0f) }
     private val level = FloatArray(count)
@@ -180,8 +182,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val positions: List<List<SavedPos>> = emptyList(),   // per head: the places saved at calibration
     )
 
-    private fun pick(section: String, disco: Boolean): MhProgram {
-        val pool = if (disco) when (section) {
+    private fun pick(section: String, disco: Boolean, reactive: Boolean = false): MhProgram {
+        val pool = if (reactive) when (section) {
+            // every beat a new place or a nod: the heads answer the music, they do not draw figures
+            "calm", "standby", "intro" -> listOf(MhProgram.NOD, MhProgram.SYM_SWEEP)
+            else -> listOf(MhProgram.RANDOM, MhProgram.NOD, MhProgram.RANDOM)
+        } else if (disco) when (section) {
             // fast and showy, but always a pattern: no random jumps
             "calm", "standby", "intro" -> listOf(MhProgram.SYM_SWEEP, MhProgram.FAN)
             "build" -> listOf(MhProgram.NOD, MhProgram.CROSS, MhProgram.SYM_SWEEP)
@@ -200,6 +206,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     fun step(dt: Float, a: AudioFeatures, beat: Boolean, kick: Boolean, drop: Boolean, rq: Request, sides: IntArray) {
         val bpm = if (a.bpm in 60f..200f) a.bpm else 110f
         val disco = rq.feel == "disco"
+        val reactive = rq.feel == "reactive"
+        if (kick) kickEnv = 1f
+        kickEnv *= exp(-dt * 7f)
         val dj = rq.mode == Mode.DJ
         var rate = 1f                      // movement cycles relative to tempo
         var dim: Float
@@ -221,12 +230,17 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             Mode.PARTY -> {
                 if (drop) { program = MhProgram.CROSS; beatsInProgram = 0; programLen = 16; flash = 1f }
                 else if (program == MhProgram.HOME || program == MhProgram.MANUAL || beatsInProgram >= programLen && beat) {
-                    program = pick(rq.section, disco); beatsInProgram = 0
+                    program = pick(rq.section, disco, reactive); beatsInProgram = 0
                     // phrases of different lengths, so that the show never falls into one visible loop
                     programLen = (if (disco) intArrayOf(16, 16, 32) else intArrayOf(16, 32, 32, 64))[rng.nextInt(if (disco) 3 else 4)]
                 }
                 rate = when (rq.section) { "calm", "standby" -> 0.35f; "peak", "drop" -> 1f; else -> 0.6f } * (if (disco) 1.4f else 1f)
-                dim = if (a.silent && a.silenceS > 3f) 0f else (0.25f + 0.75f * a.energy.coerceIn(0f, 1f)) * (1f - 0.6f * rq.still)
+                dim = when {
+                    a.silent && a.silenceS > 3f -> 0f
+                    // the beam is the bass: it jumps up on every kick and falls back between them
+                    reactive -> (0.1f + 0.9f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)) * (1f - 0.6f * rq.still)
+                    else -> (0.25f + 0.75f * a.energy.coerceIn(0f, 1f)) * (1f - 0.6f * rq.still)
+                }
             }
             Mode.DJ -> {
                 program = rq.program ?: MhProgram.HOME
@@ -240,12 +254,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val sectionChanged = rq.mode == Mode.PARTY && rq.section != lastSection
         lastSection = rq.section
         val auto = rq.mode != Mode.CHALET
-        val colorEvery = when { rq.mode == Mode.LOUNGE -> 48; disco -> 8; else -> 16 }
+        val colorEvery = when { rq.mode == Mode.LOUNGE -> 48; reactive -> 4; disco -> 8; else -> 16 }
         if (auto && (beatsInColor >= colorEvery && beat || drop || sectionChanged && beatsInColor >= 4)) {
             beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f; hold = 0.12f
         }
         if (rq.goboCount > 1) {
-            val goboEvery = when { rq.mode == Mode.LOUNGE -> 96; disco -> 16; else -> 32 }
+            val goboEvery = when { rq.mode == Mode.LOUNGE -> 96; reactive -> 8; disco -> 16; else -> 32 }
             if (!auto) gobo = 0
             else if (beatsInGobo >= goboEvery && beat || sectionChanged && beatsInGobo >= 8 || rq.mode == Mode.LOUNGE && gobo == 0) {
                 beatsInGobo = 0; hold = 0.15f
@@ -258,6 +272,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 rq.mode != Mode.PARTY && !dj -> false
                 dj -> prism > 0
                 disco -> rq.section != "calm" && rq.section != "standby" && (beats / 32) % 2 == 0
+                reactive -> rq.section == "peak" || rq.section == "drop" || rq.section != "calm" && rq.section != "standby" && (beats / 16) % 2 == 1
                 else -> rq.section == "peak" || rq.section == "drop"
             }
             if (want != (prism > 0)) { prism = if (want) 1 + rng.nextInt(rq.prismCount - 1) else 0; hold = maxOf(hold, 0.12f) }
@@ -275,8 +290,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 ringRgb[i] = litColour(rq.palette, colorK + off + 0.33f)   // the ring: a second colour of the same palette
             }
         }
-        hold = (hold - dt).coerceAtLeast(0f)
-        if (kick && rq.mode == Mode.PARTY) flash = maxOf(flash, 0.5f)
+        // in the very lively style the wheels turn under the light: a dark gap would land exactly on the kick
+        hold = if (reactive) 0f else (hold - dt).coerceAtLeast(0f)
+        if (kick && rq.mode == Mode.PARTY) flash = maxOf(flash, if (reactive) 1f else 0.5f)
         flash *= exp(-dt * 5f)
         dim = (dim + 0.3f * flash).coerceIn(0f, 1f) * rq.dimmer
 
@@ -299,7 +315,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 MhProgram.FAN -> { tx = side * (0.5f + 0.5f * sin(w * 0.5f)); ty = -0.3f + 0.2f * sin(w * 0.25f) }
                 MhProgram.NOD -> { tx = side * 0.35f; ty = -0.6f + 1.3f * exp(-a.beatPhase * 4f) }
                 MhProgram.RANDOM -> {
-                    if (beat && beatsInProgram % 2 == 0) { val x = rng.nextFloat() * 2f - 1f; val y = rng.nextFloat() * 2f - 1f
+                    if (beat && (reactive || beatsInProgram % 2 == 0)) { val x = rng.nextFloat() * 2f - 1f; val y = rng.nextFloat() * 2f - 1f
                         for (k in 0 until count) { val sd = sides.getOrElse(k) { 1 }.toFloat(); rnd[k][0] = if (rq.symmetric) sd * x else rng.nextFloat() * 2f - 1f; rnd[k][1] = y } }
                     tx = rnd[i][0]; ty = rnd[i][1]
                 }
@@ -321,7 +337,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             h.px = target[i][0].coerceIn(-1f, 1f); h.py = target[i][1].coerceIn(-1f, 1f)
             var want = if (m != null) m.dimmer.coerceIn(0f, 1f) * rq.dimmer else dim
             if (hold > 0f) want = 0f
-            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) 10f else 3f))
+            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive) 40f else 10f) else if (reactive) 9f else 3f))
             h.dimmer = level[i]
             h.strobe = if (rq.strobe && rq.mode != Mode.CHALET && rq.mode != Mode.LOUNGE && flash > 0.6f) 0.6f else 0f
             h.gobo = m?.gobo ?: gobo
@@ -341,6 +357,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 dj -> brightRgb(ringColor)
                 rq.mode == Mode.LOUNGE -> scaleRgb(ringColor, 0.45f)
                 a.silent && a.silenceS > 3f -> 0
+                reactive -> scaleRgb(ringColor, 0.15f + 0.85f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv))
                 else -> scaleRgb(ringColor, 0.3f + 0.7f * pulse)
             }
         }

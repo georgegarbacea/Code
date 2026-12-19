@@ -227,6 +227,7 @@ data class AppConfig(
     val noiseGateDb: Float = -64f,
     val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
     val userScenes: List<UserScene> = emptyList(),
+    val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
     val version: Int = 4,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)

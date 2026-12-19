@@ -376,7 +376,7 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(122, Effects.ALL.size)
+        assertEquals(124, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does
@@ -423,6 +423,41 @@ class CoreTest {
         assertEquals(2, c.profiles[0].chainPos); assertEquals(0, c.profiles[2].chainPos); assertEquals("192.168.68.103", c.ledNode.ip)
         assertEquals(0.8f, c.safety.maxLedBrightness, 1e-4f)
         assertEquals(c, configFromJson(c.toJson()))
+    }
+
+    /** "Pe muzică": the wall and the heads answer every hit of the music, not only the change of pictures. */
+    @Test fun pulseStyleFollowsEveryHit() {
+        fun hitAudio(i: Int): AudioFeatures {
+            val hit = i % 15 < 3                      // a kick every half second at 30 frames a second
+            return AudioFeatures(level = if (hit) 0.9f else 0.2f, bass = if (hit) 1f else 0.05f, sub = if (hit) 0.9f else 0f, mid = 0.3f, high = 0.25f,
+                onset = if (hit) 1f else 0f, bpm = 120f, beatPhase = (i % 15) / 15f, silent = false, beatCount = i / 15, kickCount = i / 15,
+                energy = 0.6f, energyLong = 0.5f)
+        }
+        val g = Geometry(28)
+        for (id in listOf("music_pulse", "beat_blocks")) {
+            val fx = Effects.info(id).make(g); val c = Ctx(g, pal = Palette.byId("club"))
+            var hi = 0.0; var lo = Double.MAX_VALUE
+            repeat(30 * 8) { i ->
+                c.a = hitAudio(i); c.beat = i % 15 == 0 && i > 0; c.kick = c.beat; c.drop = false
+                val sum = fx.frame(c).d.sum().toDouble()
+                if (i >= 60) { hi = maxOf(hi, sum); lo = minOf(lo, sum) }
+            }
+            assertTrue("$id: loudest $hi, quietest $lo", hi > 2.5 * lo)
+        }
+        val st = Party.style("pulse")
+        assertEquals("reactive", st.heads); assertTrue(st.phraseBeats >= 64)
+        for (pool in st.pools.values) for (eff in pool) assertTrue(eff, Effects.info(eff).id == eff && Effects.info(eff).category != "ambient")
+        // the heads: bright on the kick, dim between two kicks, and somewhere else on every beat
+        val eng = ShowEngine(simCfg()); val s = ShowState(mode = Mode.PARTY, partyStyle = "pulse")
+        var onK = 0f; var offK = 0f; var moves = 0; var lastX = 0f
+        repeat(30 * 30) { i ->
+            val fr = eng.step(1f / 30f, hitAudio(i), s)
+            val h = fr.heads[0]
+            if (i >= 150) { if (i % 15 == 2) onK += h.dimmer; if (i % 15 == 11) offK += h.dimmer
+                if (i % 15 == 0) { if (abs(h.px - lastX) > 0.05f) moves++; lastX = h.px } }
+        }
+        assertTrue("on the kick $onK, between $offK", onK > 2f * offK)
+        assertTrue("moves $moves", moves > 20)
     }
 
     /** White X-mas: white and ice bars with snow falling from the top; the numbers run from the left panel to the right and turn negative. */

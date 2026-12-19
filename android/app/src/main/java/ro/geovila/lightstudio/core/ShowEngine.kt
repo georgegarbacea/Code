@@ -182,6 +182,14 @@ object Party {
             "peak" to listOf("white_xmas", "meteor_shower", "starfield", "numbers", "lightning", "white_xmas"),
             "build" to listOf("white_xmas", "numbers", "comet_chase"),
             "drop" to listOf("white_xmas", "meteor_shower", "starfield")), 32, 0.9f),
+        // very sensitive to the music: every kick, snare and hi-hat is seen on the wall and on the heads; the pictures
+        // themselves change rarely (64 beats), the music moves them all the time
+        PartyStyle("pulse", "Pe muzică", listOf("club", "neon", "festival", "rainbow"), mapOf(
+            "calm" to listOf("music_pulse", "spectrum_sym", "bass_pulse", "vu_meter"),
+            "groove" to listOf("music_pulse", "beat_blocks", "spectrum_sym", "eq_sym", "kick_columns", "center_eq", "beat_ripple", "hourglass", "winamp_bars"),
+            "peak" to listOf("music_pulse", "beat_blocks", "kick_columns", "hourglass", "beat_ripple", "eq_sym"),
+            "build" to listOf("music_pulse", "spectrum_sym", "center_eq"),
+            "drop" to listOf("beat_blocks", "music_pulse", "kick_columns")), 64, 1.1f, heads = "reactive"),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */

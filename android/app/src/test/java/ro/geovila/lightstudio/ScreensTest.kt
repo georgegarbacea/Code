@@ -46,7 +46,7 @@ class ScreensTest {
     private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto", welcome: Boolean = false) {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // the owner's phone uses a large system font
         ShowController.init(ApplicationProvider.getApplicationContext())
-        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120"), fixtures = ro.geovila.lightstudio.core.defaultFixtures()) }
+        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120"), fixtures = ro.geovila.lightstudio.core.defaultFixtures(), autoStart = false) }
         ShowController.adminUnlocked.value = admin
         ShowController.demoAudio.value = demo
         ShowController.setState { it.copy(mode = mode, blackout = false, noMusic = false, loungeScene = scene, partyStyle = "auto", manualSel = -1) }
