@@ -44,7 +44,8 @@ data class ShowState(
 
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
                  val phraseBeats: Int, val speed: Float, val soft: Boolean = false,     // soft: slow fades, no flash on a drop
-                 val heads: String = "normal")                                          // how the moving heads play: normal | disco
+                 val heads: String = "normal",                                          // how the moving heads play: normal | disco
+                 val smooth: Boolean = false)                                           // long, gentle cross-fades and no drop flash, heads still follow the music
 
 /**
  * The six big cards of the Party Studio. They are not a second set of modes: each one is a setting of the show
@@ -79,6 +80,9 @@ enum class StudioPreset(val emoji: String, val label: String, val hint: String) 
 }
 
 object Party {
+    val SMART_BASS = setOf("bass_explosion", "ripple_effect", "heart_pulse", "spectral_mirror", "circular_orbit", "cosmic_vortex", "disco_80s")
+    val SMART_BRIGHT = setOf("shooting_stars", "rain_fx", "galaxy_spin", "double_helix", "music_wave", "aurora_curtains", "fire_ice", "disco_80s")
+
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
@@ -190,6 +194,14 @@ object Party {
             "peak" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "color_organ", "kick_columns", "hourglass", "beat_ripple", "eq_sym"),
             "build" to listOf("music_pulse", "spectrum_sym", "center_eq", "rainbow_bars"),
             "drop" to listOf("beat_blocks", "music_pulse", "kick_columns")), 64, 1.1f, heads = "reactive"),
+        // the Intelligent Music Show: the fourteen "screen" effects, chosen by the energy, the tempo and the balance of
+        // bass and treble of the song, with long cross-fades and no flash
+        PartyStyle("smart", "Intelligent Music Show", listOf("rainbow", "cosmos", "neon", "ocean", "festival"), mapOf(
+            "calm" to listOf("aurora_curtains", "galaxy_spin", "music_wave", "double_helix", "ripple_effect", "rain_fx", "shooting_stars", "fire_ice", "heart_pulse"),
+            "groove" to listOf("spectral_mirror", "circular_orbit", "cosmic_vortex", "ripple_effect", "music_wave", "double_helix", "disco_80s", "shooting_stars", "heart_pulse", "fire_ice", "galaxy_spin", "rain_fx"),
+            "peak" to listOf("bass_explosion", "spectral_mirror", "cosmic_vortex", "disco_80s", "circular_orbit", "ripple_effect"),
+            "build" to listOf("circular_orbit", "cosmic_vortex", "music_wave", "spectral_mirror", "double_helix"),
+            "drop" to listOf("bass_explosion", "cosmic_vortex", "ripple_effect")), 32, 1f, smooth = true),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */
@@ -265,7 +277,13 @@ class PartyDirector(seed: Int = 5) {
         }
         if (pool == null || pool.isEmpty()) return false
         section = sec
-        val choices = pool.filter { it !in history }.ifEmpty { pool }
+        var choices = pool.filter { it !in history }.ifEmpty { pool }
+        // the intelligent show also listens to what the music is made of: heavy bass calls for bursts and rings,
+        // bright treble for stars, rain and waves
+        if (style.id == "smart") {
+            val bassy = f.bass > f.high * 1.3f; val bright = f.high > f.bass * 1.1f
+            choices = choices.filter { (bassy && it in Party.SMART_BASS) || (bright && it in Party.SMART_BRIGHT) }.ifEmpty { choices }
+        }
         var next = choices[rng.nextInt(choices.size)]
         if (next == effect && pool.size > 1) next = pool.filter { it != effect }.let { it[rng.nextInt(it.size)] }
         effect = next
@@ -384,7 +402,7 @@ class ShowEngine(cfg: AppConfig) {
                 changed = director.update(a, beat, drop, dt, styleId)
                 effId = director.effect.ifEmpty { "color_wash" }; palName = director.palette.ifEmpty { "auto" }
                 section = director.section; styleName = director.style.name; speed = st.speed * director.style.speed
-                dropFlash = changed && section == "drop" && !director.style.soft
+                dropFlash = changed && section == "drop" && !director.style.soft && !director.style.smooth
                 if (st.partyPalette != "auto") palName = st.partyPalette
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
@@ -396,7 +414,7 @@ class ShowEngine(cfg: AppConfig) {
         var info = Effects.info(effId)
         if (info.strobe && !strobeOk) { info = Effects.info("bass_pulse"); effId = info.id }
         if (effId != curId || cur == null) {
-            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || (st.mode == Mode.PARTY && director.style.soft)) 3f else 1.2f }
+            if (cur != null) { prev = cur; fade = 0f; fadeTime = if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || (st.mode == Mode.PARTY && director.style.soft)) 3f else if (st.mode == Mode.PARTY && director.style.smooth) 2.5f else 1.2f }
             cur = info.make(geometry); curId = effId
             if (dropFlash) flashT = 0.35f
         }

@@ -154,7 +154,7 @@ fun AppRoot() {
 }
 
 private val MODE_EMOJI = mapOf(Mode.CHALET to "🏠", Mode.LOUNGE to "🌙", Mode.PARTY to "🎉", Mode.DJ to "🎛️")
-private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄", "pulse" to "🔊")
+private val STYLE_EMOJI = mapOf("club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄", "pulse" to "🔊", "smart" to "🧠")
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable
@@ -451,7 +451,7 @@ fun DjPanel(tab: String, onStrobe: () -> Unit) {
     var cat by rememberSaveable { mutableStateOf(Effects.info(st.djEffect).category) }
     when (tab) {
         "fx" -> Panel {
-            SegmentRow(listOf("winamp" to "Winamp", "music" to "Muzică", "special" to "Speciale", "ambient" to "Scene"), cat) { cat = it }
+            SegmentRow(listOf("screen" to "Ecran", "winamp" to "Winamp", "music" to "Muzică", "special" to "Speciale", "ambient" to "Scene"), cat) { cat = it }
             ButtonGrid(Effects.ALL.filter { it.category == cat && (!it.strobe || cfg.safety.strobeAllowed) }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
         }
         "pal" -> Panel("Culorile efectului") {

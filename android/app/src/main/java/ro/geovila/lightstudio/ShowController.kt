@@ -582,7 +582,8 @@ object ShowController {
                 synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
             // a steady beat of frames: each one is due a fixed time after the previous one was due (not after it
             // finished), so a late frame does not push all the following ones and the motion stays even
-            val target = if (live || uiVisible) 33_333_333L else 200_000_000L
+            // 60 frames a second while it is seen or sent: smooth motion on the screen, and on the wall up to the FPS set
+            val target = if (live || uiVisible) 16_666_667L else 200_000_000L
             next += target
             val after = System.nanoTime()
             if (next < after - target) next = after              // far behind (the phone was busy): start the beat again

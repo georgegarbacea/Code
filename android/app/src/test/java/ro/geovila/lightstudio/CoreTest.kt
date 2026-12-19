@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio
 
+import kotlin.math.max
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -447,8 +448,49 @@ class CoreTest {
         assertEquals(c0.fixtures.map { it.address }, back.fixtures.map { it.address })
     }
 
+    /** The fourteen "screen" effects: lit, smooth at 60 FPS (no hard flicker), mirrored where they should be. */
+    @Test fun screenEffectsAreSmoothAndUseTheRealWall() {
+        val ids = GeoEffects.LIST.map { it.id }
+        assertEquals(14, ids.size)
+        val bad = ArrayList<String>()
+        for (id in ids) {
+            val g = Geometry(28); val fx = Effects.info(id).make(g)
+            val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
+            var lastBeat = 0; var lastKick = 0
+            var prev: FloatArray? = null; var maxV = 0f; var sumDelta = 0.0; var n = 0; var bigJumps = 0
+            for (fr in 0 until 60 * 8) {
+                syn.render(buf); an.process(buf)
+                val a = an.features
+                val f = fx.frame(Ctx(g, dt = 1f / 60f, a = a, pal = Palette.byId(Effects.info(id).palette), beat = a.beatCount != lastBeat, kick = a.kickCount != lastKick))
+                lastBeat = a.beatCount; lastKick = a.kickCount
+                for (v in f.d) { assertTrue(id, v.isFinite()); maxV = max(maxV, v) }
+                val p = prev
+                if (p != null && fr > 60) {
+                    var d = 0.0; for (i in p.indices) { val x = abs(f.d[i].coerceAtMost(1f) - p[i].coerceAtMost(1f)); d += x; if (x > 0.8f) bigJumps++ }
+                    sumDelta += d / p.size; n++
+                }
+                prev = f.d.copyOf()
+            }
+            if (maxV <= 0.15f) bad += "$id dark"
+            if (sumDelta / n >= 0.06) bad += "$id restless ${sumDelta / n}"
+            if (bigJumps >= 60 * 8 * 336 * 3 / 1000) bad += "$id flickers $bigJumps"
+        }
+        assertTrue(bad.joinToString("; "), bad.isEmpty())
+        // the ripple and the heartbeat start from the middle: both panels the same
+        for (id in listOf("ripple_effect", "heart_pulse", "spectral_mirror")) {
+            val g = Geometry(28); val fx = Effects.info(id).make(g)
+            var f = Frame(28)
+            for (i in 0 until 90) f = fx.frame(Ctx(g, dt = 1f / 60f, a = AudioFeatures(level = 0.7f, bass = 0.8f, mid = 0.5f, high = 0.4f, bands = FloatArray(NUM_BANDS) { 0.6f }, bpm = 120f, silent = false), beat = i % 30 == 0, kick = i % 30 == 0))
+            for (col in 0 until 6) for (r in 0 until 28) assertEquals(id, f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 1e-3f)
+        }
+        // the intelligent show only plays these effects and fades between them gently
+        val smart = Party.style("smart")
+        assertTrue(smart.smooth && !smart.soft)
+        for (pool in smart.pools.values) for (id in pool) assertTrue(id, id in ids)
+    }
+
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(127, Effects.ALL.size)
+        assertEquals(141, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does

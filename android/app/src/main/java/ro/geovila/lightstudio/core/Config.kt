@@ -424,7 +424,7 @@ fun sanitize(c: AppConfig): AppConfig {
     }
     return c.copy(
         profiles = profs, ports = ports, fixtures = fixtures, fixtureProfiles = profilesList,
-        ledNode = c.ledNode.copy(fps = c.ledNode.fps.coerceIn(5, 44), universesPerPort = c.ledNode.universesPerPort.coerceIn(0, 16)),
+        ledNode = c.ledNode.copy(fps = c.ledNode.fps.coerceIn(5, 60), universesPerPort = c.ledNode.universesPerPort.coerceIn(0, 16)),
         dmxNode = c.dmxNode.copy(fps = c.dmxNode.fps.coerceIn(5, 40), universe = c.dmxNode.universe.coerceIn(0, 32767)),
         safety = c.safety.copy(
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
