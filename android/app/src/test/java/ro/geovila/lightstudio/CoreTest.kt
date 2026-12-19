@@ -405,6 +405,19 @@ class CoreTest {
         val o = sum(f, outer, 0) + sum(f, outer, 1) + sum(f, outer, 2); val i = sum(f, inner, 0) + sum(f, inner, 1) + sum(f, inner, 2)
         assertTrue("treble outside $o $i", o > 3 * i)
         assertTrue("blue treble", sum(f, outer, 2) > sum(f, outer, 1))
+        // only bars: the bass bar by the fireplace stands, red; the treble bars at the edges, blue; silence, nothing
+        val mb = Effects.info("music_bars").make(g)
+        f = mb.frame(Ctx(g, a = lowsOnly()))
+        fun all(f: Frame, col: Int) = sum(f, col, 0) + sum(f, col, 1) + sum(f, col, 2)
+        assertTrue(all(f, inner) > 5f && all(f, outer) < 0.5f)
+        repeat(20) { mb.frame(Ctx(g, a = AudioFeatures())) }
+        f = mb.frame(Ctx(g, a = highsOnly()))
+        assertTrue(all(f, outer) > 5f && all(f, inner) < 0.5f)
+        // the whole rainbow side by side: one panel's bars are lit in clearly different colours
+        val lit = (0 until NUM_PROFILES).filter { g.side[it] < 0 && all(f, it) > 1f }.map { col -> FloatArray(3) { ch -> sum(f, col, ch) }.let { v -> v.map { it / v.max() } } }
+        assertTrue(lit.size >= 2 && lit.zipWithNext().all { (a, b) -> a.zip(b).maxOf { (x, y) -> kotlin.math.abs(x - y) } > 0.15f })
+        repeat(20) { f = mb.frame(Ctx(g, a = AudioFeatures())) }
+        assertTrue((0 until NUM_PROFILES).sumOf { (sum(f, it, 0) + sum(f, it, 1) + sum(f, it, 2)).toDouble() } < 0.5)
         // the organ: bass red, mids green, highs blue – and dark at once when the music stops
         val org = Effects.info("color_organ").make(g)
         fun total(a: AudioFeatures): FloatArray { val fr = org.frame(Ctx(g, a = a)); return FloatArray(3) { ch -> (0 until NUM_PROFILES).map { sum(fr, it, ch) }.sum() } }
@@ -435,7 +448,7 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(126, Effects.ALL.size)
+        assertEquals(127, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does

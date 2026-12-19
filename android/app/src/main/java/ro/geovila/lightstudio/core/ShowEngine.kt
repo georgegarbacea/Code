@@ -122,7 +122,7 @@ object Party {
             "drop" to listOf("cinematic", "fireplace_burst")), 32, 0.75f),
         PartyStyle("retro", "Winamp", listOf("neon", "fire", "club"), mapOf(
             "calm" to listOf("oscilloscope", "winamp_fire", "vu_meter"),
-            "groove" to listOf("winamp_bars", "oscilloscope", "winamp_fire", "spectrum", "vu_meter", "white_xmas", "rainbow_bars"),
+            "groove" to listOf("winamp_bars", "oscilloscope", "winamp_fire", "spectrum", "vu_meter", "white_xmas", "rainbow_bars", "music_bars"),
             "peak" to listOf("milkdrop", "winamp_bars", "winamp_fire"),
             "build" to listOf("oscilloscope", "milkdrop"),
             "drop" to listOf("milkdrop", "winamp_bars")), 16, 1f),
@@ -185,8 +185,8 @@ object Party {
         // very sensitive to the music: every kick, snare and hi-hat is seen on the wall and on the heads; the pictures
         // themselves change rarely (64 beats), the music moves them all the time
         PartyStyle("pulse", "Pe muzică", listOf("club", "neon", "festival", "rainbow"), mapOf(
-            "calm" to listOf("music_pulse", "spectrum_sym", "bass_pulse", "vu_meter", "rainbow_bars", "color_organ"),
-            "groove" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "color_organ", "spectrum_sym", "eq_sym", "kick_columns", "center_eq", "beat_ripple", "hourglass", "winamp_bars"),
+            "calm" to listOf("music_pulse", "spectrum_sym", "bass_pulse", "vu_meter", "rainbow_bars", "music_bars", "color_organ"),
+            "groove" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "music_bars", "color_organ", "spectrum_sym", "eq_sym", "kick_columns", "center_eq", "beat_ripple", "hourglass", "winamp_bars"),
             "peak" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "color_organ", "kick_columns", "hourglass", "beat_ripple", "eq_sym"),
             "build" to listOf("music_pulse", "spectrum_sym", "center_eq", "rainbow_bars"),
             "drop" to listOf("beat_blocks", "music_pulse", "kick_columns")), 64, 1.1f, heads = "reactive"),

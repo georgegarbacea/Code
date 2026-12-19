@@ -157,28 +157,88 @@ class RainbowBars(g: Geometry) : Effect(g) {
 }
 
 /**
- * The colour organ: the twelve bars lit plainly, nothing moving – only their colour changes, and it changes exactly
- * with the music.  Lows (45–200 Hz) are red, mids (200 Hz – 2.5 kHz) green, highs (2.5–14 kHz) blue, each as bright
- * as that range is loud right now, mixed into one colour: a bass line pulls the wall to red, a voice to green and
- * yellow, cymbals to blue and white, silence to dark.  The ranges are read straight from the spectrum of every
- * audio hop (about 12 ms), they rise in the same frame and fall within some 50 ms, and each one is measured against
- * its own loudest moment of the last seconds, so a soft hi-hat is as visible as a heavy kick.
+ * The colour of the music: lows red, mids green, highs blue.  Each range is read straight from the spectrum and
+ * compared with its own usual level of the last couple of seconds – what stands out right now gives the colour (a kick
+ * flashes red, a voice coming in turns green, a hi-hat run blue), so the wall does not sit on one pale mix while
+ * everything plays.  [bright] is how loud the music is, [r] [g] [b] the colour at full strength.
+ */
+class MusicColor {
+    private companion object { val RANGES = listOf(2..9, 10..20, 21..31) }
+    private val avg = FloatArray(3); private val top = FloatArray(3); private val lv = FloatArray(3)
+    var r = 1f; var g = 1f; var b = 1f; var bright = 0f
+
+    fun update(c: Ctx) {
+        val fall = min(1f, c.dt * 18f)
+        var loud = 0f
+        for (k in 0..2) {
+            var mx = 0f; var sum = 0f; val rg = RANGES[k]
+            for (i in rg) { val v = c.a.bands[i]; mx = max(mx, v); sum += v }
+            val raw = 0.6f * mx + 0.4f * sum / (rg.last - rg.first + 1)
+            loud = max(loud, raw)
+            avg[k] += (raw - avg[k]) * min(1f, c.dt * 0.6f)
+            top[k] = max(raw, top[k] - c.dt * 0.05f)
+            val base = avg[k] * 0.85f
+            val v = ((raw - base) / max(top[k] - base, 0.08f)).coerceIn(0f, 1f)
+            lv[k] = if (v > lv[k]) v else lv[k] + (v - lv[k]) * fall
+        }
+        val m = max(lv[0], max(lv[1], lv[2]))
+        if (m > 0.03f) { r = (lv[0] / m).let { it * it }; g = (lv[1] / m).let { it * it }; b = (lv[2] / m).let { it * it } }
+        val want = if (c.a.silent || loud < 0.02f) 0f else boost(0.3f + 0.7f * m, c.intensity) * min(1f, loud * 4f)
+        bright = if (want > bright) want else bright + (want - bright) * fall
+    }
+}
+
+/**
+ * The colour organ: the twelve bars lit plainly, nothing moving – only their colour changes, with the music
+ * ([MusicColor]): a kick flashes red, a voice green, cymbals blue, everything at once white, silence dark.  The ranges
+ * are read straight from the spectrum of every audio hop (about 12 ms); they rise in the same frame and fall within
+ * some 50 ms.
  */
 class ColorOrgan(g: Geometry) : Effect(g) {
-    private companion object { val RANGES = listOf(2..9, 10..20, 21..31) }
-    private val lv = FloatArray(3)
-    private val top = FloatArray(3)
+    private val colour = MusicColor()
 
     override fun render(c: Ctx) {
-        for (k in 0..2) {
-            var mx = 0f; var sum = 0f; val r = RANGES[k]
+        colour.update(c)
+        val k = colour.bright
+        for (col in 0 until N) for (r in 0 until g.rows) out.set(col, r, colour.r * k, colour.g * k, colour.b * k)
+    }
+}
+
+/**
+ * Only bars, and the bars are the music – in every colour: twelve plain bars, no caps, no segments, no glow.  Each
+ * bar is one range of hearing (kick and bass by the fireplace, the voice in the middle of each panel, cymbals at the
+ * outer edges) and its height is how loud that range is right now: it rises in the same frame and falls within some
+ * 60 ms.  The bars carry the whole rainbow side by side, and the rainbow turns with the music – faster when it is
+ * loud, a step on every kick – so every colour passes over the wall.  Every range is measured against its own
+ * loudest moment of the last seconds.
+ */
+class MusicBars(g: Geometry) : Effect(g) {
+    private companion object { val GROUPS = listOf(3..7, 8..11, 12..15, 16..19, 20..24, 25..31) }
+    private val h = FloatArray(6); private val hTop = FloatArray(6)
+    private val rainbow = Palette.byId("rainbow")
+    private val rgb = FloatArray(3)
+    private var hue = 0f
+
+    override fun render(c: Ctx) {
+        val fall = min(1f, c.dt * 16f)
+        for (k in 0..5) {
+            var mx = 0f; var sum = 0f; val r = GROUPS[k]
             for (b in r) { val v = c.a.bands[b]; mx = max(mx, v); sum += v }
             val raw = 0.6f * mx + 0.4f * sum / (r.last - r.first + 1)
-            top[k] = max(raw, top[k] - c.dt * 0.06f)
-            val v = boost((raw / max(top[k], 0.2f)).coerceIn(0f, 1f), c.intensity)
-            lv[k] = if (v > lv[k]) v else lv[k] + (v - lv[k]) * min(1f, c.dt * 20f)
+            hTop[k] = max(raw, hTop[k] - c.dt * 0.06f)
+            val v = boost((raw / max(hTop[k], 0.2f)).coerceIn(0f, 1f), c.intensity)
+            h[k] = if (v > h[k]) v else h[k] + (v - h[k]) * fall
         }
-        for (col in 0 until N) for (r in 0 until g.rows) out.set(col, r, lv[0], lv[1], lv[2])
+        hue += sdt * (0.03f + 0.12f * c.a.level) + (if (c.kick) 0.035f else 0f)
+        for (col in 0 until N) {
+            val top = h[g.inner[col]]
+            // the full rainbow over the six bars of a panel, mirrored around the fireplace
+            rainbow.rgb((hue + g.dist[col] * 0.84f) % 1f, rgb)
+            for (r in 0 until g.rows) {
+                val k = smoothstep(top + 0.015f, top - 0.015f, g.y[r]) * (0.55f + 0.45f * top)
+                if (k > 0.004f) out.add(col, r, rgb[0] * k, rgb[1] * k, rgb[2] * k)
+            }
+        }
     }
 }
 
@@ -187,6 +247,7 @@ object ReactiveEffects {
         EffectInfo("music_pulse", "Puls pe muzică", "music", "club", setOf("calm", "groove", "peak", "build")) { MusicPulse(it) },
         EffectInfo("beat_blocks", "Tobe pe perete", "music", "festival", setOf("groove", "peak")) { BeatBlocks(it) },
         EffectInfo("rainbow_bars", "Curcubeu pe frecvențe", "winamp", "rainbow", setOf("calm", "groove", "peak", "build")) { RainbowBars(it) },
+        EffectInfo("music_bars", "Bare pe muzică", "winamp", "rainbow", setOf("calm", "groove", "peak", "build")) { MusicBars(it) },
         EffectInfo("color_organ", "Orgă de lumini", "music", "rainbow", setOf("calm", "groove", "peak", "build")) { ColorOrgan(it) },
     )
 }
