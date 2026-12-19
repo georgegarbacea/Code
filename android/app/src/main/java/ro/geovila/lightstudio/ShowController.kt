@@ -651,11 +651,12 @@ object ShowController {
                     val t0 = System.currentTimeMillis()
                     repeat(3) { l.pollDirect(n.ip); Thread.sleep(500) }
                     val direct = l.recentNodes(10000).any { it.ip == n.ip && it.seenAt >= t0 }
-                    if (direct) ok("Controlerul primește ce îi trimite telefonul direct.")
-                    else if (!config.value.ledNode.broadcast) {
-                        editConfig { it.copy(ledNode = it.ledNode.copy(broadcast = true)) }
-                        fixed("Controlerul nu primea mesajele trimise direct, doar pe cele către toată rețeaua – am pornit trimiterea către toată rețeaua.")
-                    } else lines += "ℹ Controlerul nu răspunde la mesajele directe; trimiterea către toată rețeaua e deja pornită."
+                    // sending to the whole network is never switched on here: Wi-Fi sends broadcasts slowly and the wall lags
+                    if (direct) {
+                        ok("Controlerul primește ce îi trimite telefonul direct.")
+                    } else lines += "ℹ Controlerul n-a răspuns la mesajele trimise direct. Dacă panourile nu se aprind, în BanlanX apasă Disconnect, pune modul Art-Net și închide aplicația."
+                    if (config.value.ledNode.artSync) { editConfig { it.copy(ledNode = it.ledNode.copy(artSync = false)) }
+                        fixed("Era pornit «ArtSync după fiecare cadru» – nu e nevoie de el aici, l-am oprit.") }
                 }
                 cfg = config.value
                 // the universes the controller says it listens to (set in BanlanX), against the ones the app sends to
@@ -688,7 +689,8 @@ object ShowController {
                     Thread.sleep(1500); l.poll(cfg.ledNode.ip); Thread.sleep(1200)
                     val mine = l.recentNodes(4000).filter { it.ip == config.value.ledNode.ip }
                     if (mine.any { it.goodOutput.isNotEmpty() }) {
-                        if (mine.any { it.outputting }) ok("Controlerul confirmă că primește culorile de la telefon.")
+                        if (mine.any { it.outputting }) { ok("Controlerul confirmă că primește culorile de la telefon.")
+                            lines += "ℹ Dacă panourile tot stau stinse: aplicația BanlanX a rămas conectată la controler. În BanlanX apasă Disconnect, pune modul Art-Net și închide aplicația." }
                         else lines += "ℹ Controlerul spune că nu primește culori de la telefon (unele controlere nu raportează corect asta). Încearcă: Setări → Rețea → «ArtSync după fiecare cadru»."
                     }
                     mine.map { it.report }.firstOrNull { it.isNotBlank() }?.let { lines += "ℹ Raportul controlerului: $it" }
@@ -701,8 +703,12 @@ object ShowController {
         }, "led-check").start()
     }
 
-    /** Where the LED frames go: the controller, or the whole network for a controller that drops direct packets. */
-    private fun ledDest(cfg: AppConfig, l: ArtNetLink) = if (cfg.ledNode.broadcast) l.broadcastIp else cfg.ledNode.ip
+    /**
+     * Where the LED frames go: always straight to the controller.  Sending to the whole network (tried in 2.3.2) makes
+     * the Wi-Fi send every frame at its slowest rate and the wall falls seconds behind, so it is never used.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun ledDest(cfg: AppConfig, l: ArtNetLink) = cfg.ledNode.ip
 
     fun useLedNode(ip: String) = editConfig { it.copy(ledNode = it.ledNode.copy(ip = ip, enabled = true)) }
 
