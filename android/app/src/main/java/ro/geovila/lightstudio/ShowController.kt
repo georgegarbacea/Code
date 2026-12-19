@@ -225,7 +225,7 @@ object ShowController {
             l.dropQueued()                  // no show frame may arrive after the blackout
             val t = Thread({
                 repeat(4) {
-                    if (cfg.ledNode.enabled) leds.forEachIndexed { i, d -> l.sendDmx(cfg.ledNode.ip, unis[i], d) }
+                    if (cfg.ledNode.enabled) { val dest = ledDest(cfg, l); leds.forEachIndexed { i, d -> l.sendDmx(dest, unis[i], d) }; if (cfg.ledNode.artSync) l.sendSync(dest) }
                     if (dmx != null && cfg.dmxNode.ip.isNotBlank()) l.sendDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
                     try { Thread.sleep(40) } catch (_: InterruptedException) {}
                 }
@@ -549,7 +549,9 @@ object ShowController {
                 val ledInt = 1f / cfg.ledNode.fps; ledAcc = minOf(ledAcc + dt, 2f * ledInt)
                 if (cfg.ledNode.enabled && ledAcc >= ledInt - 0.004f) {
                     ledAcc = (ledAcc - ledInt).coerceAtLeast(0f); ledSent++
-                    fr.universes.forEachIndexed { i, d -> l.queueDmx(cfg.ledNode.ip, engine.mapper.universes[i], d) }
+                    val dest = ledDest(cfg, l)
+                    l.syncIp = if (cfg.ledNode.artSync) dest else ""
+                    fr.universes.forEachIndexed { i, d -> l.queueDmx(dest, engine.mapper.universes[i], d) }
                 }
                 val dmx = fr.dmxOut
                 val dmxInt = 1f / cfg.dmxNode.fps; dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
@@ -643,6 +645,19 @@ object ShowController {
                     else -> warn("Controlerul SP801E nu răspunde nicăieri în rețea. În BanlanX: modul Art-Net și Wi-Fi-ul cabanei. Dacă tocmai l-ai comutat, scoate-l din priză 10 secunde și apasă din nou «Verifică totul».")
                 }
                 cfg = config.value
+                config.value.ledNode.ip.let { ip -> nodes.firstOrNull { it.ip == ip } }?.let { n ->
+                    if (n.reportedIp.isNotEmpty()) lines += "ℹ Controlerul scrie în răspuns adresa ${n.reportedIp}, dar răspunde de la ${n.ip}: trimit la ${n.ip}."
+                    // a poll sent straight to the controller: do packets addressed to it get there?
+                    val t0 = System.currentTimeMillis()
+                    repeat(3) { l.pollDirect(n.ip); Thread.sleep(500) }
+                    val direct = l.recentNodes(10000).any { it.ip == n.ip && it.seenAt >= t0 }
+                    if (direct) ok("Controlerul primește ce îi trimite telefonul direct.")
+                    else if (!config.value.ledNode.broadcast) {
+                        editConfig { it.copy(ledNode = it.ledNode.copy(broadcast = true)) }
+                        fixed("Controlerul nu primea mesajele trimise direct, doar pe cele către toată rețeaua – am pornit trimiterea către toată rețeaua.")
+                    } else lines += "ℹ Controlerul nu răspunde la mesajele directe; trimiterea către toată rețeaua e deja pornită."
+                }
+                cfg = config.value
                 // the universes the controller says it listens to (set in BanlanX), against the ones the app sends to
                 val lay = ArtNet.layout(nodes, cfg.ledNode.ip)
                 if (lay != null) {
@@ -668,6 +683,16 @@ object ShowController {
                 if (!st.blackout && st.master >= 0.2f && st.brightness >= 0.15f) ok("Nivelurile: luminozitate ${(st.brightness * 100).toInt()}%, intensitate generală ${(st.master * 100).toInt()}%.")
                 if (engine.test != null || dmxOverride != null) { setTest(null); dmxOverride = null; fixed("Rămăsese pornit un test de calibrare – l-am oprit.") }
                 otherController.value?.let { warn("Luminile sunt comandate acum de alt telefon: «$it». Apasă PORNEȘTE pe acesta ca să le preiei.") }
+                // what the controller itself says, once frames have been going out for a moment
+                if (live && cfg.ledNode.enabled) {
+                    Thread.sleep(1500); l.poll(cfg.ledNode.ip); Thread.sleep(1200)
+                    val mine = l.recentNodes(4000).filter { it.ip == config.value.ledNode.ip }
+                    if (mine.any { it.goodOutput.isNotEmpty() }) {
+                        if (mine.any { it.outputting }) ok("Controlerul confirmă că primește culorile de la telefon.")
+                        else lines += "ℹ Controlerul spune că nu primește culori de la telefon (unele controlere nu raportează corect asta). Încearcă: Setări → Rețea → «ArtSync după fiecare cadru»."
+                    }
+                    mine.map { it.report }.firstOrNull { it.isNotBlank() }?.let { lines += "ℹ Raportul controlerului: $it" }
+                }
                 if (!live) lines += "ℹ Luminile nu sunt pornite acum: apasă PORNEȘTE LUMINILE (sau redeschide aplicația)."
                 if ((st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic) lines += "ℹ În Party și DJ, fără muzică, panourile stau pe o lumină slabă, nemișcată; pornesc odată cu muzica."
                 ledCheck.value = NetCheck(text = lines.joinToString("\n"), ok = !bad, nodes = sp)
@@ -675,6 +700,9 @@ object ShowController {
             finally { if (own == null) l.stop() }
         }, "led-check").start()
     }
+
+    /** Where the LED frames go: the controller, or the whole network for a controller that drops direct packets. */
+    private fun ledDest(cfg: AppConfig, l: ArtNetLink) = if (cfg.ledNode.broadcast) l.broadcastIp else cfg.ledNode.ip
 
     fun useLedNode(ip: String) = editConfig { it.copy(ledNode = it.ledNode.copy(ip = ip, enabled = true)) }
 

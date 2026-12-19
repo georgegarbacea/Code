@@ -49,6 +49,8 @@ data class LedNodeCfg(
     val fullPackets: Boolean = true,
     val fps: Int = 30,
     val autoMatch: Boolean = true,  // follow the controller's ArtPollReply layout
+    val artSync: Boolean = false,   // ArtSync after every frame (only for firmware that waits for it)
+    val broadcast: Boolean = false, // send to the whole network, for a controller that drops packets sent to it directly
 )
 
 @Serializable

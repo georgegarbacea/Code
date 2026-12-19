@@ -91,6 +91,18 @@ class CoreTest {
         assertEquals(1 to 2, ArtNet.layout(listOf(a, b), "192.168.68.103"))
     }
 
+    @Test fun replyIsTakenFromWhereItCameFrom() {
+        val p = ByteArray(239); "Art-Net".toByteArray().copyInto(p); p[9] = 0x21
+        byteArrayOf(192.toByte(), 168.toByte(), 68, 103).copyInto(p, 10); "SP801E_109D94".toByteArray().copyInto(p, 26)
+        "#0001 [0042] Power On Tests successful".toByteArray().copyInto(p, 108)
+        p[173] = 4; p[182] = 0x80.toByte(); p[190] = 1
+        val n = ArtNet.parseReply(p, p.size, "192.168.68.102", 0L)!!
+        assertEquals("192.168.68.102", n.ip); assertEquals("192.168.68.103", n.reportedIp)
+        assertTrue(n.outputting); assertEquals("#0001 [0042] Power On Tests successful", n.report)
+        assertEquals("", ArtNet.parseReply(p, p.size, "192.168.68.103", 0L)!!.reportedIp)
+        assertEquals(ArtNet.OP_SYNC, ArtNet.opcode(ArtNet.sync()))
+    }
+
     @Test fun tempoBeatsDropAndSilenceOnTheDemoTrack() {
         val an = analyse(60f)
         val f = an.features

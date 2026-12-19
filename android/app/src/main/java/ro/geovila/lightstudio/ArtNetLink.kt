@@ -40,6 +40,8 @@ class ArtNetLink(context: Context) {
     @Volatile var localIp = ""; private set
     @Volatile var broadcastIp = "255.255.255.255"; private set
     @Volatile var lastError = ""; private set
+    /** after each batch that went to this address, an ArtSync follows (empty: none) */
+    @Volatile var syncIp = ""
     @Volatile var packetsSent = 0L; private set
     @Volatile var sendErrors = 0L; private set
     private var lastPoll = 0L
@@ -88,6 +90,8 @@ class ArtNetLink(context: Context) {
                 batch = outbox.values.toList(); outbox.clear()
             }
             for (o in batch) sendDmx(o.ip, o.universe, o.data)
+            val sip = syncIp
+            if (sip.isNotEmpty() && batch.any { it.ip == sip }) sendSync(sip)
         }
     }
 
@@ -137,6 +141,21 @@ class ArtNetLink(context: Context) {
         val pkt = ArtNet.dmx(universe, data, q)
         return try { s.send(DatagramPacket(pkt, pkt.size, a, ArtNet.PORT)); packetsSent++; true }
         catch (e: Exception) { sendErrors++; lastError = "Trimitere: ${e.message}"; false }
+    }
+
+    fun sendSync(ip: String) {
+        val s = socket ?: return
+        val a = addr(ip) ?: return
+        val p = ArtNet.sync()
+        try { s.send(DatagramPacket(p, p.size, a, ArtNet.PORT)) } catch (_: Exception) {}
+    }
+
+    /** ArtPoll sent only to [ip]: does a packet addressed straight to the node reach it? */
+    fun pollDirect(ip: String) {
+        val s = socket ?: return
+        val a = addr(ip) ?: return
+        val p = ArtNet.poll()
+        try { s.send(DatagramPacket(p, p.size, a, ArtNet.PORT)) } catch (_: Exception) {}
     }
 
     /** ArtPoll to the broadcast address and directly to the known nodes. */

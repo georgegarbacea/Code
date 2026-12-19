@@ -142,6 +142,8 @@ private fun NetworkTab() {
         ToggleRow("Trimite către benzile LED", checked = cfg.ledNode.enabled) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(enabled = v)) } }
         TextInput("Adresă IP", cfg.ledNode.ip, Modifier.fillMaxWidth()) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(ip = v.trim())) } }
         ToggleRow("Potrivire automată cu aplicația BanlanX", "Citește universurile fiecărui port de la controler și se adaptează singur", cfg.ledNode.autoMatch) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(autoMatch = v)) } }
+        ToggleRow("ArtSync după fiecare cadru", "Doar dacă panourile nu se aprind: unele controlere așteaptă acest semnal", cfg.ledNode.artSync) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(artSync = v)) } }
+        ToggleRow("Trimite către toată rețeaua", "Doar dacă panourile nu se aprind: pentru un controler care nu primește mesajele trimise direct", cfg.ledNode.broadcast) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(broadcast = v)) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IntInput("Universuri / port", cfg.ledNode.universesPerPort, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(universesPerPort = v)) } }
             IntInput("FPS", cfg.ledNode.fps, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(fps = v)) } }
