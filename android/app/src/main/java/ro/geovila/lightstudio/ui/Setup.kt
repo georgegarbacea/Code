@@ -146,6 +146,17 @@ private fun NetworkTab() {
             IntInput("Universuri / port", cfg.ledNode.universesPerPort, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(universesPerPort = v)) } }
             IntInput("FPS", cfg.ledNode.fps, Modifier.weight(1f)) { v -> ShowController.editConfig { it.copy(ledNode = it.ledNode.copy(fps = v)) } }
         }
+        val lc by ShowController.ledCheck.collectAsState()
+        BigButton(if (lc.running) "Verific…" else "Verifică totul", Modifier.fillMaxWidth(), brush = C.accentCool, height = 46.dp, enabled = !lc.running) { ShowController.checkLedNode() }
+        if (lc.text.isNotEmpty()) Hint(lc.text, warn = lc.ok == false)
+        for (n in lc.nodes) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.surface2).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(n.shortName.ifBlank { "Controler LED" }, color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(n.ip, color = C.muted, fontSize = 12.sp)
+            }
+            if (n.ip == cfg.ledNode.ip) Text("folosit", color = C.ok, fontSize = 12.sp) else Chip("Folosește", false) { ShowController.useLedNode(n.ip) }
+        }
+        Hint("Dacă controlerul primește altă adresă de la router (de exemplu după ce l-ai trecut pe alt mod în BanlanX și înapoi), aplicația îl găsește singură în câteva secunde după PORNEȘTE.")
         Hint("SP801E trebuie să fie în modul Art-Net (aplicația BanlanX), cu 510 canale pe univers. Controlerul aprinde un port doar după ce primește toate universurile lui, de aceea «Universuri / port» trebuie să fie egal cu «Uni Count».")
     }
     val check by ShowController.netCheck.collectAsState()

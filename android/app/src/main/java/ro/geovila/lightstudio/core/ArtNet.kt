@@ -65,6 +65,16 @@ object ArtNet {
     }
 
     /**
+     * Where the LED controller is now, when it no longer answers at [configured]: the address of the only SP801E that
+     * answers elsewhere (never the DMX node), or null when there is none or more than one.
+     */
+    fun ledController(nodes: Collection<Node>, configured: String, dmxIp: String): String? {
+        if (nodes.any { it.ip == configured }) return null
+        val ips = nodes.filter { it.looksLikeSp801e && it.ip != dmxIp }.map { it.ip }.distinct()
+        return ips.singleOrNull()
+    }
+
+    /**
      * Universe layout the controller reports (merged over all recent reply groups):
      * first universe and universes per port, or null while the picture is incomplete.
      */

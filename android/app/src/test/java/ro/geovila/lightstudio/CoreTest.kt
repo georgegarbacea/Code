@@ -425,6 +425,16 @@ class CoreTest {
         assertEquals(c, configFromJson(c.toJson()))
     }
 
+    /** The LED controller came back at another address: the app follows it only when there is no doubt. */
+    @Test fun ledControllerIsFollowedToItsNewAddress() {
+        fun node(ip: String, name: String) = ArtNet.Node(ip, name, name, 4, listOf(0, 1, 2, 3), 1, 0L)
+        val sp = node("192.168.68.111", "SP801E_109D94"); val dmx = node("192.168.68.120", "freeDMX AP")
+        assertEquals("192.168.68.111", ArtNet.ledController(listOf(sp, dmx), "192.168.68.103", "192.168.68.120"))
+        assertNull(ArtNet.ledController(listOf(sp, node("192.168.68.103", "SP801E_109D94")), "192.168.68.103", ""))   // still there
+        assertNull(ArtNet.ledController(listOf(dmx), "192.168.68.103", "192.168.68.120"))                              // only the DMX node
+        assertNull(ArtNet.ledController(listOf(sp, node("192.168.68.112", "SP801E_AAAAAA")), "192.168.68.103", ""))   // two: ask
+    }
+
     /** "Pe muzică": the wall and the heads answer every hit of the music, not only the change of pictures. */
     @Test fun pulseStyleFollowsEveryHit() {
         fun hitAudio(i: Int): AudioFeatures {

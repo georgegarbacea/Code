@@ -26,6 +26,7 @@ import ro.geovila.lightstudio.core.AudioFeatures
 import ro.geovila.lightstudio.core.DemoSynth
 import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.HeadState
+import ro.geovila.lightstudio.core.NUM_PROFILES
 import ro.geovila.lightstudio.core.MAX_USER_SCENES
 import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.UserScene
@@ -490,7 +491,8 @@ object ShowController {
                 val useDemo = demoAudio.value || cfg.audioSource == "demo"
                 if (live && l != null) {
                     l.pollIfDue(5000, cfg.ledNode.ip, cfg.dmxNode.ip)
-                    autoMatch(l, cfg, System.currentTimeMillis())
+                    followLedNode(l, cfg, System.currentTimeMillis())
+                    autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
                 presenceTick()
@@ -586,6 +588,95 @@ object ShowController {
             if (wait > 0) try { Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt()) } catch (_: InterruptedException) {}
         }
     }
+
+    @Volatile private var ledMissingSince = 0L
+
+    /**
+     * The LED controller can come back at another address (the router hands out a new one after a restart, or after
+     * the controller was switched to another mode in BanlanX and back).  When the address in Settings stays silent and
+     * exactly one SP801E answers somewhere else, the app follows it.
+     */
+    private fun followLedNode(l: ArtNetLink, cfg: AppConfig, ms: Long) {
+        if (!cfg.ledNode.enabled || l.online(cfg.ledNode.ip, 12000)) { ledMissingSince = 0L; return }
+        if (ledMissingSince == 0L) { ledMissingSince = ms; return }
+        if (ms - ledMissingSince < 6000) return
+        val ip = ArtNet.ledController(l.recentNodes(15000), cfg.ledNode.ip, cfg.dmxNode.ip) ?: return
+        ledMissingSince = 0L; lastLayout = null
+        updateConfig(cfg.copy(ledNode = cfg.ledNode.copy(ip = ip)))
+    }
+
+    val ledCheck = MutableStateFlow(NetCheck())
+
+    /**
+     * "Verifică totul": everything that can keep the LED wall dark, checked in one go – the Wi-Fi, the controller and its
+     * address, the universes, the levels, OFF, a test pattern left on, another phone.  What is safe to put right is put
+     * right at once (and said so); the rest is explained in plain words.  Works before START too.
+     */
+    fun checkLedNode() {
+        if (ledCheck.value.running) return
+        ledCheck.value = NetCheck(running = true, text = "Verific…")
+        Thread({
+            val own = link
+            val l = own ?: ArtNetLink(app).also { it.start() }
+            val lines = ArrayList<String>(); var bad = false
+            fun ok(t: String) { lines += "✓ $t" }
+            fun fixed(t: String) { lines += "🔧 $t" }
+            fun warn(t: String) { lines += "✕ $t"; bad = true }
+            try {
+                var n = 0
+                while (!l.wifiConnected && n++ < 30) Thread.sleep(100)
+                if (!l.wifiConnected) { ledCheck.value = NetCheck(text = "✕ Telefonul nu este conectat la Wi-Fi. Conectează-l la Wi-Fi-ul cabanei (nu la rețeaua de oaspeți).", ok = false); return@Thread }
+                ok("Wi-Fi conectat" + (if (l.localIp.isNotEmpty()) " (telefonul: ${l.localIp})" else ""))
+                var cfg = config.value
+                if (!cfg.ledNode.enabled) { editConfig { it.copy(ledNode = it.ledNode.copy(enabled = true)) }; fixed("Trimiterea către panouri era oprită – am pornit-o.") }
+                repeat(3) { l.poll(config.value.ledNode.ip, config.value.dmxNode.ip); Thread.sleep(700) }
+                val nodes = l.recentNodes(10000)
+                val sp = nodes.filter { it.looksLikeSp801e }.distinctBy { it.ip }
+                cfg = config.value
+                val here = nodes.firstOrNull { it.ip == cfg.ledNode.ip }
+                val moved = ArtNet.ledController(nodes, cfg.ledNode.ip, cfg.dmxNode.ip)
+                when {
+                    here != null -> ok("Controlerul ${here.shortName.ifBlank { "LED" }} răspunde la ${cfg.ledNode.ip}.")
+                    moved != null -> { editConfig { it.copy(ledNode = it.ledNode.copy(ip = moved)) }; lastLayout = null
+                        fixed("Controlerul își schimbase adresa (${cfg.ledNode.ip} → $moved). Am trecut adresa nouă.") }
+                    sp.size > 1 -> warn("Răspund mai multe controlere SP801E: alege-l mai jos pe cel al panourilor.")
+                    else -> warn("Controlerul SP801E nu răspunde nicăieri în rețea. În BanlanX: modul Art-Net și Wi-Fi-ul cabanei. Dacă tocmai l-ai comutat, scoate-l din priză 10 secunde și apasă din nou «Verifică totul».")
+                }
+                cfg = config.value
+                // the universes the controller says it listens to (set in BanlanX), against the ones the app sends to
+                val lay = ArtNet.layout(nodes, cfg.ledNode.ip)
+                if (lay != null) {
+                    val (first, per) = lay
+                    val want = List(4) { first + it * per }
+                    if (cfg.ports.map { it.universe } == want && cfg.ledNode.universesPerPort == per) ok("Universurile se potrivesc cu BanlanX (porturile încep la ${want.joinToString(", ")}).")
+                    else {
+                        editConfig { c -> c.copy(ports = c.ports.mapIndexed { i, p -> p.copy(universe = want[i], startChannel = 1, pixelsPerUniverse = 170) },
+                            ledNode = c.ledNode.copy(universesPerPort = per, fullPackets = true)) }
+                        fixed("Universurile din BanlanX erau altele – le-am potrivit (porturile încep la ${want.joinToString(", ")}, $per pe port).")
+                    }
+                } else if (nodes.any { it.ip == cfg.ledNode.ip }) ok("Universuri: controlerul nu le-a raportat complet; rămân cele din setări (${cfg.ports.joinToString(", ") { it.universe.toString() }}).")
+                val pixels = cfg.profiles.sumOf { it.pixels }
+                if (cfg.profiles.size == NUM_PROFILES && pixels > 0) ok("Benzi: ${cfg.profiles.size} profile, $pixels pixeli, pe porturile ${cfg.profiles.map { it.port }.distinct().sorted().joinToString(", ")}.")
+                else warn("Benzile nu sunt configurate (Setări → Benzi LED).")
+                if (cfg.safety.maxLedBrightness < 0.3f) { val v = cfg.safety.maxLedBrightness
+                    editConfig { it.copy(safety = it.safety.copy(maxLedBrightness = 0.85f)) }; fixed("Luminozitatea maximă LED era ${(v * 100).toInt()}% – am pus-o la 85%.") }
+                else ok("Luminozitatea maximă LED: ${(cfg.safety.maxLedBrightness * 100).toInt()}%.")
+                val st = state.value
+                if (st.blackout) { setState { it.copy(blackout = false) }; fixed("Era apăsat OFF (totul stins) – l-am anulat.") }
+                if (st.master < 0.2f) { setState { it.copy(master = 1f) }; fixed("Intensitatea generală era ${(st.master * 100).toInt()}% – am pus-o la 100%.") }
+                if (st.brightness < 0.15f) { setState { it.copy(brightness = 0.7f) }; fixed("Luminozitatea era ${(st.brightness * 100).toInt()}% – am pus-o la 70%.") }
+                if (!st.blackout && st.master >= 0.2f && st.brightness >= 0.15f) ok("Nivelurile: luminozitate ${(st.brightness * 100).toInt()}%, intensitate generală ${(st.master * 100).toInt()}%.")
+                if (engine.test != null || dmxOverride != null) { setTest(null); dmxOverride = null; fixed("Rămăsese pornit un test de calibrare – l-am oprit.") }
+                otherController.value?.let { warn("Luminile sunt comandate acum de alt telefon: «$it». Apasă PORNEȘTE pe acesta ca să le preiei.") }
+                if (!live) lines += "ℹ Luminile nu sunt pornite acum: apasă PORNEȘTE LUMINILE (sau redeschide aplicația)."
+                if ((st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic) lines += "ℹ În Party și DJ, fără muzică, panourile stau pe o lumină slabă, nemișcată; pornesc odată cu muzica."
+                ledCheck.value = NetCheck(text = lines.joinToString("\n"), ok = !bad, nodes = sp)
+            } catch (e: Exception) { ledCheck.value = NetCheck(text = "Eroare la verificare: ${e.message}", ok = false) }
+            finally { if (own == null) l.stop() }
+        }, "led-check").start()
+    }
+
+    fun useLedNode(ip: String) = editConfig { it.copy(ledNode = it.ledNode.copy(ip = ip, enabled = true)) }
 
     /** Follow the universe layout the LED controller reports (set in the BanlanX app) once it is stable. */
     private fun autoMatch(l: ArtNetLink, cfg: AppConfig, ms: Long) {
