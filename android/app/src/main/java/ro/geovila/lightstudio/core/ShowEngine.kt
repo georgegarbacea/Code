@@ -90,23 +90,23 @@ object Party {
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
-            "groove" to listOf("spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
+            "groove" to listOf("stage_beams", "spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
                 "stadium_wave", "kick_columns", "checker", "disco_floor", "zipper", "color_flip", "elevator", "snake", "tetris", "center_eq", "numbers"),
-            "peak" to listOf("fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
+            "peak" to listOf("stage_beams", "fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
                 "confetti", "geysers", "color_wipe", "tracers", "kick_columns", "color_flip", "hourglass"),
             "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase", "snake", "elevator", "radar", "zipper"),
             "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.2f),
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
             "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
-            "groove" to listOf("dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
+            "groove" to listOf("stage_beams", "dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
                 "stadium_wave", "confetti", "disco_floor", "snake", "tetris", "color_wipe", "hourglass", "numbers"),
-            "peak" to listOf("fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
+            "peak" to listOf("stage_beams", "fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
             "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase", "elevator", "snake", "stadium_wave"),
             "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.1f),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
             "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
-            "groove" to listOf("geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq", "numbers"),
-            "peak" to listOf("geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
+            "groove" to listOf("stage_beams", "geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq", "numbers"),
+            "peak" to listOf("stage_beams", "geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
             "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop", "radar", "elevator", "zipper"),
             "drop" to listOf("geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f),
         // the disco floor: mirror ball, coloured squares, lasers; the moving heads play faster, with prism and gobos
@@ -194,8 +194,8 @@ object Party {
         // themselves change rarely (64 beats), the music moves them all the time
         PartyStyle("pulse", "Pe muzică", listOf("club", "neon", "festival", "rainbow"), mapOf(
             "calm" to listOf("music_pulse", "spectrum_sym", "bass_pulse", "vu_meter", "rainbow_bars", "music_bars", "color_organ"),
-            "groove" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "music_bars", "color_organ", "spectrum_sym", "eq_sym", "kick_columns", "center_eq", "beat_ripple", "hourglass", "winamp_bars"),
-            "peak" to listOf("music_pulse", "beat_blocks", "rainbow_bars", "color_organ", "kick_columns", "hourglass", "beat_ripple", "eq_sym"),
+            "groove" to listOf("stage_beams", "music_pulse", "beat_blocks", "rainbow_bars", "music_bars", "color_organ", "spectrum_sym", "eq_sym", "kick_columns", "center_eq", "beat_ripple", "hourglass", "winamp_bars"),
+            "peak" to listOf("stage_beams", "music_pulse", "beat_blocks", "rainbow_bars", "color_organ", "kick_columns", "hourglass", "beat_ripple", "eq_sym"),
             "build" to listOf("music_pulse", "spectrum_sym", "center_eq", "rainbow_bars"),
             "drop" to listOf("beat_blocks", "music_pulse", "kick_columns")), 64, 1.1f, heads = "reactive"),
         // the Intelligent Music Show: the fourteen "screen" effects, chosen by the energy, the tempo and the balance of
@@ -215,6 +215,13 @@ object Party {
             "peak" to listOf("black_hole", "wormhole", "mountain_echo", "gravity_rings", "event_horizon", "spectral_mirror", "cosmic_vortex"),
             "build" to listOf("black_hole", "wormhole", "event_horizon", "sig_helix", "interference"),
             "drop" to listOf("black_hole", "wormhole", "gravity_rings")), 64, 1f, smooth = true, minHoldS = 12f),
+        // Concert: the stage projectors on the wall lead, with the other concert looks around them
+        PartyStyle("concert", "Concert", listOf("club", "festival", "neon", "techno"), mapOf(
+            "calm" to listOf("stage_beams", "spectral_mirror", "circular_orbit", "music_wave"),
+            "groove" to listOf("stage_beams", "stage_beams", "spectral_mirror", "lasers", "circular_orbit", "gravity_rings", "mountain_echo"),
+            "peak" to listOf("stage_beams", "stage_beams", "bass_explosion", "lasers", "spectral_mirror", "mountain_echo"),
+            "build" to listOf("stage_beams", "circular_orbit", "black_hole"),
+            "drop" to listOf("stage_beams", "bass_explosion")), 32, 1f, heads = "disco"),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */

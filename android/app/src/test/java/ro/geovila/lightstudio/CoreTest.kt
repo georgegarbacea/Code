@@ -540,8 +540,28 @@ class CoreTest {
         assertTrue("changes $changes", changes in 1..8)
     }
 
+    /** Stage projectors: beams from the left, the right and the floor, mirrored, gliding, and in the Party styles. */
+    @Test fun stageBeamsFromBothSidesAndTheFloor() {
+        val g = Geometry(28); val fx = Effects.info("stage_beams").make(g)
+        val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
+        var lastBeat = 0; var lastKick = 0; var prev: FloatArray? = null; var sumDelta = 0.0; var n = 0; var maxV = 0f
+        for (fr in 0 until 60 * 20) {
+            syn.render(buf); an.process(buf); val a = an.features
+            val f = fx.frame(Ctx(g, dt = 1f / 60f, a = a, pal = Palette.byId("club"), beat = a.beatCount != lastBeat, kick = a.kickCount != lastKick))
+            lastBeat = a.beatCount; lastKick = a.kickCount
+            for (v in f.d) { assertTrue(v.isFinite()); maxV = max(maxV, v) }
+            prev?.let { p -> var d = 0.0; for (i in p.indices) d += abs(f.d[i].coerceAtMost(1f) - p[i].coerceAtMost(1f)); sumDelta += d / p.size; n++ }
+            prev = f.d.copyOf()
+            // the rig is mirrored: left and right panels the same
+            if (fr % 97 == 0) for (col in 0 until 6) for (r in 0 until 28) assertEquals(f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 2e-3f)
+        }
+        assertTrue(maxV > 0.3f); assertTrue("restless ${sumDelta / n}", sumDelta / n < 0.06)
+        assertTrue(Party.style("concert").pools.values.all { "stage_beams" in it })
+        for (id in listOf("club", "festival", "techno", "pulse")) assertTrue(id, "stage_beams" in Party.style(id).pools["groove"]!!)
+    }
+
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(151, Effects.ALL.size)
+        assertEquals(152, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does
