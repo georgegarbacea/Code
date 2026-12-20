@@ -489,8 +489,59 @@ class CoreTest {
         for (pool in smart.pools.values) for (id in pool) assertTrue(id, id in ids)
     }
 
+    /** Signature FX: lit, smooth at 60 FPS, mirrored where they should be, and the adaptive show stays calm. */
+    @Test fun signatureEffectsAreSmoothSymmetricAndCalm() {
+        val ids = SignatureEffects.LIST.map { it.id }
+        assertEquals(10, ids.size)
+        assertTrue(ids.all { Effects.info(it).category == "signature" })
+        val bad = ArrayList<String>()
+        for (id in ids) {
+            val g = Geometry(28); val fx = Effects.info(id).make(g)
+            val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
+            var lastBeat = 0; var lastKick = 0
+            var prev: FloatArray? = null; var maxV = 0f; var sumDelta = 0.0; var n = 0; var bigJumps = 0
+            for (fr in 0 until 60 * 8) {
+                syn.render(buf); an.process(buf)
+                val a = an.features
+                val f = fx.frame(Ctx(g, dt = 1f / 60f, a = a, pal = Palette.byId(Effects.info(id).palette), beat = a.beatCount != lastBeat, kick = a.kickCount != lastKick, drop = fr == 300))
+                lastBeat = a.beatCount; lastKick = a.kickCount
+                for (v in f.d) { assertTrue(id, v.isFinite()); maxV = max(maxV, v) }
+                val p = prev
+                if (p != null && fr > 60) {
+                    var d = 0.0; for (i in p.indices) { val x = abs(f.d[i].coerceAtMost(1f) - p[i].coerceAtMost(1f)); d += x; if (x > 0.8f) bigJumps++ }
+                    sumDelta += d / p.size; n++
+                }
+                prev = f.d.copyOf()
+            }
+            if (maxV <= 0.15f) bad += "$id dark"
+            if (sumDelta / n >= 0.06) bad += "$id restless ${sumDelta / n}"
+            if (bigJumps >= 60 * 8 * 336 * 3 / 1000) bad += "$id flickers $bigJumps"
+        }
+        assertTrue(bad.joinToString("; "), bad.isEmpty())
+        // rings and fronts around the middle of the wall: both panels the same
+        for (id in listOf("gravity_rings", "mountain_echo", "event_horizon", "interference")) {
+            val g = Geometry(28); val fx = Effects.info(id).make(g)
+            var f = Frame(28)
+            for (i in 0 until 120) f = fx.frame(Ctx(g, dt = 1f / 60f, a = AudioFeatures(level = 0.7f, bass = 0.8f, mid = 0.5f, high = 0.4f, bands = FloatArray(NUM_BANDS) { 0.6f }, bpm = 120f, silent = false), beat = i % 30 == 0, kick = i % 30 == 0))
+            for (col in 0 until 6) for (r in 0 until 28) assertEquals(id, f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 2e-3f)
+        }
+        // a ring is never lost between two profiles (30 cm apart): at every radius some profile shows it
+        val g = Geometry(28)
+        val gr = object : SignatureEffect(g) { override fun render(c: Ctx) {}; fun hit(rr: Float) = (0 until NUM_PROFILES).any { col -> (0 until 28).any { ringGap(col, (it + 0.5f) * 5f, 0f, 70f, rr) < 1f } } }
+        for (rr in 70..235 step 3) assertTrue("ring $rr", gr.hit(rr.toFloat()))
+        // the adaptive show: Signature first, long holds, long fades, no flash
+        val ad = Party.style("adaptive")
+        assertTrue(ad.smooth && !ad.soft && ad.minHoldS >= 10f)
+        val sig = ad.pools.values.flatten()
+        assertTrue(sig.count { it in ids } > sig.size / 2)
+        val d = PartyDirector()
+        var changes = 0
+        for (i in 0 until 60 * 60) { val beat = i % 29 == 0; if (d.update(AudioFeatures(level = if (i / 600 % 2 == 0) 0.2f else 0.9f, bass = 0.8f, high = 0.3f, bpm = 124f, energy = if (i / 600 % 2 == 0) 0.2f else 0.9f, beatCount = i / 29, silent = false), beat, i % 900 == 450, 1f / 60f, "adaptive")) changes++ }
+        assertTrue("changes $changes", changes in 1..8)
+    }
+
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(141, Effects.ALL.size)
+        assertEquals(151, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does

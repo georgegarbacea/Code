@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio.core
 
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -45,7 +46,8 @@ data class ShowState(
 class PartyStyle(val id: String, val name: String, val palettes: List<String>, val pools: Map<String, List<String>>,
                  val phraseBeats: Int, val speed: Float, val soft: Boolean = false,     // soft: slow fades, no flash on a drop
                  val heads: String = "normal",                                          // how the moving heads play: normal | disco
-                 val smooth: Boolean = false)                                           // long, gentle cross-fades and no drop flash, heads still follow the music
+                 val smooth: Boolean = false,                                           // long, gentle cross-fades and no drop flash, heads still follow the music
+                 val minHoldS: Float = 0f)                                              // an effect stays at least this long (no restless switching)
 
 /**
  * The six big cards of the Party Studio. They are not a second set of modes: each one is a setting of the show
@@ -80,8 +82,10 @@ enum class StudioPreset(val emoji: String, val label: String, val hint: String) 
 }
 
 object Party {
-    val SMART_BASS = setOf("bass_explosion", "ripple_effect", "heart_pulse", "spectral_mirror", "circular_orbit", "cosmic_vortex", "disco_80s")
-    val SMART_BRIGHT = setOf("shooting_stars", "rain_fx", "galaxy_spin", "double_helix", "music_wave", "aurora_curtains", "fire_ice", "disco_80s")
+    val SMART_BASS = setOf("bass_explosion", "ripple_effect", "heart_pulse", "spectral_mirror", "circular_orbit", "cosmic_vortex", "disco_80s",
+        "gravity_rings", "black_hole", "wormhole", "mountain_echo", "event_horizon")
+    val SMART_BRIGHT = setOf("shooting_stars", "rain_fx", "galaxy_spin", "double_helix", "music_wave", "aurora_curtains", "fire_ice", "disco_80s",
+        "quantum_field", "liquid_gold", "interference", "magnetic_field", "sig_helix", "event_horizon")
 
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
@@ -202,6 +206,15 @@ object Party {
             "peak" to listOf("bass_explosion", "spectral_mirror", "cosmic_vortex", "disco_80s", "circular_orbit", "ripple_effect"),
             "build" to listOf("circular_orbit", "cosmic_vortex", "music_wave", "spectral_mirror", "double_helix"),
             "drop" to listOf("bass_explosion", "cosmic_vortex", "ripple_effect")), 32, 1f, smooth = true),
+        // Intelligent DJ – Adaptive Music Show: the Signature effects first, a few "screen" ones for colour, chosen by
+        // the dynamics of the song (sections, tempo, bass against treble); every look stays at least 12 s and the
+        // cross-fades are long, so the show never turns restless and never flashes
+        PartyStyle("adaptive", "Intelligent DJ – Adaptive Music Show", listOf("cosmos", "golden", "neon", "ocean", "aurora", "royal"), mapOf(
+            "calm" to listOf("quantum_field", "liquid_gold", "interference", "magnetic_field", "sig_helix", "gravity_rings", "event_horizon", "aurora_curtains", "galaxy_spin"),
+            "groove" to listOf("gravity_rings", "sig_helix", "interference", "magnetic_field", "mountain_echo", "event_horizon", "liquid_gold", "wormhole", "quantum_field", "spectral_mirror", "circular_orbit"),
+            "peak" to listOf("black_hole", "wormhole", "mountain_echo", "gravity_rings", "event_horizon", "spectral_mirror", "cosmic_vortex"),
+            "build" to listOf("black_hole", "wormhole", "event_horizon", "sig_helix", "interference"),
+            "drop" to listOf("black_hole", "wormhole", "gravity_rings")), 64, 1f, smooth = true, minHoldS = 12f),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */
@@ -269,9 +282,9 @@ class PartyDirector(seed: Int = 5) {
         val phrase = style.phraseBeats
         var pool: List<String>? = null
         when {
-            drop -> { sec = "drop"; pool = style.pools["drop"]; dropHold = 16 }
+            drop && timeIn >= style.minHoldS * 0.5f -> { sec = "drop"; pool = style.pools["drop"]; dropHold = 16 }
             effect.isEmpty() -> pool = style.pools[sec] ?: style.pools["groove"]
-            pendingT > 1.5f && pending != section && dropHold <= 0 && (beatsIn >= 8 || timeIn > 6f) -> { sec = pending; pool = style.pools[sec] }
+            pendingT > max(1.5f, style.minHoldS * 0.25f) && pending != section && dropHold <= 0 && (beatsIn >= 8 || timeIn > 6f) && timeIn >= style.minHoldS -> { sec = pending; pool = style.pools[sec] }
             (beatsIn >= phrase && beat && f.beatCount % 4 == 0) || (f.bpm <= 0f && timeIn > phrase * 0.5f) ->
                 pool = style.pools[if (dropHold > 0) "peak" else section] ?: style.pools["groove"]
         }
@@ -280,7 +293,7 @@ class PartyDirector(seed: Int = 5) {
         var choices = pool.filter { it !in history }.ifEmpty { pool }
         // the intelligent show also listens to what the music is made of: heavy bass calls for bursts and rings,
         // bright treble for stars, rain and waves
-        if (style.id == "smart") {
+        if (style.id == "smart" || style.id == "adaptive") {
             val bassy = f.bass > f.high * 1.3f; val bright = f.high > f.bass * 1.1f
             choices = choices.filter { (bassy && it in Party.SMART_BASS) || (bright && it in Party.SMART_BRIGHT) }.ifEmpty { choices }
         }
