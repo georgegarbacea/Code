@@ -33,6 +33,19 @@ import ro.geovila.lightstudio.core.UserScene
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
 import ro.geovila.lightstudio.core.ShowState
+import ro.geovila.lightstudio.core.AiDirector
+import ro.geovila.lightstudio.core.Choreo
+import ro.geovila.lightstudio.core.EngineFrame
+import ro.geovila.lightstudio.core.Moods
+import ro.geovila.lightstudio.core.MusicMoment
+import ro.geovila.lightstudio.core.QuickFx
+import ro.geovila.lightstudio.core.SleepTimer
+import ro.geovila.lightstudio.core.SongMemory
+import ro.geovila.lightstudio.core.SongPrinter
+import ro.geovila.lightstudio.core.UserShow
+import ro.geovila.lightstudio.core.clean
+import kotlinx.serialization.builtins.ListSerializer
+import ro.geovila.lightstudio.core.ConfigJson
 import ro.geovila.lightstudio.core.TestPattern
 import ro.geovila.lightstudio.core.configFromJson
 import ro.geovila.lightstudio.core.sanitize
@@ -49,6 +62,8 @@ class UiFrame(
     val limited: Boolean = false, val silent: Boolean = true, val t: Float = 0f, val micDb: Float = -120f,
     val gateDb: Float = -64f, val learning: Boolean = false, val micSilent: Boolean = true,
     val beatPhase: Float = 0f, val dmx: ByteArray = ByteArray(0),      // the DMX universe the show generated (for the monitor)
+    val moment: MusicMoment = MusicMoment(), val choreo: Choreo = Choreo.NONE, val stage: String = "", val effectId: String = "", val paletteId: String = "",
+    val quick: QuickFx? = null,
 )
 
 data class LinkStatus(
@@ -113,7 +128,12 @@ object ShowController {
             virtualBpm = prefs.getFloat("virtualBpm", 110f),
             source = if (Build.VERSION.SDK_INT < 29) "mic" else if (!prefs.getBoolean("sourceV2", false)) "phone" else prefs.getString("source", "phone")!!,
             lightDelayMs = prefs.getInt("lightDelay", -1),
+            choreo = prefs.getString("choreo", "auto")!!, reactivity = prefs.getFloat("reactivity", 0.5f), diversity = prefs.getFloat("diversity", 0.5f),
+            transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
+            smartPalette = prefs.getBoolean("smartPalette", true),
         )
+        songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
+        songCount.value = songs.size
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
         initialised = true
     }
@@ -123,7 +143,9 @@ object ShowController {
         val s = sanitize(c)
         val old = config.value
         config.value = s
-        if (s.copy(fireplace = old.fireplace, userScenes = old.userScenes) != old) pendingConfig = s      // neither the fireplace nor the saved scenes are part of the light engine
+        if (initialised) engine.shows = s.userShows
+        // the fireplace, the favourites, the shows and the look of the screen are not part of the light engine: it runs on undisturbed
+        if (s.copy(fireplace = old.fireplace, userScenes = old.userScenes, userShows = old.userShows, guestMode = old.guestMode, musicMemory = old.musicMemory) != old) pendingConfig = s
         try { File(app.filesDir, "config.json").writeText(s.toJson()) } catch (_: Exception) {}
     }
 
@@ -135,7 +157,9 @@ object ShowController {
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel).putFloat("master", s.master)
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
-            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs).apply()
+            .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
+            .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
+            .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).apply()
     }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
@@ -203,6 +227,7 @@ object ShowController {
         startedAt = System.currentTimeMillis()
         takenOverBy.value = null
         setState { it.copy(blackout = false) }
+        engine.softStart()
         link = ArtNetLink(app).also { it.start() }
         live = true
         micRetryAt = 0L
@@ -238,6 +263,7 @@ object ShowController {
         link = null
         engine.test = null
         dmxOverride = null
+        sleep.value = null; engine.dim = 1f
         _status.value = _status.value.copy(live = false, ledOnline = false, dmxOnline = false, mic = "oprit", testing = false)
     }
 
@@ -323,21 +349,89 @@ object ShowController {
     }
 
     // ------------------------------------------------------------------ scenes saved from the manual console
-    fun saveScene(name: String) {
-        val st = state.value
-        val n = name.trim().take(24).ifEmpty { "Scena ${config.value.userScenes.size + 1}" }
-        val scene = UserScene(n, st.djEffect, st.djPalette, st.djProgram.name, st.symmetric, st.brightness, st.headsLevel, st.intensity, st.speed, st.manual)
+    /**
+     * Keeps a favourite: the running mode with every one of its settings, or with [look] the very picture on the wall
+     * now – its effect, colours and choreography – whatever mode made it.
+     */
+    fun saveScene(name: String, look: Boolean = false) {
+        val st = state.value; val fr = _frame.value
+        val n = name.trim().take(24).ifEmpty { "Favorit ${config.value.userScenes.size + 1}" }
+        val still = look && st.mode != Mode.DJ && fr.effectId.isNotEmpty()
+        val scene = UserScene(n, if (still) fr.effectId else st.djEffect, if (still) fr.paletteId else st.djPalette,
+            if (still) MhProgram.SYM_SWEEP.name else st.djProgram.name, st.symmetric, st.brightness, st.headsLevel, st.intensity, st.speed, st.manual,
+            mode = if (still) "DJ" else st.mode.name, style = st.partyStyle, scene = st.loungeScene, partyPalette = st.partyPalette,
+            choreo = if (still && fr.choreo != Choreo.NONE) fr.choreo.name else st.choreo, reactivity = st.reactivity, diversity = st.diversity, transitions = st.transitions,
+            complexity = st.complexity, headsSpeed = st.headsSpeed, smartPalette = st.smartPalette, headsOn = st.headsEnabled, kelvin = st.warmKelvin)
         editConfig { c -> c.copy(userScenes = (c.userScenes.filter { it.name != n } + scene).takeLast(MAX_USER_SCENES)) }
     }
 
     fun applyScene(sc: UserScene) = setState { st ->
-        st.copy(mode = Mode.DJ, blackout = false, djEffect = sc.effect, djPalette = sc.palette,
+        st.copy(mode = runCatching { Mode.valueOf(sc.mode) }.getOrDefault(Mode.DJ), blackout = false, partyStyle = sc.style, loungeScene = sc.scene, partyPalette = sc.partyPalette,
+            choreo = sc.choreo, reactivity = sc.reactivity, diversity = sc.diversity, transitions = sc.transitions, complexity = sc.complexity, headsSpeed = sc.headsSpeed,
+            smartPalette = sc.smartPalette, headsEnabled = sc.headsOn, warmKelvin = sc.kelvin, djEffect = sc.effect, djPalette = sc.palette,
             djProgram = runCatching { MhProgram.valueOf(sc.program) }.getOrDefault(MhProgram.MANUAL), symmetric = sc.symmetric,
             brightness = sc.brightness, headsLevel = sc.headsLevel, intensity = sc.intensity, speed = sc.speed,
             manual = List(maxOf(st.manual.size, sc.heads.size)) { sc.heads.getOrNull(it) ?: st.manual.getOrElse(it) { HeadManual() } })
     }
 
     fun deleteScene(name: String) = editConfig { c -> c.copy(userScenes = c.userScenes.filter { it.name != name }) }
+
+    // ------------------------------------------------------------------ quick effects, shows, sleep timer, music memory
+    fun quickFx(q: QuickFx) { if (state.value.blackout) blackout(false); engine.trigger(q) }
+    /** "Altceva": the AI Director (or a show) moves on now; the next chapter of an evening mode. */
+    fun nextLook() { engine.ai.skip(); engine.player.next() }
+    fun nextStage() = engine.ai.nextStage()
+
+    fun saveShow(s: UserShow) = editConfig { c -> val k = s.clean(); c.copy(userShows = (c.userShows.filter { it.name != k.name } + k).takeLast(UserShow.MAX)) }
+    fun deleteShow(name: String) { editConfig { c -> c.copy(userShows = c.userShows.filter { it.name != name }) }
+        if (state.value.partyStyle == UserShow.PREFIX + name) setState { it.copy(partyStyle = Moods.DIRECTOR) } }
+    fun playShow(name: String) = setState { it.copy(mode = Mode.PARTY, partyStyle = UserShow.PREFIX + name, blackout = false) }
+
+    /** Counting down to the dark; null = off. */
+    val sleep = MutableStateFlow<SleepTimer?>(null)
+    fun sleepIn(minutes: Int) { sleep.value = if (minutes > 0) SleepTimer(System.currentTimeMillis(), minutes) else null; if (minutes <= 0) engine.dim = 1f }
+    private fun sleepTick() {
+        val s = sleep.value ?: run { engine.dim = 1f; return }
+        val now = System.currentTimeMillis()
+        engine.dim = s.factor(now)
+        if (!s.over(now)) return
+        // the light is already at zero: stop the show (blackout frames, link and microphone released); the levels stay as they were
+        Handler(Looper.getMainLooper()).post { if (sleep.value === s) { if (live) requestStop(app); sleep.value = null; engine.dim = 1f } }
+    }
+
+    @Volatile private var songs: List<SongMemory> = emptyList()
+    val songCount = MutableStateFlow(0)
+    /** The remembered song that is playing now. */
+    val songNow = MutableStateFlow<SongMemory?>(null)
+    private val printer = SongPrinter()
+    @Volatile private var printing: String? = null       // the song being learnt goes on being recorded while it plays
+    private var songT = 0
+    private fun writeSongs(l: List<SongMemory>) { songs = l; songCount.value = l.size
+        try { File(app.filesDir, "music_memory.json").writeText(kotlinx.serialization.json.Json.encodeToString(ListSerializer(SongMemory.serializer()), l)) } catch (_: Exception) {} }
+
+    /** ♥ on a song: its fingerprint and the look on the wall now are kept, on this phone only. False: not enough music heard yet. */
+    fun likeSong(): Boolean {
+        if (!config.value.musicMemory || printer.seconds < 12f) return false
+        val fr = _frame.value; val st = state.value; val known = songNow.value
+        val m = SongMemory(known?.name ?: "Melodia ${(songs.mapNotNull { it.name.removePrefix("Melodia ").toIntOrNull() }.maxOrNull() ?: 0) + 1}",
+            known?.print?.takeIf { it.size > printer.seconds * SongPrinter.RATE } ?: printer.all(), fr.effectId, fr.paletteId, if (fr.choreo == Choreo.NONE) "" else fr.choreo.name, st.partyStyle, (known?.played ?: 0) + 1)
+        writeSongs((songs.filter { it.name != m.name } + m).takeLast(MAX_SONGS)); songNow.value = m; printing = m.name
+        return true
+    }
+    fun forgetSongs() { writeSongs(emptyList()); songNow.value = null; printing = null }
+
+    /** Every few seconds: is this a song we know?  Then the AI Director opens with the look that was liked. */
+    private fun songTick(silent: Boolean) {
+        if (!config.value.musicMemory || !live) { songNow.value = null; printing = null; return }
+        if (silent) { songNow.value = null; printing = null; return }
+        printing?.let { n -> val sec = printer.seconds
+            if (sec * SongPrinter.RATE < SongPrinter.LONGEST - 5 && sec.toInt() % 20 == 0) songs.firstOrNull { it.name == n }?.let { s -> if (printer.all().size > s.print.size) writeSongs(songs.map { if (it.name == n) it.copy(print = printer.all()) else it }) } }
+        if (songNow.value != null || songs.isEmpty() || ++songT % 4 != 0) return
+        val q = printer.last(SongPrinter.QUERY) ?: return
+        val hit = SongPrinter.find(q, songs) ?: return
+        songNow.value = hit
+        engine.ai.wish = AiDirector.SongLook(hit.effect, hit.palette, hit.choreo); engine.ai.skip()
+    }
 
     /** Change what the hand console holds for the selected fixture – or for all of them, mirrored when "symmetric" is on. */
     fun editManual(f: (HeadManual) -> HeadManual) = setState { st ->
@@ -482,6 +576,18 @@ object ShowController {
     @Volatile private var ledFps = 0f
     @Volatile private var dmxFps = 0f
 
+    @Volatile private var lastSilent = true
+    private var wifiLost = false
+    @Volatile var engineFault = ""; private set
+
+    /** A frame of the show; should an effect ever fail, the room gets steady warm light instead of a dark or frozen wall. */
+    private fun safeStep(dt: Float, a: AudioFeatures, st: ShowState): EngineFrame = try { engine.step(dt, a, st) } catch (e: Exception) {
+        engineFault = "${st.mode} ${st.partyStyle} ${st.djEffect}: ${e}"
+        engine = ShowEngine(config.value)
+        state.value = st.copy(mode = Mode.CHALET, choreo = "auto")
+        engine.step(dt, a, state.value)
+    }
+
     /** The slow chores, once a second on their own thread so that they never hold up a frame. */
     private fun housekeeping(engineT: Thread) {
         while (engineThread === engineT) {
@@ -501,6 +607,11 @@ object ShowController {
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
+                sleepTick(); songTick(lastSilent)
+                // the Wi-Fi was gone: when it is back the light rises softly instead of jumping into the middle of the show
+                val wifi = l?.wifiConnected ?: false
+                if (live && wifi && wifiLost) engine.softStart()
+                wifiLost = live && !wifi
                 presenceTick()
                 _status.value = LinkStatus(
                     live = live, wifi = l?.wifiConnected ?: false, ledOnline = l?.online(cfg.ledNode.ip) ?: false,
@@ -523,6 +634,7 @@ object ShowController {
         val demoBuf = FloatArray(1470)
         var last = System.nanoTime()
         var ledAcc = 1f; var dmxAcc = 1f; var frames = 0; var fpsT = last; var ledSent = 0; var dmxSent = 0
+        var lastLed: Array<ByteArray>? = null; var ledSame = 0f
         var lastDmx: ByteArray? = null; var sameFor = 0f
         var next = last
         var idleSince = 0L
@@ -547,18 +659,25 @@ object ShowController {
             if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
             // before START the screen is only a preview: music modes are shown on the inner tempo
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
-            val fr = synchronized(lock) { engine.step(dt, mic, stEff) }
+            val fr = synchronized(lock) { safeStep(dt, mic, stEff) }
             val a = fr.audio
+            lastSilent = mic.silent; if (live && cfg.musicMemory) printer.feed(mic, dt)
             val l = link
             if (live && l != null) {            // queued: the sender thread does the (possibly slow) Wi-Fi work
                 // frame budget in time, not in whole milliseconds: at 30 FPS every engine frame goes out
                 // (comparing "33 ms since the last one" with a jittery clock used to drop every other frame)
                 val ledInt = 1f / cfg.ledNode.fps; ledAcc = minOf(ledAcc + dt, 2f * ledInt)
                 if (cfg.ledNode.enabled && ledAcc >= ledInt - 0.004f) {
-                    ledAcc = (ledAcc - ledInt).coerceAtLeast(0f); ledSent++
-                    val dest = ledDest(cfg, l)
-                    l.syncIp = if (cfg.ledNode.artSync) dest else ""
-                    fr.universes.forEachIndexed { i, d -> l.queueDmx(dest, engine.mapper.universes[i], d) }
+                    ledAcc = (ledAcc - ledInt).coerceAtLeast(0f)
+                    // a wall that does not change at all (Off, steady light) is only refreshed eight times a second
+                    ledSame = if (lastLed?.contentDeepEquals(fr.universes) == true) ledSame + ledInt else 0f
+                    if (ledSame == 0f || ledSame >= 0.125f) {
+                        if (ledSame > 0f) ledSame = ledInt
+                        lastLed = fr.universes; ledSent++
+                        val dest = ledDest(cfg, l)
+                        l.syncIp = if (cfg.ledNode.artSync) dest else ""
+                        fr.universes.forEachIndexed { i, d -> l.queueDmx(dest, engine.mapper.universes[i], d) }
+                    }
                 }
                 val dmx = fr.dmxOut
                 val dmxInt = 1f / cfg.dmxNode.fps; dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
@@ -581,7 +700,7 @@ object ShowController {
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
-                beatPhase = a.beatPhase, dmx = fr.dmx,
+                beatPhase = a.beatPhase, dmx = fr.dmx, moment = fr.moment, choreo = fr.choreo, stage = fr.stage, effectId = fr.effectId, paletteId = fr.paletteId, quick = fr.quick,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {
@@ -599,6 +718,7 @@ object ShowController {
         }
     }
 
+    private const val MAX_SONGS = 60
     @Volatile private var ledMissingSince = 0L
 
     /**
@@ -628,7 +748,7 @@ object ShowController {
     private fun ledWatch(l: ArtNetLink, cfg: AppConfig, ms: Long) {
         if (!cfg.ledNode.enabled) { ledGoneAt = 0L; return }
         if (l.online(cfg.ledNode.ip, 12000)) {
-            if (ledSeen && ledGoneAt != 0L) { l.resetPeer(cfg.ledNode.ip); lastLayout = null; ledBackAt = ms }
+            if (ledSeen && ledGoneAt != 0L) { l.resetPeer(cfg.ledNode.ip); lastLayout = null; ledBackAt = ms; engine.softStart() }
             ledSeen = true; ledGoneAt = 0L
         } else if (ledGoneAt == 0L) ledGoneAt = ms
     }

@@ -92,8 +92,8 @@ object Moods {
                 listOf(Choreo.SILENT, Choreo.CONVERGENCE, Choreo.EXPANSION, Choreo.TRANSFER, Choreo.INFINITY, Choreo.FOLLOW, Choreo.DUAL),
                 level = 0.6f, contrast = 0.6f, heads = 0.8f, speed = 0.75f, holdS = 45f, fadeS = 4.5f, pace = 0.5f))),
         Mood("deep_relax", "🧘", "Deep Relax", "Lent și organic, treceri de până la un minut, fără nimic brusc", listOf(
-            MoodStage("Relaxare", CARP + listOf("breath", "tide", "lava", "sun_aura"), listOf("midnight", "emerald", "fireplace", "forestgreen", "champagne"), listOf(Choreo.AMBIENT),
-                hi = 0.2f, level = 0.42f, contrast = 0.05f, heads = 0.25f, speed = 0.5f, holdS = 240f, fadeS = 40f, pace = 0.25f)), reactivity = 0.3f, quietBpm = 48f, drops = false),
+            MoodStage("Relaxare", CARP + listOf("breath", "sun_aura"), listOf("midnight", "emerald", "fireplace", "forestgreen", "champagne"), listOf(Choreo.AMBIENT),
+                hi = 0.2f, level = 0.5f, contrast = 0.05f, heads = 0.25f, speed = 0.5f, holdS = 240f, fadeS = 40f, pace = 0.25f)), reactivity = 0.3f, quietBpm = 48f, drops = false),
         Mood("private_club", "💎", "Private Club", "Coregrafii spectaculoase, sincron pe ritm, contrast puternic", listOf(
             MoodStage("Club", known("stage_beams", "beat_sweep", "side_pump", "bass_speakers", "drum_kit", "club_flash", "build_drop", "blinders", "lasers", "tunnel", "gravity_rings", "black_hole", "wormhole", "bass_explosion",
                 "spectral_mirror", "circular_orbit", "cosmic_vortex", "neon_tubes", "tracers", "kick_columns", "music_wave", "glow_orbs", "fireplace_burst"),

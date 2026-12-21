@@ -179,6 +179,10 @@ data class UserScene(
     val name: String, val effect: String = "color_wash", val palette: String = "auto", val program: String = "MANUAL",
     val symmetric: Boolean = true, val brightness: Float = 0.7f, val headsLevel: Float = 1f, val intensity: Float = 1f,
     val speed: Float = 1f, val heads: List<HeadManual> = emptyList(),
+    // since 3.0 a favourite can be any mode with all of its settings, not only the manual console
+    val mode: String = "DJ", val style: String = "auto", val scene: String = "auto", val partyPalette: String = "auto", val choreo: String = "auto",
+    val reactivity: Float = 0.5f, val diversity: Float = 0.5f, val transitions: Float = 0.5f, val complexity: Float = 0.5f, val headsSpeed: Float = 0.5f,
+    val smartPalette: Boolean = true, val headsOn: Boolean = true, val kelvin: Float = 2700f,
 )
 
 @Serializable
@@ -232,6 +236,9 @@ data class AppConfig(
     val noiseGateDb: Float = -64f,
     val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
     val userScenes: List<UserScene> = emptyList(),
+    val userShows: List<UserShow> = emptyList(),      // made in the Show Builder
+    val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
+    val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
     val version: Int = 4,
 ) {
@@ -434,6 +441,7 @@ fun sanitize(c: AppConfig): AppConfig {
             gamma = c.safety.gamma.coerceIn(1f, 3f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
         ),
         userScenes = c.userScenes.take(MAX_USER_SCENES),
+        userShows = c.userShows.take(UserShow.MAX).map { it.clean() },
         // version 1 shipped a gate of -52 dB, too high for a phone microphone: normal-volume music counted as silence
         // the old defaults (584936, then 000000 in 1.8.2) did not pair with the GeoVila fire; its code is 0000
         fireplace = c.fireplace.copy(passkey = when {
@@ -445,7 +453,7 @@ fun sanitize(c: AppConfig): AppConfig {
     )
 }
 
-const val MAX_USER_SCENES = 12
+const val MAX_USER_SCENES = 24
 
 val COLOR_ORDERS = listOf("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")
 

@@ -133,7 +133,7 @@ class DirectorTest {
     @Test fun deepRelaxNeverJumpsAndLivesInSilence() {
         val eng = ShowEngine(simCfg()); val st = ShowState(mode = Mode.PARTY, partyStyle = "deep_relax")
         var prev = 0f; var jump = 0f; var bright = 0f; var n = 0; val looks = LinkedHashSet<String>()
-        repeat(60 * 60 * 9) { val f = eng.step(dt, quiet, st); val l = lum(f.preview); if (it > 240) { jump = max(jump, abs(l - prev)); bright += l; n++ }; prev = l; looks += f.effectId
+        repeat(60 * 60 * 9) { val f = eng.step(dt, quiet, st); val l = lum(f.preview); if (it > 240) {  jump = max(jump, abs(l - prev)); bright += l; n++ }; prev = l; looks += f.effectId
             if (it == 60 * 60 * 5) assertTrue(eng.ai.cue.fadeS >= 20f)
             f.heads.forEach { h -> assertTrue(h.dimmer < 0.35f) } }
         println("deep relax: ${looks}, biggest step $jump, light ${bright / n}")

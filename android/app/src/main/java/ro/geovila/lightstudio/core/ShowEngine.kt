@@ -2,6 +2,7 @@ package ro.geovila.lightstudio.core
 
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.random.Random
 
 enum class Mode(val label: String, val hint: String) {
@@ -341,6 +342,7 @@ class EngineFrame(
     val choreo: Choreo = Choreo.NONE,                // the figure wall and heads dance now
     val stage: String = "",                          // chapter of an intelligent mode
     val effectId: String = "", val paletteId: String = "",
+    val quick: QuickFx? = null,                      // the quick effect playing now
 )
 
 /**
@@ -383,6 +385,17 @@ class ShowEngine(cfg: AppConfig) {
     private val analyst = MusicAnalyst()
     private val shaper = ReactiveShaper()
     val ai = AiDirector()
+    val player = ShowPlayer()
+    /** Shows made in the Show Builder; replaced from the controller without touching the running light. */
+    @Volatile var shows: List<UserShow> = cfg.userShows
+    private var fx = QuickFxPlayer(geometry)
+    @Volatile private var fxAsked: QuickFx? = null
+    fun trigger(q: QuickFx) { fxAsked = q }
+    /** 0..1 from the sleep timer: wall and heads go down together. */
+    @Volatile var dim = 1f
+    private var intro = 1f
+    /** After a lost connection the light does not jump back: quick effects are forgotten and it rises softly. */
+    fun softStart() { intro = 0f; fx.cancel(); holdK = 0f }
     private var dance = Choreographer(cfg.fixtures.size)
     private var fromStill = false                     // a change came in the middle of a cross-fade: it starts from the picture on the wall
     private var raw = Frame(cfg.rows); private var stillFrame = Frame(cfg.rows)
@@ -409,6 +422,7 @@ class ShowEngine(cfg: AppConfig) {
         ctx = Ctx(geometry)
         cur = null; prev = null; curId = ""
         mix = Frame(c.rows); prevOut = Frame(c.rows); raw = Frame(c.rows); stillFrame = Frame(c.rows); held = Frame(c.rows); soft = Frame(c.rows)
+        fx = QuickFxPlayer(geometry); shows = c.userShows
         fromStill = false; holdK = 0f; accent = null; accentId = ""; accentK = 0f
         if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
     }
@@ -444,7 +458,9 @@ class ShowEngine(cfg: AppConfig) {
         // scenes and "no music" shows run on the inner tempo; only Party / DJ with music use the microphone
         val scene = if (st.mode == Mode.LOUNGE) loungeScene(dt, st) else null
         val mood = if (st.mode == Mode.PARTY) Moods.byId(st.partyStyle) else null
+        val show = if (st.mode == Mode.PARTY && st.partyStyle.startsWith(UserShow.PREFIX)) shows.firstOrNull { UserShow.PREFIX + it.name == st.partyStyle } else null
         val heard = when {
+            show != null -> if (!st.noMusic && !audio.silent) audio else virtual.step(dt, st.virtualBpm.coerceIn(50f, 180f), false)       // a show made by hand runs on without music too
             mood?.alwaysOn == true -> if (!st.noMusic && !audio.silent) audio else virtual.step(dt, mood.quietBpm, true)
             // a scene follows the room's music while there is music, and its own calm tempo in silence
             scene != null -> if (!st.noMusic && !audio.silent) audio.also { virtual.step(dt, scene.bpm, scene.calm) } else virtual.step(dt, scene.bpm, scene.calm)
@@ -456,6 +472,9 @@ class ShowEngine(cfg: AppConfig) {
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
         val moment = analyst.update(heard, drop, dt)
+        if (show == null && player.index >= 0) player.reset()
+        val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
+        val cue = if (show != null) player.cue else ai.cue
         val mute = mood != null && !mood.alwaysOn && a.silent && a.silenceS > 2.5f      // nothing to direct
 
         // ---- what to show on the LED wall
@@ -479,15 +498,20 @@ class ShowEngine(cfg: AppConfig) {
             }
             Mode.PARTY -> {
                 // without music the "auto" style walks through all styles, one every 128 beats
-                if (mood != null) {
+                if (show != null) {
+                    director.reset(); player.update(show, dt)
+                    effId = cue.effect; styleName = show.name; speed = st.speed * cue.speed; bright = st.brightness * cue.level
+                    section = if (cue.choreo.energy > 0.55f) "peak" else "groove"
+                    palName = if (st.partyPalette != "auto") st.partyPalette else cue.palette
+                    if (cue.restart) dance.restart(cue.choreo, a.beatCount)
+                } else if (mood != null) {
                     director.reset()
                     if (!mute) changed = ai.update(mood, heard, moment, drop, dt, DirectorTuning(st.diversity, st.transitions, st.complexity, st.smartPalette))
-                    val cue = ai.cue
                     effId = cue.effect.ifEmpty { "relax" }; styleName = mood.name; speed = st.speed * cue.speed
                     section = if (mute) "standby" else when (moment.part) { SongPart.CHORUS -> "peak"; SongPart.DROP -> "drop"; SongPart.BUILD -> "build"; SongPart.VERSE -> "groove"; else -> "calm" }
                     // the pictures of the mountains keep their own colours, and the heads take them over
                     palName = if (st.partyPalette != "auto") st.partyPalette else if (Effects.info(effId).category in Effects.QUIET) "auto" else cue.palette.ifEmpty { "auto" }
-                    bright = st.brightness * min(1f, cue.level * 1.15f)
+                    bright = st.brightness * cue.level.pow(0.6f)
                     dropFlash = cue.release && mood.drops
                     if (cue.restart) dance.restart(cue.choreo, a.beatCount)
                 } else {
@@ -509,14 +533,14 @@ class ShowEngine(cfg: AppConfig) {
         var info = Effects.info(effId)
         if (info.strobe && !strobeOk) { info = Effects.info("bass_pulse"); effId = info.id }
         if (effId != curId || cur == null) {
-            transition = if (mood != null && !newYear) ai.cue.transition else Transition.FADE
+            transition = if (led && !newYear) cue.transition else Transition.FADE
             if (cur != null) { fromStill = prev != null && fade < 0.95f || fromStill && fade < 0.95f; if (fromStill) stillFrame.copyFrom(raw)
-                prev = cur; fade = 0f; fadeTime = if (mood != null && !newYear) ai.cue.fadeS else if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || (st.mode == Mode.PARTY && director.style.soft)) 3f else if (st.mode == Mode.PARTY && director.style.smooth) 2.5f else 1.2f }
+                prev = cur; fade = 0f; fadeTime = if (led && !newYear) cue.fadeS else if (dropFlash) 0.4f else if (newYear) 1f else if (st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || (st.mode == Mode.PARTY && director.style.soft)) 3f else if (st.mode == Mode.PARTY && director.style.smooth) 2.5f else 1.2f }
             cur = info.make(geometry); curId = effId
             if (dropFlash) flashT = 0.35f
         }
         val pid = if (palName == "auto" || palName.isEmpty()) info.palette else palName
-        if (pid != palId) { palTime = if (mood == null) 1.2f else if (dropFlash) 0.5f else if (mood.alwaysOn) 20f else 4f; palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
+        if (pid != palId) { palTime = if (show != null) cue.fadeS.coerceIn(0.5f, 20f) else if (mood == null) 1.2f else if (dropFlash) 0.5f else if (mood.alwaysOn) 20f else 4f; palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
         if (palK < 1f) { palK = min(1f, palK + dt / palTime); pal = Palette.blend(palFrom, palTo, palK) } else pal = palTo
 
         ctx.dt = dt; ctx.a = a; ctx.pal = pal; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
@@ -544,7 +568,7 @@ class ShowEngine(cfg: AppConfig) {
         // ---- no sound, no movement: while a music mode hears nothing, the wall holds a dim, still glow
         // (scenes picked in DJ are not music effects and keep running)
         val quiet = !newYear && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic && a.silent && a.silenceS > 1.5f &&
-            mood?.alwaysOn != true && !(st.mode == Mode.DJ && info.category in Effects.QUIET)
+            mood?.alwaysOn != true && show == null && !(st.mode == Mode.DJ && info.category in Effects.QUIET)
         still += ((if (quiet) 1f else 0f) - still) * min(1f, dt * (if (quiet) 1.5f else 8f))
         if (still > 0.002f) {
             for (col in 0 until NUM_PROFILES) {
@@ -553,17 +577,19 @@ class ShowEngine(cfg: AppConfig) {
             }
         } else still = 0f
         // left / right synchronisation around the fireplace
-        if (st.symmetric && st.mode == Mode.PARTY && !director.standby && !newYear) {
+        if (st.symmetric && st.mode == Mode.PARTY && show == null && !director.standby && !newYear) {
             val rows = mix.rows
             for (col in 6 until NUM_PROFILES) { val m = geometry.mirror[col]
                 for (r in 0 until rows) { val o = mix.idx(col, r); val q = mix.idx(m, r); for (ch in 0..2) mix.d[o + ch] = 0.5f * mix.d[o + ch] + 0.5f * mix.d[q + ch] } }
         }
         if (st.complexity < 0.45f && !newYear) simplify((0.45f - st.complexity) / 0.45f, dt) else soft.copyFrom(mix)
         // the wall holds its breath: before a drop that can be foreseen, and inside the Freeze & Release figure
+        fxAsked?.let { fxAsked = null; if (!st.blackout) fx.trigger(it) }
         val figure = when {
+            fx.figure != null && st.mode != Mode.CHALET && st.choreo != "off" -> fx.figure!!
             st.mode == Mode.CHALET || st.choreo == "off" || newYear || mute -> Choreo.NONE
             Choreo.byId(st.choreo) != null -> if (st.mode == Mode.DJ && st.djProgram == MhProgram.MANUAL) Choreo.NONE else Choreo.byId(st.choreo)!!
-            mood != null -> ai.cue.choreo
+            led -> cue.choreo
             scene != null -> scene.choreo
             else -> Choreo.NONE
         }
@@ -572,17 +598,19 @@ class ShowEngine(cfg: AppConfig) {
         var full = 0f; for (v in mix.d) full += v.coerceIn(0f, 1f); full /= mix.d.size
         wallAvg += (full - wallAvg) * min(1f, dt * 0.8f)
         val cap = 0.07f + 0.34f * ai.cue.level * ai.cue.level
-        even += ((if (mood != null && !mute) (cap / max(0.02f, wallAvg)).coerceIn(0.55f, 1f) else 1f) - even) * min(1f, dt * 1.2f)
+        even += ((if (mood != null && !mute) (cap / max(0.02f, wallAvg)).coerceIn(0.68f, 1f) else 1f) - even) * min(1f, dt * 1.2f)
         if (even < 0.995f) for (i in mix.d.indices) mix.d[i] *= even
-        val breathless = mood != null && !mute && ai.cue.hold
-        val pace = (if (mood != null) ai.cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f)
+        val breathless = mood != null && !mute && ai.cue.hold || fx.holding
+        val pace = (if (fx.now != null) 1f else if (led) cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f)
         dance.set(figure)
+        if (fx.hit && figure == Choreo.EXPANSION) dance.restart(figure, a.beatCount)
         dance.tick(a, dt * (1f - still), pace, breathless)
         val stop = breathless || dance.freeze > 0f
         if (stop && holdK < 0.02f) held.copyFrom(mix)
         holdK += ((if (stop) 1f else 0f) - holdK) * min(1f, dt * (if (stop) 14f else 10f)); if (!stop && holdK < 0.02f) holdK = 0f
-        if (holdK > 0f) { val dip = if (breathless) 0.5f else 1f; for (i in mix.d.indices) mix.d[i] += (held.d[i] * dip - mix.d[i]) * holdK }
-        dance.paint(mix, geometry, pal, dt, ((if (scene != null) 0.35f else if (mood != null) 0.6f + 0.5f * st.complexity else 1f) * (1f - still)).coerceIn(0f, 1f))
+        if (holdK > 0f) { val dip = if (breathless && fx.now == null) 0.5f else 1f; for (i in mix.d.indices) mix.d[i] += (held.d[i] * dip - mix.d[i]) * holdK }
+        dance.paint(mix, geometry, pal, dt, ((if (scene != null) 0.35f else if (mood != null) 0.6f + 0.5f * st.complexity else 1f) * (1f - still)).coerceIn(0f, 1f) * (if (fx.now != null) 0.4f else 1f))
+        fx.step(mix, pal, dt)
         var lum = 0f
         for (i in mix.d.indices) { mix.d[i] = mix.d[i].coerceIn(0f, 1f); lum += mix.d[i] }
         lum /= mix.d.size
@@ -599,7 +627,12 @@ class ShowEngine(cfg: AppConfig) {
         lumPrev = lum
         prevOut.copyFrom(mix)
 
-        val target = if (st.blackout) 0f else bright * st.master.coerceIn(0f, 1f)
+        intro = min(1f, intro + dt / 3f)
+        val calmDown = dim.coerceIn(0f, 1f) * intro * intro
+        val master = st.master.coerceIn(0f, 1f) * calmDown
+        // a quick effect may rise over a softly lit room, up to the level chosen for the whole installation
+        val lift = if (fx.now == null || fx.now == QuickFx.FREEZE) bright else max(bright, st.brightness)
+        val target = if (st.blackout) 0f else lift * master
         level += (target - level) * min(1f, dt * 6f)
         if (st.blackout && level < 0.01f) level = 0f
 
@@ -611,10 +644,10 @@ class ShowEngine(cfg: AppConfig) {
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
             mode = st.mode, section = if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program,
-            dimmer = if (mood != null) ai.cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
+            dimmer = if (fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
             palette = pal, goboCount = anyProfile?.gobos?.size ?: 0, strobe = strobeOk,
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = still,
-            feel = if (mood != null) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
+            feel = if (led) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE) null else dance.aims, projection = figure == Choreo.AMBIENT,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), sides)
@@ -634,7 +667,7 @@ class ShowEngine(cfg: AppConfig) {
         }
         val dmx = ByteArray(512)
         val headsOn = st.headsEnabled && !st.blackout && tp == null
-        val headsMaster = st.headsLevel * st.master.coerceIn(0f, 1f)
+        val headsMaster = st.headsLevel * master
         cfg.fixtures.forEachIndexed { i, fx ->
             val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
             if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, strobeOk, headsMaster, cfg.safety.maxHeadDimmer)
@@ -645,7 +678,7 @@ class ShowEngine(cfg: AppConfig) {
             it.copy(dimmer = if (lit) it.dimmer * headsMaster else 0f, ring = if (headsOn) it.ring else 0)
         }
         return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
-            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (mood != null) ai.cue.stage else "", effId, pid)
+            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now)
     }
 
     /** The universe as it is transmitted: nothing while the node is off, and never the channels of a simulated fixture. */
