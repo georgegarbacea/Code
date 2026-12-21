@@ -46,10 +46,10 @@ class ScreensTest {
     private fun prepare(mode: Mode, admin: Boolean, dmx: Boolean = true, demo: Boolean = true, scene: String = "auto", welcome: Boolean = false) {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // the owner's phone uses a large system font
         ShowController.init(ApplicationProvider.getApplicationContext())
-        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120"), fixtures = ro.geovila.lightstudio.core.defaultFixtures(), autoStart = false) }
+        ShowController.editConfig { it.copy(dmxNode = it.dmxNode.copy(enabled = dmx, ip = "192.168.68.120"), fixtures = ro.geovila.lightstudio.core.defaultFixtures(), autoStart = false, guestMode = false, musicMemory = false, userShows = emptyList(), userScenes = emptyList()) }
         ShowController.adminUnlocked.value = admin
         ShowController.demoAudio.value = demo
-        ShowController.setState { it.copy(mode = mode, blackout = false, noMusic = false, loungeScene = scene, partyStyle = "auto", manualSel = -1) }
+        ShowController.setState { it.copy(mode = mode, blackout = false, noMusic = false, choreo = "auto", partyPalette = "auto", loungeScene = scene, partyStyle = "auto", manualSel = -1) }
         ShowController.welcome.value = welcome          // the guests' first-launch steps: only on the first screen
         ShowController.onUiVisible(true)
     }
@@ -163,14 +163,15 @@ class ScreensTest {
         rule.onNodeWithText("Studio").performClick()
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("DISCO").assertExists()
-        rule.onNodeWithText("▶  START PARTY").assertExists()
+        rule.onNodeWithText("Start").assertExists()
+        rule.onNodeWithText("GeoVila AI Director").assertExists()
         shot("14-party-studio", 6)
     }
 
     @Test fun partyStudioDisco() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }
-        rule.onNodeWithText("DISCO").performClick()
+        rule.onNodeWithText("DISCO").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(ShowController.state.value.partyStyle == "disco")
         shot("15-party-studio-disco", 8)
@@ -179,15 +180,15 @@ class ScreensTest {
     @Test fun partyStudioManual() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }
-        rule.onNodeWithText("MANUAL").performClick()
+        rule.onNodeWithText("MANUAL").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(ShowController.state.value.mode == Mode.DJ)
         ShowController.setState { it.copy(djProgram = ro.geovila.lightstudio.core.MhProgram.MANUAL) }
         ShowController.editManual { it.copy(x = -0.5f, y = 0.4f, color = 0x30E0FF, gobo = 3) }
-        rule.onNodeWithText("OFF").performClick()
+        rule.onNodeWithText("OFF").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(ShowController.state.value.blackout)
-        rule.onNodeWithText("MANUAL").performClick()
+        rule.onNodeWithText("MANUAL").performScrollTo().performClick()
         shot("16-party-studio-manual", 4)
         rule.onNodeWithText("Poziție de bază").performScrollTo()
         shot("16b-party-studio-manual-miscare", 1)
@@ -199,8 +200,69 @@ class ScreensTest {
     fun partyStudioTablet() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }
-        rule.onNodeWithText("LOUNGE").performClick()
+        rule.onNodeWithText("LOUNGE").performScrollTo().performClick()
         shot("17-party-studio-tableta", 6)
+    }
+
+    private fun studio() = rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }
+
+    @Test fun studioDirector() {                   // a mode in one tap, a quick effect on top, the atmosphere controls
+        prepare(Mode.PARTY, admin = false); simHeads(); studio()
+        rule.onNodeWithText("GeoVila AI Director").performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.state.value.partyStyle == "ai")
+        shot("19-studio-director", 9)
+        rule.onNodeWithText("Confetti").performClick()
+        shot("19b-studio-quick", 1)
+        assertTrue(ShowController.frame.value.quick == ro.geovila.lightstudio.core.QuickFx.CONFETTI)
+        rule.onNodeWithText("Private Club").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.state.value.partyStyle == "private_club")
+        rule.onNodeWithText("Reglajele atmosferei").performScrollTo().performClick()
+        rule.onNodeWithText("Smart Palette").performScrollTo()
+        shot("19c-studio-atmosfera", 1)
+        rule.onNodeWithText("Reglajele atmosferei").performScrollTo().performClick()
+        rule.onNodeWithText("Coregrafie").performScrollTo().performClick()
+        rule.onNodeWithText("Infinity Loop").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.state.value.choreo == "INFINITY")
+        shot("19d-studio-coregrafie", 3)
+    }
+
+    @Test fun studioFavouriteAndShow() {           // keep what plays, then put a show together and play it
+        prepare(Mode.PARTY, admin = false); simHeads(); studio()
+        ShowController.setState { it.copy(partyStyle = "cocktail") }
+        Thread.sleep(2000)
+        rule.onNodeWithText("♥").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Imaginea de acum").performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.config.value.userScenes.size == 1)
+        rule.onNodeWithText("Show Builder").performScrollTo().performClick()
+        rule.onNodeWithText("+ Show nou").performScrollTo().performClick()
+        rule.onNodeWithText("+ Pas nou").performScrollTo().performClick()
+        rule.waitForIdle()
+        shot("20-show-builder", 1)
+        rule.onNodeWithText("Salvează și redă").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.config.value.userShows.single().steps.size == 2)
+        assertTrue(ShowController.state.value.partyStyle == "show:Show 1")
+        shot("20b-show-redat", 2)
+    }
+
+    @Test fun guestMode() {                        // the simplified app: no Studio, no technical words, the PIN still there
+        prepare(Mode.PARTY, admin = false)
+        ShowController.editConfig { it.copy(guestMode = true) }
+        rule.setContent { GeoVilaTheme { AppRoot() } }
+        rule.onNodeWithText("Studio").assertDoesNotExist()
+        rule.onNodeWithText("Lângă foc").performClick()
+        rule.waitForIdle()
+        assertTrue(ShowController.state.value.let { it.mode == Mode.LOUNGE && it.loungeScene == "carp_embers" })
+        shot("21-guest-mode", 5)
+        rule.onNodeWithText("Setări").performClick()
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("Deschide setările").assertExists()
+        ShowController.editConfig { it.copy(guestMode = false) }
     }
 
     @Test fun setupFixtures() {

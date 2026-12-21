@@ -57,7 +57,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.UiFrame
+import ro.geovila.lightstudio.core.Choreo
 import ro.geovila.lightstudio.core.FixtureProfile
+import ro.geovila.lightstudio.core.Moods
+import ro.geovila.lightstudio.core.UserShow
 import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.MAX_USER_SCENES
 import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
@@ -100,10 +103,9 @@ fun rememberStarter(): Starter {
 }
 
 /**
- * Party Studio: the whole living-room light system on one page – the LED wall and the moving heads driven by the
- * same show engine. Six big cards pick what happens (Relax, Lounge, Party, Disco, Manual, Off); under them the
- * general intensity, the speed, the colours and, in Manual, every function of every head. Nothing technical lives
- * here: addresses, channels and limits are in Settings, behind the owner's PIN.
+ * Party Studio: the whole living room on one page.  The wall and the heads are seen live; under them what plays now and
+ * where the song is; then the atmosphere in one tap.  The quick effects stay under the thumb.  Everything finer is folded
+ * away in "Avansat", and nothing technical lives here: addresses, channels and limits are in Settings, behind the PIN.
  */
 @Composable
 fun PartyStudioScreen() {
@@ -113,139 +115,109 @@ fun PartyStudioScreen() {
     val status by ShowController.status.collectAsState()
     val other by ShowController.otherController.collectAsState()
     val frameS = ShowController.frame.collectAsState()
-    val info by remember { derivedStateOf { LiveText.of(frameS.value) } }
     val starter = rememberStarter()
     val preset = StudioPreset.of(st)
     val headProfile = cfg.fixtures.firstNotNullOfOrNull { fx -> cfg.profile(fx.profileId)?.takeIf { it.kind == "head" } }
     val headsSet = cfg.dmxNode.enabled && cfg.fixtures.isNotEmpty()
     val headsReady = cfg.fixtures.any { cfg.profile(it.profileId)?.let { p -> p.ready && !p.simulated } == true }
     val headsSim = cfg.fixtures.isNotEmpty() && cfg.fixtures.all { cfg.profile(it.profileId)?.simulated == true }
+    var fav by remember { mutableStateOf(false) }
+    var sleep by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf("") }
+    fun toggle(id: String) { open = if (open == id) "" else id }
+    val left = sleepLeft()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fullW = maxWidth
-        val wide = fullW >= 600.dp          // a tablet: the stage and the cards on the left, the controls on the right
+        val wide = fullW >= 600.dp          // a tablet: the stage and the moods on the left, the controls on the right
         Column(Modifier.fillMaxSize()) {
-            Hero(wallHeight = if (wide) fullW / 4f else 104.dp, logo = 1f)
+            Hero(wallHeight = if (wide) fullW / 3.6f else 122.dp, logo = 1f)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val (dot, line) = when {
                     status.testing -> C.warn to "Test în curs (din Setări)"
                     !status.live && other != null -> C.warn to "Luminile sunt controlate de pe $other"
-                    !status.live -> C.muted to "Simulare · apasă START PARTY"
-                    st.blackout -> C.muted to "Totul stins · alege un mod"
+                    !status.live -> C.muted to "Previzualizare · apasă START"
+                    st.blackout -> C.muted to "Stins · alege un mod"
                     !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
                     cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Controlerul LED nu răspunde · îl caut"
                     status.ledBack -> C.ok to "Controlerul LED a revenit · luminile se reaprind"
                     headsSet && headsReady && !status.dmxOnline && status.dmxSeenS < 0f -> C.ok to "Merge · convertorul DMX nu a confirmat încă"
                     headsSet && headsReady && !status.dmxOnline -> C.warn to "Merge · convertorul DMX nu mai răspunde"
-                    else -> C.ok to (if (info.name.isNotEmpty()) info.name else "Merge")
+                    st.needsMusic && status.mic == "telefon: fără acord" -> C.warn to "Merge · fără acces la sunetul telefonului"
+                    left >= 0 -> C.ok to "Merge · se stinge singur în $left min"
+                    else -> C.ok to "În direct"
                 }
-                StatusCard("Party Studio · ${preset.label}", line, dot, lead = {
-                    if (info.bpm.isNotEmpty() && !st.blackout) BigValue(info.bpm.removeSuffix(" BPM"), "BPM") else Text(preset.emoji, fontSize = 26.sp)
-                })
+                NowCard(line, dot) { frameS.value }
 
                 @Composable fun stage() {
-                    RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = if (wide) 150.dp else 92.dp)
-                    RhythmView({ frameS.value })
-                    Connectivity(headsSet, headsReady, headsSim)
+                    RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = if (wide) 150.dp else 72.dp, floor = cfg.fixtures.map { it.onFloor })
                 }
-                @Composable fun cards(columns: Int) {
-                    for (row in StudioPreset.entries.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (p in row) PresetCard(p, p == preset, Modifier.weight(1f).fillMaxHeight()) { ShowController.setState { p.apply(it) } }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                @Composable fun moods() {
+                    SectionTitle("Atmosferă")
+                    MoodGrid()
+                    SectionTitle("Carpathian Collection")
+                    CarpathianRow()
+                    SectionTitle("Moduri clasice")
+                    val shape = RoundedCornerShape(12.dp)
+                    for (row in StudioPreset.entries.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (p in row) { val sel = p == preset && !(st.mode == Mode.PARTY && !st.blackout && isDirected(st.partyStyle))
+                            Box(Modifier.weight(1f).clip(shape).background(if (sel) Color(0xFF1C1B33) else C.surface).border(1.dp, if (sel) C.violet else Color(0xFF232838), shape)
+                                .clickable { ShowController.setState { val n = p.apply(it); if (p == StudioPreset.PARTY && isDirected(n.partyStyle)) n.copy(partyStyle = "auto") else n } }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                Text(p.label.uppercase(), color = if (sel) C.text else C.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) } }
                     }
                 }
                 @Composable fun controls() {
-                    Panel("Reglaje") {
-                        LabeledSlider("Intensitate generală", st.master, 0.05f..1f, "${(st.master * 100).toInt()}%") { v -> ShowController.setState { it.copy(master = v) } }
-                        LabeledSlider("Viteza efectelor", st.speed, 0.2f..2.5f, "%.1f×".format(st.speed)) { v -> ShowController.setState { it.copy(speed = v) } }
+                    if (preset != StudioPreset.RELAX && preset != StudioPreset.OFF && st.mode != Mode.LOUNGE) {
+                        SectionTitle("Culori")
+                        PaletteRow(if (st.mode == Mode.DJ) st.djPalette else st.partyPalette) { v -> ShowController.setState { if (it.mode == Mode.DJ) it.copy(djPalette = v) else it.copy(partyPalette = v) } }
                     }
-                    if (preset == StudioPreset.PARTY || preset == StudioPreset.DISCO || preset == StudioPreset.MANUAL) Panel("Culori") {
-                        val sel = if (preset == StudioPreset.MANUAL) st.djPalette else st.partyPalette
-                        PaletteRow(sel) { v -> ShowController.setState { if (it.mode == Mode.DJ) it.copy(djPalette = v) else it.copy(partyPalette = v) } }
-                        Hint("Panourile LED și proiectoarele iau culorile din aceeași paletă.")
-                    }
-                    Panel("Proiectoare") {
+                    FavouritesRow { fav = true }
+                    if (preset == StudioPreset.MANUAL) ManualConsole(headProfile)
+                    SectionTitle("Avansat")
+                    Expandable("Reglajele atmosferei", "Intensitate, dinamică, reactivitate, complexitate", open == "atm", { toggle("atm") }) { AtmosphereControls() }
+                    Expandable("Coregrafie", when (st.choreo) { "auto" -> "Aleasă automat"; "off" -> "Fără"; else -> Choreo.byId(st.choreo)?.label ?: "" }, open == "cho", { toggle("cho") }) { ChoreoPicker() }
+                    Expandable("Show Builder", if (cfg.userShows.isEmpty()) "Compune propriul spectacol" else cfg.userShows.joinToString(", ") { it.name }, open == "show", { toggle("show") }) { ShowBuilder() }
+                    Expandable("Muzică", if (st.noMusic) "Fără muzică · ${st.virtualBpm.toInt()} BPM" else if (st.source == "phone") "Din telefon" else "Din cameră", open == "mus", { toggle("mus") }) { MusicSource(); MusicMemoryControls() }
+                    Expandable("Proiectoare", if (st.headsEnabled) "Pornite" else "Oprite", open == "heads", { toggle("heads") }) {
                         val dark = st.mode == Mode.CHALET && !cfg.safety.movingHeadsInChalet
                         ToggleRow("Proiectoare pornite", if (dark) "În Relax stau stinse" else "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
-                        LabeledSlider("Putere proiectoare", st.headsLevel, 0f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
+                        LabeledSlider("Intensitate generală", st.master, 0.05f..1f, "${(st.master * 100).toInt()}%") { v -> ShowController.setState { it.copy(master = v) } }
                         when {
                             !cfg.dmxNode.enabled -> Hint("Convertorul DMX nu este activat încă (Setări → Rețea): proiectoarele se văd doar aici, în simulare.")
                             headsSim -> Hint("Proiectoare de probă (simulare): se văd aici, dar nu se trimite nimic către aparate.")
                             !headsReady -> Hint("Proiectoarele nu au încă tabelul de canale DMX (Setări → Proiectoare). Până atunci se văd doar în simulare.", warn = true)
                         }
-                    }
-                    if (preset == StudioPreset.MANUAL) ManualConsole(headProfile)
-                    else Panel {
-                        Text(when (preset) {
-                            StudioPreset.RELAX -> "Lumină caldă pe panouri. Proiectoarele stau stinse."
-                            StudioPreset.LOUNGE -> "Mișcări lente, intensitate mică (15–30%), modele gobo pe pereți și pe tavan."
-                            StudioPreset.PARTY -> "Panourile și proiectoarele urmează aceeași muzică: mișcări în oglindă sau complementare, culori comune, gobo și prismă schimbate când se schimbă piesa."
-                            StudioPreset.DISCO -> "Mai rapid: figuri pe ritm, prismă și gobo mai des. Fără sărituri la întâmplare."
-                            else -> "Toate luminile sunt stinse prin DMX. Echipamentele rămân alimentate și pornesc imediat la alt mod."
-                        }, color = C.muted, fontSize = 13.sp, lineHeight = 18.sp)
-                        if (preset == StudioPreset.LOUNGE || preset == StudioPreset.PARTY) Hint("Scenele și stilurile se aleg în pagina Lumini.")
+                        Connectivity(headsSet, headsReady, headsSim)
                     }
                     Spacer(Modifier.height(6.dp))
                 }
 
-                if (wide) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { stage(); cards(2) }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { controls() }
+                if (wide) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { stage(); moods() }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
                 } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stage(); cards(3); controls()
+                    stage(); moods(); controls()
                 }
 
-                // ---- transport: one big button, and the blackout always one tap away
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickFxRow()
+                // ---- transport: start / stop, the blackout, a favourite and the sleep timer, always one tap away
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (status.live) {
-                        BigButton("■  STOP PARTY", Modifier.weight(1f), color = C.surface2, height = 48.dp) { ShowController.requestStop(ctx) }
-                        BigButton(if (st.blackout) "💡  APRINDE" else "🌑  BLACKOUT", Modifier.weight(1f), color = if (st.blackout) C.surface2 else C.danger, height = 48.dp) { ShowController.blackout(!st.blackout) }
-                    } else BigButton(if (other != null) "▶  PREIA LUMINILE" else "▶  START PARTY", Modifier.weight(1f), brush = C.accent, height = 52.dp) { starter.start() }
+                        BigButton("Stop", Modifier.weight(1f), color = C.surface2, height = 48.dp) { ShowController.requestStop(ctx) }
+                        BigButton(if (st.blackout) "Aprinde" else "Blackout", Modifier.weight(1.3f), color = if (st.blackout) C.violet else Color(0xFF3A1D28), height = 48.dp) { ShowController.blackout(!st.blackout) }
+                    } else BigButton(if (other != null) "Preia luminile" else "Start", Modifier.weight(1f), color = C.violet, height = 48.dp) { starter.start() }
+                    BigButton("♥", Modifier.width(52.dp), color = C.surface, height = 48.dp) { fav = true }
+                    BigButton(if (left >= 0) "$left′" else "☾", Modifier.width(52.dp), color = if (left >= 0) Color(0xFF1C1B33) else C.surface, height = 48.dp) { sleep = true }
                 }
             }
         }
     }
+    if (fav) FavouriteDialog { fav = false }
+    if (sleep) SleepDialog { sleep = false }
 }
 
-/** One of the six big cards. */
-@Composable
-private fun PresetCard(p: StudioPreset, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    val off = p == StudioPreset.OFF
-    Column(modifier.heightIn(min = 86.dp).clip(shape)
-        .then(if (selected) Modifier.background(if (off) Brush.linearGradient(listOf(Color(0xFF3A2030), Color(0xFF1B1622))) else C.accent)
-            else Modifier.background(Brush.verticalGradient(listOf(Color(0xFF181C2C), Color(0xFF10131E)))).border(1.dp, C.border, shape))
-        .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(p.emoji, fontSize = 26.sp, maxLines = 1)
-        Text(p.label.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
-        Text(p.hint, color = if (selected) Color.White.copy(alpha = 0.85f) else C.muted, fontSize = 9.5.sp, lineHeight = 12.sp, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
-
-/** The rhythm of the music: four lamps counting the beats of a bar, and the spectrum next to them. */
-@Composable
-fun RhythmView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, height: Dp = 30.dp) {
-    Canvas(modifier.fillMaxWidth().height(height)) {
-        val f = frameOf()
-        val h = size.height
-        val r = h * 0.34f
-        val counting = f.bpm > 0f && !f.silent
-        for (k in 0 until 4) {
-            val c = Offset(h * (0.5f + k * 0.95f), h / 2f)
-            drawCircle(C.surface2, r, c)
-            if (counting && f.beatCount % 4 == k) drawCircle(if (k == 0) C.pink else C.cyan, r, c, alpha = (1f - 0.75f * f.beatPhase).coerceIn(0.25f, 1f))
-            drawCircle(C.border, r, c, style = Stroke(1.dp.toPx()))
-        }
-        val x0 = h * 4.1f
-        val n = f.bands.size.coerceAtLeast(1)
-        val bw = (size.width - x0) / n
-        for (i in 0 until f.bands.size) {
-            val v = f.bands[i].coerceIn(0f, 1f)
-            drawRoundRect(Brush.verticalGradient(listOf(C.pink, C.cyan, C.violet)), Offset(x0 + i * bw + 1.5f, h * (1f - v)), Size((bw - 3f).coerceAtLeast(1f), h * v), CornerRadius(3f))
-        }
-    }
-}
+/** Styles that have their own card or list (the intelligent modes and the shows made by hand). */
+private fun isDirected(style: String) = Moods.byId(style) != null || style.startsWith(UserShow.PREFIX)
 
 /** Who answers: the phone's Wi-Fi, the LED controller, the DMX node – or nothing yet, because this is the simulator. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -272,8 +244,9 @@ private fun Connectivity(headsSet: Boolean, headsReady: Boolean, headsSim: Boole
 @Composable
 fun PaletteRow(selected: String, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Swatch("Automat", listOf(C.violet, C.pink, C.cyan), selected == "auto") { onSelect("auto") }
-        for (p in Palette.ALL) {
+        Swatch("Automat", listOf(Color(0xFF2A2F42), Color(0xFF4A5068), Color(0xFF2A2F42)), selected == "auto") { onSelect("auto") }
+        // the premium palettes first
+        for (p in Palette.PREMIUM.map { Palette.byId(it) } + Palette.ALL.filter { it.id !in Palette.PREMIUM }) {
             val cols = p.stopsRgb.map { rgbColor(it) }.let { if (it.size < 2) it + it else it }
             Swatch(p.name, cols, selected == p.id) { onSelect(p.id) }
         }
@@ -284,7 +257,7 @@ fun PaletteRow(selected: String, onSelect: (String) -> Unit) {
 private fun Swatch(name: String, colors: List<Color>, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(11.dp)
     Column(Modifier.width(66.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(34.dp).clip(shape).background(Brush.horizontalGradient(colors))
+        Box(Modifier.fillMaxWidth().height(30.dp).clip(shape).background(Brush.horizontalGradient(colors))
             .border(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else C.border, shape))
         Text(name, color = if (selected) C.text else C.muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

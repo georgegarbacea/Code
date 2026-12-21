@@ -326,7 +326,7 @@ fun <T> TileGrid(items: List<Triple<T, String, String>>, selected: T?, columns: 
 fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp) = RoomView({ frame }, headsWall, sides, modifier, height)
 
 @Composable
-fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp) {
+fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp, floor: List<Boolean> = emptyList()) {
     Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
         Canvas(Modifier.matchParentSize()) {
             val frame = frameOf()
@@ -355,12 +355,17 @@ fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifi
             frame.heads.forEachIndexed { i, hd ->
                 val side = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }
                 val along = if (n <= 1) 0.5f else 0.5f + side * 0.2f + (i / 2) * 0.06f * side      // position along the wall
-                val hx: Float; val hy: Float; val tx: Float; val ty: Float
+                val hx: Float; val hy: Float; var tx: Float; var ty: Float
                 val reach = 0.5f + 0.25f * hd.py
                 when (headsWall) {
                     "left" -> { hx = l; hy = t + (b - t) * along; tx = hx + (r - l) * 0.45f * reach; ty = hy + hd.px * (b - t) * 0.45f }
                     "right" -> { hx = r; hy = t + (b - t) * along; tx = hx - (r - l) * 0.45f * reach; ty = hy - hd.px * (b - t) * 0.45f }
                     else -> { hx = l + (r - l) * along; hy = b; tx = hx + hd.px * (r - l) * 0.16f; ty = hy - (b - t) * 0.95f * reach }
+                }
+                if (floor.getOrElse(i) { false }) {
+                    // standing on the floor: the beam leans away from straight up, in the direction it is turned to
+                    val a = hd.px * (PI / 2).toFloat()
+                    tx = hx + sin(a) * hd.py * (r - l) * 0.24f; ty = hy - cos(a) * hd.py * (b - t) * 0.75f - (b - t) * 0.12f
                 }
                 val color = rgbColor(hd.rgb)
                 if (hd.dimmer > 0.01f) {

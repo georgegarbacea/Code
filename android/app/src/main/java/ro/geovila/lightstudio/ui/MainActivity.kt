@@ -109,8 +109,8 @@ fun AppRoot() {
     val admin by ShowController.adminUnlocked.collectAsState()
     var calib by rememberSaveable { mutableStateOf(false) }
     // the pages in the bar (the fireplace only when it is set up for the guests)
-    val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests) {
-        listOfNotNull(Tab.LIGHTS, Tab.HEADS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
+    val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode) {
+        listOfNotNull(Tab.LIGHTS, if (cfg.guestMode) null else Tab.HEADS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
     }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
@@ -137,7 +137,7 @@ fun AppRoot() {
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
-                    Tab.LIGHTS -> ConsoleScreen()
+                    Tab.LIGHTS -> if (cfg.guestMode) GuestScreen() else ConsoleScreen()
                     Tab.HEADS -> PartyStudioScreen()
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
@@ -295,12 +295,15 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                         MusicSource()
                     }
                     Mode.LOUNGE -> Panel("Alege o scenă") {
-                        TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene, columns = 3) { v ->
+                        Text("Carpathian Collection", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        CarpathianRow()
+                        TileGrid(listOf(Triple("auto", "🔄", "Automat")) + Scenes.ALL.filter { it !in Scenes.CARPATHIAN }.map { Triple(it.id, it.emoji, it.name) }, if (Scenes.byId(st.loungeScene) == null) "auto" else st.loungeScene, columns = 3) { v ->
                             ShowController.setState { it.copy(loungeScene = v) } }
                         MusicSource()
                     }
                     Mode.PARTY -> {
-                        Panel("Alege stilul") {
+                        Panel("Moduri inteligente") { MoodGrid() }
+                        Panel("Stiluri clasice") {
                             TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
                             MusicSource()
                         }
@@ -452,7 +455,7 @@ fun DjPanel(tab: String, onStrobe: () -> Unit) {
     var cat by rememberSaveable { mutableStateOf(Effects.info(st.djEffect).category) }
     when (tab) {
         "fx" -> Panel {
-            ChipGroup(listOf("signature" to "💎 Signature FX", "screen" to "Ecran", "winamp" to "Winamp", "music" to "Muzică", "special" to "Speciale", "ambient" to "Scene"), cat) { cat = it }
+            ChipGroup(listOf("signature" to "💎 Signature FX", "carpathian" to "🏔 Carpathian", "screen" to "Ecran", "winamp" to "Winamp", "music" to "Muzică", "special" to "Speciale", "ambient" to "Scene"), cat) { cat = it }
             ButtonGrid(Effects.ALL.filter { it.category == cat && (!it.strobe || cfg.safety.strobeAllowed) }.map { it.id to it.name }, st.djEffect) { v -> ShowController.setState { it.copy(djEffect = v) } }
         }
         "pal" -> Panel("Culorile efectului") {

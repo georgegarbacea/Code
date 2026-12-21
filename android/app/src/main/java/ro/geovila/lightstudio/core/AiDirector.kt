@@ -73,7 +73,7 @@ object Moods {
     const val DIRECTOR = "ai"
 
     val ALL: List<Mood> = listOf(
-        Mood(DIRECTOR, "🧠", "GeoVila AI Director", "Ascultă melodia și regizează singur tot spectacolul", listOf(
+        Mood(DIRECTOR, "🧠", "GeoVila AI Director", "Ascultă muzica și conduce tot spectacolul", listOf(
             MoodStage("Regie automată", emptyList(), listOf("midnight", "champagne", "emerald", "purpledream", "carpsunset", "aurora", "liquidgold", "arctic"),
                 Choreo.FIGURES, palettesHigh = listOf("electric", "purpledream", "arctic", "liquidgold", "carpsunset", "club", "neon", "cosmos", "emerald")))),
         Mood("apres_ski", "🎿", "Après-Ski", "De la căldura cabanei, la lounge, la petrecere", listOf(

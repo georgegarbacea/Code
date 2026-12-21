@@ -175,6 +175,8 @@ fun FixturesTab() {
             LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..prof.tiltRangeDeg, "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
             LabeledSlider("Limită pan ±", fx.panSpanDeg, 0f..180f, "±${fx.panSpanDeg.toInt()}°") { v -> updFx { it.copy(panSpanDeg = v) } }
             LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..90f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
+            LabeledSlider("Viteză maximă pan", fx.maxPanSpeed.toFloat(), 30f..300f, "${fx.maxPanSpeed.toInt()}°/s") { v -> updFx { it.copy(maxPanSpeed = v) } }
+            LabeledSlider("Viteză maximă tilt", fx.maxTiltSpeed.toFloat(), 20f..200f, "${fx.maxTiltSpeed.toInt()}°/s") { v -> updFx { it.copy(maxTiltSpeed = v) } }
             LabeledSlider("Intensitate maximă", fx.maxDimmer, 0.05f..1f, "${(fx.maxDimmer * 100).toInt()}%") { v -> updFx { it.copy(maxDimmer = v) } }
             if (prof.focus > 0) LabeledSlider("Focus (claritatea modelului pe perete)", fx.focus, 0f..1f, "${(fx.focus * 100).toInt()}%") { v -> updFx { it.copy(focus = v) } }
             ToggleRow("Inversează pan", "Pentru aparatul montat în oglindă", fx.invertPan) { v -> updFx { it.copy(invertPan = v) } }
