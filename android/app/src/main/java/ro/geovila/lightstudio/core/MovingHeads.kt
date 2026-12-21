@@ -142,6 +142,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     val heads = List(count) { HeadState() }
     private val rng = Random(seed)
     private var phase = 0f                 // movement phase in beats
+    /** the movement phase, for the tests */
+    val phaseForTest: Float get() = phase
     private var program = MhProgram.HOME
     private var programLen = 32            // beats this program stays
     private var beatsInProgram = 0
@@ -206,6 +208,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     fun step(dt: Float, a: AudioFeatures, beat: Boolean, kick: Boolean, drop: Boolean, rq: Request, sides: IntArray) {
         val bpm = if (a.bpm in 60f..200f) a.bpm else 110f
         val disco = rq.feel == "disco"
+        val sync = rq.feel == "sync"        // figures as in disco, but locked to the beat: the turning points fall on the beats
         val reactive = rq.feel == "reactive"
         if (kick) kickEnv = 1f
         kickEnv *= exp(-dt * 7f)
@@ -230,11 +233,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             Mode.PARTY -> {
                 if (drop) { program = MhProgram.CROSS; beatsInProgram = 0; programLen = 16; flash = 1f }
                 else if (program == MhProgram.HOME || program == MhProgram.MANUAL || beatsInProgram >= programLen && beat) {
-                    program = pick(rq.section, disco, reactive); beatsInProgram = 0
+                    program = pick(rq.section, disco || sync, reactive); beatsInProgram = 0
                     // phrases of different lengths, so that the show never falls into one visible loop
                     programLen = (if (disco) intArrayOf(16, 16, 32) else intArrayOf(16, 32, 32, 64))[rng.nextInt(if (disco) 3 else 4)]
                 }
-                rate = when (rq.section) { "calm", "standby" -> 0.35f; "peak", "drop" -> 1f; else -> 0.6f } * (if (disco) 1.4f else 1f)
+                rate = if (sync) (if (rq.section == "calm" || rq.section == "standby") 0.5f else 1f)      // whole or half tempo only
+                       else when (rq.section) { "calm", "standby" -> 0.35f; "peak", "drop" -> 1f; else -> 0.6f } * (if (disco) 1.4f else 1f)
                 dim = when {
                     a.silent && a.silenceS > 3f -> 0f
                     // the beam is the bass: it jumps up on every kick and falls back between them
@@ -249,6 +253,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         }
         if (beat) { beatsInProgram++; beatsInColor++; beatsInGobo++; beats++ }
         phase += dt * bpm / 60f * rate * rq.speed * (1f - rq.still.coerceIn(0f, 1f))
+        if (sync && rq.mode == Mode.PARTY && !a.silent && rq.still < 0.5f) {
+            // pulled gently onto the beat grid of the song (a figure is 8 beats long): a sweep turns round on a beat
+            var d = ((a.beatCount % 16 + a.beatPhase.coerceIn(0f, 1f)) * rate + 2f - phase) % 8f
+            if (d > 4f) d -= 8f else if (d < -4f) d += 8f
+            phase += d * min(1f, dt * 1.5f)
+        }
 
         // colour, gobo and prism change on phrase boundaries and where the music changes – never on every beat
         val sectionChanged = rq.mode == Mode.PARTY && rq.section != lastSection

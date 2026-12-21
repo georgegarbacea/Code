@@ -63,6 +63,7 @@ class Palette(val id: String, val name: String, stops: IntArray, val cyclic: Boo
             p("xmas", "Crăciun", true, 0xe01020, 0xffc040, 0x10a040, 0xfff0d8, 0xe01020),
             p("warm", "Alb cald", false, 0x401a00, 0xff9a3c, 0xffd5a0, 0xfff4e0),
             p("mono", "Alb", false, 0x000000, 0xffffff),
+            p("white", "Alb și gheață", true, 0xffffff, 0xd6ecff, 0x7cc4ff, 0xffffff, 0xeaf5ff, 0xa8d8ff, 0xffffff),
         )
         fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: ALL[0]
         fun blend(a: Palette, b: Palette, k: Float): Palette {

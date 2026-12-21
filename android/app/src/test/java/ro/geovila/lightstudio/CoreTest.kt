@@ -594,6 +594,63 @@ class CoreTest {
         assertTrue(Scenes.byId("sun_aura") != null && Scenes.byId("club_flash") != null)
     }
 
+    @Test fun whiteNightMovesOnTheBeat() {
+        val g = Geometry(28)
+        // a song at 120: the sweep is at the fireplace on even beats and at the far edge on odd ones, exactly
+        val sweep = Effects.info("beat_sweep").make(g); val pal = Palette.byId("white")
+        var checked = 0
+        for (fr in 0 until 60 * 8) {
+            val time = fr / 60f; val beats = (time * 2f).toInt(); val ph = time * 2f - beats
+            val a = AudioFeatures(t = time, level = 0.6f, bass = 0.6f, bpm = 120f, bpmConfidence = 1f, beatPhase = ph, beatCount = beats, silent = false)
+            val f = sweep.frame(Ctx(g, dt = 1f / 60f, a = a, pal = pal, beat = fr > 0 && ph < 1f / 30f - 1e-4f))
+            for (v in f.d) assertTrue(v.isFinite() && v >= 0f)
+            if (fr % 30 == 1 && beats in 2..7) {                      // one frame after a beat, in the first figure
+                fun colSum(col: Int): Float { var s2 = 0f; for (r in 0 until 28) s2 += f.d[f.idx(col, r)]; return s2 }
+                val inner = (0 until NUM_PROFILES).first { g.inner[it] == 0 }; val outer = (0 until NUM_PROFILES).first { g.inner[it] == 5 }
+                if (beats % 2 == 0) assertTrue("beat $beats", colSum(inner) > colSum(outer) * 1.5f) else assertTrue("beat $beats", colSum(outer) > colSum(inner) * 1.5f)
+                checked++
+            }
+        }
+        assertTrue(checked >= 5)
+        // the three pictures with real music: lit, finite, the same on both panels
+        val buf = FloatArray(735)
+        for (id in listOf("beat_sweep", "build_drop", "side_pump")) {
+            val e = Effects.info(id).make(g); val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100)
+            var lb = 0; var lk = 0; var mx = 0f
+            for (fr in 0 until 60 * 25) {
+                syn.render(buf); an.process(buf); val a = an.features
+                val f = e.frame(Ctx(g, dt = 1f / 60f, a = a, pal = pal, beat = a.beatCount != lb, kick = a.kickCount != lk))
+                lb = a.beatCount; lk = a.kickCount
+                for (v in f.d) { assertTrue(id, v.isFinite() && v >= 0f); mx = max(mx, v) }
+                if (fr % 83 == 0) for (col in 0 until 6) for (r in 0 until 28) assertEquals(id, f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 2e-3f)
+            }
+            assertTrue(id, mx > 0.4f)
+        }
+        // the style: white and ice only, heads on the beat; and the white palette has no saturated colour in it
+        val st = Party.style("white")
+        assertEquals("sync", st.heads); assertTrue(st.palettes.all { it == "white" || it == "ice" })
+        for (pool in st.pools.values) for (id in pool) Effects.info(id)
+        val rgb = FloatArray(3)
+        for (i in 0 until 50) { pal.rgb(i / 50f, rgb); assertTrue(rgb[2] >= rgb[0] && rgb[0] > 0.4f) }
+        for (id in listOf("club", "festival", "techno", "concert")) assertEquals(id, "sync", Party.style(id).heads)
+        // heads in a sync style: with a steady beat their sweep turns round on the beat grid
+        // (the figure is pulled onto the song's beats, so two runs started at different moments end up moving together)
+        fun run(skip: Int): Float {
+            val mh = MovingHeadShow(2, 11); var x = 0f
+            for (fr in 0 until 60 * 30) {
+                val time = fr / 60f; val beats = (time * 2f).toInt(); val ph = time * 2f - beats
+                val a = AudioFeatures(t = time, level = 0.6f, bass = 0.6f, energy = 0.6f, bpm = 120f, bpmConfidence = 1f, beatPhase = ph, beatCount = beats, silent = false)
+                if (fr < skip) continue
+                mh.step(1f / 60f, a, ph < 1f / 30f - 1e-4f, false, false, MovingHeadShow.Request(Mode.PARTY, "groove", null, 1f, 1f, true, pal, 0, false, false, floatArrayOf(1f, 1f, 1f), feel = "sync"), intArrayOf(-1, 1))
+                x = mh.phaseForTest
+            }
+            return x
+        }
+        val p1 = run(0); val p2 = run(47)
+        var d = (p1 - p2) % 8f; if (d > 4f) d -= 8f; if (d < -4f) d += 8f
+        assertTrue("phase apart $d", abs(d) < 0.15f)
+    }
+
     @Test fun stageBeamsFromBothSidesAndTheFloor() {
         val g = Geometry(28); val fx = Effects.info("stage_beams").make(g)
         val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
@@ -614,7 +671,7 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(157, Effects.ALL.size)
+        assertEquals(160, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does

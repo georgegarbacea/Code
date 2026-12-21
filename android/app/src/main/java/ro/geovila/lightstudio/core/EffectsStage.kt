@@ -348,6 +348,133 @@ class DrumKit(g: Geometry) : SignatureEffect(g, 67) {
     }
 }
 
+/**
+ * Pictures that move in step with the song: [bt] is the time of the music counted in beats, running smoothly between
+ * the beats the analyser hears.  A movement written as a function of [bt] arrives exactly on the beat – a bar reaches
+ * the edge of the wall when the kick lands, not a moment after it.
+ */
+abstract class BeatLocked(g: Geometry, seed: Int) : SignatureEffect(g, seed) {
+    protected var bt = 0f
+    protected fun beatTime(c: Ctx) {
+        feel(c)
+        val target = c.a.beatCount + c.a.beatPhase.coerceIn(0f, 1f)
+        if (abs(target - bt) > 2f) bt = target
+        else { bt += c.dt * c.bpm / 60f; bt += (target - bt) * min(1f, c.dt * 8f) }
+    }
+    protected fun frac(x: Float) = x - kotlin.math.floor(x)
+}
+
+/**
+ * A sweep in time with the beat: a bar of light crosses each panel and touches the edge exactly on every beat, then
+ * comes back for the next one.  Eight beats across the profiles, eight up and down the wall, eight with two bars that
+ * cross like scissors.  Where the bar lands it flashes white.
+ */
+class BeatSweep(g: Geometry) : BeatLocked(g, 71) {
+    private var hue = 0f
+    override fun render(c: Ctx) {
+        beatTime(c)
+        if (c.beat) hue += 0.025f
+        val fig = (kotlin.math.floor(bt / 8f).toInt() % 3 + 3) % 3
+        val u = 0.5f - 0.5f * cos(PI.toFloat() * bt)         // 0 on one beat, 1 on the next: it lands on every beat
+        val land = exp(-frac(bt) * 5f)
+        val gain = 0.55f + 0.45f * max(levelS, bassS)
+        for (col in 0 until N) {
+            val ax = (abs(X[col]) - 67.5f) / 150f
+            for (r in 0 until g.rows) {
+                val ay = Y[r] / 140f
+                val bx = exp(-((ax - u) * (ax - u)) / 0.03f)
+                val by = exp(-((ay - u) * (ay - u)) / 0.012f)
+                val k = when (fig) {
+                    0 -> bx
+                    1 -> by
+                    else -> max(bx, exp(-((ax - 1f + u) * (ax - 1f + u)) / 0.03f))
+                }
+                if (k < 0.01f) continue
+                put(c, col, r, hue + (if (fig == 1) ax else ay) * 0.18f, k * gain)
+                val w = k * (0.15f + 0.6f * land) * gain
+                out.add(col, r, w, w, w)
+            }
+        }
+        trail(c, 7f)
+    }
+}
+
+/**
+ * Build and drop, as on a big dance floor: for three bars columns of light climb a step with every beat, the last
+ * bar they stand full and shimmer, and on the first beat of the next phrase (or on a real drop) the whole wall goes
+ * white once and glitter rains down while the climb starts again.
+ */
+class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
+    private var burst = 0f; private var hue = 0f; private var lastCycle = -1; private var flip = false; private var fall = 0f; private var since = 9f
+    private val glitter = FloatArray(N * g.rows)
+
+    private fun fire() {
+        if (since < 1.5f) return
+        since = 0f; burst = 1f; flip = !flip; hue += 0.13f
+        for (i in 0..5) for (r in 0 until g.rows) if (rng.nextFloat() < 0.4f) { val v = 0.5f + 0.5f * rng.nextFloat(); for (col in 0 until N) if (g.inner[col] == i) glitter[col * g.rows + r] = v }
+    }
+
+    override fun render(c: Ctx) {
+        beatTime(c)
+        since += c.dt
+        val cyc = kotlin.math.floor(bt / 16f).toInt(); val p = bt - cyc * 16f
+        if (cyc != lastCycle) { if (lastCycle >= 0) fire(); lastCycle = cyc }
+        if (c.drop) fire()
+        burst *= exp(-c.dt * 3.5f)
+        fall += c.dt
+        while (fall > 0.045f) {                                          // the glitter comes down a pixel at a time
+            fall -= 0.045f
+            for (col in 0 until N) { val o = col * g.rows; for (r in 0 until g.rows - 1) glitter[o + r] = glitter[o + r + 1] * 0.94f; glitter[o + g.rows - 1] = 0f }
+        }
+        val f = frac(p)
+        val climb = ((kotlin.math.floor(p) + smoothstep(0f, 0.35f, f)) / 12f).coerceAtMost(1f)     // a step on every beat
+        val roll = smoothstep(12f, 15f, p)
+        val beatPulse = 0.75f + 0.25f * exp(-f * 4f)
+        for (col in 0 until N) {
+            val i = g.inner[col]
+            val lag = (if (flip) i else 5 - i) * 0.07f
+            val h = ((climb * 1.35f - lag).coerceIn(0f, 1f) * (1f - roll) + roll) * 140f
+            for (r in 0 until g.rows) {
+                val y = Y[r]
+                val shimmer = 1f - roll * 0.55f * noise3(i * 1.7f, r * 0.9f, t * 13f)
+                val body = smoothstep(h + 6f, h - 6f, y) * (0.28f + 0.32f * levelS + 0.4f * roll) * beatPulse * shimmer
+                put(c, col, r, hue + y / 700f, body)
+                var w = burst * 0.9f
+                if (h < 136f) w += exp(-((y - h) * (y - h)) / 40f) * 0.7f
+                val gl = glitter[col * g.rows + r]
+                if (gl > 0.03f) { w += gl * 0.7f; put(c, col, r, hue + 0.3f, gl * 0.5f) }
+                if (w > 0.01f) out.add(col, r, w, w, w)
+            }
+        }
+    }
+}
+
+/**
+ * The wall breathes with the kick, the way the sound itself pumps in house and trance: it ducks on the beat and
+ * swells back until the next one, while a ring of light leaves the fireplace on every beat and reaches the far edge
+ * just as the next beat arrives.
+ */
+class SidePump(g: Geometry) : BeatLocked(g, 79) {
+    private var hue = 0f
+    override fun render(c: Ctx) {
+        beatTime(c)
+        hue += sdt * 0.01f + (if (c.beat) 0.015f else 0f)
+        val f = frac(bt)
+        val duck = 0.16f + 0.84f * smoothstep(0f, 0.65f, f)
+        val rad = 45f + 250f * (1f - (1f - f) * (1f - f))
+        for (col in 0 until N) for (r in 0 until g.rows) {
+            val y = Y[r]
+            val dx = X[col]; val dy = y - midY
+            val d = sqrt(dx * dx + dy * dy)
+            val pad = (0.2f + 0.5f * levelS) * duck * (0.65f + 0.35f * noise3(abs(dx) * 0.012f, y * 0.02f, t * 0.4f))
+            val gp = ringGap(col, y, 0f, midY, rad)
+            val ring = exp(-(gp * gp) / 420f) * (1f - f) * (0.45f + 0.55f * bassS)
+            put(c, col, r, hue + d / 900f, pad + ring)
+            if (ring > 0.02f) { val w = ring * 0.35f; out.add(col, r, w, w, w) }
+        }
+    }
+}
+
 object StageEffects {
     val LIST: List<EffectInfo> = listOf(
         EffectInfo("stage_beams", "Proiectoare de scenă", "screen", "club", setOf("groove", "peak", "build", "drop")) { StageBeams(it) },
@@ -355,6 +482,9 @@ object StageEffects {
         EffectInfo("bass_speakers", "Boxe pe bas", "screen", "club", setOf("groove", "peak", "build")) { BassSpeakers(it) },
         EffectInfo("blinders", "Blindere de concert", "screen", "warm", setOf("groove", "peak", "build", "drop")) { Blinders(it) },
         EffectInfo("drum_kit", "Tobe", "screen", "club", setOf("groove", "peak")) { DrumKit(it) },
+        EffectInfo("beat_sweep", "Baleiaj pe ritm", "screen", "white", setOf("groove", "peak", "build")) { BeatSweep(it) },
+        EffectInfo("build_drop", "Urcare și drop", "screen", "white", setOf("groove", "peak", "build", "drop")) { BuildDrop(it) },
+        EffectInfo("side_pump", "Pompare pe bas", "screen", "white", setOf("calm", "groove")) { SidePump(it) },
         EffectInfo("sun_aura", "Soare cu aură", "ambient", "warm", setOf("calm")) { SunAura(it) },
     )
 }
