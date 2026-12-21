@@ -541,6 +541,59 @@ class CoreTest {
     }
 
     /** Stage projectors: beams from the left, the right and the floor, mirrored, gliding, and in the Party styles. */
+    @Test fun clubFlashStepsThroughTheStripsAndTheSunRises() {
+        val g = Geometry(28); val fx = Effects.info("club_flash").make(g)
+        val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
+        var lastBeat = 0; var lastKick = 0; var maxV = 0f; var wholeWall = 0; var frames = 0
+        val colSeen = BooleanArray(NUM_PROFILES); val rowSeen = BooleanArray(28)
+        for (fr in 0 until 60 * 45) {
+            syn.render(buf); an.process(buf); val a = an.features
+            val f = fx.frame(Ctx(g, dt = 1f / 60f, a = a, pal = Palette.byId("club"), beat = a.beatCount != lastBeat, kick = a.kickCount != lastKick))
+            lastBeat = a.beatCount; lastKick = a.kickCount
+            var lit = 0
+            for (col in 0 until NUM_PROFILES) for (r in 0 until 28) {
+                val i = f.idx(col, r); val v = max(f.d[i], max(f.d[i + 1], f.d[i + 2]))
+                assertTrue(v.isFinite()); maxV = max(maxV, v)
+                if (v > 0.5f) { lit++; colSeen[col] = true; rowSeen[r] = true }
+            }
+            frames++; if (lit > NUM_PROFILES * 28 * 0.9) wholeWall++
+        }
+        assertTrue(maxV > 0.6f); assertTrue(colSeen.all { it }); assertTrue(rowSeen.all { it })
+        // strips take turns: the wall as a whole is lit only for the short bursts that end a fill
+        assertTrue("whole wall $wholeWall of $frames", wholeWall < frames * 0.06)
+
+        // the other party pictures: speakers, blinders, the drum kit – lit, finite, the same on both panels
+        for (id in listOf("bass_speakers", "blinders", "drum_kit")) {
+            val e = Effects.info(id).make(g); val an2 = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn2 = DemoSynth(44100)
+            var lb = 0; var lk = 0; var mx = 0f
+            for (fr in 0 until 60 * 20) {
+                syn2.render(buf); an2.process(buf); val a = an2.features
+                val f = e.frame(Ctx(g, dt = 1f / 60f, a = a, pal = Palette.byId("club"), beat = a.beatCount != lb, kick = a.kickCount != lk))
+                lb = a.beatCount; lk = a.kickCount
+                for (v in f.d) { assertTrue(id, v.isFinite() && v >= 0f); mx = max(mx, v) }
+                if (fr % 89 == 0) for (col in 0 until 6) for (r in 0 until 28) assertEquals(id, f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 2e-3f)
+            }
+            assertTrue(id, mx > 0.4f)
+            assertTrue(id, Party.STYLES.count { st -> st.pools.values.any { id in it } } >= 3)
+        }
+
+        // the sun: nothing jumps from one frame to the next, it is low at the start and high and bright when up
+        val sun = Effects.info("sun_aura").make(g); val c = Ctx(g, dt = 1f / 30f, pal = Palette.byId("warm"))
+        var prev: FloatArray? = null; var early = 0f; var up = 0f; var biggest = 0f
+        fun top(f: Frame): Float { var s = 0f; for (col in 0 until NUM_PROFILES) for (r in 20 until 28) s += f.d[f.idx(col, r)]; return s }
+        for (fr in 0 until 30 * 100) {
+            val f = sun.frame(c)
+            for (v in f.d) assertTrue(v.isFinite() && v >= 0f)
+            prev?.let { p -> for (i in p.indices) biggest = max(biggest, abs(f.d[i] - p[i])) }
+            prev = f.d.copyOf()
+            if (fr == 30 * 8) early = top(f); if (fr == 30 * 95) up = top(f)
+            if (fr % 211 == 0) for (col in 0 until 6) for (r in 0 until 28) assertEquals(f.d[f.idx(col, r)], f.d[f.idx(NUM_PROFILES - 1 - col, r)], 2e-3f)
+        }
+        assertTrue("step $biggest", biggest < 0.03f); assertTrue("$early $up", up > early * 3f)
+        assertTrue("calm" in Effects.info("sun_aura").tags && "sun_aura" in Party.style("relax").pools["calm"]!!)
+        assertTrue(Scenes.byId("sun_aura") != null && Scenes.byId("club_flash") != null)
+    }
+
     @Test fun stageBeamsFromBothSidesAndTheFloor() {
         val g = Geometry(28); val fx = Effects.info("stage_beams").make(g)
         val an = AudioAnalyzer(44100, 512).also { it.adaptive = false }; val syn = DemoSynth(44100); val buf = FloatArray(735)
@@ -561,7 +614,7 @@ class CoreTest {
     }
 
     @Test fun relaxAndChristmasStyles() {
-        assertEquals(152, Effects.ALL.size)
+        assertEquals(157, Effects.ALL.size)
         val relax = Party.style("relax"); val xmas = Party.style("xmas")
         assertTrue(relax.soft); assertFalse(xmas.soft)
         // the relaxing style never reaches for the hard party effects, whatever the music does

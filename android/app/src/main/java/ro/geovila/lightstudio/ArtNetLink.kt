@@ -45,6 +45,8 @@ class ArtNetLink(context: Context) {
     @Volatile var packetsSent = 0L; private set
     @Volatile var sendErrors = 0L; private set
     private var lastPoll = 0L
+    @Volatile private var errRun = 0
+    private var lastReopen = 0L
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) { network = n; wifiConnected = true; reopen() }
@@ -92,6 +94,8 @@ class ArtNetLink(context: Context) {
             for (o in batch) sendDmx(o.ip, o.universe, o.data)
             val sip = syncIp
             if (sip.isNotEmpty() && batch.any { it.ip == sip }) sendSync(sip)
+            // a socket that only fails (the Wi-Fi or the controller went away and came back) is opened afresh
+            if (errRun > 30 && network != null && System.currentTimeMillis() - lastReopen > 3000) { lastReopen = System.currentTimeMillis(); errRun = 0; reopen() }
         }
     }
 
@@ -139,8 +143,8 @@ class ArtNetLink(context: Context) {
         val q = (seq[key] ?: 0) % 255 + 1
         seq[key] = q
         val pkt = ArtNet.dmx(universe, data, q)
-        return try { s.send(DatagramPacket(pkt, pkt.size, a, ArtNet.PORT)); packetsSent++; true }
-        catch (e: Exception) { sendErrors++; lastError = "Trimitere: ${e.message}"; false }
+        return try { s.send(DatagramPacket(pkt, pkt.size, a, ArtNet.PORT)); packetsSent++; errRun = 0; true }
+        catch (e: Exception) { sendErrors++; errRun++; lastError = "Trimitere: ${e.message}"; false }
     }
 
     fun sendSync(ip: String) {
@@ -149,6 +153,9 @@ class ArtNetLink(context: Context) {
         val p = ArtNet.sync()
         try { s.send(DatagramPacket(p, p.size, a, ArtNet.PORT)) } catch (_: Exception) {}
     }
+
+    /** The node at [ip] was away and is back (a restart): start its packet numbering and its address afresh. */
+    fun resetPeer(ip: String) { seq.clear(); addrCache.remove(ip); lastError = "" }
 
     /** ArtPoll sent only to [ip]: does a packet addressed straight to the node reach it? */
     fun pollDirect(ip: String) {

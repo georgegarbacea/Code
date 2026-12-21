@@ -56,6 +56,7 @@ data class LinkStatus(
     val mic: String = "oprit", val localIp: String = "", val error: String = "", val packets: Long = 0, val fps: Float = 0f, val ledFps: Float = 0f,
     val nodes: List<String> = emptyList(), val testing: Boolean = false,
     val sendErrors: Long = 0, val dmxFps: Float = 0f, val dmxSeenS: Float = -1f,      // seconds since the DMX node last answered, -1 = never
+    val ledBack: Boolean = false,       // the LED controller was away (a restart, a power cut) and has just come back
 )
 
 /** Result of "Testează conexiunea" and of a search for Art-Net nodes (Settings → Rețea). */
@@ -211,7 +212,7 @@ object ShowController {
     /** STOP: lights off first (blackout frames), then the link and the microphone are released. */
     fun stopLive(blackout: Boolean = true) {
         if (!live) return
-        live = false
+        live = false; ledSeen = false; ledGoneAt = 0L; ledBackAt = 0L
         stopMic()
         dropProjection()
         presence?.let { pr -> Thread({ pr.announce(false, startedAt) }, "presence-bye").start() }
@@ -490,8 +491,13 @@ object ShowController {
                 val cfg = config.value; val st = state.value; val l = link
                 val useDemo = demoAudio.value || cfg.audioSource == "demo"
                 if (live && l != null) {
-                    l.pollIfDue(5000, cfg.ledNode.ip, cfg.dmxNode.ip)
-                    followLedNode(l, cfg, System.currentTimeMillis())
+                    // while the LED controller is silent it is called every second and a half, so that it is found
+                    // again (at its old address or at a new one) as soon as it is back on the Wi-Fi
+                    val ms = System.currentTimeMillis()
+                    val ledGone = cfg.ledNode.enabled && !l.online(cfg.ledNode.ip, 12000)
+                    l.pollIfDue(if (ledGone) 1500 else 5000, cfg.ledNode.ip, cfg.dmxNode.ip)
+                    followLedNode(l, cfg, ms)
+                    ledWatch(l, config.value, ms)
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
@@ -503,6 +509,7 @@ object ShowController {
                     sendErrors = l?.sendErrors ?: 0, dmxFps = dmxFps, dmxSeenS = l?.lastSeenMs(cfg.dmxNode.ip)?.let { it / 1000f } ?: -1f,
                     nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
                     testing = engine.test != null || dmxOverride != null,
+                    ledBack = live && ledBackAt != 0L && System.currentTimeMillis() - ledBackAt < 10000,
                 )
             } catch (_: Exception) {}
         }
@@ -602,10 +609,28 @@ object ShowController {
     private fun followLedNode(l: ArtNetLink, cfg: AppConfig, ms: Long) {
         if (!cfg.ledNode.enabled || l.online(cfg.ledNode.ip, 12000)) { ledMissingSince = 0L; return }
         if (ledMissingSince == 0L) { ledMissingSince = ms; return }
-        if (ms - ledMissingSince < 6000) return
+        if (ms - ledMissingSince < 3000) return
         val ip = ArtNet.ledController(l.recentNodes(15000), cfg.ledNode.ip, cfg.dmxNode.ip) ?: return
         ledMissingSince = 0L; lastLayout = null
         updateConfig(cfg.copy(ledNode = cfg.ledNode.copy(ip = ip)))
+    }
+
+    @Volatile private var ledSeen = false
+    @Volatile private var ledGoneAt = 0L
+    @Volatile private var ledBackAt = 0L
+
+    /**
+     * The LED controller restarted (a power cut, someone pulled its plug): the show keeps sending all the while, so
+     * the wall lights up again by itself as soon as the controller is back on the Wi-Fi.  Here its return is noticed:
+     * packet numbering starts afresh (a restarted node must not see "old" numbers), its universes are read again, and
+     * the main screen says that it is back.
+     */
+    private fun ledWatch(l: ArtNetLink, cfg: AppConfig, ms: Long) {
+        if (!cfg.ledNode.enabled) { ledGoneAt = 0L; return }
+        if (l.online(cfg.ledNode.ip, 12000)) {
+            if (ledSeen && ledGoneAt != 0L) { l.resetPeer(cfg.ledNode.ip); lastLayout = null; ledBackAt = ms }
+            ledSeen = true; ledGoneAt = 0L
+        } else if (ledGoneAt == 0L) ledGoneAt = ms
     }
 
     val ledCheck = MutableStateFlow(NetCheck())

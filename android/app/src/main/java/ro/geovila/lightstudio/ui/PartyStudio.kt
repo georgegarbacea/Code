@@ -133,7 +133,8 @@ fun PartyStudioScreen() {
                     !status.live -> C.muted to "Simulare · apasă START PARTY"
                     st.blackout -> C.muted to "Totul stins · alege un mod"
                     !status.wifi -> C.warn to "Fără Wi-Fi · aștept reconectarea"
-                    cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Merge · controlerul LED nu răspunde"
+                    cfg.ledNode.enabled && !status.ledOnline -> C.warn to "Controlerul LED nu răspunde · îl caut"
+                    status.ledBack -> C.ok to "Controlerul LED a revenit · luminile se reaprind"
                     headsSet && headsReady && !status.dmxOnline && status.dmxSeenS < 0f -> C.ok to "Merge · convertorul DMX nu a confirmat încă"
                     headsSet && headsReady && !status.dmxOnline -> C.warn to "Merge · convertorul DMX nu mai răspunde"
                     else -> C.ok to (if (info.name.isNotEmpty()) info.name else "Merge")

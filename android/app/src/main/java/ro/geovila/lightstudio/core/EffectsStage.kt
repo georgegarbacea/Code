@@ -8,6 +8,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private const val N = NUM_PROFILES
 private const val TAU = (2 * PI).toFloat()
@@ -90,8 +91,270 @@ class StageBeams(g: Geometry) : SignatureEffect(g, 43) {
     }
 }
 
+/**
+ * Club flash: the strips light one after the other, each as a short flash that starts white and dies away in colour.
+ * "Strips" both ways – whole profiles (vertical) and bands across all the profiles (horizontal).  The steps follow the
+ * tempo (two a beat, four when the strobe is allowed) and the figure changes every four bars: a run over the profiles,
+ * a run over the bands, the wall filling up profile by profile and then band by band until it bursts, a cross of both.
+ * Only one strip flashes at a time, so the wall as a whole never blinks; everything lights together just on a drop.
+ */
+class ClubFlash(g: Geometry) : SignatureEffect(g, 47) {
+    private val bands = 7
+    private val rowsPer = max(1, g.rows / bands)
+    private val colE = FloatArray(N); private val colH = FloatArray(N)
+    private val bandE = FloatArray(bands); private val bandH = FloatArray(bands)
+    private var figure = 0; private var lastPhrase = -1; private var stepN = 0
+    private var sub = 0f; private var since = 9f; private var inBeat = 0
+    private var hue = 0f; private var white = 0f
+
+    private fun tri(n: Int, size: Int): Int { val m = n % (2 * size - 2); return if (m < size) m else 2 * size - 2 - m }
+
+    private fun step() {
+        val n = stepN++
+        when (figure) {
+            0 -> if ((n / 20) % 2 == 0) { val i = 5 - tri(n, 6); for (col in 0 until N) if (g.inner[col] == i) colE[col] = 1f }   // both panels, edges → fireplace → edges
+                 else colE[tri(n, N)] = 1f                                                                                       // one run across the whole wall
+            1 -> bandE[tri(n, bands)] = 1f
+            2 -> { val k = n % 8                                             // one bar: six profiles fill up, burst, dark
+                when {
+                    k < 6 -> for (col in 0 until N) if (g.inner[col] == 5 - k) { colE[col] = 1f; colH[col] = 0.4f }
+                    k == 6 -> { colE.fill(1f); colH.fill(0f) }
+                } }
+            3 -> { val k = n % 8                                             // one bar: seven bands fill up from the floor, burst
+                if (k < 7) { bandE[k] = 1f; bandH[k] = 0.4f } else { bandE.fill(1f); bandH.fill(0f) } }
+            else -> { val i = tri(n, 6); for (col in 0 until N) if (g.inner[col] == i) colE[col] = 1f; bandE[tri(n, bands)] = 1f }
+        }
+    }
+
+    override fun render(c: Ctx) {
+        feel(c)
+        val phrase = c.a.beatCount / 16
+        if (phrase != lastPhrase) { if (lastPhrase >= 0) { figure = (figure + 1) % 5; stepN = 0; hue += 0.21f; colH.fill(0f); bandH.fill(0f) }; lastPhrase = phrase }
+        hue += sdt * 0.008f
+        // the step clock: every beat is a step, the ones in between are counted from the tempo
+        val spb = if (c.strobeOk) 4 else 2
+        val period = 60f / c.bpm
+        since += c.dt
+        if (c.beat) { step(); sub = 0f; since = 0f; inBeat = 1 }
+        else {
+            sub += c.dt / period * spb
+            if (sub >= 1f) { sub -= 1f; if (since > period * 1.5f || inBeat < spb) { step(); inBeat++ } }
+        }
+        if (c.kick) white = 1f
+        if (c.drop) { colE.fill(1f); white = 1f }
+        val dec = exp(-c.dt * if (c.strobeOk) 13f else 8f)
+        for (i in 0 until N) colE[i] *= dec
+        for (i in 0 until bands) bandE[i] *= dec
+        white *= exp(-c.dt * 9f)
+        val gain = 0.55f + 0.45f * max(levelS, bassS)
+
+        for (col in 0 until N) for (r in 0 until g.rows) {
+            val b = min(bands - 1, r / rowsPer)
+            val e = max(colE[col], bandE[b])
+            val cross = colE[col] * bandE[b]                                 // where a profile and a band meet
+            val hold = max(colH[col], bandH[b])
+            val k = max(e, hold) * gain
+            if (k < 0.01f) continue
+            val v = hue + (if (colE[col] >= bandE[b]) g.inner[col] * 0.05f else 0.4f + b * 0.045f)
+            put(c, col, r, v, k)
+            val hot = (e * e * e * (0.35f + 0.4f * white) + cross * 0.5f) * gain    // the flash itself: white for an instant
+            if (hot > 0.01f) out.add(col, r, hot, hot, hot)
+        }
+    }
+}
+
+/**
+ * A sun with an aura, for relaxing: a huge warm sun rises slowly behind the fireplace and the TV, hangs there
+ * breathing, then sinks again.  Its disc shows on the profiles next to the fireplace; the aura spreads over both
+ * panels – gold near the sun, then orange, rose and violet – and soft waves of light travel outwards through it.
+ * No beat, no flash: with music on, the aura only grows a little with the sound.
+ */
+class SunAura(g: Geometry) : SignatureEffect(g, 53) {
+    private val rise = 75f; private val stay = 60f; private val set = 50f; private val night = 8f
+    private val radius = 108f
+    override fun render(c: Ctx) {
+        feel(c)
+        val u = t % (rise + stay + set + night)
+        fun ease(x: Float) = x * x * (3f - 2f * x)
+        // how high the sun is: 0 under the wall, 1 in its place
+        val p = when {
+            u < rise -> ease(u / rise)
+            u < rise + stay -> 1f
+            u < rise + stay + set -> 1f - ease((u - rise - stay) / set)
+            else -> 0f
+        }
+        val breath = 0.5f - 0.5f * cos(TAU * t / 9f)                        // one slow breath every nine seconds
+        val cy = -135f + 195f * p + 3f * sin(TAU * t / 23f)
+        val rr = radius * (1f + 0.025f * breath)
+        val day = smoothstep(0f, 0.5f, p)                                   // red while low, gold once it is up
+        val reach = (70f + 45f * p + 18f * breath + 25f * levelS)           // how far the aura goes
+        for (col in 0 until N) for (r in 0 until g.rows) {
+            val y = Y[r]
+            // the sky behind: night blue above, a warm band low down that grows with the sun
+            val sky = 0.035f + 0.05f * p
+            val warm = smoothstep(90f, -10f, y) * p
+            out.add(col, r, sky * (0.25f + 1.6f * warm), sky * (0.2f + 0.45f * warm), sky * (0.9f - 0.6f * warm))
+            var disc = 0f; var aura = 0f; var dist = 0f
+            for (o in floatArrayOf(-10f, 0f, 10f)) {
+                val dx = X[col] + o; val dy = y - cy
+                val d = sqrt(dx * dx + dy * dy)
+                disc += smoothstep(rr + 7f, rr - 7f, d) * (1f - 0.18f * (d / rr).coerceAtMost(1f))
+                val e = max(0f, d - rr)
+                // the glow, the waves that leave the sun, and broad slow rays turning around it
+                val wave = 0.5f + 0.5f * cos(e / 34f * TAU / 2f - t * 0.55f)
+                val ray = 0.5f + 0.5f * cos(7f * atan2(dy, abs(dx)) + t * 0.07f)    // the same rays on both panels
+                aura += exp(-e / reach) * (0.62f + 0.26f * wave + 0.12f * ray)
+                dist += e
+            }
+            disc /= 3f; aura /= 3f; dist /= 3f
+            if (disc > 0.01f) {
+                val kk = disc * (0.35f + 0.65f * p)
+                out.add(col, r, kk, kk * (0.42f + 0.42f * day), kk * (0.06f + 0.42f * day * day))
+            }
+            val ak = aura * (1f - disc) * (0.25f + 0.6f * p) * (0.9f + 0.1f * breath)
+            put(col, r, CORONA, (dist / 260f + 0.12f * (1f - day)).coerceIn(0f, 0.98f), ak)
+        }
+    }
+
+    companion object {
+        val CORONA = Palette("sun_aura", "Aură", intArrayOf(0xFFD070, 0xFF9A20, 0xFF5A10, 0xFF2850, 0xB028B8, 0x4A22A8, 0x1A1460), false)
+    }
+}
+
+/**
+ * Two big loudspeakers, one on each panel, pumping with the bass: the dust cap in the middle swells with every bass
+ * note, the rim glows with the level of the music, and each kick sends a ring of air out through the cone.
+ */
+class BassSpeakers(g: Geometry) : SignatureEffect(g, 61) {
+    private val rings = ArrayList<FloatArray>()       // radius cm, strength
+    private var hue = 0f; private var hit = 0f
+    override fun render(c: Ctx) {
+        feel(c)
+        if (c.kick) { rings += floatArrayOf(18f, 0.5f + 0.5f * bassS); hue += 0.045f; hit = 1f }
+        if (c.drop) hit = 1.4f
+        rings.removeAll { q -> q[0] += sdt * 200f; q[1] *= exp(-c.dt * 2.4f); q[0] > 100f || q[1] < 0.03f }
+        while (rings.size > 6) rings.removeAt(0)
+        hit *= exp(-c.dt * 7f)
+        hue += sdt * 0.006f
+        val cap = 15f + 20f * bassS + 6f * hit
+        val rim = 68f + 4f * bassS
+        for (col in 0 until N) {
+            val cx = if (X[col] < 0f) -142.5f else 142.5f
+            for (r in 0 until g.rows) {
+                val y = Y[r]
+                val dx = X[col] - cx; val dy = y - midY
+                val d = sqrt(dx * dx + dy * dy)
+                val k = smoothstep(cap + 8f, cap - 8f, d) * (0.4f + 0.6f * bassS)
+                if (k > 0.01f) { put(c, col, r, hue, k); val w = k * hit * 0.5f; out.add(col, r, w, w, w) }
+                val gp = ringGap(col, y, cx, midY, rim)
+                val shimmer = 1f + 0.7f * highS * (noise3(abs(dx) * 0.08f, y * 0.15f, t * 6f) - 0.4f)
+                put(c, col, r, hue + 0.5f, exp(-(gp * gp) / 55f) * (0.14f + 0.3f * levelS) * shimmer)
+                for (q in rings) {
+                    val g2 = ringGap(col, y, cx, midY, q[0])
+                    val kk = exp(-(g2 * g2) / 60f) * q[1]
+                    if (kk > 0.01f) put(c, col, r, hue + 0.18f + q[0] / 320f, kk)
+                }
+            }
+        }
+        trail(c, 8f)
+    }
+}
+
+/**
+ * Blinders: twelve round stage lamps, three by two on each panel.  They behave like real filament lamps – they come
+ * on white-hot and cool down through amber and orange to a red glow.  The beat walks patterns over them (rows in
+ * turn, from the fireplace outwards, a few at random, a checker); a drop lights all twelve.
+ */
+class Blinders(g: Geometry) : SignatureEffect(g, 59) {
+    private class Lamp(val x: Float, val y: Float, val ci: Int, val row: Int) { var heat = 0f }
+    private val lamps = ArrayList<Lamp>().apply {
+        for (side in intArrayOf(-1, 1)) for (ci in 0..2) for (row in 0..1) add(Lamp(side * (82.5f + ci * 60f), 35f + row * 70f, ci, row))
+    }
+    private var figure = 0; private var lastPhrase = -1; private var beatN = 0
+    private fun tri(n: Int, size: Int): Int { val m = n % (2 * size - 2); return if (m < size) m else 2 * size - 2 - m }
+
+    override fun render(c: Ctx) {
+        feel(c)
+        val phrase = c.a.beatCount / 16
+        if (phrase != lastPhrase) { if (lastPhrase >= 0) figure = (figure + 1) % 4; lastPhrase = phrase }
+        if (c.beat) {
+            val n = beatN++
+            when (figure) {
+                0 -> for (l in lamps) if (l.row == n % 2) l.heat = 1f
+                1 -> { val ci = tri(n, 3); for (l in lamps) if (l.ci == ci) l.heat = 1f }
+                2 -> repeat(2) { val ci = rng.nextInt(3); val row = rng.nextInt(2); for (l in lamps) if (l.ci == ci && l.row == row) l.heat = 1f }   // the same lamps on both panels
+                else -> for (l in lamps) if ((l.ci + l.row + n) % 2 == 0) l.heat = 1f
+            }
+        }
+        if (c.kick) for (l in lamps) l.heat = max(l.heat, 0.12f + 0.3f * bassS)
+        if (c.drop) for (l in lamps) l.heat = 1f
+        val cool = exp(-c.dt * 3.2f)
+        val idle = 0.05f + 0.12f * levelS                                  // the filaments never go quite dark
+        for (l in lamps) l.heat *= cool
+        for (col in 0 until N) for (r in 0 until g.rows) {
+            val y = Y[r]
+            for (l in lamps) {
+                if ((l.x < 0f) != (X[col] < 0f)) continue
+                val dy = y - l.y
+                if (abs(dy) > 34f || abs(X[col] - l.x) > 40f) continue
+                val k = strip(col) { x -> val dx = x - l.x; smoothstep(30f, 15f, sqrt(dx * dx + dy * dy)) }
+                if (k < 0.01f) continue
+                val h = max(l.heat, idle)
+                put(col, r, FLAME, 0.3f + 0.68f * h, k * (0.1f + 0.9f * h))
+            }
+        }
+    }
+}
+
+/**
+ * The drum kit drawn in three floors: the kick comes up from the floor, the snare is a bright bar across the middle
+ * that shoots from the fireplace to the edges, the hi-hats are sparks along the top.  Each one answers its own sound.
+ */
+class DrumKit(g: Geometry) : SignatureEffect(g, 67) {
+    private var kickE = 0f; private var snareE = 0f; private var spread = 9f; private var hue = 0f
+    private var midAvg = 0f; private var highAvg = 0f; private var sinceKick = 9f; private var sinceSnare = 9f; private var sinceHat = 9f
+    private val spark = FloatArray(N * g.rows)
+    private val topFrom = g.rows * 2 / 3
+
+    override fun render(c: Ctx) {
+        feel(c)
+        sinceKick += c.dt; sinceSnare += c.dt; sinceHat += c.dt
+        val m = boost(c.a.mid, c.intensity); val h = boost(c.a.high, c.intensity)
+        if (c.kick) { kickE = 1f; sinceKick = 0f; hue += 0.03f }
+        if (m > midAvg * 1.3f + 0.05f && sinceSnare > 0.22f && sinceKick > 0.07f) { snareE = 0.6f + 0.4f * m.coerceAtMost(1f); spread = 0f; sinceSnare = 0f }
+        if (h > highAvg * 1.2f + 0.03f && sinceHat > 0.1f) {
+            sinceHat = 0f
+            repeat(5) {                                                    // the same sparks on both panels
+                val i = rng.nextInt(6); val r = topFrom + rng.nextInt(g.rows - topFrom); val v = 0.6f + 0.4f * rng.nextFloat()
+                for (col in 0 until N) if (g.inner[col] == i) spark[col * g.rows + r] = v
+            }
+        }
+        if (c.drop) { kickE = 1.3f; snareE = 1f; spread = 0f }
+        midAvg += (m - midAvg) * min(1f, c.dt * 3f); highAvg += (h - highAvg) * min(1f, c.dt * 3f)
+        kickE *= exp(-c.dt * 4.5f); snareE *= exp(-c.dt * 4.5f); spread += c.dt * 45f
+        val sd = exp(-c.dt * 9f); for (i in spark.indices) spark[i] *= sd
+        hue += sdt * 0.005f
+        val top = 10f + 58f * min(1f, kickE)
+        for (col in 0 until N) for (r in 0 until g.rows) {
+            val y = Y[r]
+            val kk = smoothstep(top + 14f, top - 14f, y) * (0.1f * bassS + kickE * (0.55f + 0.45f * bassS))
+            put(c, col, r, hue + y / 500f, kk)
+            val reach = smoothstep(g.inner[col] - 0.2f, g.inner[col] + 1.2f, spread)
+            val sn = exp(-((y - 76f) * (y - 76f)) / 130f) * snareE * reach
+            if (sn > 0.01f) { put(c, col, r, hue + 0.4f, sn); val w = sn * 0.45f; out.add(col, r, w, w, w) }
+            val sp = spark[col * g.rows + r]
+            if (sp > 0.02f) { put(c, col, r, hue + 0.7f + g.inner[col] * 0.03f, sp); val w = sp * 0.5f; out.add(col, r, w, w, w) }
+        }
+    }
+}
+
 object StageEffects {
     val LIST: List<EffectInfo> = listOf(
         EffectInfo("stage_beams", "Proiectoare de scenă", "screen", "club", setOf("groove", "peak", "build", "drop")) { StageBeams(it) },
+        EffectInfo("club_flash", "Flash de club", "screen", "club", setOf("groove", "peak", "build", "drop")) { ClubFlash(it) },
+        EffectInfo("bass_speakers", "Boxe pe bas", "screen", "club", setOf("groove", "peak", "build")) { BassSpeakers(it) },
+        EffectInfo("blinders", "Blindere de concert", "screen", "warm", setOf("groove", "peak", "build", "drop")) { Blinders(it) },
+        EffectInfo("drum_kit", "Tobe", "screen", "club", setOf("groove", "peak")) { DrumKit(it) },
+        EffectInfo("sun_aura", "Soare cu aură", "ambient", "warm", setOf("calm")) { SunAura(it) },
     )
 }
