@@ -64,7 +64,20 @@ class Palette(val id: String, val name: String, stops: IntArray, val cyclic: Boo
             p("warm", "Alb cald", false, 0x401a00, 0xff9a3c, 0xffd5a0, 0xfff4e0),
             p("mono", "Alb", false, 0x000000, 0xffffff),
             p("white", "Alb și gheață", true, 0xffffff, 0xd6ecff, 0x7cc4ff, 0xffffff, 0xeaf5ff, 0xa8d8ff, 0xffffff),
+            // the premium collection: few, related tones, no black holes in them (a palette for a room, not a rainbow)
+            p("liquidgold", "Liquid Gold", true, 0x7a3c00, 0xd98a1c, 0xffc04a, 0xffe6a8, 0xffb02e, 0xb8620c, 0x7a3c00),
+            p("arctic", "Arctic Ice", true, 0x0a4a8c, 0x2e9be0, 0xa8e6ff, 0xf2fcff, 0x6fd0f5, 0x0a4a8c),
+            p("midnight", "Midnight Blue", true, 0x0a1a5c, 0x1c3fa8, 0x3d6be0, 0x6a5ad8, 0x2a2f9c, 0x0a1a5c),
+            p("electric", "Electric Neon", true, 0x00e0ff, 0x2a5cff, 0xa020ff, 0xff20c0, 0x7a30ff, 0x00e0ff),
+            p("forestgreen", "Forest Green", true, 0x0c4a1e, 0x2a8a3a, 0x8cc060, 0xd8d890, 0x3c9a50, 0x0c4a1e),
+            p("carpsunset", "Carpathian Sunset", true, 0x5a1e6e, 0xb02a5c, 0xff5a3c, 0xffa040, 0xffd080, 0xe0485a, 0x5a1e6e),
+            p("champagne", "Champagne", true, 0xc89050, 0xffd9a0, 0xfff0d8, 0xffc890, 0xe8a878, 0xc89050),
+            p("emerald", "Emerald", true, 0x00503c, 0x00a070, 0x40e0a8, 0xb0f0d0, 0x00b890, 0x00503c),
+            p("purpledream", "Purple Dream", true, 0x3a1078, 0x7a28d0, 0xc060ff, 0xffa0e0, 0x9040e8, 0x3a1078),
+            p("fireplace", "Warm Fireplace", true, 0x8a2000, 0xe04a08, 0xff8a20, 0xffc060, 0xff6a10, 0x8a2000),
         )
+        /** The premium palettes, in the order they are offered. */
+        val PREMIUM = listOf("liquidgold", "arctic", "midnight", "electric", "forestgreen", "carpsunset", "champagne", "emerald", "purpledream", "fireplace")
         fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: ALL[0]
         fun blend(a: Palette, b: Palette, k: Float): Palette {
             val r = Palette(b.id, b.name, b.stopsRgb, if (k > 0.5f) b.cyclic else a.cyclic)

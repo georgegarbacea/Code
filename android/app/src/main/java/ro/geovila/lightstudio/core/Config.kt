@@ -199,6 +199,8 @@ data class FixtureCfg(
     val positions: List<SavedPos> = emptyList(),
     val avoid: Zone? = null,
     val onFloor: Boolean = false,       // standing on the floor, beam up, instead of hanging from above
+    val maxPanSpeed: Float = 150f,      // degrees a second the choreographies may ask for: the show plans its moves inside this
+    val maxTiltSpeed: Float = 100f,
 )
 
 @Serializable
@@ -420,6 +422,7 @@ fun sanitize(c: AppConfig): AppConfig {
             address = it.address.coerceIn(1, 512), panSpanDeg = it.panSpanDeg.coerceIn(0f, 270f),
             tiltSpanDeg = it.tiltSpanDeg.coerceIn(0f, 135f), maxDimmer = it.maxDimmer.coerceIn(0f, 1f),
             focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8),
+            maxPanSpeed = it.maxPanSpeed.coerceIn(20f, 400f), maxTiltSpeed = it.maxTiltSpeed.coerceIn(20f, 300f),
         )
     }
     return c.copy(

@@ -449,10 +449,23 @@ class DigitalRainGreen(g: Geometry) : Effect(g) {
 
 /** A scene that runs without music: an effect with its palette, speed, inner tempo and head movement. */
 class ScenePreset(val id: String, val emoji: String, val name: String, val effect: String, val palette: String = "auto",
-                  val speed: Float = 1f, val bpm: Float = 70f, val program: MhProgram = MhProgram.FAN, val calm: Boolean = true)
+                  val speed: Float = 1f, val bpm: Float = 70f, val program: MhProgram = MhProgram.FAN, val calm: Boolean = true,
+                  val choreo: Choreo = Choreo.NONE)          // a figure the wall and the heads share in this scene
 
 object Scenes {
-    val ALL: List<ScenePreset> = listOf(
+    private val CARP: List<ScenePreset> = listOf(
+        ScenePreset("carp_canopy", "🌲", "Forest Canopy", "carp_canopy", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_mist", "🌫\uFE0F", "Carpathian Mist", "carp_mist", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_embers", "🔥", "Living Embers", "carp_embers", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_rain", "🌧\uFE0F", "Rainy Evening", "carp_rain", choreo = Choreo.SILENT),
+        ScenePreset("carp_night", "🌌", "Carpathian Night", "carp_night", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_sunrise", "🌄", "Mountain Sunrise", "carp_sunrise", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_snow", "❄\uFE0F", "Snowfall at GeoVila", "carp_snow", choreo = Choreo.SILENT),
+        ScenePreset("carp_lake", "🏔\uFE0F", "Alpine Lake", "carp_lake", choreo = Choreo.INFINITY),
+        ScenePreset("carp_fireflies", "✨", "Fireflies", "carp_fireflies", choreo = Choreo.AMBIENT),
+        ScenePreset("carp_clouds", "☁\uFE0F", "Cloud Journey", "carp_clouds", choreo = Choreo.INFINITY),
+    )
+    val ALL: List<ScenePreset> = CARP + listOf(
         ScenePreset("fireplace", "🔥", "Șemineu", "amb_fireplace"),
         ScenePreset("candles", "🕯\uFE0F", "Lumânări", "candles", program = MhProgram.HOME),
         ScenePreset("golden", "🌅", "Golden Hour", "golden_hour"),
@@ -494,9 +507,11 @@ object Scenes {
         ScenePreset("music_bars", "📊", "Bare pe muzică", "music_bars", "rainbow", bpm = 120f, program = MhProgram.SYM_SWEEP, calm = false),
         ScenePreset("color_organ", "🎹", "Orgă de lumini", "color_organ", "rainbow", bpm = 120f, program = MhProgram.FAN, calm = false),
     )
+    /** The Carpathian Collection, on its own row. */
+    val CARPATHIAN: List<ScenePreset> = CARP
     fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id }
     /** Scenes the automatic Lounge rotation walks through. */
-    val rotation: List<ScenePreset> get() = ALL.filter { it.calm && it.id !in setOf("christmas", "snow", "candles", "blizzard", "new_year", "tricolor", "halloween", "easter") }
+    val rotation: List<ScenePreset> get() = ALL.filter { it.calm && it.id !in setOf("christmas", "snow", "carp_snow", "candles", "blizzard", "new_year", "tricolor", "halloween", "easter") }
 }
 
 /**

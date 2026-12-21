@@ -182,6 +182,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val prismCount: Int = 0,           // values of the prism channel, the first one being "no prism"
         val manual: List<HeadManual> = emptyList(),          // per head, used in DJ (manual) mode
         val positions: List<List<SavedPos>> = emptyList(),   // per head: the places saved at calibration
+        val aims: List<HeadAim>? = null,   // a figure shared with the wall decides where the heads point and when they are lit
+        val projection: Boolean = false,   // the figure paints the walls: always a pattern
     )
 
     private fun pick(section: String, disco: Boolean, reactive: Boolean = false): MhProgram {
@@ -271,10 +273,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         if (rq.goboCount > 1) {
             val goboEvery = when { rq.mode == Mode.LOUNGE -> 96; reactive -> 8; disco -> 16; else -> 32 }
             if (!auto) gobo = 0
-            else if (beatsInGobo >= goboEvery && beat || sectionChanged && beatsInGobo >= 8 || rq.mode == Mode.LOUNGE && gobo == 0) {
+            else if (beatsInGobo >= goboEvery && beat || sectionChanged && beatsInGobo >= 8 || (rq.mode == Mode.LOUNGE || rq.projection) && gobo == 0) {
                 beatsInGobo = 0; hold = 0.15f
                 // in Lounge the heads paint the walls: always a pattern, never the plain open beam
-                gobo = if (rq.mode == Mode.LOUNGE) 1 + rng.nextInt(rq.goboCount - 1) else rng.nextInt(rq.goboCount)
+                gobo = if (rq.mode == Mode.LOUNGE || rq.projection) 1 + rng.nextInt(rq.goboCount - 1) else rng.nextInt(rq.goboCount)
             }
         } else gobo = 0
         if (rq.prismCount > 1) {
@@ -344,10 +346,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             target[i][0] += (tx - target[i][0]) * k
             target[i][1] += (ty - target[i][1]) * k
             val h = heads[i]
+            val aim = rq.aims?.getOrNull(i)
+            if (aim != null) { target[i][0] = aim.x; target[i][1] = aim.y; ease = 0f }        // after the figure the programs glide on from here
             h.px = target[i][0].coerceIn(-1f, 1f); h.py = target[i][1].coerceIn(-1f, 1f)
-            var want = if (m != null) m.dimmer.coerceIn(0f, 1f) * rq.dimmer else dim
+            var want = if (aim != null) dim * aim.dim else if (m != null) m.dimmer.coerceIn(0f, 1f) * rq.dimmer else dim
             if (hold > 0f) want = 0f
-            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive) 40f else 10f) else if (reactive) 9f else 3f))
+            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive) 40f else 10f) else if (reactive || aim != null) 9f else 3f))
             h.dimmer = level[i]
             h.strobe = if (rq.strobe && rq.mode != Mode.CHALET && rq.mode != Mode.LOUNGE && flash > 0.6f) 0.6f else 0f
             h.gobo = m?.gobo ?: gobo
@@ -356,6 +360,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             h.speed = if (m != null && program == MhProgram.MANUAL) m.speed.coerceIn(0f, 1f) else 1f
             h.rgb = when {
                 rq.mode == Mode.CHALET -> rgbInt(rq.tint)
+                aim != null -> if (aim.rgb >= 0) aim.rgb else colRgb[i]
                 m?.color != null -> m.color
                 else -> colRgb[i]
             }

@@ -1,0 +1,149 @@
+package ro.geovila.lightstudio.core
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** Where the song is right now, as a light operator would call it. */
+enum class SongPart(val label: String, val intent: String) {
+    SILENCE("Liniște", "calm"),
+    INTRO("Intro", "calm"),
+    VERSE("Strofă", "groove"),
+    CHORUS("Refren", "peak"),
+    BREAK("Pauză muzicală", "calm"),
+    BUILD("Build-up", "build"),
+    DROP("Drop", "drop"),
+}
+
+/** One reading of the song's structure: the part, how it develops and when the next high point is due. */
+class MusicMoment(
+    val part: SongPart = SongPart.SILENCE,
+    val beatsInPart: Int = 0,
+    val energy: Float = 0f,          // now, 0..1, against the quiet and the loud passages of this song
+    val trend: Float = 0f,           // > 0: the song is growing, < 0: it is calming down (last 8 s)
+    val tension: Float = 0f,         // 0..1, grows through a break or a build-up, gone after the release
+    val climaxIn: Float = -1f,       // beats until the expected high point, -1 = none in sight
+    val minutes: Float = 0f,         // the mood of the last minutes, 0..1 (absolute loudness, slow)
+    val changed: Boolean = false,    // the part changed in this frame
+)
+
+/**
+ * Listens to the development of the music, on top of the frame-by-frame [AudioFeatures]: song parts, tension and the
+ * high points to come.  Dance and pop music is built in phrases of 16 beats: once a break or a build-up is running,
+ * the release is expected on the next phrase boundary counted from the last high point – so the show can hold its
+ * breath just before it instead of reacting just after it.
+ */
+class MusicAnalyst {
+    private val hist = FloatArray(180)            // energy, one sample a second, three minutes
+    private var histN = 0; private var secT = 0f; private var secSum = 0f; private var secC = 0
+    private var lo = 0.1f; private var hi = 0.5f
+    private var part = SongPart.SILENCE; private var partBeats = 0; private var partT = 0f
+    private var want = SongPart.SILENCE; private var wantT = 0f
+    private var anchor = 0; private var lastBeats = 0; private var dropBeats = 0
+    private var tension = 0f; private var minutes = 0f; private var fast = 0f
+    private var mutedUntil = -1               // no prediction before this beat (the last one did not come true)
+    var moment = MusicMoment(); private set
+
+    fun reset() { histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = 0.1f; hi = 0.5f; part = SongPart.SILENCE; tension = 0f; minutes = 0f; fast = 0f; mutedUntil = -1; partBeats = 0; partT = 0f; dropBeats = 0 }
+
+    private fun mean(from: Int, to: Int): Float {          // seconds back, from > to
+        var s = 0f; var n = 0
+        for (k in to until min(from, histN)) { s += hist[(histN - 1 - k) % hist.size]; n++ }
+        return if (n == 0) fast else s / n
+    }
+
+    fun update(a: AudioFeatures, drop: Boolean, dt: Float): MusicMoment {
+        val beats = a.beatCount - lastBeats; lastBeats = a.beatCount
+        val newBeats = if (beats in 1..8) beats else 0
+        partBeats += newBeats; partT += dt
+        if (dropBeats > 0) dropBeats = max(0, dropBeats - newBeats)
+
+        if (a.silent && a.silenceS > 2.5f) {
+            val ch = part != SongPart.SILENCE
+            if (ch) { part = SongPart.SILENCE; partBeats = 0; partT = 0f; histN = 0; fast = 0f; dropBeats = 0 }
+            tension += (0f - tension) * min(1f, dt); minutes += (0f - minutes) * min(1f, dt / 40f)
+            moment = MusicMoment(part, partBeats, 0f, 0f, tension, -1f, minutes, ch)
+            return moment
+        }
+        fast += (a.energy - fast) * min(1f, dt * 2.5f)
+        secT += dt; secSum += a.energy; secC++
+        if (secT >= 1f) {
+            hist[histN % hist.size] = secSum / secC; histN++
+            if (histN >= 2 * hist.size) histN -= hist.size
+            secT = 0f; secSum = 0f; secC = 0
+            // the quiet and the loud end of the last minute and a half
+            val n = min(histN, 90)
+            if (n >= 6) {
+                val s = FloatArray(n) { hist[(histN - 1 - it + hist.size * 2) % hist.size] }; s.sort()
+                lo += (s[n / 10] - lo) * 0.3f; hi += (s[n - 1 - n / 10] - hi) * 0.3f
+            } else { lo = min(lo, fast); hi = max(hi, fast) }
+        }
+        minutes += (a.energy - minutes) * min(1f, dt / (if (minutes < 0.02f) 8f else 45f))
+        val rel = ((fast - lo) / max(0.14f, hi - lo)).coerceIn(0f, 1f)
+        // a song that is loud (or soft) all along is judged by its loudness, one with contrast by its own scale
+        val span = ((hi - lo) / 0.3f).coerceIn(0f, 1f)
+        val e = (rel * span + (fast * 1.5f).coerceIn(0f, 1f) * (1f - span)).coerceIn(0f, 1f)
+        val trend = (mean(4, 0) - mean(8, 4)).coerceIn(-1f, 1f)
+
+        val sees = when {
+            part == SongPart.SILENCE || (part == SongPart.INTRO && partT < 8f && e < 0.55f) -> SongPart.INTRO
+            a.buildup > 0.55f && a.energy > 0.08f && (a.breakdown || trend > 0.01f || part == SongPart.BUILD || part == SongPart.BREAK) -> SongPart.BUILD
+            a.breakdown || (e < 0.2f && a.energy < 0.35f) -> SongPart.BREAK
+            e > 0.62f && a.energy > 0.3f -> SongPart.CHORUS
+            part == SongPart.CHORUS && e > 0.48f -> SongPart.CHORUS         // hysteresis: a chorus does not flicker
+            else -> SongPart.VERSE
+        }
+        if (sees != want) { want = sees; wantT = 0f } else wantT += dt
+        var changed = false
+        fun go(p: SongPart) { part = p; partBeats = 0; partT = 0f; changed = true }
+        when {
+            drop -> { go(SongPart.DROP); dropBeats = 16; anchor = a.beatCount; tension = 0f; mutedUntil = -1 }
+            part == SongPart.SILENCE -> go(SongPart.INTRO).also { anchor = a.beatCount }
+            part == SongPart.DROP -> if (dropBeats == 0 || partT > 12f) go(if (want == SongPart.INTRO) SongPart.VERSE else want)
+            want != part && wantT > (if (want == SongPart.BUILD || want == SongPart.BREAK) 0.8f else 1.8f) -> {
+                val was = part; go(want)
+                if (want == SongPart.CHORUS && was != SongPart.CHORUS) { anchor = a.beatCount; tension *= 0.3f }
+            }
+        }
+        // ---- tension: a break stretches it slowly, a build-up quickly, growth of any kind a little
+        val pull = when (part) {
+            SongPart.BUILD -> 0.55f + 0.45f * a.buildup
+            SongPart.BREAK -> 0.25f + 0.45f * min(1f, partT / 14f)
+            SongPart.DROP -> 0f
+            else -> (trend * 3f).coerceIn(0f, 0.45f)
+        }
+        tension += (pull - tension) * min(1f, dt * (if (pull > tension) 0.7f else if (part == SongPart.DROP) 6f else 0.9f))
+        // ---- the high point: the next phrase boundary from the last one
+        var climax = -1f
+        if (tension > 0.45f && a.bpm > 0f && (part == SongPart.BUILD || part == SongPart.BREAK) && a.beatCount >= mutedUntil) {
+            val since = Math.floorMod(a.beatCount - anchor, 16)
+            climax = 16f - since - a.beatPhase.coerceIn(0f, 1f)
+            if (newBeats > 0 && since == 1 && partBeats > 12) { mutedUntil = a.beatCount + 14; climax = -1f }     // it was due a beat ago and did not come
+        }
+        moment = MusicMoment(part, partBeats, e, trend, tension.coerceIn(0f, 1f), climax, minutes.coerceIn(0f, 1f), changed)
+        return moment
+    }
+}
+
+/**
+ * The global "how much the lights listen" control, applied once to the features every effect reads: below the middle
+ * the levels are drawn towards their own average (a calmer picture), above it their swings are enlarged.
+ */
+class ReactiveShaper {
+    private val avg = FloatArray(NUM_BANDS + 5)
+    fun shape(a: AudioFeatures, amount: Float, dt: Float): AudioFeatures {
+        val k = min(1f, dt * 0.6f)
+        val src = floatArrayOf(a.level, a.bass, a.sub, a.mid, a.high)
+        for (i in src.indices) avg[i] += (src[i] - avg[i]) * k
+        for (i in 0 until NUM_BANDS) avg[5 + i] += (a.bands[i] - avg[5 + i]) * k
+        val g = if (amount < 0.5f) 0.1f + 1.8f * amount else 1f + (amount - 0.5f) * 1.6f       // 0.1 … 1 … 1.8
+        if (kotlin.math.abs(g - 1f) < 0.02f || a.silent) return a
+        fun s(i: Int, v: Float) = (avg[i] + (v - avg[i]) * g).coerceIn(0f, 1f)
+        return AudioFeatures(
+            t = a.t, level = s(0, a.level), bass = s(1, a.bass), sub = s(2, a.sub), mid = s(3, a.mid), high = s(4, a.high),
+            bands = FloatArray(NUM_BANDS) { s(5 + it, a.bands[it]) }, peaks = a.peaks, waveform = a.waveform, onset = (a.onset * g).coerceIn(0f, 1f),
+            bpm = a.bpm, bpmConfidence = a.bpmConfidence, beatPhase = a.beatPhase, beatCount = a.beatCount, kickCount = a.kickCount, dropCount = a.dropCount,
+            energy = a.energy, energyLong = a.energyLong, buildup = a.buildup, breakdown = a.breakdown, silent = a.silent, silenceS = a.silenceS,
+            rmsDb = a.rmsDb, gateDb = a.gateDb, learning = a.learning,
+        )
+    }
+}

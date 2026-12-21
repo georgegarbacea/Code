@@ -649,9 +649,11 @@ object Effects {
         EffectInfo("amb_tears", "Lacrimi (lin)", "ambient", "tears") { Teardrops(it, calm = true) },
         EffectInfo("night", "Noapte", "ambient", "warm") { NightLight(it) },
         EffectInfo("solid_color", "Culoare fixă", "ambient", "mono") { SolidColor(it) },
-    ) + MoreEffects.LIST + SeasonEffects.LIST + PartyEffects.LIST + StyleEffects.LIST + WinterEffects.LIST + ReactiveEffects.LIST + GeoEffects.LIST + SignatureEffects.LIST + StageEffects.LIST
+    ) + MoreEffects.LIST + SeasonEffects.LIST + PartyEffects.LIST + StyleEffects.LIST + WinterEffects.LIST + ReactiveEffects.LIST + GeoEffects.LIST + SignatureEffects.LIST + StageEffects.LIST + CarpathianEffects.LIST
     private val byId = ALL.associateBy { it.id }
     fun info(id: String): EffectInfo = byId[id] ?: ALL[0]
-    val music: List<EffectInfo> get() = ALL.filter { it.category != "ambient" }
-    val ambient: List<EffectInfo> get() = ALL.filter { it.category == "ambient" }
+    /** Pictures that live without music. */
+    val QUIET = setOf("ambient", "carpathian")
+    val music: List<EffectInfo> get() = ALL.filter { it.category !in QUIET }
+    val ambient: List<EffectInfo> get() = ALL.filter { it.category in QUIET }
 }
