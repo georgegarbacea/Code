@@ -27,8 +27,25 @@ object Traits {
     private val BASSY = Party.SMART_BASS + setOf("bass_pulse", "bass_speakers", "kick_columns", "side_pump", "drum_kit", "beat_ripple", "geysers", "club_flash", "blinders")
     private val BRIGHT = Party.SMART_BRIGHT + setOf("light_rain", "twinkle", "starfield", "spectrum_sym", "confetti", "comet_chase", "lasers", "aurora", "caustics")
 
+    // how lively each picture really is on the wall (movement, brightness, swing with the music), measured with the same song: 0 … 100
+    private val LIVELY: Map<String, Float> = ("bounce:0 disco_ball:1 lanterns:2 comet_chase:2 ping_pong:3 starfield:4 aurora_curtains:5 xmas_tree:5 echo:6 tide:7 shooting_stars:8 teardrops:8 " +
+        "lightning:9 pond:10 jellyfish:11 lasers:11 embers:12 horizon:13 lava:14 light_rain:14 sleigh_bells:15 balloons:16 magnetic_field:17 twinkle:17 " +
+        "aurora:18 circular_orbit:19 glitch:20 beat_ripple:20 xmas_snow:21 fireworks:22 blinders:23 bday_cake:23 orbits:24 neon_skyline:25 xmas_garland:26 " +
+        "nebula:26 double_helix:27 wormhole:28 streamers:29 cinematic:29 scanner:30 caustics:31 fire_ice:32 tunnel:32 color_wash:33 snake:34 tetris:35 " +
+        "milkdrop:35 interference:36 music_wave:37 oscilloscope:38 theater_chase:38 glow_orbs:39 galaxy_spin:40 synth_sun:41 quantum_field:41 staircase:42 " +
+        "fire:43 meteor_shower:44 glow_sticks:44 radar:45 liquid_gold:46 breath:47 new_year:47 horizontal_pulse:48 stadium_wave:49 rain_fx:50 checker:50 " +
+        "kaleidoscope:51 club_flash:52 black_hole:53 geometric:53 spectrum_sym:54 black_light:55 geysers:56 confetti:56 supernova:57 center_eq:58 dual_waves:59 " +
+        "dna:59 spectrum:60 event_horizon:61 tracers:62 numbers:62 winamp_fire:63 freq_waves:64 zipper:65 rainbow_waves:65 bubbles:66 disco_floor:67 eq_sym:68 " +
+        "mountain_echo:68 buildup_drop:69 digital_rain:70 plasma:71 spiral:71 white_xmas:72 candy_cane:73 sig_helix:74 build_drop:74 vertical_pulse:75 " +
+        "beat_blocks:76 fireplace_burst:77 cosmic_vortex:77 drum_kit:78 color_wipe:79 hourglass:80 heartbeat:80 sparklers:81 kick_columns:82 elevator:83 " +
+        "digital_flames:83 stage_beams:84 heart_pulse:85 particles:86 bass_explosion:86 winamp_bars:87 music_pulse:88 neon_tubes:89 color_flip:89 bass_pulse:90 " +
+        "vu_meter:91 rainbow_bars:92 disco_80s:92 bass_speakers:93 note_colors:94 side_pump:95 ripple_effect:95 spectral_mirror:96 waterfall:97 " +
+        "gravity_rings:98 beat_sweep:98 music_bars:99 color_organ:100")
+        .split(" ").associate { it.substringBefore(':') to it.substringAfter(':').toFloat() / 100f }
+
     private val byId: Map<String, EffectTraits> = Effects.ALL.associate { e ->
-        val base = if (e.tags.isEmpty()) 0.1f else e.tags.map { ENERGY[it] ?: 0.5f }.average().toFloat()
+        val said = if (e.tags.isEmpty()) 0.1f else e.tags.map { ENERGY[it] ?: 0.5f }.average().toFloat()
+        val base = LIVELY[e.id]?.let { if (e.tags.isEmpty()) said else 0.65f * said + 0.35f * (0.1f + 0.85f * it) } ?: said
         val cx = when { e.id in SIMPLE -> 0.2f; e.id in BUSY -> 0.85f; e.category == "ambient" || e.category == "carpathian" -> 0.3f; e.category == "signature" || e.category == "screen" -> 0.6f; else -> 0.5f }
         e.id to EffectTraits(base, cx, e.id in BASSY, e.id in BRIGHT, e.id !in NEVER && !e.strobe && e.category != "carpathian" && e.category != "ambient")
     }
@@ -125,7 +142,7 @@ object SmartPalette {
     fun next(cur: String, among: List<String>, recent: List<String>, rng: Random): String {
         val c = among.filter { it != cur && it !in recent }.ifEmpty { among.filter { it != cur } }.ifEmpty { among }
         if (cur.isEmpty()) return c[rng.nextInt(c.size)]
-        return c.minBy { abs(distance(cur, it) - 0.42f) + 0.12f * rng.nextFloat() }
+        return c.minBy { abs(distance(cur, it) - 0.42f) + 0.3f * rng.nextFloat() }
     }
 }
 
@@ -205,9 +222,10 @@ class AiDirector(seed: Int = 17) {
             if (bassy && t.bassy || bright && t.bright) s += 0.2f
             val ago = recent.size - recent.lastIndexOf(id)                    // 1 = the one just seen
             if (id in recent && ago <= memory) s -= 1.1f * (1f - (ago - 1f) / memory) + 0.25f
-            s -= min(0.35f, 0.05f * (used[id] ?: 0))
+            // what this evening has not seen yet comes first, what it has seen often waits
+            val u = used[id] ?: 0; s += if (u == 0) 0.45f * (0.4f + 1.2f * tune.diversity) else -min(0.6f, 0.14f * u)
             if (info.category == lastCat) s -= 0.1f
-            if (info.category == "winamp") s -= 0.25f                         // plain analysers only now and then
+            if (info.category == "winamp") s -= 0.15f                         // plain analysers only now and then
             s += rng.nextFloat() * (0.12f + 0.5f * tune.diversity)
             if (s > bs) { bs = s; best = id }
         }
@@ -236,12 +254,23 @@ class AiDirector(seed: Int = 17) {
         return if (tune.smartPalette) SmartPalette.next(cue.palette, list, recentPal.toList(), rng) else list[rng.nextInt(list.size)]
     }
 
+    private var flatBeats = 0; private var ownPeak = false
+    /** A song that is equally loud from end to end gets its verses and choruses from the show: 64 beats calmer, 32 full. */
+    private fun ownForm(m: MusicMoment, nb: Int): MusicMoment {
+        if (!m.flat || m.part != SongPart.VERSE) { flatBeats = 0; ownPeak = false; return m }
+        flatBeats += nb
+        val peak = flatBeats % 96 >= 64; val ch = peak != ownPeak; ownPeak = peak
+        return if (!peak) if (ch) MusicMoment(m.part, m.beatsInPart, m.energy, m.trend, m.tension, m.climaxIn, m.minutes, true, true) else m
+               else MusicMoment(SongPart.CHORUS, m.beatsInPart, max(m.energy, 0.7f), m.trend, m.tension, m.climaxIn, m.minutes, ch || m.changed, true)
+    }
+
     /** One step; returns true when a new picture starts in this frame. */
-    fun update(md: Mood, a: AudioFeatures, m: MusicMoment, drop: Boolean, dt: Float, tune: DirectorTuning): Boolean {
+    fun update(md: Mood, a: AudioFeatures, heard: MusicMoment, drop: Boolean, dt: Float, tune: DirectorTuning): Boolean {
         if (md !== mood) { val w = wish; reset(); wish = w; mood = md; lastBeats = a.beatCount }
         timeIn += dt; chT += dt; palT += dt; moodT += dt; stageT += dt
         val nb = (a.beatCount - lastBeats).coerceIn(0, 8); lastBeats = a.beatCount; chBeats += nb
         cue.restart = false; cue.release = false
+        val m = ownForm(heard, nb)
         if (m.changed) { partNew = high(m.part) != high(lastPart) || m.part == SongPart.BUILD || m.part == SongPart.BREAK; lastPart = m.part }
 
         // ---- which chapter of the evening
@@ -286,8 +315,8 @@ class AiDirector(seed: Int = 17) {
             cue.effect = next; recent.addLast(next); if (recent.size > 20) recent.removeFirst(); used[next] = (used[next] ?: 0) + 1
             if (used.size > 12 && used.values.sum() > 120) for (k in used.keys.toList()) used[k] = used[k]!! / 2
             timeIn = 0f
-            val f = when (m.part) { SongPart.DROP -> 0.35f; SongPart.CHORUS -> 1.2f; SongPart.BUILD -> 1.6f; SongPart.VERSE -> 2.4f; else -> 4f }
-            cue.fadeS = (if (stage.fadeS > 0f) stage.fadeS * (1.5f - tune.transitions) else if (big) 0.35f else f * (1.4f - 0.8f * tune.transitions)).let { if (md.quietBpm > 0f) it.coerceIn(20f, 60f) else it }
+            val f = when (m.part) { SongPart.DROP -> 0.8f; SongPart.CHORUS -> 2f; SongPart.BUILD -> 2.6f; SongPart.VERSE -> 3.6f; else -> 5f }
+            cue.fadeS = (if (stage.fadeS > 0f) stage.fadeS * (1.5f - tune.transitions) else if (big) 0.7f else f * (1.4f - 0.8f * tune.transitions)).let { if (md.quietBpm > 0f) it.coerceIn(20f, 60f) else it }
             cue.transition = when {
                 stage.fadeS >= 10f -> Transition.FADE
                 big -> Transition.CENTER_OUT
@@ -306,11 +335,13 @@ class AiDirector(seed: Int = 17) {
         }
         // the palette is part of the evening, not of the effect: it stays through several pictures
         val palHold = (if (stage.fadeS >= 10f) 300f else 55f) * slow
-        if (cue.palette.isEmpty() || new && palT > (if (tune.smartPalette) palHold else 0f) || new && md.by != Mood.By.ONE && stageT < 1f) {
-            cue.palette = choosePalette(stage, m, tune); palT = 0f; recentPal.addLast(cue.palette); if (recentPal.size > 2) recentPal.removeFirst()
+        // the refrain has colours of its own: it may ask for them earlier
+        val ask = high(m.part) && stage.palettesHigh !== stage.palettes && cue.palette !in stage.palettesHigh
+        if (cue.palette.isEmpty() || new && palT > (if (!tune.smartPalette) 0f else if (ask) palHold * 0.35f else palHold) || new && md.by != Mood.By.ONE && stageT < 1f) {
+            cue.palette = choosePalette(stage, m, tune); palT = 0f; recentPal.addLast(cue.palette); while (recentPal.size > max(1, stage.palettes.size - 2).coerceAtMost(6)) recentPal.removeFirst()
         }
         // the figure lasts one or two phrases; a drop always opens
-        val chHold = max(14f, 26f * slow * (if (stage.pace < 1f) 1.8f else 1f))
+        val chHold = if (cue.choreo == Choreo.EXPANSION && md.drops) 9f else max(14f, 26f * slow * (if (stage.pace < 1f) 1.8f else 1f))
         if (big || cue.choreo == Choreo.NONE || cue.choreo !in stage.choreos || !cue.hold && bar && (chT > chHold && chBeats >= 16 || (partNew || chPart != m.part) && chT > 6f || a.bpm <= 0f && chT > chHold * 1.3f)) {
             cue.choreo = chooseChoreo(stage, m, big && Choreo.EXPANSION in stage.choreos); chT = 0f; chBeats = 0; chPart = m.part
             recentCh.addLast(cue.choreo); if (recentCh.size > 3) recentCh.removeFirst()

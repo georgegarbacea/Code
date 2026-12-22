@@ -182,7 +182,7 @@ data class UserScene(
     // since 3.0 a favourite can be any mode with all of its settings, not only the manual console
     val mode: String = "DJ", val style: String = "auto", val scene: String = "auto", val partyPalette: String = "auto", val choreo: String = "auto",
     val reactivity: Float = 0.5f, val diversity: Float = 0.5f, val transitions: Float = 0.5f, val complexity: Float = 0.5f, val headsSpeed: Float = 0.5f,
-    val smartPalette: Boolean = true, val headsOn: Boolean = true, val kelvin: Float = 2700f,
+    val smooth: Float = 0.5f, val smartPalette: Boolean = true, val headsOn: Boolean = true, val kelvin: Float = 2700f,
 )
 
 @Serializable
@@ -213,6 +213,7 @@ data class SafetyCfg(
     val powerLimitW: Float = 240f,
     val wattsPerMeter: Float = 15f,
     val gamma: Float = 2.0f,
+    val fineLight: Boolean = true,        // in-between levels at low light, shared out among neighbouring pixels
     val strobeAllowed: Boolean = false,   // admin switch; the live strobe toggle is never persisted as on
     val movingHeadsInChalet: Boolean = false,
     val maxHeadDimmer: Float = 0.8f,      // ceiling for every DMX fixture, whatever the show asks for

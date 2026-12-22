@@ -355,11 +355,14 @@ class DrumKit(g: Geometry) : SignatureEffect(g, 67) {
  */
 abstract class BeatLocked(g: Geometry, seed: Int) : SignatureEffect(g, seed) {
     protected var bt = 0f
+    private var running = false
     protected fun beatTime(c: Ctx) {
         feel(c)
-        val target = c.a.beatCount + c.a.beatPhase.coerceIn(0f, 1f)
-        if (abs(target - bt) > 2f) bt = target
-        else { bt += c.dt * c.bpm / 60f; bt += (target - bt) * min(1f, c.dt * 8f) }
+        val target = c.a.beats + c.a.beatPhase.coerceIn(0f, 1f)
+        if (!running) { running = true; bt = target }
+        // figures are eight beats long: when the beat has to be found again, the nearest one is enough and nothing jumps
+        var d = (target - bt) % 8f; if (d > 4f) d -= 8f else if (d < -4f) d += 8f
+        bt += c.dt * c.bpm / 60f + d.coerceIn(-0.4f, 0.4f) * min(1f, c.dt * 8f)
     }
     protected fun frac(x: Float) = x - kotlin.math.floor(x)
 }

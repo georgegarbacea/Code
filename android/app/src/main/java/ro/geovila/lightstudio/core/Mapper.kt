@@ -142,13 +142,20 @@ class Mapper(val cfg: AppConfig) {
 
     private fun blank(): Array<ByteArray> = Array(universes.size) { ByteArray(uniLen[it]) }
 
-    private fun put(out: Array<ByteArray>, port: Int, px: Int, r: Float, g: Float, b: Float) {
+    /**
+     * The controller takes whole steps, and in dim light one step is a lot: from 2 to 3 the light grows by half.  With
+     * [fine] the pixels round at different points, evenly spread along the profile (golden ratio) and apart for the three
+     * colours, so a few centimetres together show the level in between.  Nothing flickers: the pattern stands still.
+     */
+    private fun put(out: Array<ByteArray>, port: Int, px: Int, r: Float, g: Float, b: Float, fine: Float = -1f) {
         val (u, ch) = address(port, px)
         val i = uniIndex[u] ?: return
         if (ch + 2 >= out[i].size) return
         val v = floatArrayOf(r, g, b)
         val o = order[port]
-        for (k in 0..2) out[i][ch + k] = (v[o[k]].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte()
+        for (k in 0..2) { val x = v[o[k]].coerceIn(0f, 1f) * 255f
+            val at = if (fine < 0f || x > 48f) 0.5f else if (x < 0.25f) 0f else ((fine + o[k] / 3f) % 1f) * 0.96f + 0.02f
+            out[i][ch + k] = (x + at).toInt().toByte() }
     }
 
     /** Map a rendered frame. [level] is the master brightness 0..1. Returns one byte array per [universes] entry. */
@@ -189,7 +196,8 @@ class Mapper(val cfg: AppConfig) {
         lastPowerW = power * scale
         segments.forEachIndexed { si, s ->
             val a = lin[si]
-            for (j in 0 until s.pixels) put(out, s.port, s.start + j, a[j * 3] * scale, a[j * 3 + 1] * scale, a[j * 3 + 2] * scale)
+            for (j in 0 until s.pixels) { val pos = if (s.dataUp) j else s.pixels - 1 - j
+                put(out, s.port, s.start + j, a[j * 3] * scale, a[j * 3 + 1] * scale, a[j * 3 + 2] * scale, if (cfg.safety.fineLight) (pos * 0.6180340f + s.profile * 0.3819660f) % 1f else -1f) }
         }
         return out
     }

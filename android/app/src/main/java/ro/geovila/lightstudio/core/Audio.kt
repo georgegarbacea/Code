@@ -43,7 +43,17 @@ class AudioFeatures(
     val rmsDb: Float = -100f,
     val gateDb: Float = -64f,          // level the room must pass to count as music (room noise + margin)
     val learning: Boolean = false,     // measuring the room's own noise right now
-)
+    val loudDb: Float = Float.NaN,     // real loudness and fullness of the sound, without the automatic gain (NaN = not measured)
+    val fullDb: Float = Float.NaN,
+    val meter: Int = 4,                // beats in a bar
+    val beats: Int = beatCount,        // every beat counted once, without a gap ([beatCount] skips one in a bar of three)
+) {
+    /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
+    val waltz: Boolean get() = meter == 3 && bpm >= 110f
+    /** The time of the music for slow figures, running smoothly: beats, or the bars of a waltz. */
+    val pulse: Float get() = beatPhase.coerceIn(0f, 1f).let { if (waltz) beatCount / 4 + min(1f, (beatCount % 4 + it) / 3f) else beatCount + it }
+    val pulseBpm: Float get() = if (waltz) bpm / 3f else bpm
+}
 
 /** In-place radix-2 FFT. */
 class Fft(val n: Int) {
@@ -112,9 +122,6 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val bandsPk = FloatArray(NUM_BANDS)
     private var levelRef = 0f            // automatic gain reference: starts at the gate and follows the loudest recent sound
     private var levelS = 0f
-    private val envN = (frameRate * 8).toInt()
-    private val env = FloatArray(envN)
-    private var envPos = 0
     private val histN = frameRate.toInt()
     private val fluxHist = FloatArray(histN)
     private val bfluxHist = FloatArray(histN)
@@ -124,15 +131,12 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val onsetHist = FloatArray(longN)
     private var longPos = 0
     private var frame = 0
-    private var bpm = 0f
-    private var bpmConf = 0f
-    private val bpmHist = FloatArray(181)
-    private var lastTempo = 0
-    private var period = 0f
-    private var nextBeat = 0f
-    private var lastBeat = 0f
-    private var lastAlign = -100000
-    private var beatCount = 0
+    val rhythm = BeatTracker(frameRate)
+    private val prevRel = FloatArray(nfft / 2 + 1)
+    private val shape = FloatArray(BeatTracker.SHAPE)
+    private val shapeLo = IntArray(BeatTracker.SHAPE + 1) { (80.0 * 2.0.pow(it * 4.0 / BeatTracker.SHAPE) * nfft / sr).toInt().coerceAtLeast(2) }     // 80 … 1280 Hz
+    private val binBand = IntArray(nfft / 2 + 1)
+    private var fullS = -90f
     private var kickCount = 0
     private var lastKick = -1000
     private var dropCount = 0
@@ -156,6 +160,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     /** Measure the room for 3 s (call with the music off): its noise becomes the new silence level. */
     fun learnSilence() { learnVals.clear(); learnLeft = (frameRate * 3).toInt(); learnAsked = true; pow300 = -1f }
     private val bassBins: Int
+    private val lowBins: Int; private val midLo: Int; private val midHi: Int
     private val resid = FloatArray(hop)
     private var residN = 0
     @Volatile var features = AudioFeatures(); private set
@@ -171,6 +176,8 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             tilt[i] = (3.0 * ln(centres[i] / 1000.0) / ln(2.0)).toFloat()
         }
         bassBins = (160.0 * nfft / sr).toInt()
+        lowBins = (130.0 * nfft / sr).toInt().coerceAtLeast(3); midLo = (250.0 * nfft / sr).toInt(); midHi = (4500.0 * nfft / sr).toInt()
+        for (i in binBand.indices) binBand[i] = (0 until NUM_BANDS).firstOrNull { i < bandHi[it] } ?: (NUM_BANDS - 1)
     }
 
     private fun avg(a: FloatArray, lo: Float, hi: Float): Float {
@@ -285,8 +292,6 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         val bMean = bfluxHist.average().toFloat()
         val bStd = std(bfluxHist, bMean) + 1e-6f
         val onset = ((flux - fMean) / (3f * fStd)).coerceIn(0f, 1f)
-        env[envPos] = max(0f, flux - fMean * 0.9f) + 0.6f * max(0f, bflux - bMean)
-        envPos = (envPos + 1) % envN
         highHist[longPos] = 0.5f * high + 0.5f * highMid
         onsetHist[longPos] = if (onset > 0.5f) 1f else 0f
         longPos = (longPos + 1) % longN
@@ -294,8 +299,16 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         if (!gated && bflux > bMean + 1.6f * bStd && bflux > 1e-4f && frame - lastKick > 0.22f * fr && bass > 0.25f) {
             kickCount++; lastKick = frame
         }
-        if (frame - lastTempo >= fr * 0.5f) { lastTempo = frame; estimateTempo() }
-        trackBeats()
+        // the rises for the beat: every region against its own noise, so a noisy room does not drown a soft drum
+        var fl = 0f; var fm = 0f; var fh = 0f; var nl = 0; var nm = 0; var nh = 0
+        val refs = FloatArray(NUM_BANDS) { b -> 10f.pow((max(floorDb[b] + 7f, gPeakDb - 50f) - tilt[b]) / 20f) * sqrt(nfft * 0.5f) }
+        for (i in 1..nfft / 2) {
+            val v = ln(1f + mag[i] / refs[binBand[i]]); val d = max(0f, v - prevRel[i]); prevRel[i] = v
+            when { i < lowBins -> { fl += d; nl++ }; i in midLo until midHi -> { fm += d; nm++ }; i >= midHi -> { fh += d; nh++ } }
+        }
+        for (k in shape.indices) { var p = 0f; for (i in shapeLo[k]..max(shapeLo[k], shapeLo[k + 1] - 1)) p = max(p, mag[i]); shape[k] = if (gated) 0f else p / (refs[binBand[shapeLo[k]]] + p) }
+        rhythm.feed(fl / max(1, nl), fm / max(1, nm), fh / max(1, nh), shape, gated); tap?.hop(rhythm, shape)
+        var fu = 0f; for (b in 0 until NUM_BANDS) fu += max(db[b], floorDb[b] + 5f); fullS += (fu / NUM_BANDS - fullS) / (0.3f * fr)
 
         val eIn = 0.6f * levelS + 0.4f * bass
         energy += (eIn - energy) / fr
@@ -336,14 +349,13 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         for (i in 0 until 64) { wf[i] = buf[nfft - 512 + i * 8]; pk = max(pk, abs(wf[i])) }
         val div = max(pk, levelRef * 2.5f)
         for (i in 0 until 64) wf[i] /= div
-        val phase = if (period > 0) ((frame - lastBeat) / period).coerceIn(0f, 1f) else 0f
         features = AudioFeatures(
             t = frame / fr, level = levelS, bass = bass, sub = sub, mid = mid, high = high,
-            bands = bandsS.copyOf(), peaks = bandsPk.copyOf(), waveform = wf, onset = onset, bpm = bpm,
-            bpmConfidence = bpmConf, beatPhase = phase, beatCount = beatCount, kickCount = kickCount,
+            bands = bandsS.copyOf(), peaks = bandsPk.copyOf(), waveform = wf, onset = onset, bpm = rhythm.bpm,
+            bpmConfidence = rhythm.confidence, beatPhase = rhythm.phase, beatCount = rhythm.beatCount, kickCount = kickCount,
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
-            silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked,
+            silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
         )
     }
 
@@ -353,91 +365,8 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         return sqrt(s / a.size)
     }
 
-    /** Envelope sample [k] frames ago (0 = newest). */
-    private fun envAt(k: Int): Float = env[((envPos - 1 - k) % envN + envN) % envN]
-
-    private fun acAt(lag: Float, mean: Float): Float {
-        // linear interpolation between integer lags
-        val l0 = floor(lag).toInt(); val w = lag - l0
-        return ac(l0, mean) * (1 - w) + ac(l0 + 1, mean) * w
-    }
-
-    private val acCache = HashMap<Int, Float>()
-    private fun ac(lag: Int, mean: Float): Float = acCache.getOrPut(lag) {
-        if (lag >= envN) return@getOrPut 0f
-        var s = 0f
-        for (k in 0 until envN - lag) s += (envAt(k) - mean) * (envAt(k + lag) - mean)
-        s
-    }
-
-    private fun estimateTempo() {
-        var mx = 0f; var mean = 0f
-        for (v in env) { mx = max(mx, v); mean += v }
-        mean /= envN
-        if (mx <= 1e-6f || silentFrames > frameRate) { bpmConf *= 0.9f; return }
-        acCache.clear()
-        val ac0 = ac(0, mean)
-        if (ac0 <= 0f) return
-        var best = 0; var bestScore = -1f; var bestVal = 0f
-        for (i in 0..180) {
-            val b = 60f + i
-            val lag = frameRate * 60f / b
-            val v = acAt(lag, mean) / ac0
-            val v2 = if (lag * 2 < envN - 1) acAt(lag * 2, mean) / ac0 else 0f
-            val vh = acAt(lag / 2, mean) / ac0
-            val prior = exp(-0.5 * ((ln(b / 122.0) / ln(2.0)) / 0.9).pow(2.0)).toFloat()
-            val score = (v + 0.5f * v2 + 0.25f * vh) * prior
-            if (score > bestScore) { bestScore = score; best = i; bestVal = v }
-        }
-        val conf = max(0f, bestVal)
-        for (i in 0..180) {
-            bpmHist[i] *= 0.92f
-            if (conf > 0.05f) { val d = (i - best) / 1.5f; bpmHist[i] += exp(-0.5f * d * d) * conf }
-        }
-        var hb = 0
-        for (i in 1..180) if (bpmHist[i] > bpmHist[hb]) hb = i
-        if (bpmHist[hb] > 0.15f) {
-            var d = 0f
-            if (hb in 1..179) {
-                val y0 = bpmHist[hb - 1]; val y1 = bpmHist[hb]; val y2 = bpmHist[hb + 1]
-                d = ((y0 - y2) / (2f * (y0 - 2f * y1 + y2) + 1e-9f)).coerceIn(-0.5f, 0.5f)
-            }
-            val nb = 60f + hb + d
-            bpm = if (bpm == 0f) nb else bpm + (nb - bpm) * 0.5f
-            period = frameRate * 60f / bpm
-        }
-        bpmConf = (conf * 1.6f).coerceIn(0f, 1f)
-    }
-
-    private fun alignPhase() {
-        val p = period
-        val k = min(8, ((envN - 1) / max(1f, p)).toInt())
-        if (k < 2) return
-        var bestPhi = 0; var best = -1f
-        for (phi in 0 until p.toInt()) {
-            var s = 0f; var w = 1f
-            for (j in 0 until k) { s += envAt((phi + j * p).toInt().coerceIn(0, envN - 1)) * w; w *= 0.85f }
-            if (s > best) { best = s; bestPhi = phi }
-        }
-        if (best <= 0f) return
-        val lastEst = frame - bestPhi
-        val nb = lastEst + p * kotlin.math.ceil((frame - lastEst + 1e-6f) / p)
-        if (nextBeat <= 0f) { nextBeat = nb; return }
-        var delta = nb - nextBeat
-        delta = ((delta + p / 2f) % p + p) % p - p / 2f
-        nextBeat += 0.5f * delta
-    }
-
-    private fun trackBeats() {
-        if (period <= 0f) return
-        if (frame - lastAlign >= frameRate * 0.25f) { lastAlign = frame; alignPhase() }
-        if (nextBeat <= 0f) nextBeat = frame + period
-        while (frame >= nextBeat) {
-            if (silentFrames < frameRate * 0.4f) beatCount++
-            lastBeat = nextBeat
-            nextBeat += period
-        }
-    }
+    /** The test recording that is running now, if any. */
+    companion object { @Volatile var tap: TestRecorder? = null }
 }
 
 /** Built-in demo track (procedural house, 124 BPM) for testing without music or microphone. */

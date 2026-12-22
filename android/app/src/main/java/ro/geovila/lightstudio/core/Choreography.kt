@@ -54,7 +54,7 @@ class Choreographer(private val count: Int) {
     var kind = Choreo.NONE; private set
     private var prev = Choreo.NONE; private var blend = 1f
     private var b = 0.0                             // the shared clock, in beats
-    private var origin = 0                          // the beat of the song this clock counts from
+    private var origin = 0f                         // the beat of the song this clock counts from
     private var hold = 0f                           // 1 = everything stands still (freeze)
     private var primed = false; private var wake = 0f
     /** 0..1: the wall should hold its picture (asked for by the Freeze & Release figure itself). */
@@ -68,7 +68,7 @@ class Choreographer(private val count: Int) {
     fun set(k: Choreo) { if (k != kind) { prev = kind; kind = k; blend = 0f } }
 
     /** Start a figure from its first beat (Quick FX, a drop). */
-    fun restart(k: Choreo, beat: Int) { set(k); b = 0.0; origin = beat }
+    fun restart(k: Choreo, a: AudioFeatures) { set(k); b = 0.0; origin = floor(a.pulse + 0.001f) }
 
     private fun frac(x: Float) = x - floor(x)
     private fun ease(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
@@ -76,11 +76,11 @@ class Choreographer(private val count: Int) {
 
     /** One step of the clock: pulled gently onto the song's own beats, running freely when there are none. */
     fun tick(a: AudioFeatures, dt: Float, tempo: Float, stop: Boolean) {
-        val bpm = if (a.bpm in 60f..200f) a.bpm else 96f
+        val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 96f
         hold += ((if (stop) 1f else 0f) - hold) * min(1f, dt * (if (stop) 9f else 14f))
         b += dt * bpm / 60f * tempo * (1f - hold)
         if (!a.silent && a.bpm > 0f && !stop) {
-            val want = (a.beatCount - origin + a.beatPhase.coerceIn(0f, 1f)).toDouble() * tempo
+            val want = (a.pulse - origin).toDouble() * tempo
             var d = (want - b) % 16.0; if (d > 8.0) d -= 16.0 else if (d < -8.0) d += 16.0
             // never a jump: at most a third of a beat a second of correction
             b += d.coerceIn(-0.35, 0.35) * min(1f, dt * 1.6f)

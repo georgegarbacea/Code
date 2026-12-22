@@ -339,12 +339,13 @@ fun AtmosphereControls() {
     LabeledSlider("Reactivitate muzicală", st.reactivity, 0f..1f, word(st.reactivity)) { v -> ShowController.setState { it.copy(reactivity = v) } }
     LabeledSlider("Diversitatea efectelor", st.diversity, 0f..1f, word(st.diversity)) { v -> ShowController.setState { it.copy(diversity = v) } }
     LabeledSlider("Frecvența tranzițiilor", st.transitions, 0f..1f, word(st.transitions)) { v -> ShowController.setState { it.copy(transitions = v) } }
+    LabeledSlider("Finețea trecerilor", st.smooth, 0f..1f, if (st.smooth < 0.35f) "scurte" else if (st.smooth > 0.65f) "foarte lungi" else "line") { v -> ShowController.setState { it.copy(smooth = v) } }
     LabeledSlider("Complexitatea vizuală", st.complexity, 0f..1f, word(st.complexity)) { v -> ShowController.setState { it.copy(complexity = v) } }
     LabeledSlider("Intensitate moving head", st.headsLevel, 0f..1f, pct(st.headsLevel)) { v -> ShowController.setState { it.copy(headsLevel = v) } }
     LabeledSlider("Viteza moving head", st.headsSpeed, 0f..1f, word(st.headsSpeed)) { v -> ShowController.setState { it.copy(headsSpeed = v) } }
     ToggleRow("Smart Palette", "Culorile rămân în aceeași familie, fără schimbări la întâmplare", st.smartPalette) { v -> ShowController.setState { it.copy(smartPalette = v) } }
-    if (listOf(st.reactivity, st.diversity, st.transitions, st.complexity, st.headsSpeed).any { it != 0.5f } || st.speed != 1f)
-        FlatButton("Revino la valorile normale", Modifier.fillMaxWidth()) { ShowController.setState { it.copy(reactivity = 0.5f, diversity = 0.5f, transitions = 0.5f, complexity = 0.5f, headsSpeed = 0.5f, speed = 1f) } }
+    if (listOf(st.reactivity, st.diversity, st.transitions, st.smooth, st.complexity, st.headsSpeed).any { it != 0.5f } || st.speed != 1f)
+        FlatButton("Revino la valorile normale", Modifier.fillMaxWidth()) { ShowController.setState { it.copy(reactivity = 0.5f, diversity = 0.5f, transitions = 0.5f, smooth = 0.5f, complexity = 0.5f, headsSpeed = 0.5f, speed = 1f) } }
 }
 
 /** The figure wall and heads dance together: chosen by the mode, or one picked by hand. */

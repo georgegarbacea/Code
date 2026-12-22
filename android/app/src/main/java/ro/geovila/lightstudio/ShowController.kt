@@ -32,6 +32,7 @@ import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.UserScene
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
+import ro.geovila.lightstudio.core.TestRecorder
 import ro.geovila.lightstudio.core.ShowState
 import ro.geovila.lightstudio.core.AiDirector
 import ro.geovila.lightstudio.core.Choreo
@@ -116,7 +117,7 @@ object ShowController {
         val f = File(app.filesDir, "config.json")
         val cfg = try { if (f.exists()) configFromJson(f.readText()) else AppConfig() } catch (e: Exception) { AppConfig() }
         config.value = cfg
-        engine = ShowEngine(cfg)
+        engine = ShowEngine(cfg, evening())
         Fireplace.init(app)
         val prefs = app.getSharedPreferences("show", Context.MODE_PRIVATE)
         state.value = ShowState(
@@ -130,7 +131,7 @@ object ShowController {
             lightDelayMs = prefs.getInt("lightDelay", -1),
             choreo = prefs.getString("choreo", "auto")!!, reactivity = prefs.getFloat("reactivity", 0.5f), diversity = prefs.getFloat("diversity", 0.5f),
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
-            smartPalette = prefs.getBoolean("smartPalette", true),
+            smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
         )
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
@@ -159,8 +160,25 @@ object ShowController {
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
-            .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).apply()
+            .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth).apply()
     }
+
+    // ------------------------------------------------------------------ test recording (rhythm and lights, never sound)
+    @Volatile private var recorder: TestRecorder? = null
+    /** Seconds still to record; 0 = not recording. */
+    val recordLeft = MutableStateFlow(0)
+    /** The finished recording, ready to be sent. */
+    val recording = MutableStateFlow<String?>(null)
+
+    fun startRecording() {
+        val c = config.value; val s = state.value
+        val r = TestRecorder("aplicatia ${BuildConfig.VERSION_NAME}; ${Build.MODEL}, Android ${Build.VERSION.SDK_INT}; sunet ${s.source}${if (s.noMusic) " (fara muzica)" else ""}; sensibilitate ${s.sensitivity}; prag ${c.noiseGateDb}; " +
+            "randuri ${c.rows}; cadre ${c.ledNode.fps}; maxim ${c.safety.maxLedBrightness}; putere ${c.safety.powerLimitW}; lumina fina ${c.safety.fineLight}; proiectoare ${c.fixtures.count { it.enabled }}${if (c.dmxNode.enabled) "" else " (nod oprit)"}; " +
+            "intensitate ${s.brightness}, dinamica ${s.speed}, reactivitate ${s.reactivity}, diversitate ${s.diversity}, tranzitii ${s.transitions}, finete ${s.smooth}, complexitate ${s.complexity}")
+        recording.value = null; recordLeft.value = r.seconds.toInt(); recorder = r; AudioAnalyzer.tap = r
+    }
+    fun stopRecording() { recorder?.stop(); endRecording() }
+    private fun endRecording() { val r = recorder ?: return; recorder = null; AudioAnalyzer.tap = null; recordLeft.value = 0; recording.value = r.text() }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
 
@@ -180,6 +198,9 @@ object ShowController {
 
     // ------------------------------------------------------------------ lifecycle
     fun onUiVisible(visible: Boolean) { uiVisible = visible; if (visible) ensureEngine() }
+
+    /** Another beginning for every evening: the shows chosen by the phone do not repeat the order of yesterday. */
+    private fun evening() = (System.currentTimeMillis() / 1000L % 1_000_000L).toInt()
 
     private fun ensureEngine() {
         synchronized(lock) {
@@ -361,14 +382,14 @@ object ShowController {
             if (still) MhProgram.SYM_SWEEP.name else st.djProgram.name, st.symmetric, st.brightness, st.headsLevel, st.intensity, st.speed, st.manual,
             mode = if (still) "DJ" else st.mode.name, style = st.partyStyle, scene = st.loungeScene, partyPalette = st.partyPalette,
             choreo = if (still && fr.choreo != Choreo.NONE) fr.choreo.name else st.choreo, reactivity = st.reactivity, diversity = st.diversity, transitions = st.transitions,
-            complexity = st.complexity, headsSpeed = st.headsSpeed, smartPalette = st.smartPalette, headsOn = st.headsEnabled, kelvin = st.warmKelvin)
+            complexity = st.complexity, headsSpeed = st.headsSpeed, smooth = st.smooth, smartPalette = st.smartPalette, headsOn = st.headsEnabled, kelvin = st.warmKelvin)
         editConfig { c -> c.copy(userScenes = (c.userScenes.filter { it.name != n } + scene).takeLast(MAX_USER_SCENES)) }
     }
 
     fun applyScene(sc: UserScene) = setState { st ->
         st.copy(mode = runCatching { Mode.valueOf(sc.mode) }.getOrDefault(Mode.DJ), blackout = false, partyStyle = sc.style, loungeScene = sc.scene, partyPalette = sc.partyPalette,
             choreo = sc.choreo, reactivity = sc.reactivity, diversity = sc.diversity, transitions = sc.transitions, complexity = sc.complexity, headsSpeed = sc.headsSpeed,
-            smartPalette = sc.smartPalette, headsEnabled = sc.headsOn, warmKelvin = sc.kelvin, djEffect = sc.effect, djPalette = sc.palette,
+            smooth = sc.smooth, smartPalette = sc.smartPalette, headsEnabled = sc.headsOn, warmKelvin = sc.kelvin, djEffect = sc.effect, djPalette = sc.palette,
             djProgram = runCatching { MhProgram.valueOf(sc.program) }.getOrDefault(MhProgram.MANUAL), symmetric = sc.symmetric,
             brightness = sc.brightness, headsLevel = sc.headsLevel, intensity = sc.intensity, speed = sc.speed,
             manual = List(maxOf(st.manual.size, sc.heads.size)) { sc.heads.getOrNull(it) ?: st.manual.getOrElse(it) { HeadManual() } })
@@ -583,7 +604,7 @@ object ShowController {
     /** A frame of the show; should an effect ever fail, the room gets steady warm light instead of a dark or frozen wall. */
     private fun safeStep(dt: Float, a: AudioFeatures, st: ShowState): EngineFrame = try { engine.step(dt, a, st) } catch (e: Exception) {
         engineFault = "${st.mode} ${st.partyStyle} ${st.djEffect}: ${e}"
-        engine = ShowEngine(config.value)
+        engine = ShowEngine(config.value, evening())
         state.value = st.copy(mode = Mode.CHALET, choreo = "auto")
         engine.step(dt, a, state.value)
     }
@@ -661,6 +682,7 @@ object ShowController {
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val fr = synchronized(lock) { safeStep(dt, mic, stEff) }
             val a = fr.audio
+            recorder?.let { r -> r.frame(dt, mic, fr, st, ledFps, link?.sendErrors?.toInt() ?: 0); recordLeft.value = if (r.done) 0 else kotlin.math.ceil(r.left).toInt(); if (r.done) endRecording() }
             lastSilent = mic.silent; if (live && cfg.musicMemory) printer.feed(mic, dt)
             val l = link
             if (live && l != null) {            // queued: the sender thread does the (possibly slow) Wi-Fi work

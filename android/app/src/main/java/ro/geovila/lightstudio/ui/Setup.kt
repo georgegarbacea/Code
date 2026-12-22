@@ -312,6 +312,7 @@ private fun SafetyTab() {
         LabeledSlider("Limită de putere LED", cfg.safety.powerLimitW, 40f..400f, "${cfg.safety.powerLimitW.toInt()} W") { v -> safe { it.copy(powerLimitW = v) } }
         ToggleRow("Permite stroboscopul", "Oprit: nici benzile, nici proiectoarele nu fac flash-uri; activ: apare comutatorul, cu avertisment", cfg.safety.strobeAllowed, warn = true) { v ->
             if (v) strobeAsk = true else { safe { it.copy(strobeAllowed = false) }; ShowController.setState { it.copy(strobe = false) } } }
+        ToggleRow("Lumină fină la intensitate mică", "Stingeri și aprinderi fără trepte: pixelii vecini își împart nivelurile intermediare", cfg.safety.fineLight) { v -> safe { it.copy(fineLight = v) } }
         LabeledSlider("Intensitate maximă proiectoare", cfg.safety.maxHeadDimmer, 0.1f..1f, "${(cfg.safety.maxHeadDimmer * 100).toInt()}%") { v -> safe { it.copy(maxHeadDimmer = v) } }
         ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
         Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
@@ -329,6 +330,7 @@ private fun SafetyTab() {
         Hint("Sub acest nivel camera e considerată în liniște. Dacă luminile nu pornesc la muzică încet, trage pragul spre stânga; dacă reacționează la vorbă, spre dreapta. Nivelul curent se vede pe ecranul principal, la Party / DJ.")
         Hint("Sunetul este analizat doar în memoria telefonului (FFT, ritm). Nu se înregistrează și nu se trimite nicăieri.")
     }
+    RecordingPanel()
     Panel("PIN administrator") {
         if (ShowController.pinIsDefault) Hint("Aplicația aceasta (versiune de test) folosește PIN-ul implicit 1234. Schimbă-l.", warn = true)
         TextInput("PIN nou (4–8 cifre)", pin, Modifier.fillMaxWidth(), number = true) { pin = it.filter(Char::isDigit).take(8) }
@@ -340,6 +342,40 @@ private fun SafetyTab() {
         confirmButton = { TextButton({ safe { it.copy(strobeAllowed = true) }; strobeAsk = false }) { Text("Permit", color = C.warn) } },
         dismissButton = { TextButton({ strobeAsk = false }) { Text("Nu") } })
 }
+
+/** Two minutes of rhythm and lights as a small text file, to be sent to whoever tunes the application. */
+@Composable
+fun RecordingPanel() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val left by ShowController.recordLeft.collectAsState()
+    val rec by ShowController.recording.collectAsState()
+    var msg by remember { mutableStateOf("") }
+    Panel("Înregistrare de probă") {
+        Hint("Pornește luminile și muzica, apoi apasă butonul și lasă să meargă două minute. Fișierul arată cum a înțeles aplicația ritmul și ce au făcut luminile. Nu conține sunet, nume, adrese sau parole.")
+        if (left > 0) {
+            Text("Înregistrez… încă %d:%02d".format(left / 60, left % 60), color = C.ok, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            BigButton("Oprește acum", Modifier.fillMaxWidth(), height = 46.dp) { ShowController.stopRecording() }
+        } else BigButton(if (rec == null) "Începe înregistrarea de probă" else "Înregistrează din nou", Modifier.fillMaxWidth(), brush = if (rec == null) C.accentCool else null, height = 46.dp) { msg = ""; ShowController.startRecording() }
+        rec?.takeIf { left == 0 }?.let { text ->
+            Text("Gata: ${text.length / 1024 + 1} KB.", color = C.muted, fontSize = 13.sp)
+            BigButton("Trimite fișierul", Modifier.fillMaxWidth(), brush = C.accentCool, height = 46.dp) { msg = if (shareRecording(ctx, text)) "" else "Nu am putut pregăti fișierul." }
+        }
+        if (msg.isNotEmpty()) Text(msg, color = C.warn, fontSize = 12.sp)
+    }
+}
+
+/** Puts the recording among the downloads of the phone and opens Android's own "send" sheet. */
+private fun shareRecording(ctx: android.content.Context, text: String): Boolean = try {
+    val name = "GeoVila-proba-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.ROOT).format(java.util.Date()) + ".txt"
+    val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_SUBJECT, name)
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        val v = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain"); put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/GeoVila") }
+        val u = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+        ctx.contentResolver.openOutputStream(u)!!.use { it.write(text.toByteArray()) }
+        i.putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } else i.putExtra(android.content.Intent.EXTRA_TEXT, text)
+    ctx.startActivity(android.content.Intent.createChooser(i, "Trimite înregistrarea de probă").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true
+} catch (_: Exception) { false }
 
 // ------------------------------------------------------------------------------------ calibration wizard
 @Composable

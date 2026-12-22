@@ -1,5 +1,7 @@
 package ro.geovila.lightstudio.core
 
+import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,6 +26,7 @@ class MusicMoment(
     val climaxIn: Float = -1f,       // beats until the expected high point, -1 = none in sight
     val minutes: Float = 0f,         // the mood of the last minutes, 0..1 (absolute loudness, slow)
     val changed: Boolean = false,    // the part changed in this frame
+    val flat: Boolean = false,       // the song has no louder and softer parts: the contrast has to come from the show
 )
 
 /**
@@ -40,15 +43,38 @@ class MusicAnalyst {
     private var want = SongPart.SILENCE; private var wantT = 0f
     private var anchor = 0; private var lastBeats = 0; private var dropBeats = 0
     private var tension = 0f; private var minutes = 0f; private var fast = 0f
+    // ---- the real loudness and fullness of the song, in dB: a chorus is louder and fuller than its verse, but the
+    // automatic gain hides exactly that, so the parts are told apart here without it
+    private val form = FloatArray(150); private val drums = BooleanArray(150); private var kicks = 0; private var kickAgo = 99f; private var formN = 0; private var formSum = 0f
+    private var full = Float.NaN; private var soft = 0f; private var loud = 0f; private var spread = 0f
+    /** The song has no louder and softer parts of its own: the show has to make the contrast. */
+    val flat: Boolean get() = spread < 1.8f
     private var mutedUntil = -1               // no prediction before this beat (the last one did not come true)
     var moment = MusicMoment(); private set
 
-    fun reset() { histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = 0.1f; hi = 0.5f; part = SongPart.SILENCE; tension = 0f; minutes = 0f; fast = 0f; mutedUntil = -1; partBeats = 0; partT = 0f; dropBeats = 0 }
+    fun reset() { histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = 0.1f; hi = 0.5f; part = SongPart.SILENCE; tension = 0f; minutes = 0f; fast = 0f; mutedUntil = -1; partBeats = 0; partT = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f }
 
     private fun mean(from: Int, to: Int): Float {          // seconds back, from > to
         var s = 0f; var n = 0
         for (k in to until min(from, histN)) { s += hist[(histN - 1 - k) % hist.size]; n++ }
         return if (n == 0) fast else s / n
+    }
+
+    /** The soft and the loud level of the song: the two groups its seconds fall into, breaks left out. */
+    private fun measureForm() {
+        val n = min(formN, form.size); if (n < 8) return
+        // the bare intro and the breaks are not verses: once the song has drums, only its seconds with drums are compared
+        val at = (0 until n).map { (formN - 1 - it + 2 * form.size) % form.size }; val beat = at.filter { drums[it] }
+        val used = if (beat.size >= n * 0.4f) beat else at; if (used.size < 8) return
+        // the middle one of five seconds: chords and fills inside a bar are not parts of the song, and a step stays a step
+        val s = FloatArray(used.size) { i -> val w = (max(0, i - 2)..min(used.size - 1, i + 2)).map { form[used[it]] }.sorted(); if (w.size % 2 == 1) w[w.size / 2] else (w[w.size / 2 - 1] + w[w.size / 2]) / 2f }; s.sort()
+        val top = s[s.size - 1 - s.size / 12]; val v = s.filter { it > top - 7f }.toFloatArray()          // sorted: one split in two is enough
+        if (v.size < 6) return
+        var best = -1f; var lo = v[0]; var hi = v[v.size - 1]; val sum = FloatArray(v.size + 1); for (i in v.indices) sum[i + 1] = sum[i] + v[i]
+        val least = max(3, v.size / 10)
+        for (c in least..v.size - least) { val m0 = sum[c] / c; val m1 = (sum[v.size] - sum[c]) / (v.size - c); val b = (m1 - m0) * (m1 - m0) * c * (v.size - c); if (b > best) { best = b; lo = v[c / 2]; hi = v[(c + v.size) / 2] } }          // the middle of each group: one odd second does not shift it
+        if (spread == 0f || abs(hi - loud) > 5f) { soft = lo; loud = hi } else { soft += (lo - soft) * 0.35f; loud += (hi - loud) * 0.35f }
+        spread = loud - soft
     }
 
     fun update(a: AudioFeatures, drop: Boolean, dt: Float): MusicMoment {
@@ -59,14 +85,19 @@ class MusicAnalyst {
 
         if (a.silent && a.silenceS > 2.5f) {
             val ch = part != SongPart.SILENCE
-            if (ch) { part = SongPart.SILENCE; partBeats = 0; partT = 0f; histN = 0; fast = 0f; dropBeats = 0 }
+            if (ch) { part = SongPart.SILENCE; partBeats = 0; partT = 0f; histN = 0; fast = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f }
             tension += (0f - tension) * min(1f, dt); minutes += (0f - minutes) * min(1f, dt / 40f)
             moment = MusicMoment(part, partBeats, 0f, 0f, tension, -1f, minutes, ch)
             return moment
         }
         fast += (a.energy - fast) * min(1f, dt * 2.5f)
-        secT += dt; secSum += a.energy; secC++
+        val db = if (a.loudDb.isNaN()) 20f * log10(0.05f + a.energy) else 0.5f * a.loudDb + 0.5f * a.fullDb
+        full = if (full.isNaN()) db else full + (db - full) * min(1f, dt / 1.2f)
+        if (a.kickCount != kicks) { kicks = a.kickCount; kickAgo = 0f } else kickAgo += dt
+        secT += dt; secSum += a.energy; secC++; formSum += db
         if (secT >= 1f) {
+            form[formN % form.size] = formSum / secC; drums[formN % form.size] = kickAgo < 2.5f; formN++; formSum = 0f; if (formN >= 2 * form.size) formN -= form.size
+            measureForm()
             hist[histN % hist.size] = secSum / secC; histN++
             if (histN >= 2 * hist.size) histN -= hist.size
             secT = 0f; secSum = 0f; secC = 0
@@ -81,15 +112,21 @@ class MusicAnalyst {
         val rel = ((fast - lo) / max(0.14f, hi - lo)).coerceIn(0f, 1f)
         // a song that is loud (or soft) all along is judged by its loudness, one with contrast by its own scale
         val span = ((hi - lo) / 0.3f).coerceIn(0f, 1f)
-        val e = (rel * span + (fast * 1.5f).coerceIn(0f, 1f) * (1f - span)).coerceIn(0f, 1f)
+        val old = (rel * span + (fast * 1.5f).coerceIn(0f, 1f) * (1f - span)).coerceIn(0f, 1f)
+        // where the song stands between its own soft and loud parts; far under the soft ones is a break
+        // (before a second level is known, clearly more than all that was heard so far is already the louder part)
+        val at = if (flat) (full - loud) / 4f + 0.2f else (full - soft) / (loud - soft)
+        val e = if (formN < 12 || flat) old else (if (at < 0f) 0.3f * (1f - (soft - full) / 9f) else 0.3f + 0.55f * at).coerceIn(0f, 1f)
         val trend = (mean(4, 0) - mean(8, 4)).coerceIn(-1f, 1f)
 
         val sees = when {
             part == SongPart.SILENCE || (part == SongPart.INTRO && partT < 8f && e < 0.55f) -> SongPart.INTRO
             a.buildup > 0.55f && a.energy > 0.08f && (a.breakdown || trend > 0.01f || part == SongPart.BUILD || part == SongPart.BREAK) -> SongPart.BUILD
             a.breakdown || (e < 0.2f && a.energy < 0.35f) -> SongPart.BREAK
-            e > 0.62f && a.energy > 0.3f -> SongPart.CHORUS
-            part == SongPart.CHORUS && e > 0.48f -> SongPart.CHORUS         // hysteresis: a chorus does not flicker
+            // until the song has shown a softer and a louder part there is nothing to call a chorus
+            a.loudDb.isNaN() && (flat || formN < 12) -> if (e > 0.62f && a.energy > 0.3f) SongPart.CHORUS else SongPart.VERSE
+            formN < 12 -> SongPart.VERSE
+            at > (if (part == SongPart.CHORUS) 0.42f else 0.6f) -> SongPart.CHORUS         // hysteresis: a chorus does not flicker
             else -> SongPart.VERSE
         }
         if (sees != want) { want = sees; wantT = 0f } else wantT += dt
@@ -99,7 +136,7 @@ class MusicAnalyst {
             drop -> { go(SongPart.DROP); dropBeats = 16; anchor = a.beatCount; tension = 0f; mutedUntil = -1 }
             part == SongPart.SILENCE -> go(SongPart.INTRO).also { anchor = a.beatCount }
             part == SongPart.DROP -> if (dropBeats == 0 || partT > 12f) go(if (want == SongPart.INTRO) SongPart.VERSE else want)
-            want != part && wantT > (if (want == SongPart.BUILD || want == SongPart.BREAK) 0.8f else 1.8f) -> {
+            want != part && wantT > (if (want == SongPart.BUILD || want == SongPart.BREAK) 0.8f else 1.2f) -> {
                 val was = part; go(want)
                 if (want == SongPart.CHORUS && was != SongPart.CHORUS) { anchor = a.beatCount; tension *= 0.3f }
             }
@@ -119,7 +156,7 @@ class MusicAnalyst {
             climax = 16f - since - a.beatPhase.coerceIn(0f, 1f)
             if (newBeats > 0 && since == 1 && partBeats > 12) { mutedUntil = a.beatCount + 14; climax = -1f }     // it was due a beat ago and did not come
         }
-        moment = MusicMoment(part, partBeats, e, trend, tension.coerceIn(0f, 1f), climax, minutes.coerceIn(0f, 1f), changed)
+        moment = MusicMoment(part, partBeats, e, trend, tension.coerceIn(0f, 1f), climax, minutes.coerceIn(0f, 1f), changed, flat && formN >= 40 && !a.loudDb.isNaN() && a.energy > 0.2f)
         return moment
     }
 }
@@ -143,7 +180,7 @@ class ReactiveShaper {
             bands = FloatArray(NUM_BANDS) { s(5 + it, a.bands[it]) }, peaks = a.peaks, waveform = a.waveform, onset = (a.onset * g).coerceIn(0f, 1f),
             bpm = a.bpm, bpmConfidence = a.bpmConfidence, beatPhase = a.beatPhase, beatCount = a.beatCount, kickCount = a.kickCount, dropCount = a.dropCount,
             energy = a.energy, energyLong = a.energyLong, buildup = a.buildup, breakdown = a.breakdown, silent = a.silent, silenceS = a.silenceS,
-            rmsDb = a.rmsDb, gateDb = a.gateDb, learning = a.learning,
+            rmsDb = a.rmsDb, gateDb = a.gateDb, learning = a.learning, loudDb = a.loudDb, fullDb = a.fullDb, meter = a.meter, beats = a.beats,
         )
     }
 }

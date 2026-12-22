@@ -208,7 +208,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     }
 
     fun step(dt: Float, a: AudioFeatures, beat: Boolean, kick: Boolean, drop: Boolean, rq: Request, sides: IntArray) {
-        val bpm = if (a.bpm in 60f..200f) a.bpm else 110f
+        val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 110f
         val disco = rq.feel == "disco"
         val sync = rq.feel == "sync"        // figures as in disco, but locked to the beat: the turning points fall on the beats
         val reactive = rq.feel == "reactive"
@@ -257,7 +257,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         phase += dt * bpm / 60f * rate * rq.speed * (1f - rq.still.coerceIn(0f, 1f))
         if (sync && rq.mode == Mode.PARTY && !a.silent && rq.still < 0.5f) {
             // pulled gently onto the beat grid of the song (a figure is 8 beats long): a sweep turns round on a beat
-            var d = ((a.beatCount % 16 + a.beatPhase.coerceIn(0f, 1f)) * rate + 2f - phase) % 8f
+            var d = (a.pulse % 16f * rate + 2f - phase) % 8f
             if (d > 4f) d -= 8f else if (d < -4f) d += 8f
             phase += d * min(1f, dt * 1.5f)
         }

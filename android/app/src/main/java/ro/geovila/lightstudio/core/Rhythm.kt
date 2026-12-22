@@ -1,0 +1,221 @@
+package ro.geovila.lightstudio.core
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * Finds the beat, and in it the first beat of the bar.  It gets the rises of the sound in three regions (low: kick and
+ * bass, mid: snare, voices, chords, high: cymbals) and the shape of the spectrum, once per audio hop.
+ *
+ *  - tempo: autocorrelation of all three together;
+ *  - which side is the beat: hats, chords and claps like to sit between the beats and can be louder than the kick, so the
+ *    low region decides, and once a side is chosen it is left only when the other one is clearly better for seconds;
+ *  - the bar: the kick is strong and the chord changes on one, the snare is not there; three or four beats, whichever
+ *    returns more faithfully.
+ *
+ * [beatCount] is a multiple of four on every first beat (a bar of three counts 0, 1, 2, 4, 5, 6, 8…), so everything
+ * that already works with groups of four lands on the bar.
+ */
+class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
+    private val n = (fr * 8).toInt()
+    private val env = FloatArray(n); private val side = FloatArray(n)
+    private val lowE = FloatArray(n); private val midE = FloatArray(n)
+    private var pos = 0; private var frame = 0
+    private val mean = FloatArray(3); private val dev = FloatArray(3) { 1e-3f }
+    private val leadF = lead * fr                 // the beat is announced this much early: the analysis and the Wi-Fi take as long
+
+    var bpm = 0f; private set
+    var confidence = 0f; private set
+    var beatCount = 0; private set
+    var meter = 4; private set
+    var beats = 0; private set                    // every beat counted once
+    /** The first beat of the bar is known (not only guessed). */
+    val barKnown: Boolean get() = down >= 0
+    val phase: Float get() = if (period > 0f) ((frame - lastBeat) / period).coerceIn(0f, 1f) else 0f
+
+    private var period = 0f; private var nextBeat = 0f; private var lastBeat = 0f
+    private var lastTempo = 0; private var lastAlign = -100000; private var other = 0; private var locked = false
+    private val hist = FloatArray(181)
+    private var quiet = 1_000_000
+
+    // ---- the bar
+    private val hl = FloatArray(BARS); private val hm = FloatArray(BARS); private val hh = FloatArray(BARS)
+    private var bi = 0                             // beats really heard
+    private var seen = 0                           // …since the grid last moved
+    private var down = -1; private var threes = 0; private val votes = FloatArray(4)
+    private val now = FloatArray(SHAPE); private val before = FloatArray(SHAPE); private var judged = true
+
+    /** What the recorder keeps of the last hop: low, mid, high. */
+    val last = FloatArray(3)
+
+    fun feed(low: Float, mid: Float, high: Float, shape: FloatArray, silent: Boolean) {
+        frame++; quiet = if (silent) quiet + 1 else 0
+        last[0] = low; last[1] = mid; last[2] = high
+        val x = FloatArray(3); val src = last; val k = 1f / (4f * fr)
+        for (i in 0..2) {
+            val v = if (silent) 0f else src[i]
+            x[i] = ((v - mean[i]) / (dev[i] + 1e-4f)).coerceIn(0f, 6f)
+            if (!silent) { mean[i] += (v - mean[i]) * k; dev[i] += (abs(v - mean[i]) * 1.25f - dev[i]) * k }
+        }
+        if (silent) x.fill(0f)
+        env[pos] = x[0] + 0.8f * x[1] + 0.4f * x[2]; side[pos] = x[0] + 0.4f * x[1] + 0.05f * x[2]
+        lowE[pos] = x[0]; midE[pos] = x[1]; pos = (pos + 1) % n
+        if (frame - lastTempo >= fr * 0.5f) { lastTempo = frame; tempo() }
+        if (period <= 0f) return
+        if (frame - lastAlign >= fr * 0.25f) { lastAlign = frame; align() }
+        if (nextBeat <= 0f) nextBeat = frame + period
+        for (i in 0 until SHAPE) now[i] += shape[i]
+        while (frame >= nextBeat - leadF) beat()
+        // half a beat later everything about this beat has been heard
+        if (!judged && frame >= lastBeat + leadF + period * 0.5f) judge()
+    }
+
+    private fun beat() {
+        if (quiet < fr * 0.4f) {
+            bi++; seen++; beats++
+            val one = down >= 0 && Math.floorMod(bi - down, meter) == 0
+            beatCount++
+            if (down >= 0) { if (one) beatCount = (beatCount + 3) / 4 * 4 else if (beatCount % 4 == 0) beatCount++ }
+            judged = false
+        } else { seen = 0 }
+        for (i in 0 until SHAPE) { before[i] = now[i]; now[i] = 0f }
+        lastBeat = nextBeat - leadF; nextBeat += period
+    }
+
+    private fun at(a: FloatArray, ago: Float): Float {
+        val i = floor(ago).toInt(); if (i < 0 || i + 1 >= n) return 0f
+        val w = ago - i; return a[((pos - 1 - i) % n + n) % n] * (1 - w) + a[((pos - 2 - i) % n + n) % n] * w
+    }
+
+    private val cache = HashMap<Int, Float>()
+    private fun ac(lag: Int, m: Float): Float = cache.getOrPut(lag) {
+        if (lag >= n) 0f else { var s = 0f; for (j in 0 until n - lag) s += (at0(j) - m) * (at0(j + lag) - m); s * n / (n - lag) * 0.5f + s * 0.5f }
+    }
+    private fun at0(k: Int) = env[((pos - 1 - k) % n + n) % n]
+    private fun acAt(lag: Float, m: Float): Float { val l = floor(lag).toInt(); val w = lag - l; return ac(l, m) * (1 - w) + ac(l + 1, m) * w }
+
+    private fun tempo() {
+        var mx = 0f; var m = 0f
+        for (v in env) { mx = max(mx, v); m += v }
+        m /= n
+        if (mx <= 1e-6f || quiet > fr) { confidence *= 0.9f; return }
+        cache.clear()
+        val a0 = ac(0, m); if (a0 <= 0f) return
+        var best = 0; var bs = -1f; var bv = 0f
+        for (i in 0..180) {
+            val b = 60f + i; val lag = fr * 60f / b
+            val v = acAt(lag, m) / a0
+            val v2 = if (lag * 2 < n - 1) acAt(lag * 2, m) / a0 else 0f
+            val v3 = if (lag * 3 < n * 0.8f) acAt(lag * 3, m) / a0 else v2
+            val v4 = if (lag * 4 < n * 0.8f) acAt(lag * 4, m) / a0 else v2             // a whole bar, of four or of three, must come back
+            val vh = acAt(lag / 2, m) / a0
+            val prior = exp(-0.5 * ((ln(b / 122.0) / ln(2.0)) / 0.9).pow(2.0)).toFloat()
+            val s = (v + 0.3f * v2 + 0.9f * max(v3, v4) + 0.15f * vh) * prior
+            if (s > bs) { bs = s; best = i; bv = v }
+        }
+        val conf = max(0f, bv)
+        for (i in 0..180) { hist[i] *= 0.92f; if (conf > 0.05f) { val d = (i - best) / 1.5f; hist[i] += exp(-0.5f * d * d) * conf } }
+        var hb = 0
+        for (i in 1..180) if (hist[i] > hist[hb]) hb = i
+        if (hist[hb] > 0.15f) {
+            var d = 0f
+            if (hb in 1..179) { val y0 = hist[hb - 1]; val y1 = hist[hb]; val y2 = hist[hb + 1]; d = ((y0 - y2) / (2f * (y0 - 2f * y1 + y2) + 1e-9f)).coerceIn(-0.5f, 0.5f) }
+            val raw = 60f + hb + d
+            // a slow song counted twice too fast (every second "beat" is empty) is counted slowly
+            if (raw > 126f) { val e = every(fr * 60f / raw); thin = (thin + (if (e < 0.5f) 1 else if (e > 0.62f) -1 else 0)).coerceIn(-6, 6) } else { thin = 0; half = false }
+            if (thin >= 5) half = true else if (thin <= -5) half = false
+            val nb = if (half) raw / 2f else raw
+            val leap = bpm == 0f || abs(nb / bpm - 1f) > 0.06f
+            bpm = if (leap) nb else bpm + (nb - bpm) * 0.5f
+            period = fr * 60f / bpm
+            if (leap) { locked = false; forget() }
+        }
+        confidence = (conf * 1.6f).coerceIn(0f, 1f)
+    }
+
+    private var thin = 0; private var half = false
+    /** The best grid of period [p]: how strong are its weaker beats against its stronger ones, every second one compared? */
+    private fun every(p: Float): Float {
+        var best = -1f; var a = 0f; var b = 0f
+        for (k in 0 until p.toInt()) {
+            var x = 0f; var y = 0f; var j = 0
+            while (k + j * p < n - 3) { val v = (0..2).maxOf { at(side, k + j * p + it - 1f) }; if (j % 2 == 0) x += v else y += v; j++ }
+            if (max(x, y) + 0.5f * min(x, y) > best) { best = max(x, y) + 0.5f * min(x, y); a = max(x, y); b = min(x, y) }
+        }
+        return b / max(1e-3f, a)
+    }
+
+    private fun forget() { seen = 0; down = -1; threes = 0; votes.fill(0f) }
+
+    /** How well a beat [ago] frames back (and one period before it, and so on) falls on the strong rises. */
+    private fun fit(ago: Float): Float {
+        var s = 0f; var w = 1f; var j = 0
+        while (j < 12 && ago + j * period < n - 2) { s += (at(side, ago + j * period) + 0.5f * (at(side, ago + j * period - 1f) + at(side, ago + j * period + 1f))) * w; w *= 0.92f; j++ }
+        return s
+    }
+
+    private fun align() {
+        if (n / period < 3f) return
+        val steps = period.toInt()
+        var bp = 0f; var bs = -1f
+        for (k in 0 until steps) { val s = fit(k.toFloat()); if (s > bs) { bs = s; bp = k.toFloat() } }
+        if (bs <= 0f) return
+        fun due(ago: Float): Float { val e = frame - ago; return e + period * ceil((frame - e + 1e-6f) / period) }
+        fun off(b: Float): Float = ((b - nextBeat + period / 2f) % period + period) % period - period / 2f
+        if (nextBeat <= 0f || !locked) { nextBeat = due(bp); if (nextBeat - leadF <= lastBeat + period * 0.4f) nextBeat += period; locked = true; other = 0; return }
+        // the best place near the grid we follow…
+        var np = 0f; var ns = -1f
+        for (k in 0 until steps) if (abs(off(due(k.toFloat()))) <= period * 0.17f) { val s = fit(k.toFloat()); if (s > ns) { ns = s; np = k.toFloat() } }
+        // …is kept until another one has been clearly better for a while
+        if (bs > ns * 1.22f && abs(off(due(bp))) > period * 0.17f) {
+            if (++other >= 10) { nextBeat += off(due(bp)); if (nextBeat - leadF <= lastBeat + period * 0.3f) nextBeat += period; other = 0; forget() }
+        } else other = max(0, other - 1)
+        if (ns > 0f) nextBeat += 0.4f * off(due(np))
+    }
+
+    /** Is this beat a "one"?  Strong in the low region, a new chord, and no snare. */
+    private fun judge() {
+        judged = true
+        val ago = frame - (lastBeat + leadF)
+        var l = 0f; var m = 0f; val a = (ago - period * 0.18f).coerceAtLeast(0f).toInt(); val b = (ago + period * 0.14f).toInt()
+        for (k in a..b) { l = max(l, at(lowE, k.toFloat())); m = max(m, at(midE, k.toFloat())) }
+        var xy = 0f; var xx = 1e-9f; var yy = 1e-9f
+        for (i in 0 until SHAPE) { xy += now[i] * before[i]; xx += now[i] * now[i]; yy += before[i] * before[i] }
+        val i = bi % BARS; hl[i] = l; hm[i] = m; hh[i] = 1f - xy / sqrt(xx * yy)
+        if (seen < 12) return
+        val c = min(seen, BARS - 4)
+        val zl = z(hl, c); val zm = z(hm, c); val zh = z(hh, c)
+        fun again(lag: Int): Float { var s = 0f; for (k in 0 until c - lag) s += zl[k] * zl[k + lag] + 0.7f * zm[k] * zm[k + lag] + 1.2f * zh[k] * zh[k + lag]; return s / (c - lag) }
+        val r3 = again(3); val r4 = again(4)
+        threes = (threes + (if (r3 > r4 + 0.35f) 1 else -1)).coerceIn(-8, 8)
+        val want = if (threes >= 6) 3 else if (threes <= 0) 4 else meter
+        if (want != meter) { meter = want; votes.fill(0f); down = -1 }
+        // z[0] is this beat, z[k] the one k beats ago: which of the places in the bar carries the "ones"?
+        val s = FloatArray(meter); val q = IntArray(meter)
+        for (k in 0 until c) { val o = Math.floorMod(bi - k, meter); s[o] += zl[k] + 1.3f * zh[k] - 0.6f * zm[k]; q[o]++ }
+        for (o in 0 until meter) s[o] = s[o] / max(1, q[o])
+        var top = 0; for (o in 1 until meter) if (s[o] > s[top]) top = o
+        var second = -9f; for (o in 0 until meter) if (o != top) second = max(second, s[o])
+        for (o in 0 until 4) votes[o] *= 0.88f
+        votes[top] += (s[top] - second).coerceIn(0f, 1f)
+        var lead = 0; for (o in 1 until meter) if (votes[o] > votes[lead]) lead = o
+        val cur = if (down >= 0) votes[Math.floorMod(down, meter)] else 0f
+        if (votes[lead] > 0.9f && votes[lead] > cur * 1.8f) down = lead
+    }
+
+    private fun z(h: FloatArray, c: Int): FloatArray {
+        val o = FloatArray(c) { h[Math.floorMod(bi - it, BARS)] }
+        val m = o.average().toFloat(); var d = 0f; for (v in o) d += (v - m) * (v - m); d = sqrt(d / c) + 0.02f + 0.05f * abs(m)
+        for (i in o.indices) o[i] = (o[i] - m) / d
+        return o
+    }
+
+    companion object { private const val BARS = 52; const val SHAPE = 24 }
+}

@@ -140,6 +140,18 @@ class ScreensTest {
         shot("4-setari", 3)
     }
 
+    @Test fun testRecording() {                  // rhythm and lights as a file to send: recorded from the running engine
+        prepare(Mode.PARTY, admin = true)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column { ro.geovila.lightstudio.ui.RecordingPanel(); ro.geovila.lightstudio.ui.AtmosphereControls() } } } }
+        rule.waitForIdle()
+        ShowController.startRecording(); shot("22-inregistrare", 6)
+        assertTrue(ShowController.recordLeft.value in 100..118)
+        ShowController.stopRecording(); val text = ShowController.recording.value!!
+        assertTrue(text.lines().count { it.startsWith("B ") } >= 5 && text.lines().any { it.startsWith("E ") } && text.lines().count { it.startsWith("A ") } > 10)
+        assertTrue(!text.contains("192.168"))
+        shot("22b-inregistrare-gata", 1)
+    }
+
     @Test fun swipeToTheSpeaker() {             // the bar at the bottom follows a swipe across the pages
         prepare(Mode.PARTY, admin = false, dmx = false)
         rule.setContent { GeoVilaTheme { AppRoot() } }
