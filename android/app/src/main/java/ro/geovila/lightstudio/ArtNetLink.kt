@@ -15,6 +15,27 @@ import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 
 /**
+ * What waits to be sent.  A picture of the wall takes several packets: they go in together and come out together, so the
+ * bars never show half of one picture and half of the next.
+ */
+internal class Outbox {
+    class Out(val ip: String, val universe: Int, val data: ByteArray)
+    private val lock = Object()
+    private val waiting = LinkedHashMap<Long, Out>()
+
+    fun put(ip: String, universes: IntArray, data: Array<ByteArray>) = synchronized(lock) {
+        for (i in data.indices) waiting[(ip.hashCode().toLong() shl 16) or universes[i].toLong()] = Out(ip, universes[i], data[i].copyOf())
+        lock.notify()
+    }
+    /** Everything that waits, or nothing after [ms]. */
+    fun take(ms: Long): List<Out> = synchronized(lock) {
+        if (waiting.isEmpty()) try { lock.wait(ms) } catch (_: InterruptedException) {}
+        waiting.values.toList().also { waiting.clear() }
+    }
+    fun clear() = synchronized(lock) { waiting.clear(); lock.notifyAll() }
+}
+
+/**
  * Art-Net over the phone's Wi-Fi: one UDP socket bound to the Wi-Fi network (so packets never leave
  * through mobile data, even when the Wi-Fi has no internet), unicast ArtDmx to the LED controller and
  * to the Art-Net–DMX node, ArtPoll discovery, automatic re-binding when the Wi-Fi comes back.
@@ -31,9 +52,7 @@ class ArtNetLink(context: Context) {
     private val seq = ConcurrentHashMap<Long, Int>()
     private val addrCache = ConcurrentHashMap<String, InetAddress>()
     // frames are handed to a sender thread, so a slow Wi-Fi send never stalls the show (or the picture on screen)
-    private class Out(val ip: String, val universe: Int, val data: ByteArray)
-    private val outbox = LinkedHashMap<Long, Out>()
-    private val outLock = Object()
+    private val outbox = Outbox()
     private var txThread: Thread? = null
     val nodes = ConcurrentHashMap<String, ArtNet.Node>()
     @Volatile var wifiConnected = false; private set
@@ -76,21 +95,14 @@ class ArtNetLink(context: Context) {
         txThread = Thread({ sendLoop() }, "artnet-tx").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1; start() }
     }
 
-    /** Queue one universe for sending; a newer frame for the same universe replaces one not yet sent. */
-    fun queueDmx(ip: String, universe: Int, data: ByteArray) {
-        val key = (ip.hashCode().toLong() shl 16) or universe.toLong()
-        synchronized(outLock) { outbox[key] = Out(ip, universe, data.copyOf()); outLock.notify() }
-    }
+    /** Queue a whole picture for sending; a newer one replaces what has not been sent yet. */
+    fun queueFrame(ip: String, universes: IntArray, data: Array<ByteArray>) = outbox.put(ip, universes, data)
 
-    fun dropQueued() { synchronized(outLock) { outbox.clear() } }
+    fun dropQueued() = outbox.clear()
 
     private fun sendLoop() {
         while (running) {
-            val batch: List<Out>
-            synchronized(outLock) {
-                if (outbox.isEmpty()) try { outLock.wait(500) } catch (_: InterruptedException) {}
-                batch = outbox.values.toList(); outbox.clear()
-            }
+            val batch = outbox.take(500)
             for (o in batch) sendDmx(o.ip, o.universe, o.data)
             val sip = syncIp
             if (sip.isNotEmpty() && batch.any { it.ip == sip }) sendSync(sip)
@@ -105,7 +117,7 @@ class ArtNetLink(context: Context) {
         closeSocket()
         try { multicastLock?.release() } catch (_: Exception) {}
         rxThread = null
-        synchronized(outLock) { outbox.clear(); outLock.notifyAll() }
+        outbox.clear()
         txThread = null
         wifiConnected = false
     }

@@ -403,7 +403,20 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     fun play(p: WallPlay?) { if (p == null) { playAsked = null; playStop = true } else { playStop = false; playAsked = p } }
     /** 0..1: how loud the room is, for the game that needs it. */
     @Volatile var shout = 0f
-    private var lastHeard = AudioFeatures(); private var thaw = 0f
+    private var lastHeard = AudioFeatures(); private var thaw = 0f; private var coastPh = 0f; private var coastN = 0
+
+    // when something is started by hand over something else, the wall is led from what was there to what comes
+    private var raw = FloatArray(mix.d.size)
+    private var ghost = Frame(cfg.rows); private var ghostK = 0f; private var ghostS = 0.3f
+    private fun lead(seconds: Float) { ghost.copyFrom(prevOut); ghostK = 1f; ghostS = seconds }
+
+    /** The player needs a moment to start again after the statues: until its sound is back, the song goes on by itself on the same beat. */
+    private fun coast(l: AudioFeatures, dt: Float): AudioFeatures {
+        coastPh += dt * (if (l.bpm in 50f..200f) l.bpm else 110f) / 60f; while (coastPh >= 1f) { coastPh -= 1f; coastN++ }
+        val hit = kotlin.math.exp(-coastPh * 5f)
+        return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence,
+            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN)
+    }
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
     private var intro = 1f
@@ -437,7 +450,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         mapper = Mapper(c)
         ctx = Ctx(geometry)
         layers.clear(); curId = ""
-        mix = Frame(c.rows); prevOut = Frame(c.rows); held = Frame(c.rows); soft = Frame(c.rows)
+        mix = Frame(c.rows); prevOut = Frame(c.rows); raw = FloatArray(mix.d.size); ghost = Frame(c.rows); ghostK = 0f; held = Frame(c.rows); soft = Frame(c.rows)
         fx = QuickFxPlayer(geometry); wall = WallPlayer(geometry); shows = c.userShows
         holdK = 0f; accent = null; accentId = ""; accentK = 0f
         if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
@@ -532,8 +545,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     fun step(dt: Float, sound: AudioFeatures, st: ShowState): EngineFrame {
         clock += dt
         // the statues: the music is paused for a few seconds, which is not the end of the song; the show waits where it was
-        if (wall.holding) thaw = 2.5f else thaw -= dt
-        val audio = if (wall.holding || thaw > 0f && sound.silent) lastHeard else sound.also { lastHeard = it }
+        if (wall.holding) { thaw = 2.5f; coastPh = lastHeard.beatPhase; coastN = 0 } else thaw -= dt
+        val audio = if (wall.holding) lastHeard else if (thaw > 0f && sound.silent && !lastHeard.silent) coast(lastHeard, dt) else sound.also { lastHeard = it }
         // scenes and "no music" shows run on the inner tempo; only Party / DJ with music use the microphone
         val scene = if (st.mode == Mode.LOUNGE) loungeScene(dt, st) else null
         val mood = if (st.mode == Mode.PARTY) Moods.byId(st.partyStyle) else null
@@ -671,7 +684,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         }
         if (st.complexity < 0.45f && !newYear) simplify((0.45f - st.complexity) / 0.45f, dt) else soft.copyFrom(mix)
         // the wall holds its breath: before a drop that can be foreseen, and inside the Freeze & Release figure
-        fxAsked?.let { fxAsked = null; if (!st.blackout) fx.trigger(it) }
+        fxAsked?.let { fxAsked = null; if (!st.blackout) { fx.trigger(it); lead(if (it == QuickFx.EXPLOSION) 0.1f else 0.3f) } }
         if (playStop || newYear || st.blackout) { playStop = false; wall.cancel() }
         playAsked?.let { playAsked = null; if (!st.blackout && !newYear) wall.start(it) }
         val figure = when {
@@ -715,8 +728,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         var now = 0f; for (v in mix.d) now += v.coerceIn(0f, 1f); outAvg += (now / mix.d.size - outAvg) * min(1f, dt * 2.5f)
         fx.step(mix, pal, dt)
         wall.step(mix, pal, dt, shout, alive = (st.mode == Mode.PARTY || st.mode == Mode.DJ) && still < 0.5f && !mute && mood?.alwaysOn != true)
+        if (wall.turned) { wall.turned = false; lead(0.35f) } else if (fx.hit && fx.now == QuickFx.DROP) lead(0.1f)      // a drop hits at once for the eye, but it is not a cut
+        if (ghostK > 0f) { ghostK -= dt / ghostS; val q = smoothstep(0f, 1f, ghostK); if (q > 0f) for (i in mix.d.indices) { val v = mix.d[i].coerceIn(0f, 1f); mix.d[i] = v + (ghost.d[i] - v) * q } }
+        // 60 pictures a second are made and the wall takes 30: each one shown is the average of two, otherwise what lasts a
+        // single frame is seen on one beat and lost on the next, and fast movements stumble
+        val two = if (strobeOk) 0f else (1f - dt * 30f).coerceIn(0f, 0.5f)
+        for (i in mix.d.indices) { val v = mix.d[i].coerceIn(0f, 1f); mix.d[i] = v + (raw[i] - v) * two; raw[i] = v }
         var lum = 0f
-        for (i in mix.d.indices) { mix.d[i] = mix.d[i].coerceIn(0f, 1f); lum += mix.d[i] }
+        for (v in mix.d) lum += v
         lum /= mix.d.size
         // a wall that lights up all at once swells over a few frames instead of switching on: as quick for the eye, but not a cut
         if (!strobeOk && fx.now == null && wall.now == null) {

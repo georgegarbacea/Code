@@ -75,7 +75,7 @@ class BuildupDrop(g: Geometry) : Effect(g) {
         if (boom > 0f) {
             ring += sdt * 1.3f
             boom = max(0f, boom - sdt / 1.8f)
-            val white = (1f - since / 0.18f).coerceIn(0f, 1f)
+            val white = (1f - since / 0.4f).coerceIn(0f, 1f).let { it * it }
             for (col in 0 until N) for (r in 0 until g.rows) {
                 val rad = g.radius[col][r]
                 val k = (gauss(rad - ring, 0.09f) + 0.6f * gauss(rad - ring * 0.6f, 0.07f) + 0.25f * smoothstep(ring, 0f, rad)) * boom
@@ -100,7 +100,7 @@ class Staircase(g: Geometry) : Effect(g) {
             }
         }
         val lit = when (step) { 0 -> 0; 7 -> 6; else -> step }
-        val decay = 0.9f.pow(sdt * 60f)
+        val decay = exp(-sdt * 4.5f)
         for (col in 0 until N) {
             val on = g.inner[col] < lit
             hgt[col] += ((if (on) 1.05f else 0f) - hgt[col]) * min(1f, sdt * (if (on) 9f else 4f))
@@ -453,7 +453,7 @@ class Halloween(g: Geometry) : Effect(g) {
     override fun render(c: Ctx) {
         if (t > next) { flashAt = t; next = t + 7f + rng.nextFloat() * 8f }
         val since = t - flashAt
-        val fl = if (since < 0.08f || (since > 0.2f && since < 0.28f)) 0.5f else 0f
+        val fl = 0.5f * exp(-since * 11f) + (if (since > 0.24f) 0.4f * exp(-(since - 0.24f) * 8f) else 0f)      // two strokes, each dying away
         for (col in 0 until N) {
             val flick = 0.6f + 0.4f * noise3(col * 1.7f, t * 4f, 0f)
             for (r in 0 until g.rows) {

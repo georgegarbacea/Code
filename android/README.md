@@ -22,6 +22,12 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Nou în 2.3 – stilul „Pe muzică” 🔊 și pornire automată:** un stil Party foarte sensibil la muzică: fiecare lovitură de bas pleacă de la șemineu spre margini (*Puls pe muzică*), toba mare aprinde jumătatea de jos a unui panou, toba mică jumătatea de sus a celuilalt, iar cinelurile sclipesc pe margine (*Tobe pe perete*); celelalte efecte ale stilului sunt tot analizoare și efecte pe bas, iar imaginea se schimbă rar (la 64 de bătăi), ca muzica să se vadă, nu schimbările. Proiectoarele se aprind pe fiecare lovitură și scad între ele, sar în alt loc sau fac „da din cap” pe fiecare bătaie, schimbă culoarea la 4 bătăi și modelul la 8, iar inelul LED pulsează cu basul. Luminile se aprind singure când deschizi aplicația (*Setări → Siguranță → Pornire*), fără să le ia de la alt telefon care le comandă deja. ![](docs/img/21-pe-muzica.jpg)
 - **Nou în 2.3.1 – controlerul LED găsit singur și «Verifică totul»:** dacă SP801E primește altă adresă IP de la router (de exemplu după ce a fost trecut pe alt mod în BanlanX și înapoi pe Art-Net), aplicația îl găsește în rețea și trece singură la adresa nouă. În *Setări → Rețea*, butonul **Verifică totul** controlează Wi-Fi-ul, răspunsul controlerului, universurile din BanlanX, benzile, luminozitatea, intensitatea generală, OFF, testele de calibrare uitate și dacă alt telefon comandă luminile; ce se poate repara se repară pe loc, iar restul este explicat.
 - **Nou în 2.3.2 – când controlerul răspunde, dar panourile rămân stinse:** aplicația trimite la adresa de la care răspunde controlerul, chiar dacă în răspuns scrie altă adresă (rămasă de dinainte). **Verifică totul** mai testează dacă mesajele trimise direct ajung la controler; dacă nu ajung, pornește singur trimiterea către toată rețeaua. Arată și ce spune controlerul despre el însuși: dacă primește culorile și raportul lui de stare. În *Setări → Rețea* sunt două comutatoare noi, pentru controlere mai pretențioase: **ArtSync după fiecare cadru** și **Trimite către toată rețeaua**.
+- **Nou în 3.2.1 – fără clipiri și tăieturi:**
+  - Fiecare imagine trimisă la benzi e media a două imagini desenate (aplicația desenează 60 pe secundă, peretele primește 30), deci mișcările rapide curg și niciun vârf nu mai apare o dată da, o dată nu.
+  - Orice pornești peste altceva (mesaj, joc, Quick FX) se leagă lin de ce era pe perete; la fel fazele jocurilor. Drop și Explosion urcă în câteva cadre, nu dintr-unul singur.
+  - O imagine pleacă spre controler întreagă: barele nu mai pot arăta jumătate din una și jumătate din următoarea.
+  - După „Statuile”, luminile continuă pe același ritm până revine sunetul.
+  - Verificare: teste care apasă la întâmplare pe orice, 36 de minute simulate, și trec prin fiecare efect căutând clipiri de un cadru.
 - **Nou în 3.2 – jocuri și mesaje pe perete** (butonul „Jocuri și mesaje pe perete”, în Lumini, Studio și Guest Mode):
   - **Mesaj:** un nume sau o urare trece cu litere mari pe cele 12 bare, de la dreapta la stânga, pe după șemineu; cu ă, â, î, ș, ț și ♥. Culoarea, viteza și de câte ori trece se aleg. La final, vârsta (sau două inimi) rămâne mare pe perete, apoi vin artificiile.
   - **Ruleta:** lumina aleargă pe cele 12 bare, încetinește și se oprește pe una; telefonul arată numărul ei și o provocare.
@@ -73,7 +79,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `cc1fadf61efc96ff2c38a145db87292879b7c040d989eae15a5e25f518c24717`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `277b0db28d04c02a691964e5db3815b9da668a34e36273d93d295b9e124b2cf4`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -81,7 +87,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 80 de teste de nucleu + 27 de randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 84 de teste de nucleu + 27 de randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```

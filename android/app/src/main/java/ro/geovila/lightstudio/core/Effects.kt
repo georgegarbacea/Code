@@ -296,7 +296,7 @@ class ColorWash(g: Geometry) : Effect(g) {
 class Heartbeat(g: Geometry) : Effect(g) {
     override fun render(c: Ctx) {
         val ph = if (c.a.bpm > 0) c.a.beatPhase else t % 1f
-        val e = min(1f, exp(-(ph - 0.02f).pow(2) / 0.002f) + 0.7f * exp(-(ph - 0.22f).pow(2) / 0.002f))
+        val e = min(1f, exp(-(ph - 0.1f).pow(2) / 0.016f) + 0.7f * exp(-(ph - 0.4f).pow(2) / 0.018f))
         for (col in 0 until N) for (r in 0 until g.rows) {
             val rad = g.radius[col][r]
             pal(c, col, r, 0.4f + 0.3f * e + rad * 0.2f, (0.08f + 0.92f * e * (0.5f + 0.5f * c.intensity)) * gauss(rad - 0.1f * e, 0.35f + 0.3f * e))

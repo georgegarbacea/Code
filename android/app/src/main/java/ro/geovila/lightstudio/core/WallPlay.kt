@@ -112,6 +112,8 @@ class WallPlayer(private val g: Geometry) {
     var info: PlayInfo? = null; private set
     /** The picture and the heads stand still (the statues). */
     val holding: Boolean get() = info?.phase == PlayPhase.STATUE
+    /** The picture has just become another one (the engine then leads from the old to the new instead of cutting). */
+    var turned = false
 
     private val own = Frame(g.rows)
     private var t = 0f; private var phaseT = 0f; private var k = 0f; private var ending = false; private var cover = 1f; private var phase = PlayPhase.RUN
@@ -119,7 +121,8 @@ class WallPlayer(private val g: Geometry) {
     private val c = FloatArray(3)
 
     fun start(p: WallPlay) {
-        now = p; t = 0f; phaseT = 0f; ending = false; info = null; k = min(k, 0.3f); cover = 1f
+        if (now != null) turned = true                    // over another one: the wall is already taken
+        now = p; t = 0f; phaseT = 0f; ending = false; info = null; cover = 1f
         when (p) {
             is WallPlay.Message -> { cols = WallFont.columns(WallFont.clean(p.text)); pos = 0f; passes = 0; phase = PlayPhase.RUN; hold = holdOf(WallFont.clean(p.text)); works = null }
             is WallPlay.Roulette -> { rnd = Random(p.seed); from = rnd.nextInt(NUM_PROFILES); winner = rnd.nextInt(NUM_PROFILES); lit.fill(0f); sparks.clear(); phase = PlayPhase.SPIN }
@@ -132,7 +135,7 @@ class WallPlayer(private val g: Geometry) {
     fun cancel() { if (now != null) { ending = true; info = null } }
     fun forget() { now = null; info = null; k = 0f; ending = false }
 
-    private fun go(p: PlayPhase) { phase = p; phaseT = 0f }
+    private fun go(p: PlayPhase) { phase = p; phaseT = 0f; if (now !is WallPlay.Statues) turned = true }
 
     /** [shout] 0…1: how loud the room is now; [alive]: the show underneath moves by itself. */
     fun step(mix: Frame, pal: Palette, dt: Float, shout: Float, alive: Boolean) {
@@ -179,14 +182,14 @@ class WallPlayer(private val g: Geometry) {
         }
         if (phase == PlayPhase.RUN) {
             // the sign walks to the left, as one reads; behind the fireplace it goes on unseen
-            val s = floor(pos).toInt(); val e = smoothstep(0.1f, 0.6f, pos - s)
+            val s = floor(pos).toInt(); val e = smoothstep(0.05f, 0.7f, pos - s)
             for (col in 0 until NUM_PROFILES) {
                 val v = if (col < 6) col else col + GAP
                 val i = s + v - (TRACK - 1); val a = cols.getOrElse(i) { 0 }; val b = cols.getOrElse(i + 1) { 0 }
                 val along = (i + e) * 0.035f
                 for (r in 0 until g.rows) {
                     val bit = WallFont.bit(g.y[r]); val x = if (a and bit != 0) 1f else 0f; val z = if (b and bit != 0) 1f else 0f
-                    val on = x + (z - x) * e; ink(p.look, pal, along, g.y[r]); own.addRgb(col, r, c, 0.02f + 0.95f * on)
+                    val on = x + (z - x) * e; ink(p.look, pal, along, g.y[r]); own.addRgb(col, r, c, 0.97f * on)          // (black around: the weakest light would only be specks)
                 }
             }
             info = PlayInfo(p, phase, if (p.times == 0) -1f else ((cols.size + TRACK) * (p.times - passes) - pos) / (COLS_S * p.pace.coerceIn(0.4f, 2f)))
@@ -257,7 +260,7 @@ class WallPlayer(private val g: Geometry) {
             PlayPhase.READY_LEFT, PlayPhase.READY_RIGHT -> { val right = phase == PlayPhase.READY_RIGHT
                 if (right) side(false, scoreL, scoreL, 0.3f)
                 val n = (3 - phaseT.toInt()).coerceIn(1, 3); val glyph = WallFont.glyph('0' + n); val v = 0.45f + 0.5f * exp(-(phaseT % 1f) * 3f)
-                for (i in 0 until 6) for (r in 0 until g.rows) { team(right, g.y[r]); own.addRgb(if (right) 6 + i else i, r, c, if (glyph[WIDE[i]] and WallFont.bit(g.y[r]) != 0) v else 0.03f) }
+                for (i in 0 until 6) for (r in 0 until g.rows) { team(right, g.y[r]); if (glyph[WIDE[i]] and WallFont.bit(g.y[r]) != 0) own.addRgb(if (right) 6 + i else i, r, c, v) }
                 if (phaseT >= len) { heard.clear(); loud = 0f; peak = 0f; go(if (right) PlayPhase.RIGHT else PlayPhase.LEFT) } }
             PlayPhase.LEFT, PlayPhase.RIGHT -> { val right = phase == PlayPhase.RIGHT
                 heard += s; peak = max(peak, loud)
@@ -282,7 +285,7 @@ class WallPlayer(private val g: Geometry) {
     /** One team's six bars, [h] high, with a white line at [top]. */
     private fun side(right: Boolean, h: Float, top: Float, k: Float) {
         for (i in 0 until 6) { val col = if (right) 6 + i else i; val lift = h * (1f + 0.07f * sin(t * 7f + i * 1.7f))
-            for (r in 0 until g.rows) { val y = g.y[r]; team(right, y); own.addRgb(col, r, c, k * (0.03f + 0.92f * smoothstep(lift + 0.02f, lift - 0.03f, y)))
+            for (r in 0 until g.rows) { val y = g.y[r]; team(right, y); own.addRgb(col, r, c, k * (0.07f + 0.88f * smoothstep(lift + 0.02f, lift - 0.03f, y)))
                 if (top > 0.03f) { val v = k * 0.8f * gauss(y - top, g.yw(0.018f)); own.add(col, r, v, v, v) } } }
     }
     private fun team(right: Boolean, y: Float) { if (right) { c[0] = 1f; c[1] = 0.12f + 0.5f * y * y; c[2] = 0.5f * (1f - y) } else { c[0] = 0.1f * (1f - y); c[1] = 0.35f + 0.6f * y; c[2] = 1f } }

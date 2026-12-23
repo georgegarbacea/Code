@@ -480,7 +480,7 @@ class Supernova(g: Geometry) : Effect(g) {
         if (c.drop || (c.beat && beats % 4 == 0)) { cx = 0.1f + rng.nextFloat() * 0.8f; cy = 0.25f + rng.nextFloat() * 0.5f; age = 0f; hue = rng.nextFloat() }
         age += sdt
         val shell = 2.4f * (1f - exp(-age * 1.1f)); val sb = exp(-age * 0.8f)
-        val cloud = exp(-age * 1.5f); val flash = (1f - age / 0.2f).coerceIn(0f, 1f)
+        val cloud = exp(-age * 1.5f); val flash = (1f - age / 0.4f).coerceIn(0f, 1f).let { it * it }
         // the next star, growing brighter until its turn
         val charge = ((beats % 4) + c.a.beatPhase) / 4f
         for (col in 0 until N) {

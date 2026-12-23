@@ -577,6 +577,7 @@ object ShowController {
         micSource = src
         val t = Thread({
             var rec: AudioRecord? = null
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) } catch (_: Exception) {}      // a late piece of sound is a late beat
             try {
                 val sr = 44100
                 val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -755,7 +756,7 @@ object ShowController {
                         lastLed = fr.universes; ledSent++
                         val dest = ledDest(cfg, l)
                         l.syncIp = if (cfg.ledNode.artSync) dest else ""
-                        fr.universes.forEachIndexed { i, d -> l.queueDmx(dest, engine.mapper.universes[i], d) }
+                        l.queueFrame(dest, engine.mapper.universes, fr.universes)
                     }
                 }
                 val dmx = fr.dmxOut
@@ -769,7 +770,7 @@ object ShowController {
                     if (sameFor == 0f || sameFor >= 0.25f) {
                         if (sameFor > 0f) sameFor = dmxInt
                         lastDmx = dmx; dmxSent++
-                        l.queueDmx(cfg.dmxNode.ip, cfg.dmxNode.universe, dmx)
+                        l.queueFrame(cfg.dmxNode.ip, intArrayOf(cfg.dmxNode.universe), arrayOf(dmx))
                     }
                 }
             }

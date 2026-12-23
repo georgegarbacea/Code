@@ -1,6 +1,7 @@
 package ro.geovila.lightstudio.ui
 
 import android.Manifest
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -110,12 +111,14 @@ fun FunScreen(first: String = "msg", onBack: () -> Unit) {
 private fun MessagePanel(now: Stage?) {
     var text by rememberSaveable { mutableStateOf("") }; var look by rememberSaveable { mutableStateOf(MsgLook.GOLD) }
     var times by rememberSaveable { mutableStateOf(2) }; var pace by rememberSaveable { mutableStateOf(1f) }; var finale by rememberSaveable { mutableStateOf(true) }
+    var tapped by remember { mutableStateOf(-10_000L) }
     val seen = remember(text) { WallFont.clean(text) }; val on = now?.kind == "msg"; val keys = LocalFocusManager.current
     Panel("Scrie pe perete") {
         TextInput("Mesajul tău", text, Modifier.fillMaxWidth()) { text = it.take(WallFont.MAX + 12) }
         ChipGroup(listOf("La mulți ani, ", "Bun venit, ", "Te iubesc, ", "Casă de piatră!", "Crăciun fericit!", "Un an nou fericit!").map { it to it.trim().trimEnd(',') } + ("♥" to "♥"), null) { v -> text = if (v == "♥") (text.trimEnd() + " ♥ ").trimStart() else v }
         if (text.isNotBlank()) Hint(if (seen.isEmpty()) "Pe perete pot scrie litere latine, cifre și ♥." else "Pe perete: $seen" + (if (seen.length >= WallFont.MAX) " (mai mult nu încape)" else ""), warn = seen.isEmpty())
         BigButton(if (on) "Oprește mesajul" else "Arată pe perete", Modifier.fillMaxWidth(), brush = if (on) null else C.accentCool, enabled = on || seen.isNotEmpty()) {
+            val t = SystemClock.elapsedRealtime(); if (t - tapped < 600) return@BigButton; tapped = t
             if (on) ShowController.stopPlay() else { keys.clearFocus(); ShowController.playOnWall(WallPlay.Message(seen, look, times, pace, finale)) } }
     }
     Panel("Cum arată") {
@@ -133,18 +136,21 @@ private fun MessagePanel(now: Stage?) {
 private fun Games(now: Stage?) {
     // the last result stays on the phone after the wall has gone back to the show
     var last by remember { mutableStateOf<Stage?>(null) }; var dare by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(now?.kind, now?.phase) { if (now?.phase == PlayPhase.RESULT) { last = now; if (now.kind == "roulette") dare = DARES.random() } }
-    fun play(p: WallPlay) { last = null; ShowController.playOnWall(p) }
+    LaunchedEffect(now?.kind, now?.phase) { if (now?.phase == PlayPhase.RESULT) last = now }
+    // two quick taps are one: the button has just become another one under the finger
+    var tapped by remember { mutableStateOf(-10_000L) }
+    fun once(f: () -> Unit) { val t = SystemClock.elapsedRealtime(); if (t - tapped > 600) { tapped = t; f() } }
+    fun play(p: WallPlay) { last = null; if (p is WallPlay.Roulette) dare = (DARES - dare).random(); ShowController.playOnWall(p) }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) play(WallPlay.Cheer(System.nanoTime())) }
     val kind = now?.kind?.takeIf { it != "msg" }
     val shown = if (kind != null) now else last
     if (shown != null) Board(shown, dare)
     if (kind == null || kind == "roulette") GameCard("Ruleta", "Fiecare își alege o bară, de la 1 la 12, numărate de la stânga. Lumina aleargă și se oprește pe una: cine a ales-o primește o provocare.",
-        if (kind == "roulette") "Oprește" else if (last?.kind == "roulette") "Încă o dată" else "Învârte", kind == "roulette") { if (kind != null) ShowController.stopPlay() else play(WallPlay.Roulette(System.nanoTime())) }
+        if (kind == "roulette") "Oprește" else if (last?.kind == "roulette") "Încă o dată" else "Învârte", kind == "roulette") { once { if (kind != null) ShowController.stopPlay() else play(WallPlay.Roulette(System.nanoTime())) } }
     if (kind == null || kind == "cheer") GameCard("Stânga contra dreapta", "Două echipe strigă pe rând, câte cinci secunde. Ține telefonul la mijloc, la aceeași distanță de amândouă. Muzica de pe telefonul acesta se oprește singură și revine la final.",
-        if (kind == "cheer") "Oprește" else if (last?.kind == "cheer") "Revanșa" else "Începe", kind == "cheer") { if (kind != null) ShowController.stopPlay() else if (ShowController.hasMicPermission()) play(WallPlay.Cheer(System.nanoTime())) else mic.launch(Manifest.permission.RECORD_AUDIO) }
+        if (kind == "cheer") "Oprește" else if (last?.kind == "cheer") "Revanșa" else "Începe", kind == "cheer") { once { if (kind != null) ShowController.stopPlay() else if (ShowController.hasMicPermission()) play(WallPlay.Cheer(System.nanoTime())) else mic.launch(Manifest.permission.RECORD_AUDIO) } }
     if (kind == null || kind == "statues") GameCard("Statuile", "Dansați cât se mișcă luminile. Când peretele îngheață în albastru, nimeni nu mai mișcă: cine clipește din picior iese. Muzica de pe telefonul acesta se oprește și ea.",
-        if (kind == "statues") "Gata jocul" else "Începe", kind == "statues") { if (kind != null) ShowController.stopPlay() else play(WallPlay.Statues(System.nanoTime())) }
+        if (kind == "statues") "Gata jocul" else "Începe", kind == "statues") { once { if (kind != null) ShowController.stopPlay() else play(WallPlay.Statues(System.nanoTime())) } }
     if (kind == "cheer") Hint("Sunetul e folosit doar ca să se vadă cât de tare strigați; nu se înregistrează.")
 }
 
@@ -159,7 +165,7 @@ private fun Board(s: Stage, dare: String) {
             PlayPhase.LEFT -> Triple("STÂNGA!", "Mai aveți ${s.secs} secunde", LEFT)
             PlayPhase.READY_RIGHT -> Triple("Dreapta, ${s.secs.coerceIn(1, 3)}…", "Stânga a făcut ${s.left} de puncte", RIGHT)
             PlayPhase.RIGHT -> Triple("DREAPTA!", "Mai aveți ${s.secs} secunde", RIGHT)
-            else -> Triple(when (s.number) { 1 -> "Câștigă stânga!"; 2 -> "Câștigă dreapta!"; else -> "Egalitate!" }, "Stânga ${s.left} · Dreapta ${s.right}", if (s.number == 1) LEFT else if (s.number == 2) RIGHT else C.cyan)
+            else -> if (s.left == 0 && s.right == 0) Triple("Nu am auzit nimic", "Apropiați telefonul și mai încercați o dată", C.cyan) else Triple(when (s.number) { 1 -> "Câștigă stânga!"; 2 -> "Câștigă dreapta!"; else -> "Egalitate!" }, "Stânga ${s.left} · Dreapta ${s.right}", if (s.number == 1) LEFT else if (s.number == 2) RIGHT else C.cyan)
         }
     }
     val shape = RoundedCornerShape(18.dp)

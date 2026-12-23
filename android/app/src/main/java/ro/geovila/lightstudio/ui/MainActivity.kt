@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,6 +109,7 @@ fun AppRoot() {
     val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     var calib by rememberSaveable { mutableStateOf(false) }
+    val pages = rememberSaveableStateHolder()
     var play by rememberSaveable { mutableStateOf(false) }          // the page with messages and games
     // the pages in the bar (the fireplace only when it is set up for the guests)
     val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode) {
@@ -136,7 +138,8 @@ fun AppRoot() {
     Box(Modifier.fillMaxSize().background(C.bg).navigationBarsPadding()) {      // the pictures on top go up under the status bar
         if (calib && admin) { Box(Modifier.statusBarsPadding()) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }) }; return@Box }
         if (play) { FunScreen { play = false }; return@Box }
-        Column(Modifier.fillMaxSize()) {
+        // coming back, every page is where it was left
+        pages.SaveableStateProvider("pages") { Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
                     Tab.LIGHTS -> if (cfg.guestMode) GuestScreen(onFun = { play = true }) else ConsoleScreen(onFun = { play = true })
@@ -151,7 +154,7 @@ fun AppRoot() {
                 // a tap jumps straight there (sliding through the pages in between would open them on the way)
                 scope.launch { if (kotlin.math.abs(i - pager.currentPage) > 1) pager.scrollToPage(i) else pager.animateScrollToPage(i) }
             }
-        }
+        } }
     }
 }
 

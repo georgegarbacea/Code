@@ -142,7 +142,7 @@ class ClubFlash(g: Geometry) : SignatureEffect(g, 47) {
         }
         if (c.kick) white = 1f
         if (c.drop) { colE.fill(1f); white = 1f }
-        val dec = exp(-c.dt * if (c.strobeOk) 13f else 8f)
+        val dec = exp(-c.dt * if (c.strobeOk) 13f else 5.5f)
         for (i in 0 until N) colE[i] *= dec
         for (i in 0 until bands) bandE[i] *= dec
         white *= exp(-c.dt * 9f)
@@ -157,7 +157,7 @@ class ClubFlash(g: Geometry) : SignatureEffect(g, 47) {
             if (k < 0.01f) continue
             val v = hue + (if (colE[col] >= bandE[b]) g.inner[col] * 0.05f else 0.4f + b * 0.045f)
             put(c, col, r, v, k)
-            val hot = (e * e * e * (0.35f + 0.4f * white) + cross * 0.5f) * gain    // the flash itself: white for an instant
+            val hot = (e * e * (0.32f + 0.4f * white) + cross * 0.5f) * gain    // the flash itself: white for an instant
             if (hot > 0.01f) out.add(col, r, hot, hot, hot)
         }
     }
@@ -410,11 +410,12 @@ class BeatSweep(g: Geometry) : BeatLocked(g, 71) {
  */
 class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
     private var burst = 0f; private var hue = 0f; private var lastCycle = -1; private var flip = false; private var fall = 0f; private var since = 9f; private var from = 0f; private var rise = 0f
-    private val glitter = FloatArray(N * g.rows)
+    private val glitter = FloatArray(N * g.rows); private val top = FloatArray(N); private val old = FloatArray(N); private var carry = 0f
 
     private fun fire() {
         if (since < 1.5f) return
-        since = 0f; rise = 1f; flip = !flip; hue += 0.13f
+        since = 0f; rise = 1f; carry = 1f; top.copyInto(old);            // what has been climbing stays until the burst is there, otherwise the wall blinks dark in between
+        flip = !flip; hue += 0.13f
         for (i in 0..5) for (r in 0 until g.rows) if (rng.nextFloat() < 0.4f) { val v = 0.5f + 0.5f * rng.nextFloat(); for (col in 0 until N) if (g.inner[col] == i) glitter[col * g.rows + r] = v }
     }
 
@@ -426,6 +427,7 @@ class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
         if (cyc != lastCycle) { if (lastCycle >= 0) fire(); lastCycle = cyc }
         if (c.drop) fire()
         if (rise > 0f) { rise -= c.dt / 0.07f; burst = min(1f, burst + c.dt / 0.07f) } else burst *= exp(-c.dt * 3.5f)      // it swells, it does not switch on
+        carry = max(0f, carry - c.dt / 0.12f)
         fall += c.dt
         while (fall > 0.045f) {                                          // the glitter comes down a pixel at a time
             fall -= 0.045f
@@ -438,12 +440,13 @@ class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
         for (col in 0 until N) {
             val i = g.inner[col]
             val lag = (if (flip) i else 5 - i) * 0.07f
-            val h = ((climb * 1.35f - lag).coerceIn(0f, 1f) * (1f - roll) + roll) * 140f
+            val h = ((climb * 1.35f - lag).coerceIn(0f, 1f) * (1f - roll) + roll) * 140f; top[col] = h
             for (r in 0 until g.rows) {
                 val y = Y[r]
                 val shimmer = 1f - roll * 0.55f * noise3(i * 1.7f, r * 0.9f, t * 13f)
                 val body = smoothstep(h + 6f, h - 6f, y) * (0.28f + 0.32f * levelS + 0.4f * roll) * beatPulse * shimmer
-                put(c, col, r, hue + y / 700f, body)
+                val stay = if (carry > 0f) smoothstep(old[col] + 6f, old[col] - 6f, y) * (0.5f + 0.3f * levelS) * carry else 0f
+                put(c, col, r, hue + y / 700f, max(body, stay))
                 var w = burst * 0.9f
                 if (h < 136f) w += exp(-((y - h) * (y - h)) / 40f) * 0.7f
                 val gl = glitter[col * g.rows + r]
