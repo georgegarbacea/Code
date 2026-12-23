@@ -437,7 +437,39 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
 
     fun headStates(): List<HeadState> = mh.heads
 
-    private companion object { const val FLASH_S = 0.6f }
+    private companion object {
+        const val FLASH_S = 0.6f
+        /** Pictures that are nothing but bars on black, on purpose. */
+        val BARS = setOf("music_bars", "rainbow_bars", "color_organ", "vu_meter")
+    }
+
+    private var glowT = 0f; private val glowA = FloatArray(3); private val glowB = FloatArray(3)
+    /** The light behind the picture: with the beat in the full passages, climbing with the tension before a drop, breathing in the quiet ones. */
+    private fun glow(k: Float, m: MusicMoment, a: AudioFeatures, dt: Float) {
+        glowT += dt
+        // two full, clean colours of the palette (its strongest one and the one farthest from it): dim greys and browns look dirty
+        var ia = 0f; var best = -1f
+        for (i in 0 until 12) { val c = pal.rgb(i / 12f); val q = satOf(c) * maxOf(c[0], c[1], c[2]); if (q > best) { best = q; ia = i / 12f } }
+        val ca = pal.rgb(ia).copyOf(); var ib = ia; best = 0.05f
+        for (i in 0 until 12) { val c = pal.rgb(i / 12f); val h = kotlin.math.abs(hueOf(c) - hueOf(ca)).let { min(it, 1f - it) } * satOf(c) * maxOf(c[0], c[1], c[2]); if (h > best) { best = h; ib = i / 12f } }
+        val cb = pal.rgb(ib).copyOf(); val ma = max(0.05f, maxOf(ca[0], ca[1], ca[2])); val mb = max(0.05f, maxOf(cb[0], cb[1], cb[2]))
+        val quick = min(1f, dt * (if (glowA[0] + glowA[1] + glowA[2] == 0f) 1000f else 1.2f))
+        for (ch in 0..2) { glowA[ch] += (ca[ch] / ma - glowA[ch]) * quick; glowB[ch] += (cb[ch] / mb - glowB[ch]) * quick }
+        val beat = 0.74f + 0.26f * kotlin.math.exp(-a.beatPhase.coerceIn(0f, 1f) * 3f)
+        climbK += ((if (m.part == SongPart.BUILD) 1f else 0f) - climbK) * min(1f, dt * 2f)
+        pulseK += ((if (m.part == SongPart.CHORUS || m.part == SongPart.DROP || m.part == SongPart.VERSE) 1f else 0f) - pulseK) * min(1f, dt * 2f)
+        climbH += (0.15f + 1.1f * m.tension - climbH) * min(1f, dt * 1.5f)
+        for (col in 0 until NUM_PROFILES) {
+            val wave = 0.86f + 0.14f * kotlin.math.sin(glowT * 0.7f + geometry.dist[col] * 3.4f)
+            for (r in 0 until mix.rows) {
+                val y = geometry.y[r]; val w = 0.5f + 0.5f * kotlin.math.sin(glowT * 0.23f + geometry.dist[col] * 1.6f + y * 1.4f)
+                val up = 1f - climbK * 0.75f * smoothstep(climbH - 0.15f, climbH + 0.15f, y)
+                val v = 1.25f * k * wave * (1f + (beat - 1f) * pulseK) * up; val o = mix.idx(col, r)
+                for (ch in 0..2) mix.d[o + ch] = 1f - (1f - mix.d[o + ch].coerceIn(0f, 1f)) * (1f - ((glowA[ch] + (glowB[ch] - glowA[ch]) * w) * v).coerceIn(0f, 0.6f))
+            }
+        }
+    }
+    private var outAvg = 0.2f; private var glowK = 0f; private var climbK = 0f; private var pulseK = 0f; private var climbH = 0f
 
     /** How far a pixel is through the cross-fade: the new picture may open from the fireplace, close from the ends, rise or seep in. */
     private fun through(transition: Transition, col: Int, r: Int, k: Float): Float {
@@ -644,6 +676,12 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val cap = 0.07f + 0.34f * ai.cue.level * ai.cue.level
         even += ((if (mood != null && !mute) (cap / max(0.02f, wallAvg)).coerceIn(0.68f, 1f) else 1f) - even) * min(1f, dt * 1.2f)
         if (even < 0.995f) for (i in mix.d.indices) mix.d[i] *= even
+        // …and the other way round: a picture of a few stars or thin lines leaves the wall almost black, whatever the slider
+        // says.  What is missing for this moment of the song comes as a glow behind it, in the colours of the evening
+        val lit = mood != null && !mute && !mood.alwaysOn && !newYear
+        if (lit) glowK = (glowK + (0.33f * ai.cue.level.pow(1.4f) - outAvg) * dt * (if (moment.part == SongPart.DROP) 4f else 1.2f)).coerceIn(0f, 0.5f)
+        else glowK += (0f - glowK) * min(1f, dt * 1.2f)
+        if (glowK > 0.01f && info.category != "winamp" && info.id !in BARS) glow(glowK, moment, a, dt)
         val breathless = mood != null && !mute && ai.cue.hold || fx.holding
         val pace = (if (fx.now != null) 1f else if (led) cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f)
         dance.set(figure)
@@ -660,10 +698,18 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (dipK > 0.004f) { val q = 1f - 0.3f * dipK; for (i in mix.d.indices) mix.d[i] *= q }
         figureK += ((if (scene != null) 0.35f else if (mood != null) 0.6f + 0.5f * st.complexity else 1f) - figureK) * min(1f, dt * 2f)
         dance.paint(mix, geometry, pal, dt, (figureK * (1f - still)).coerceIn(0f, 1f) * (if (fx.now != null) 0.4f else 1f))
+        // (measured after the figure, which takes light away too)
+        var now = 0f; for (v in mix.d) now += v.coerceIn(0f, 1f); outAvg += (now / mix.d.size - outAvg) * min(1f, dt * 2.5f)
         fx.step(mix, pal, dt)
         var lum = 0f
         for (i in mix.d.indices) { mix.d[i] = mix.d[i].coerceIn(0f, 1f); lum += mix.d[i] }
         lum /= mix.d.size
+        // a wall that lights up all at once swells over a few frames instead of switching on: as quick for the eye, but not a cut
+        if (!strobeOk && fx.now == null) {
+            val most = (0.24f - 0.2f * st.smooth) * dt * 60f * (if (mood != null && moment.part != SongPart.DROP && moment.part != SongPart.CHORUS) 0.4f else 1f)
+            var old = 0f; for (v in prevOut.d) old += v; old /= prevOut.d.size
+            if (lum - old > most) { val q = most / (lum - old); lum = 0f; for (i in mix.d.indices) { mix.d[i] = prevOut.d[i] + (mix.d[i] - prevOut.d[i]) * q; lum += mix.d[i] }; lum /= mix.d.size }
+        }
 
         // ---- photosensitivity guard while the strobe is off: no more than 3 flashes per second
         var limited = false

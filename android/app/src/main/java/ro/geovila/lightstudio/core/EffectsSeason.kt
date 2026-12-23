@@ -57,7 +57,7 @@ class BuildupDrop(g: Geometry) : Effect(g) {
         val a = c.a
         if (c.drop) { boom = 1f; ring = 0f; since = 0f; h = 0f }
         since += sdt
-        val target = if (a.buildup > 0.05f) 0.2f + 0.8f * a.buildup else 0.12f + 0.25f * a.bass * c.intensity
+        val target = if (a.buildup > 0.05f) 0.2f + 0.8f * a.buildup else 0.3f + 0.6f * a.bass * c.intensity
         h += (target - h) * min(1f, sdt * (if (target > h) 2.5f else 1f))
         // snare roll: one hit per beat, then two, then four as the build-up climbs
         val sub = when { a.buildup > 0.75f -> 4f; a.buildup > 0.4f -> 2f; else -> 1f }
@@ -68,7 +68,7 @@ class BuildupDrop(g: Geometry) : Effect(g) {
             val y = g.y[r]
             val body = smoothstep(h + 0.02f, h - 0.08f, y)
             val edge = gauss(y - h, g.yw(0.03f))
-            val k = (body * (0.22f + 0.4f * pulse * (0.3f + a.buildup)) + edge * (0.55f + 0.45f * pulse)) * fill
+            val k = (body * (0.3f + 0.42f * pulse * (0.5f + 0.8f * a.buildup)) + edge * (0.55f + 0.45f * pulse)) * fill
             pal(c, col, r, y * 0.6f + t * 0.02f + g.dist[col] * 0.1f, k)
             if (edge > 0.1f) { val w = edge * a.buildup * 0.5f * fill; out.add(col, r, w, w, w) }
         }

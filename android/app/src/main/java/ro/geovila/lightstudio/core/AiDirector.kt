@@ -43,6 +43,10 @@ object Traits {
         "gravity_rings:98 beat_sweep:98 music_bars:99 color_organ:100")
         .split(" ").associate { it.substringBefore(':') to it.substringAfter(':').toFloat() / 100f }
 
+    /** Pictures that leave most of the wall black (measured in the loud passages). */
+    val DARK = setOf("twinkle", "comet_chase", "heartbeat", "tunnel", "light_rain", "teardrops", "oscilloscope", "fireworks", "bounce", "disco_ball", "lightning",
+        "starfield", "ping_pong", "lasers", "lanterns", "echo", "sleigh_bells", "music_wave", "double_helix", "shooting_stars", "club_flash", "blinders")
+
     private val byId: Map<String, EffectTraits> = Effects.ALL.associate { e ->
         val said = if (e.tags.isEmpty()) 0.1f else e.tags.map { ENERGY[it] ?: 0.5f }.average().toFloat()
         val base = LIVELY[e.id]?.let { if (e.tags.isEmpty()) said else 0.65f * said + 0.35f * (0.1f + 0.85f * it) } ?: said
@@ -180,6 +184,8 @@ class AiDirector(seed: Int = 17) {
     private var chBeats = 0; private var lastBeats = 0
     private var peakT = 0f; private var breath = 0f
     private var lastPart = SongPart.SILENCE
+    /** Parts that feel alike share a figure: a chorus goes on with what the drop began. */
+    private fun kind(p: SongPart) = when (p) { SongPart.VERSE -> 1; SongPart.CHORUS, SongPart.DROP -> 2; SongPart.BUILD -> 3; else -> 0 }
     private fun high(p: SongPart) = p == SongPart.CHORUS || p == SongPart.DROP
     private var partNew = false             // the song moved on: answer at the next bar
     private var holdT = 0f; private var lift = 0f; private var falseAlarm = 0f
@@ -224,6 +230,7 @@ class AiDirector(seed: Int = 17) {
             if (id in recent && ago <= memory) s -= 1.1f * (1f - (ago - 1f) / memory) + 0.25f
             // what this evening has not seen yet comes first, what it has seen often waits
             val u = used[id] ?: 0; s += if (u == 0) 0.45f * (0.4f + 1.2f * tune.diversity) else -min(0.6f, 0.14f * u)
+            if (high(m.part) && !calm && id in Traits.DARK) s -= 0.5f          // mostly black pictures are for the quiet passages
             if (info.category == lastCat) s -= 0.1f
             if (info.category == "winamp") s -= 0.15f                         // plain analysers only now and then
             s += rng.nextFloat() * (0.12f + 0.5f * tune.diversity)
@@ -305,6 +312,7 @@ class AiDirector(seed: Int = 17) {
             cue.effect.isEmpty() -> new = true
             big -> new = timeIn > 1.5f
             cue.hold || m.climaxIn in 0f..7f && md.drops -> {}         // nothing new just before the high point
+            m.part == SongPart.BUILD && m.tension > 0.7f && timeIn < 40f -> {}     // the drop will bring the next picture, not its last two bars
             timeIn >= 1e4f -> new = bar
             partNew && bar && stage.fadeS < 10f && timeIn > min(20f, hold * 0.55f) -> { new = true; partNew = false }
             timeIn > hold -> new = bar
@@ -342,7 +350,7 @@ class AiDirector(seed: Int = 17) {
         }
         // the figure lasts one or two phrases; a drop always opens
         val chHold = if (cue.choreo == Choreo.EXPANSION && md.drops) 9f else max(14f, 26f * slow * (if (stage.pace < 1f) 1.8f else 1f))
-        if (big || cue.choreo == Choreo.NONE || cue.choreo !in stage.choreos || !cue.hold && bar && (chT > chHold && chBeats >= 16 || (partNew || chPart != m.part) && chT > 6f || a.bpm <= 0f && chT > chHold * 1.3f)) {
+        if (big || cue.choreo == Choreo.NONE || cue.choreo !in stage.choreos || !cue.hold && bar && !(m.part == SongPart.BUILD && m.tension > 0.7f && kind(chPart) == 3) && (chT > chHold && chBeats >= 16 || kind(chPart) != kind(m.part) && chT > 6f && m.beatsInPart >= 4 || a.bpm <= 0f && chT > chHold * 1.3f)) {
             cue.choreo = chooseChoreo(stage, m, big && Choreo.EXPANSION in stage.choreos); chT = 0f; chBeats = 0; chPart = m.part
             recentCh.addLast(cue.choreo); if (recentCh.size > 3) recentCh.removeFirst()
             if (big) { cue.restart = true; cue.release = true }

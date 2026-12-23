@@ -81,4 +81,19 @@ class TransitionTest {
         repeat(15 * 60 * 75) { val f = e.step(1f / 15f, AudioFeatures(), st); seen += f.effectId; pal += f.paletteId }
         println("TR seara: ${seen.size} din ${Traits.AUTO.size} efecte, ${pal.size} palete $pal"); assertTrue("only ${seen.size}", seen.size > Traits.AUTO.size * 0.8f); assertTrue("palettes $pal", pal.size >= 11)
     }
+
+    /** What the recording from the chalet showed: a party must not play on a nearly black wall, nor change its figure every few seconds. */
+    @Test fun aPartyIsBrightAndItsFiguresLast() {
+        for (seed in listOf(17, 5, 99)) { val e = ShowEngine(AppConfig(), seed); val st = ShowState(mode = Mode.PARTY, partyStyle = "ai", brightness = 1f); val dt = 1f / 30f; val by = HashMap<SongPart, ArrayList<Float>>(); var ch = Choreo.NONE; var since = 0f; var brief = 0; var n = 0; var worst = 0f; var last = 0f
+            var beat = 0f; var drops = 0
+            repeat(30 * 150) { i -> beat += dt * 2f; val b = beat.toInt(); val at = b % 96; val quiet = at in 64..95; if (b >= 96 && at == 0 && drops < b / 96) drops++          // 32 s full, 16 s without bass, drop
+                val ph = beat - b; val hit = kotlin.math.exp(-ph * 5f); val en = if (quiet) 0.42f else 0.64f
+                val a = AudioFeatures(t = i * dt, level = en + 0.2f * hit, bass = if (quiet) 0.15f else 0.4f + 0.5f * hit, sub = if (quiet) 0f else hit, mid = 0.45f, high = 0.4f, bands = FloatArray(32) { if (quiet && it < 8) 0.15f else 0.45f + 0.3f * hit }, onset = hit, bpm = 120f, bpmConfidence = 0.9f,
+                    beatPhase = ph, beatCount = b, kickCount = if (quiet) b / 96 * 64 + 64 else b / 96 * 64 + at, dropCount = drops, energy = en, energyLong = 0.55f, buildup = if (quiet) (at - 63) / 32f else 0f, breakdown = quiet, silent = false, loudDb = if (quiet) -19f else -15f, fullDb = if (quiet) -30f else -19f)
+                val f = e.step(dt, a, st); val lum = f.preview.d.average().toFloat(); if (i > 600) { by.getOrPut(f.moment.part) { ArrayList() } += lum; worst = max(worst, lum - last) }; last = lum
+                since += dt; if (f.choreo != ch) { if (i > 600 && since < 7f) brief++; ch = f.choreo; since = 0f; n++ } }
+            println("TR petrecere $seed: " + by.entries.joinToString { "${it.key} %.2f".format(it.value.average()) } + ", figuri $n (scurte $brief), salt %.2f".format(worst))
+            val drop = by[SongPart.DROP]!!.average(); val build = by[SongPart.BUILD]!!.average()
+            assertTrue("drop $drop", drop > 0.2); assertTrue("build $build", build > 0.1); assertTrue("the drop rises above the build", drop > build * 1.2); assertTrue("$brief short figures of $n", brief <= n / 4); assertTrue("jump $worst", worst < 0.3f) }
+    }
 }

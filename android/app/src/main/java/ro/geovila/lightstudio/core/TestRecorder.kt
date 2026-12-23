@@ -54,7 +54,7 @@ class TestRecorder(settings: String, val seconds: Float = 120f) {
         val d = fr.preview.d
         before?.let { p -> if (p.size == d.size) { var s = 0f; for (i in d.indices) s += kotlin.math.abs(d[i] - p[i]); jump = max(jump, s / d.size) } }; before = d
         if (slow >= 0.25f) { slow = 0f; val m = fr.moment
-            line("M $at ${n1(heard.loudDb)} ${n1(heard.fullDb)} ${n2(heard.energy)} ${n2(m.energy)} ${n2(m.tension)} ${n2(heard.buildup)} ${n2(heard.bpmConfidence)} ${if (heard.silent) "liniste" else if (heard.breakdown) "pauza" else "muzica"}") }
+            line("M $at ${n1(heard.loudDb)} ${n1(heard.fullDb)} ${n2(heard.energy)} ${n2(m.energy)} ${n2(m.tension)} ${n2(heard.buildup)} ${n2(heard.bpmConfidence)} ${n2(heard.sub)} ${n2(heard.level)} ${if (heard.silent) "liniste" else if (heard.breakdown) "pauza" else "muzica"}") }
         if (lights >= 0.1f) { lights = 0f; val per = d.size / NUM_PROFILES
             line("L $at " + String(CharArray(NUM_PROFILES) { c -> var s = 0f; for (i in c * per until (c + 1) * per) s += d[i]; ch(s / per) }) + " " + ch(jump)); jump = 0f }
         if (sec >= 1f) {

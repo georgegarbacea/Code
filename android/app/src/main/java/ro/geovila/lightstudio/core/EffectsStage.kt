@@ -358,7 +358,8 @@ abstract class BeatLocked(g: Geometry, seed: Int) : SignatureEffect(g, seed) {
     private var running = false
     protected fun beatTime(c: Ctx) {
         feel(c)
-        val target = c.a.beats + c.a.beatPhase.coerceIn(0f, 1f)
+        // counted from the first beat of the bar; a bar of three has no such count, there every beat is as good
+        val target = (if (c.a.meter == 3) c.a.beats else c.a.beatCount) + c.a.beatPhase.coerceIn(0f, 1f)
         if (!running) { running = true; bt = target }
         // figures are eight beats long: when the beat has to be found again, the nearest one is enough and nothing jumps
         var d = (target - bt) % 8f; if (d > 4f) d -= 8f else if (d < -4f) d += 8f
@@ -408,22 +409,23 @@ class BeatSweep(g: Geometry) : BeatLocked(g, 71) {
  * white once and glitter rains down while the climb starts again.
  */
 class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
-    private var burst = 0f; private var hue = 0f; private var lastCycle = -1; private var flip = false; private var fall = 0f; private var since = 9f
+    private var burst = 0f; private var hue = 0f; private var lastCycle = -1; private var flip = false; private var fall = 0f; private var since = 9f; private var from = 0f; private var rise = 0f
     private val glitter = FloatArray(N * g.rows)
 
     private fun fire() {
         if (since < 1.5f) return
-        since = 0f; burst = 1f; flip = !flip; hue += 0.13f
+        since = 0f; rise = 1f; flip = !flip; hue += 0.13f
         for (i in 0..5) for (r in 0 until g.rows) if (rng.nextFloat() < 0.4f) { val v = 0.5f + 0.5f * rng.nextFloat(); for (col in 0 until N) if (g.inner[col] == i) glitter[col * g.rows + r] = v }
     }
 
     override fun render(c: Ctx) {
         beatTime(c)
         since += c.dt
-        val cyc = kotlin.math.floor(bt / 16f).toInt(); val p = bt - cyc * 16f
+        if (c.drop) { from = kotlin.math.floor(bt + 0.3f); lastCycle = 0 }          // the climbs start again from the drop of the song
+        val cyc = kotlin.math.floor((bt - from) / 16f).toInt(); val p = bt - from - cyc * 16f
         if (cyc != lastCycle) { if (lastCycle >= 0) fire(); lastCycle = cyc }
         if (c.drop) fire()
-        burst *= exp(-c.dt * 3.5f)
+        if (rise > 0f) { rise -= c.dt / 0.07f; burst = min(1f, burst + c.dt / 0.07f) } else burst *= exp(-c.dt * 3.5f)      // it swells, it does not switch on
         fall += c.dt
         while (fall > 0.045f) {                                          // the glitter comes down a pixel at a time
             fall -= 0.045f

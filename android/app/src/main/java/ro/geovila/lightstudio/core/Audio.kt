@@ -296,9 +296,6 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         onsetHist[longPos] = if (onset > 0.5f) 1f else 0f
         longPos = (longPos + 1) % longN
 
-        if (!gated && bflux > bMean + 1.6f * bStd && bflux > 1e-4f && frame - lastKick > 0.22f * fr && bass > 0.25f) {
-            kickCount++; lastKick = frame
-        }
         // the rises for the beat: every region against its own noise, so a noisy room does not drown a soft drum
         var fl = 0f; var fm = 0f; var fh = 0f; var nl = 0; var nm = 0; var nh = 0
         val refs = FloatArray(NUM_BANDS) { b -> 10f.pow((max(floorDb[b] + 7f, gPeakDb - 50f) - tilt[b]) / 20f) * sqrt(nfft * 0.5f) }
@@ -308,6 +305,15 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         }
         for (k in shape.indices) { var p = 0f; for (i in shapeLo[k]..max(shapeLo[k], shapeLo[k + 1] - 1)) p = max(p, mag[i]); shape[k] = if (gated) 0f else p / (refs[binBand[shapeLo[k]]] + p) }
         rhythm.feed(fl / max(1, nl), fm / max(1, nm), fh / max(1, nh), shape, gated); tap?.hop(rhythm, shape)
+        // once the beat is known a kick is expected on it: a softer hit there still counts, while a bass note between two
+        // beats must be a really strong one (otherwise the accents of the lights run away from the drum)
+        val sure = rhythm.bpm > 0f && rhythm.confidence > 0.4f
+        val onBeat = rhythm.phase < 0.24f || rhythm.phase > 0.93f
+        val drum = rhythm.last[0] > 0.8f * rhythm.last[1]          // a snare rises in the middle, a kick below
+        val need = if (!sure) 1.6f else if (!drum) 3.2f else if (onBeat) 0.9f else 3.2f
+        if (!gated && bflux > bMean + need * bStd && bflux > 1e-4f && frame - lastKick > 0.22f * fr && bass > 0.25f) {
+            kickCount++; lastKick = frame
+        }
         var fu = 0f; for (b in 0 until NUM_BANDS) fu += max(db[b], floorDb[b] + 5f); fullS += (fu / NUM_BANDS - fullS) / (0.3f * fr)
 
         val eIn = 0.6f * levelS + 0.4f * bass

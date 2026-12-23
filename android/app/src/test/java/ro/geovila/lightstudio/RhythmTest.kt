@@ -104,4 +104,16 @@ class RhythmTest {
         val late = beats.filter { it > 12f && it < 29f }; val same = late.count { b -> again.any { abs(it - b) < 0.05f } }
         println("RY reluare: $same din ${late.size} batai la fel"); assertTrue("$same of ${late.size}", late.size > 20 && same >= late.size * 0.9f)
     }
+
+    /** The accents of the lights follow the drum: a bass between the beats is not taken for a kick. */
+    @Test fun kicksAreTheDrumAndNotTheBass() {
+        for (name in listOf("house", "pop", "rock", "manele", "hora")) { val g = Genre.ALL.first { it.name == name }; val spb = 60f / g.bpm; var last = 0; var hit = 0; var wrong = 0; val found = HashSet<Int>(); var real = 0
+            class Enough : RuntimeException()
+            // (a snare or a bass note on the beat is an accent too: wrong is what falls between the beats)
+            try { g.play(0f) { t, a -> if (t > 60f) throw Enough(); if (a.kickCount != last) { last = a.kickCount; if (t > 20f) { val b = (t / spb) % g.meter
+                val d = g.kick.minOf { k -> val x = ((b - k) % g.meter + g.meter) % g.meter; minOf(x, g.meter - x) } * spb; if (d < 0.09f) { hit++; found += (t / spb).toInt() } else if (abs(b - round(b)) * spb > 0.09f) wrong++ } } } } catch (_: Enough) {}
+            real = (40f / spb / g.meter * g.kick.size).toInt()
+            println("RY lovituri $name: bune $hit din $real, gresite $wrong"); if (name != "manele") assertTrue("$name: $wrong wrong, $hit right", wrong <= hit * 0.15f)          // (there the bass and the snare together between the beats are the rhythm)
+            assertTrue("$name: $hit of $real", hit >= real * 0.7f) }
+    }
 }
