@@ -29,6 +29,9 @@ class MusicMoment(
     val flat: Boolean = false,       // the song has no louder and softer parts: the contrast has to come from the show
 )
 
+/** The same tempo counted in another way: double, half, in threes. */
+private val MISREAD = floatArrayOf(2f, 0.5f, 1.5f, 2f / 3f, 4f / 3f, 0.75f)
+
 /**
  * Listens to the development of the music, on top of the frame-by-frame [AudioFeatures]: song parts, tension and the
  * high points to come.  Dance and pop music is built in phrases of 16 beats: once a break or a build-up is running,
@@ -49,10 +52,12 @@ class MusicAnalyst {
     private var full = Float.NaN; private var soft = 0f; private var loud = 0f; private var spread = 0f
     /** The song has no louder and softer parts of its own: the show has to make the contrast. */
     val flat: Boolean get() = spread < 1.8f
+    private var dropTop = 0f; private var dropRef = Float.NaN; private var dropAge = 0f; private var heard = 0f          // how loud the last drop was; seconds of music so far
+    private var songBpm = 0f; private var songT = 0f; private var leapT = 0f
     private var mutedUntil = -1               // no prediction before this beat (the last one did not come true)
     var moment = MusicMoment(); private set
 
-    fun reset() { histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = 0.1f; hi = 0.5f; part = SongPart.SILENCE; tension = 0f; minutes = 0f; fast = 0f; mutedUntil = -1; partBeats = 0; partT = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f }
+    fun reset() { histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = 0.1f; hi = 0.5f; part = SongPart.SILENCE; tension = 0f; minutes = 0f; fast = 0f; mutedUntil = -1; partBeats = 0; partT = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f; dropRef = Float.NaN; songBpm = 0f; songT = 0f; leapT = 0f; heard = 0f }
 
     private fun mean(from: Int, to: Int): Float {          // seconds back, from > to
         var s = 0f; var n = 0
@@ -85,7 +90,7 @@ class MusicAnalyst {
 
         if (a.silent && a.silenceS > 2.5f) {
             val ch = part != SongPart.SILENCE
-            if (ch) { part = SongPart.SILENCE; partBeats = 0; partT = 0f; histN = 0; fast = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f }
+            if (ch) { part = SongPart.SILENCE; partBeats = 0; partT = 0f; histN = 0; fast = 0f; dropBeats = 0; formN = 0; formSum = 0f; full = Float.NaN; spread = 0f; dropRef = Float.NaN; songBpm = 0f; songT = 0f; leapT = 0f; heard = 0f }
             tension += (0f - tension) * min(1f, dt); minutes += (0f - minutes) * min(1f, dt / 40f)
             moment = MusicMoment(part, partBeats, 0f, 0f, tension, -1f, minutes, ch)
             return moment
@@ -93,6 +98,15 @@ class MusicAnalyst {
         fast += (a.energy - fast) * min(1f, dt * 2.5f)
         val db = if (a.loudDb.isNaN()) 20f * log10(0.05f + a.energy) else 0.5f * a.loudDb + 0.5f * a.fullDb
         full = if (full.isNaN()) db else full + (db - full) * min(1f, dt / 1.2f)
+        // another tempo for good: another song, whose parts are not to be measured against the last one
+        if (a.bpm > 0f && a.bpmConfidence > 0.35f) {
+            val q = if (songBpm > 0f) a.bpm / songBpm else 1f
+            if (abs(q - 1f) < 0.06f) { songBpm = a.bpm; songT += dt; leapT = 0f }
+            else if (songT < 15f) { songBpm = a.bpm; songT = 0f; leapT = 0f }                    // it was never sure of the first one
+            else if (MISREAD.any { abs(q / it - 1f) < 0.04f }) leapT = 0f                          // the same song, counted differently
+            else { leapT += dt; if (leapT > 4f) { songBpm = a.bpm; songT = 0f; leapT = 0f; formN = 0; formSum = 0f; spread = 0f; histN = 0; secT = 0f; secSum = 0f; secC = 0; lo = fast * 0.7f; hi = fast + 0.1f } }
+        }
+        dropAge += dt; heard += dt
         if (a.kickCount != kicks) { kicks = a.kickCount; kickAgo = 0f } else kickAgo += dt
         secT += dt; secSum += a.energy; secC++; formSum += db
         if (secT >= 1f) {
@@ -125,6 +139,8 @@ class MusicAnalyst {
             a.breakdown || (e < 0.2f && a.energy < 0.35f) -> SongPart.BREAK
             // until the song has shown a softer and a louder part there is nothing to call a chorus
             a.loudDb.isNaN() && (flat || formN < 12) -> if (e > 0.62f && a.energy > 0.3f) SongPart.CHORUS else SongPart.VERSE
+            // …but what follows a drop at the same strength still belongs to it, for sixteen beats more
+            (flat || formN < 12) && heard - dropAge > 15f && !dropRef.isNaN() && dropAge < 40f && full > dropRef - 2.5f && (part == SongPart.DROP || part == SongPart.CHORUS && partBeats < 16) -> SongPart.CHORUS
             formN < 12 -> SongPart.VERSE
             at > (if (part == SongPart.CHORUS) 0.42f else 0.6f) -> SongPart.CHORUS         // hysteresis: a chorus does not flicker
             else -> SongPart.VERSE
@@ -133,9 +149,12 @@ class MusicAnalyst {
         var changed = false
         fun go(p: SongPart) { part = p; partBeats = 0; partT = 0f; changed = true }
         when {
-            drop -> { go(SongPart.DROP); dropBeats = 16; anchor = a.beatCount; tension = 0f; mutedUntil = -1 }
+            drop -> { go(SongPart.DROP); dropTop = full; dropRef = Float.NaN; dropAge = 0f; dropBeats = 16; anchor = a.beatCount; tension = 0f; mutedUntil = -1 }
             part == SongPart.SILENCE -> go(SongPart.INTRO).also { anchor = a.beatCount }
-            part == SongPart.DROP -> if (dropBeats == 0 || partT > 12f) go(if (want == SongPart.INTRO) SongPart.VERSE else want)
+            // one last hit and then nothing: the song ended there, it was not a drop
+            part == SongPart.DROP && partT > 1f && full < dropTop - 5f -> { go(SongPart.BREAK); dropBeats = 0 }
+            part == SongPart.DROP -> { dropTop = max(dropTop, full); dropRef = if (dropRef.isNaN()) full else dropRef + (full - dropRef) * min(1f, dt / 3f)
+                if (dropBeats == 0 || partT > 12f) go(if (want == SongPart.INTRO) SongPart.VERSE else want) }
             want != part && wantT > (if (want == SongPart.BUILD || want == SongPart.BREAK) 0.8f else 1.2f) -> {
                 val was = part; go(want)
                 if (want == SongPart.CHORUS && was != SongPart.CHORUS) { anchor = a.beatCount; tension *= 0.3f }
@@ -156,7 +175,7 @@ class MusicAnalyst {
             climax = 16f - since - a.beatPhase.coerceIn(0f, 1f)
             if (newBeats > 0 && since == 1 && partBeats > 12) { mutedUntil = a.beatCount + 14; climax = -1f }     // it was due a beat ago and did not come
         }
-        moment = MusicMoment(part, partBeats, e, trend, tension.coerceIn(0f, 1f), climax, minutes.coerceIn(0f, 1f), changed, flat && formN >= 40 && !a.loudDb.isNaN() && a.energy > 0.2f)
+        moment = MusicMoment(part, partBeats, e, trend, tension.coerceIn(0f, 1f), climax, minutes.coerceIn(0f, 1f), changed, flat && formN >= 25 && !a.loudDb.isNaN() && a.energy > 0.2f)
         return moment
     }
 }

@@ -140,6 +140,12 @@ class ScreensTest {
         shot("4-setari", 3)
     }
 
+    @Test fun coverPanel() {                    // the smoked cover: a white wall and two sliders
+        prepare(Mode.PARTY, admin = true)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column { ro.geovila.lightstudio.ui.CoverPanel() } } } }
+        rule.waitForIdle(); shot("23-panou", 2)
+    }
+
     @Test fun testRecording() {                  // rhythm and lights as a file to send: recorded from the running engine
         prepare(Mode.PARTY, admin = true)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column { ro.geovila.lightstudio.ui.RecordingPanel(); ro.geovila.lightstudio.ui.AtmosphereControls() } } } }

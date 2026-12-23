@@ -214,6 +214,9 @@ data class SafetyCfg(
     val wattsPerMeter: Float = 15f,
     val gamma: Float = 2.0f,
     val fineLight: Boolean = true,        // in-between levels at low light, shared out among neighbouring pixels
+    /** A smoked cover hangs over the strips: how much light it takes (0…1, see [Mapper]) and how far it turns the colours to blue. */
+    val coverLight: Float = 0.5f,
+    val coverBlue: Float = 0.5f,
     val strobeAllowed: Boolean = false,   // admin switch; the live strobe toggle is never persisted as on
     val movingHeadsInChalet: Boolean = false,
     val maxHeadDimmer: Float = 0.8f,      // ceiling for every DMX fixture, whatever the show asks for
@@ -439,7 +442,7 @@ fun sanitize(c: AppConfig): AppConfig {
         dmxNode = c.dmxNode.copy(fps = c.dmxNode.fps.coerceIn(5, 40), universe = c.dmxNode.universe.coerceIn(0, 32767)),
         safety = c.safety.copy(
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
-            gamma = c.safety.gamma.coerceIn(1f, 3f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
+            gamma = c.safety.gamma.coerceIn(1f, 3f), coverLight = c.safety.coverLight.coerceIn(0f, 1f), coverBlue = c.safety.coverBlue.coerceIn(0f, 1f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
         ),
         userScenes = c.userScenes.take(MAX_USER_SCENES),
         userShows = c.userShows.take(UserShow.MAX).map { it.clean() },

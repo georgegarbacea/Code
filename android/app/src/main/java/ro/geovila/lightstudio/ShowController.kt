@@ -173,7 +173,7 @@ object ShowController {
     fun startRecording() {
         val c = config.value; val s = state.value
         val r = TestRecorder("aplicatia ${BuildConfig.VERSION_NAME}; ${Build.MODEL}, Android ${Build.VERSION.SDK_INT}; sunet ${s.source}${if (s.noMusic) " (fara muzica)" else ""}; sensibilitate ${s.sensitivity}; prag ${c.noiseGateDb}; " +
-            "randuri ${c.rows}; cadre ${c.ledNode.fps}; maxim ${c.safety.maxLedBrightness}; putere ${c.safety.powerLimitW}; lumina fina ${c.safety.fineLight}; proiectoare ${c.fixtures.count { it.enabled }}${if (c.dmxNode.enabled) "" else " (nod oprit)"}; " +
+            "randuri ${c.rows}; cadre ${c.ledNode.fps}; maxim ${c.safety.maxLedBrightness}; putere ${c.safety.powerLimitW}; lumina fina ${c.safety.fineLight}; panou ${c.safety.coverLight}/${c.safety.coverBlue}; proiectoare ${c.fixtures.count { it.enabled }}${if (c.dmxNode.enabled) "" else " (nod oprit)"}; " +
             "intensitate ${s.brightness}, total ${s.master}, nivel proiectoare ${s.headsLevel}, plafon proiectoare ${c.safety.maxHeadDimmer}, oglinda ${s.symmetric}, coregrafie ${s.choreo}, dinamica ${s.speed}, reactivitate ${s.reactivity}, diversitate ${s.diversity}, tranzitii ${s.transitions}, finete ${s.smooth}, complexitate ${s.complexity}")
         recording.value = null; recordLeft.value = r.seconds.toInt(); recorder = r; AudioAnalyzer.tap = r
     }

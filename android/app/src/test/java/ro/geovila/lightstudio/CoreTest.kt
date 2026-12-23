@@ -65,6 +65,22 @@ class CoreTest {
         assertTrue(m.lastPowerW <= 60.5f && m.lastScale < 1f)
     }
 
+    /** The smoked cover over the strips: weak light is lifted, blue held back, black, hue, the ceiling and the power limit stay. */
+    @Test fun theCoverIsCompensated() {
+        fun cfg(light: Float, blue: Float) = AppConfig().let { it.copy(safety = it.safety.copy(coverLight = light, coverBlue = blue, fineLight = false)) }
+        fun one(c: AppConfig, v: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, level: Float = 1f): List<Int> { val f = Frame(c.rows); for (i in f.d.indices step 3) { f.d[i] = v * r; f.d[i + 1] = v * g; f.d[i + 2] = v * b }; return Mapper(c).map(f, level)[0].take(3).map { it.toInt() and 0xFF } }
+        val none = cfg(0f, 0f); val on = AppConfig().let { it.copy(safety = it.safety.copy(fineLight = false)) }
+        assertEquals(listOf(0, 0, 0), one(on, 0f)); assertEquals(listOf(0, 0, 0), one(on, 1f, level = 0f))
+        assertTrue("weak light is lifted", one(on, 0.3f)[0] > one(none, 0.3f)[0] * 1.6f); assertEquals("the ceiling stays", one(none, 1f)[0].toFloat(), one(on, 1f)[0].toFloat(), 1f)
+        val w = one(on, 0.6f); assertTrue("white leaves warmer: $w", w[0] > w[1] && w[1] > w[2] && w[2] > w[0] * 0.6f)
+        assertEquals("only the light", 1, one(cfg(1f, 0f), 0.5f).toSet().size)
+        val a = one(none, 0.7f, g = 0.5f, b = 0f); val c = one(cfg(1f, 0f), 0.7f, g = 0.5f, b = 0f); assertEquals("the hue stays", a[1] / a[0].toFloat(), c[1] / c[0].toFloat(), 0.02f)
+        var last = -1; for (k in 0..100) { val x = one(on, k / 100f)[0]; assertTrue("a rising light never falls", x >= last); last = x }
+        val lim = cfg(1f, 1f).let { it.copy(safety = it.safety.copy(powerLimitW = 60f)) }; val m = Mapper(lim); m.map(Frame(lim.rows).also { it.d.fill(0.6f) }, 1f); assertTrue(m.lastPowerW <= 60.5f && m.lastScale < 1f)
+        val t = Mapper(on).test(TestPattern.Cover)[0].map { it.toInt() and 0xFF }.take(84 * 3); assertTrue(t.max() in 100..220 && t.min() in 5..60)
+        assertEquals(AppConfig(), configFromJson(AppConfig().toJson().lines().filter { "cover" !in it }.joinToString("\n")))          // a phone that updates gets the correction
+    }
+
     @Test fun artNetPacketsOnTheWire() {
         val pkt = ArtNet.dmx(0x0102, ByteArray(10) { it.toByte() }, 7)
         assertEquals("Art-Net", String(pkt, 0, 7)); assertEquals(0x50, pkt[9].toInt()); assertEquals(14, pkt[11].toInt())

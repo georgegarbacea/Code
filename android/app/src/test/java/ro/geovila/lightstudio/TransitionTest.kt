@@ -64,7 +64,7 @@ class TransitionTest {
 
     /** Dim light: the whole wall together shows the level in between, black stays black, and a still picture stays still. */
     @Test fun dimLightHasNoSteps() {
-        val m = Mapper(AppConfig()); val old = Mapper(AppConfig().let { it.copy(safety = it.safety.copy(fineLight = false)) }); val f = Frame(m.rows); var off = 0f; var offOld = 0f; var n = 0; var lastSum = -1L; var back = 0
+        val bare = AppConfig().let { it.copy(safety = it.safety.copy(coverLight = 0f, coverBlue = 0f)) }; val m = Mapper(bare); val old = Mapper(bare.copy(safety = bare.safety.copy(fineLight = false))); val f = Frame(m.rows); var off = 0f; var offOld = 0f; var n = 0; var lastSum = -1L; var back = 0
         fun sum(u: Array<ByteArray>): Long { var s = 0L; for (a in u) for (b in a) s += b.toInt() and 0xFF; return s }
         val px = m.segments.sumOf { it.pixels } * 3f
         for (step in 0..240) { val v = 0.05f + step / 240f * 0.15f; f.d.fill(v); val ideal = (v * AppConfig().safety.maxLedBrightness).let { it * it } * 255f

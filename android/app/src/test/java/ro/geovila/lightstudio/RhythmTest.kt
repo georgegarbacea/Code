@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ro.geovila.lightstudio.core.*
@@ -115,5 +116,22 @@ class RhythmTest {
             real = (40f / spb / g.meter * g.kick.size).toInt()
             println("RY lovituri $name: bune $hit din $real, gresite $wrong"); if (name != "manele") assertTrue("$name: $wrong wrong, $hit right", wrong <= hit * 0.15f)          // (there the bass and the snare together between the beats are the rhythm)
             assertTrue("$name: $hit of $real", hit >= real * 0.7f) }
+    }
+
+    /** What the second recording from the chalet showed: one last hit that ends the song is no drop, what follows a drop at full strength is no verse, and a new song is measured by itself. */
+    @Test fun oneSongAfterAnother() {
+        val an = MusicAnalyst(); val dt = 0.02f; var t = 0f; var beat = 0f; var kick = 0; val seen = ArrayList<Pair<Float, SongPart>>()
+        fun play(s: Float, bpm: Float, db: Float, en: Float, quiet: Boolean = false, build: Float = 0f, drop: Boolean = false) { var first = drop; var k = 0f
+            while (k < s) { val was = beat.toInt(); beat += dt * bpm / 60f; if (!quiet && beat.toInt() != was) kick++
+                val m = an.update(AudioFeatures(t = t, energy = en, buildup = build * k / s, breakdown = quiet, bpm = bpm, bpmConfidence = 0.8f, beatCount = beat.toInt(), beatPhase = beat % 1f, kickCount = kick, silent = false, loudDb = db, fullDb = db - 5f), first, dt); first = false
+                if (seen.isEmpty() || seen.last().second != m.part) seen += t to m.part; k += dt; t += dt } }
+        fun at(x: Float) = seen.last { it.first <= x }.second
+        play(20f, 150f, -15f, 0.6f); play(8f, 150f, -22f, 0.4f, quiet = true, build = 1f); val d1 = t; play(24f, 150f, -14f, 0.7f, drop = true)
+        val end = t; play(0.8f, 150f, -12f, 0.6f, drop = true); play(9f, 150f, -26f, 0.25f, quiet = true)          // the last chord rings out
+        play(6f, 126f, -22f, 0.45f, quiet = true, build = 1f); val d2 = t; play(30f, 126f, -20f, 0.6f, drop = true)
+        println("RY parti " + seen.joinToString { "%.1f %s".format(it.first, it.second) })
+        assertEquals(SongPart.DROP, at(d1 + 2f)); assertEquals("still the drop's strength", SongPart.CHORUS, at(d1 + 9f))
+        assertTrue("the last hit is over soon: ${at(end + 3.5f)}", at(end + 3.5f) == SongPart.BREAK || at(end + 3.5f) == SongPart.BUILD)
+        assertEquals(SongPart.DROP, at(d2 + 2f)); assertEquals("softer than the last song, yet its own drop", SongPart.CHORUS, at(d2 + 10f))
     }
 }

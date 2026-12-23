@@ -121,7 +121,9 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
             if (s > bs) { bs = s; best = i; bv = v }
         }
         val conf = max(0f, bv)
-        for (i in 0..180) { hist[i] *= 0.92f; if (conf > 0.05f) { val d = (i - best) / 1.5f; hist[i] += exp(-0.5f * d * d) * conf } }
+        var was = 0; for (i in 1..180) if (hist[i] > hist[was]) was = i
+        val fade = if (conf > 0.3f && abs((60f + best) / (60f + was) - 1f) > 0.06f) 0.82f else 0.92f          // what is heard now contradicts what was believed
+        for (i in 0..180) { hist[i] *= fade; if (conf > 0.05f) { val d = (i - best) / 1.5f; hist[i] += exp(-0.5f * d * d) * conf } }
         var hb = 0
         for (i in 1..180) if (hist[i] > hist[hb]) hb = i
         if (hist[hb] > 0.15f) {

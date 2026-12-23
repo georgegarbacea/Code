@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -317,6 +318,7 @@ private fun SafetyTab() {
         ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
         Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
     }
+    CoverPanel()
     Panel("Oaspeți") {
         ToggleRow("Guest Mode", "Pentru turiști: o singură pagină cu atmosfere, luminozitate și stingere; Setările rămân aici, după PIN", cfg.guestMode) { v -> ShowController.editConfig { it.copy(guestMode = v) } }
     }
@@ -341,6 +343,24 @@ private fun SafetyTab() {
         text = { Text(STROBE_WARNING, color = C.text) },
         confirmButton = { TextButton({ safe { it.copy(strobeAllowed = true) }; strobeAsk = false }) { Text("Permit", color = C.warn) } },
         dismissButton = { TextButton({ strobeAsk = false }) { Text("Nu") } })
+}
+
+/** The smoked cover over the strips: two sliders and a white wall to tune them by. */
+@Composable
+fun CoverPanel() {
+    val cfg by ShowController.config.collectAsState()
+    val status by ShowController.status.collectAsState()
+    var white by remember { mutableStateOf(false) }
+    fun safe(f: (ro.geovila.lightstudio.core.SafetyCfg) -> ro.geovila.lightstudio.core.SafetyCfg) = ShowController.editConfig { it.copy(safety = f(it.safety)) }
+    fun show(on: Boolean) { white = on; ShowController.setTest(if (on) TestPattern.Cover else null) }
+    DisposableEffect(Unit) { onDispose { if (white) ShowController.setTest(null) } }
+    Panel("Panoul din fața benzilor") {
+        Hint("Plasticul fumuriu ia din lumină și trage culorile spre albastru. Aplicația dă înapoi ce ia el.")
+        BigButton(if (white) "Oprește albul de probă" else "Aprinde alb de probă pe perete", Modifier.fillMaxWidth(), brush = if (white) null else C.accentCool, height = 46.dp, enabled = white || status.live) { show(!white) }
+        LabeledSlider("Mai multă lumină", cfg.safety.coverLight, 0f..1f, if (cfg.safety.coverLight < 0.01f) "oprit" else "${(cfg.safety.coverLight * 100).toInt()}%") { v -> safe { it.copy(coverLight = v) } }
+        LabeledSlider("Culori mai calde", cfg.safety.coverBlue, 0f..1f, if (cfg.safety.coverBlue < 0.01f) "oprit" else "${(cfg.safety.coverBlue * 100).toInt()}%") { v -> safe { it.copy(coverBlue = v) } }
+        Hint(if (white || status.live) "Cu albul aprins, trage „Culori mai calde” până nu mai pare albăstrui, apoi „Mai multă lumină” până se vede bine și jumătatea de jos, care e slabă dinadins." else "Pornește întâi luminile, ca să poți aprinde albul de probă.")
+    }
 }
 
 /** Two minutes of rhythm and lights as a small text file, to be sent to whoever tunes the application. */

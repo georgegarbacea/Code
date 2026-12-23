@@ -69,6 +69,8 @@ sealed class TestPattern {
     data class Direction(val t: Float) : TestPattern()
     /** Port 1 red, 2 green, 3 blue, 4 white. */
     object Ports : TestPattern()
+    /** The whole wall white, strong above and weak below, corrected for the cover: the eye tunes the correction by it. */
+    object Cover : TestPattern()
     /** One universe completely lit (finding out which universes the controller listens to). */
     data class Universe(val universe: Int) : TestPattern()
 }
@@ -158,11 +160,28 @@ class Mapper(val cfg: AppConfig) {
             out[i][ch + k] = (x + at).toInt().toByte() }
     }
 
+    /**
+     * What the smoked cover takes away is given back here, on the linear light [a] of the strips.  It swallows light, so
+     * weak and middle levels are lifted (up to three times at the bottom, nothing at the top: [top] is the owner's
+     * ceiling and stays).  The three colours of a pixel rise together, so the hue does not wash out.  It also lets blue through
+     * better than red, so green and above all blue are held back.
+     */
+    private fun throughCover(a: FloatArray, top: Float) {
+        val more = 2f * cfg.safety.coverLight; val t = cfg.safety.coverBlue
+        if (more == 0f && t == 0f || top <= 0f) return
+        val g = 1f - 0.16f * t; val b = 1f - 0.5f * t
+        for (i in a.indices step 3) {
+            val m = maxOf(a[i], a[i + 1], a[i + 2]) / top; if (m <= 0f) continue
+            val k = (1f + more) / (1f + more * m.coerceAtMost(1f))
+            a[i] *= k; a[i + 1] *= k * g; a[i + 2] *= k * b
+        }
+    }
+
     /** Map a rendered frame. [level] is the master brightness 0..1. Returns one byte array per [universes] entry. */
     fun map(frame: Frame, level: Float): Array<ByteArray> {
         val out = blank()
         val gamma = cfg.safety.gamma
-        val master = level.coerceIn(0f, 1f) * cfg.safety.maxLedBrightness
+        val master = level.coerceIn(0f, 1f) * cfg.safety.maxLedBrightness; val top = cfg.safety.maxLedBrightness.pow(gamma)
         // first pass: linear values and power estimate
         var power = 0f
         val lin = ArrayList<FloatArray>(segments.size)
@@ -183,9 +202,10 @@ class Mapper(val cfg: AppConfig) {
                     for (ch in 0..2) {
                         val x = ((frame.d[b0 + ch] * (1 - w) + frame.d[b1 + ch] * w) * k).coerceIn(0f, 1f).pow(gamma)
                         a[j * 3 + ch] = x
-                        sum += x
                     }
                 }
+                throughCover(a, top * p.brightness.pow(gamma))
+                for (x in a) sum += x
                 power += sum / 3f * wattsPerPixel[s.profile]
             }
             lin += a
@@ -231,6 +251,12 @@ class Mapper(val cfg: AppConfig) {
             TestPattern.Ports -> for (s in segments) {
                 val c = arrayOf(floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 1f, 1f))[s.port]
                 for (j in 0 until s.pixels) put(out, s.port, s.start + j, c[0] * 0.3f * k, c[1] * 0.3f * k, c[2] * 0.3f * k)
+            }
+            TestPattern.Cover -> for (s in segments) {
+                val a = FloatArray(s.pixels * 3)
+                for (j in 0 until s.pixels) { val pos = if (s.dataUp) j else s.pixels - 1 - j; a.fill(k * (if (pos >= s.pixels / 2) 0.5f else 0.04f), j * 3, j * 3 + 3) }
+                throughCover(a, k)
+                for (j in 0 until s.pixels) put(out, s.port, s.start + j, a[j * 3], a[j * 3 + 1], a[j * 3 + 2])
             }
             is TestPattern.Universe -> uniIndex[tp.universe]?.let { i -> for (c in 0 until minOf(510, out[i].size)) out[i][c] = 40 }
         }
