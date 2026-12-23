@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -39,6 +41,7 @@ import ro.geovila.lightstudio.core.Choreo
 import ro.geovila.lightstudio.core.EngineFrame
 import ro.geovila.lightstudio.core.Moods
 import ro.geovila.lightstudio.core.MusicMoment
+import ro.geovila.lightstudio.core.PlayInfo
 import ro.geovila.lightstudio.core.QuickFx
 import ro.geovila.lightstudio.core.SleepTimer
 import ro.geovila.lightstudio.core.SongMemory
@@ -49,6 +52,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import ro.geovila.lightstudio.core.ConfigJson
 import ro.geovila.lightstudio.core.TestPattern
 import ro.geovila.lightstudio.core.configFromJson
+import ro.geovila.lightstudio.core.WallPlay
+import ro.geovila.lightstudio.core.WallPlayer
 import ro.geovila.lightstudio.core.sanitize
 import ro.geovila.lightstudio.core.toJson
 import java.io.File
@@ -64,7 +69,7 @@ class UiFrame(
     val gateDb: Float = -64f, val learning: Boolean = false, val micSilent: Boolean = true,
     val beatPhase: Float = 0f, val dmx: ByteArray = ByteArray(0),      // the DMX universe the show generated (for the monitor)
     val moment: MusicMoment = MusicMoment(), val choreo: Choreo = Choreo.NONE, val stage: String = "", val effectId: String = "", val paletteId: String = "",
-    val quick: QuickFx? = null,
+    val quick: QuickFx? = null, val play: PlayInfo? = null,
 )
 
 data class LinkStatus(
@@ -399,6 +404,57 @@ object ShowController {
 
     // ------------------------------------------------------------------ quick effects, shows, sleep timer, music memory
     fun quickFx(q: QuickFx) { if (state.value.blackout) blackout(false); engine.trigger(q) }
+
+    /** A message or a game on the wall; the show goes on underneath and comes back by itself. */
+    fun playOnWall(p: WallPlay) { if (state.value.blackout) blackout(false); engine.play(p) }
+    fun stopPlay() = engine.play(null)
+
+    private var hushed = false
+    private var focus: AudioFocusRequest? = null
+    @Volatile private var shoutThread: Thread? = null
+    @Volatile private var shoutDb = -120f
+
+    /** While a game runs: pauses the phone's music when the game asks for it, and listens to how loud the room is. */
+    private fun playTick(p: PlayInfo?, mic: AudioFeatures) {
+        val want = p?.hush == true
+        if (want != hushed) { hushed = want; Handler(Looper.getMainLooper()).post { hush(want) } }
+        if (p?.play is WallPlay.Cheer) {
+            // the room's microphone may already be open for the show; otherwise the game opens it for itself
+            val open = live && micThread != null && micSource == "mic"
+            if (!open && shoutThread == null && hasMicPermission()) listenForShouts()
+            engine.shout = WallPlayer.shoutOf(if (open) mic.rmsDb else shoutDb)
+        } else if (shoutThread != null) shoutThread = null
+    }
+
+    /** Asks Android for the sound "for a moment": YouTube, Spotify and the others pause, and go on when it is given back. */
+    private fun hush(on: Boolean) = try {
+        val am = app.getSystemService(AudioManager::class.java)
+        if (on && focus == null && am.isMusicActive) {
+            val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).setOnAudioFocusChangeListener {}.build()
+            if (am.requestAudioFocus(r) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = r
+        } else if (!on) focus?.let { am.abandonAudioFocusRequest(it); focus = null }
+        Unit
+    } catch (_: Exception) {}
+
+    /** Only a level is taken from the microphone, in memory; nothing is kept. */
+    @SuppressLint("MissingPermission")
+    private fun listenForShouts() {
+        shoutDb = -120f
+        val t = Thread({
+            var rec: AudioRecord? = null
+            try {
+                val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 44100, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(4096, AudioRecord.getMinBufferSize(44100, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)))
+                rec = r
+                if (r.state == AudioRecord.STATE_INITIALIZED) {
+                    r.startRecording(); val pcm = ShortArray(1024)
+                    while (shoutThread === Thread.currentThread()) { val n = r.read(pcm, 0, pcm.size); if (n <= 0) { Thread.sleep(5); continue }
+                        var s = 0.0; for (i in 0 until n) { val x = pcm[i] / 32768.0; s += x * x }; shoutDb = (10 * kotlin.math.log10(s / n + 1e-12)).toFloat() }
+                }
+            } catch (_: Exception) {} finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); shoutDb = -120f }
+        }, "shouts")
+        shoutThread = t; t.start()
+    }
+
     /** "Altceva": the AI Director (or a show) moves on now; the next chapter of an evening mode. */
     fun nextLook() { engine.ai.skip(); engine.player.next() }
     fun nextStage() = engine.ai.nextStage()
@@ -682,6 +738,7 @@ object ShowController {
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val fr = synchronized(lock) { safeStep(dt, mic, stEff) }
             val a = fr.audio
+            playTick(fr.play, mic)
             recorder?.let { r -> r.frame(dt, mic, fr, st, ledFps, link?.sendErrors?.toInt() ?: 0); recordLeft.value = if (r.done) 0 else kotlin.math.ceil(r.left).toInt(); if (r.done) endRecording() }
             lastSilent = mic.silent; if (live && cfg.musicMemory) printer.feed(mic, dt)
             val l = link
@@ -722,11 +779,11 @@ object ShowController {
                 rows = fr.preview.rows, leds = fr.preview.d, heads = fr.heads, effect = fr.effectName, section = fr.section, style = fr.styleName,
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
-                beatPhase = a.beatPhase, dmx = fr.dmx, moment = fr.moment, choreo = fr.choreo, stage = fr.stage, effectId = fr.effectId, paletteId = fr.paletteId, quick = fr.quick,
+                beatPhase = a.beatPhase, dmx = fr.dmx, moment = fr.moment, choreo = fr.choreo, stage = fr.stage, effectId = fr.effectId, paletteId = fr.paletteId, quick = fr.quick, play = fr.play,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {
-                presence?.stop(); presence = null; otherController.value = null
+                presence?.stop(); presence = null; otherController.value = null; engine.play(null); playTick(null, mic)
                 synchronized(lock) { engineThread = null }; return } } else idleSince = 0L
             // a steady beat of frames: each one is due a fixed time after the previous one was due (not after it
             // finished), so a late frame does not push all the following ones and the motion stays even

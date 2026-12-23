@@ -345,6 +345,7 @@ class EngineFrame(
     val stage: String = "",                          // chapter of an intelligent mode
     val effectId: String = "", val paletteId: String = "",
     val quick: QuickFx? = null,                      // the quick effect playing now
+    val play: PlayInfo? = null,                      // the message or the game on the wall
 )
 
 /**
@@ -396,11 +397,18 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var fx = QuickFxPlayer(geometry)
     @Volatile private var fxAsked: QuickFx? = null
     fun trigger(q: QuickFx) { fxAsked = q }
+    private var wall = WallPlayer(geometry)
+    @Volatile private var playAsked: WallPlay? = null; @Volatile private var playStop = false
+    /** A message or a game takes the wall; null = enough. */
+    fun play(p: WallPlay?) { if (p == null) { playAsked = null; playStop = true } else { playStop = false; playAsked = p } }
+    /** 0..1: how loud the room is, for the game that needs it. */
+    @Volatile var shout = 0f
+    private var lastHeard = AudioFeatures(); private var thaw = 0f
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
     private var intro = 1f
     /** After a lost connection the light does not jump back: quick effects are forgotten and it rises softly. */
-    fun softStart() { intro = 0f; fx.cancel(); holdK = 0f }
+    fun softStart() { intro = 0f; fx.cancel(); wall.cancel(); holdK = 0f }
     private var dance = Choreographer(cfg.fixtures.size)
     private var palTime = 1.2f
     private var held = Frame(cfg.rows); private var holdK = 0f; private var dipK = 0f; private var symK = 1f; private var figureK = 1f
@@ -430,7 +438,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         ctx = Ctx(geometry)
         layers.clear(); curId = ""
         mix = Frame(c.rows); prevOut = Frame(c.rows); held = Frame(c.rows); soft = Frame(c.rows)
-        fx = QuickFxPlayer(geometry); shows = c.userShows
+        fx = QuickFxPlayer(geometry); wall = WallPlayer(geometry); shows = c.userShows
         holdK = 0f; accent = null; accentId = ""; accentK = 0f
         if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
     }
@@ -521,8 +529,11 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         repeat(full.coerceAtLeast(0)) { layers.removeAt(0) }
     }
 
-    fun step(dt: Float, audio: AudioFeatures, st: ShowState): EngineFrame {
+    fun step(dt: Float, sound: AudioFeatures, st: ShowState): EngineFrame {
         clock += dt
+        // the statues: the music is paused for a few seconds, which is not the end of the song; the show waits where it was
+        if (wall.holding) thaw = 2.5f else thaw -= dt
+        val audio = if (wall.holding || thaw > 0f && sound.silent) lastHeard else sound.also { lastHeard = it }
         // scenes and "no music" shows run on the inner tempo; only Party / DJ with music use the microphone
         val scene = if (st.mode == Mode.LOUNGE) loungeScene(dt, st) else null
         val mood = if (st.mode == Mode.PARTY) Moods.byId(st.partyStyle) else null
@@ -661,6 +672,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (st.complexity < 0.45f && !newYear) simplify((0.45f - st.complexity) / 0.45f, dt) else soft.copyFrom(mix)
         // the wall holds its breath: before a drop that can be foreseen, and inside the Freeze & Release figure
         fxAsked?.let { fxAsked = null; if (!st.blackout) fx.trigger(it) }
+        if (playStop || newYear || st.blackout) { playStop = false; wall.cancel() }
+        playAsked?.let { playAsked = null; if (!st.blackout && !newYear) wall.start(it) }
         val figure = when {
             fx.figure != null && st.mode != Mode.CHALET && st.choreo != "off" -> fx.figure!!
             st.mode == Mode.CHALET || st.choreo == "off" || newYear || mute -> Choreo.NONE
@@ -682,14 +695,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (lit) glowK = (glowK + (0.33f * ai.cue.level.pow(1.4f) - outAvg) * dt * (if (moment.part == SongPart.DROP) 4f else 1.2f)).coerceIn(0f, 0.5f)
         else glowK += (0f - glowK) * min(1f, dt * 1.2f)
         if (glowK > 0.01f && info.category != "winamp" && info.id !in BARS) glow(glowK, moment, a, dt)
-        val breathless = mood != null && !mute && ai.cue.hold || fx.holding
+        val breathless = mood != null && !mute && ai.cue.hold || fx.holding || wall.holding
         val pace = (if (fx.now != null) 1f else if (led) cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f)
         dance.set(figure)
         if (fx.hit && figure == Choreo.EXPANSION) dance.restart(figure, a)
         dance.tick(a, dt * (1f - still), pace, breathless)
         // Freeze (the button) and Freeze & Release really stop the picture; before a drop the director only slows it down and
         // draws the light back a little, so the release has something to rise from and nothing looks interrupted
-        val stop = fx.holding || dance.freeze > 0f
+        val stop = fx.holding || wall.holding || dance.freeze > 0f
         val slow = breathless && !stop
         if ((stop || slow) && holdK < 0.02f) held.copyFrom(mix)
         holdK += ((if (stop) 1f else if (slow) 0.6f else 0f) - holdK) * min(1f, dt * (if (stop) 12f else if (slow) 5f else 7f)); if (!stop && !slow && holdK < 0.02f) holdK = 0f
@@ -701,11 +714,12 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // (measured after the figure, which takes light away too)
         var now = 0f; for (v in mix.d) now += v.coerceIn(0f, 1f); outAvg += (now / mix.d.size - outAvg) * min(1f, dt * 2.5f)
         fx.step(mix, pal, dt)
+        wall.step(mix, pal, dt, shout, alive = (st.mode == Mode.PARTY || st.mode == Mode.DJ) && still < 0.5f && !mute && mood?.alwaysOn != true)
         var lum = 0f
         for (i in mix.d.indices) { mix.d[i] = mix.d[i].coerceIn(0f, 1f); lum += mix.d[i] }
         lum /= mix.d.size
         // a wall that lights up all at once swells over a few frames instead of switching on: as quick for the eye, but not a cut
-        if (!strobeOk && fx.now == null) {
+        if (!strobeOk && fx.now == null && wall.now == null) {
             val most = (0.24f - 0.2f * st.smooth) * dt * 60f * (if (mood != null && moment.part != SongPart.DROP && moment.part != SongPart.CHORUS) 0.4f else 1f)
             var old = 0f; for (v in prevOut.d) old += v; old /= prevOut.d.size
             if (lum - old > most) { val q = most / (lum - old); lum = 0f; for (i in mix.d.indices) { mix.d[i] = prevOut.d[i] + (mix.d[i] - prevOut.d[i]) * q; lum += mix.d[i] }; lum /= mix.d.size }
@@ -727,9 +741,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val calmDown = dim.coerceIn(0f, 1f) * intro * intro
         val master = st.master.coerceIn(0f, 1f) * calmDown
         // a quick effect may rise over a softly lit room, up to the level chosen for the whole installation
-        val lift = if (fx.now == null || fx.now == QuickFx.FREEZE) bright else max(bright, st.brightness)
+        val lift = if (wall.now == null && (fx.now == null || fx.now == QuickFx.FREEZE)) bright else max(bright, st.brightness)
         val target = if (st.blackout) 0f else lift * master
-        level += (target - level) * min(1f, dt * (if (st.blackout || fx.now != null) 6f else 3f))
+        level += (target - level) * min(1f, dt * (if (st.blackout || fx.now != null || wall.now != null) 6f else 3f))
         if (st.blackout && level < 0.01f) level = 0f
 
         // ---- moving heads (same audio features, same palette)
@@ -774,7 +788,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             it.copy(dimmer = if (lit) it.dimmer * headsMaster else 0f, ring = if (headsOn) it.ring else 0)
         }
         return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
-            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now)
+            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now, wall.info)
     }
 
     /** The universe as it is transmitted: nothing while the node is off, and never the channels of a simulated fixture. */

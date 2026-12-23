@@ -140,6 +140,30 @@ class ScreensTest {
         shot("4-setari", 3)
     }
 
+    @Test fun messageOnTheWall() {              // a guest writes a name: the page, and the wall above it
+        prepare(Mode.PARTY, admin = false)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.FunScreen {} } } }
+        rule.waitForIdle(); ShowController.playOnWall(ro.geovila.lightstudio.core.WallPlay.Message("Ana ♥ Mihai", times = 0))
+        shot("24-mesaj", 5); assertTrue(ShowController.frame.value.play != null); ShowController.stopPlay()
+    }
+
+    @Test fun gamesPage() {                     // the three games, then the roulette while it runs and its result
+        prepare(Mode.PARTY, admin = false)
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.FunScreen("games") {} } } }
+        shot("25-jocuri", 2)
+        rule.onNodeWithText("Învârte").performScrollTo().performClick(); shot("26-ruleta", 12)
+        assertTrue(rule.onAllNodesWithText("Oprește").fetchSemanticsNodes().isNotEmpty()); ShowController.stopPlay()
+    }
+
+    @Test fun gamesFromTheFirstPage() {         // guests and owner find it, and the way back
+        prepare(Mode.CHALET, admin = false); ShowController.editConfig { it.copy(guestMode = true) }
+        rule.setContent { GeoVilaTheme { AppRoot() } }; rule.waitForIdle()
+        rule.onNodeWithText("Jocuri și mesaje pe perete").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithText("Arată pe perete").fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithText("←").performClick(); rule.waitForIdle(); assertTrue(rule.onAllNodesWithText("Lângă foc").fetchSemanticsNodes().isNotEmpty())
+        ShowController.editConfig { it.copy(guestMode = false) }
+    }
+
     @Test fun coverPanel() {                    // the smoked cover: a white wall and two sliders
         prepare(Mode.PARTY, admin = true)
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column { ro.geovila.lightstudio.ui.CoverPanel() } } } }

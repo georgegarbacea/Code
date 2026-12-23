@@ -108,7 +108,7 @@ fun rememberStarter(): Starter {
  * away in "Avansat", and nothing technical lives here: addresses, channels and limits are in Settings, behind the PIN.
  */
 @Composable
-fun PartyStudioScreen() {
+fun PartyStudioScreen(onFun: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by ShowController.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
@@ -172,6 +172,7 @@ fun PartyStudioScreen() {
                         PaletteRow(if (st.mode == Mode.DJ) st.djPalette else st.partyPalette) { v -> ShowController.setState { if (it.mode == Mode.DJ) it.copy(djPalette = v) else it.copy(partyPalette = v) } }
                     }
                     FavouritesRow { fav = true }
+                    FunButton(onOpen = onFun)
                     if (preset == StudioPreset.MANUAL) ManualConsole(headProfile)
                     SectionTitle("Avansat")
                     Expandable("Reglajele atmosferei", "Intensitate, dinamică, reactivitate, complexitate", open == "atm", { toggle("atm") }) { AtmosphereControls() }

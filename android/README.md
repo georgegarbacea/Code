@@ -22,6 +22,13 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 - **Nou în 2.3 – stilul „Pe muzică” 🔊 și pornire automată:** un stil Party foarte sensibil la muzică: fiecare lovitură de bas pleacă de la șemineu spre margini (*Puls pe muzică*), toba mare aprinde jumătatea de jos a unui panou, toba mică jumătatea de sus a celuilalt, iar cinelurile sclipesc pe margine (*Tobe pe perete*); celelalte efecte ale stilului sunt tot analizoare și efecte pe bas, iar imaginea se schimbă rar (la 64 de bătăi), ca muzica să se vadă, nu schimbările. Proiectoarele se aprind pe fiecare lovitură și scad între ele, sar în alt loc sau fac „da din cap” pe fiecare bătaie, schimbă culoarea la 4 bătăi și modelul la 8, iar inelul LED pulsează cu basul. Luminile se aprind singure când deschizi aplicația (*Setări → Siguranță → Pornire*), fără să le ia de la alt telefon care le comandă deja. ![](docs/img/21-pe-muzica.jpg)
 - **Nou în 2.3.1 – controlerul LED găsit singur și «Verifică totul»:** dacă SP801E primește altă adresă IP de la router (de exemplu după ce a fost trecut pe alt mod în BanlanX și înapoi pe Art-Net), aplicația îl găsește în rețea și trece singură la adresa nouă. În *Setări → Rețea*, butonul **Verifică totul** controlează Wi-Fi-ul, răspunsul controlerului, universurile din BanlanX, benzile, luminozitatea, intensitatea generală, OFF, testele de calibrare uitate și dacă alt telefon comandă luminile; ce se poate repara se repară pe loc, iar restul este explicat.
 - **Nou în 2.3.2 – când controlerul răspunde, dar panourile rămân stinse:** aplicația trimite la adresa de la care răspunde controlerul, chiar dacă în răspuns scrie altă adresă (rămasă de dinainte). **Verifică totul** mai testează dacă mesajele trimise direct ajung la controler; dacă nu ajung, pornește singur trimiterea către toată rețeaua. Arată și ce spune controlerul despre el însuși: dacă primește culorile și raportul lui de stare. În *Setări → Rețea* sunt două comutatoare noi, pentru controlere mai pretențioase: **ArtSync după fiecare cadru** și **Trimite către toată rețeaua**.
+- **Nou în 3.2 – jocuri și mesaje pe perete** (butonul „Jocuri și mesaje pe perete”, în Lumini, Studio și Guest Mode):
+  - **Mesaj:** un nume sau o urare trece cu litere mari pe cele 12 bare, de la dreapta la stânga, pe după șemineu; cu ă, â, î, ș, ț și ♥. Culoarea, viteza și de câte ori trece se aleg. La final, vârsta (sau două inimi) rămâne mare pe perete, apoi vin artificiile.
+  - **Ruleta:** lumina aleargă pe cele 12 bare, încetinește și se oprește pe una; telefonul arată numărul ei și o provocare.
+  - **Stânga contra dreapta:** două echipe strigă pe rând, câte cinci secunde, iar peretele fiecăreia urcă după cât de tare se aude. Contează jumătatea cea mai tare, deci un singur țipăt nu câștigă.
+  - **Statuile:** la întâmplare, peretele îngheață în albastru câteva secunde și nimeni nu mai are voie să miște.
+  - Cât e nevoie, muzica de pe telefonul care comandă luminile intră pe pauză și revine singură. Spectacolul de dinainte continuă după joc. Numărătoarea de Revelion are întâietate.
+  - Compensarea pentru panoul fumuriu pornește de la 75 %.
 - **Nou în 3.1.2 – panoul din fața benzilor:** plasticul fumuriu ia din lumină și trage culorile spre albastru, iar aplicația dă înapoi ce ia el: ridică lumina slabă și medie (plafonul de luminozitate și limita de putere rămân) și ține în frâu albastrul. Se reglează din Setări → Siguranță → „Panoul din fața benzilor”, cu un alb de probă aprins pe perete. În plus, după a doua înregistrare: ultima lovitură a unei melodii nu mai e luată drept drop, ce urmează după drop la aceeași putere rămâne refren, iar o melodie nouă nu mai e comparată cu cea dinainte.
 - **Nou în 3.1.1 – reglaje după prima înregistrare de probă:** în modurile inteligente peretele nu mai rămâne aproape stins când efectul are doar câteva puncte sau linii: în spatele lui apare o strălucire în culorile serii, care pulsează pe bătaie și urcă odată cu tensiunea înainte de drop. Accentele urmează toba, nu basul dintre bătăi. Figurile de mișcare țin cât partea melodiei, nu se mai schimbă la 6 secunde. Tot peretele nu se mai aprinde dintr-odată, iar „Urcare și drop” pornește de la drop-ul melodiei.
 - **Nou în 3.1 – treceri line și ritm mai bun:**
@@ -66,7 +73,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `ddd9526ec5be3e0defe632ad1c017fe8a4da5c4008a11e6c204792c3388cd8c6`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `cc1fadf61efc96ff2c38a145db87292879b7c040d989eae15a5e25f518c24717`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build
@@ -74,7 +81,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 Deschide folderul `android/` în Android Studio, sau din linia de comandă (JDK 17+, Android SDK cu platforma 36):
 
 ```bash
-./gradlew testDebugUnitTest      # 73 de teste de nucleu + 24 de randări de ecrane (build/screens/*.png)
+./gradlew testDebugUnitTest      # 80 de teste de nucleu + 27 de randări de ecrane (build/screens/*.png)
 ./gradlew assembleDebug          # APK de test
 ./gradlew assembleRelease        # APK semnat, dacă există keystore.properties
 ```

@@ -215,8 +215,8 @@ data class SafetyCfg(
     val gamma: Float = 2.0f,
     val fineLight: Boolean = true,        // in-between levels at low light, shared out among neighbouring pixels
     /** A smoked cover hangs over the strips: how much light it takes (0…1, see [Mapper]) and how far it turns the colours to blue. */
-    val coverLight: Float = 0.5f,
-    val coverBlue: Float = 0.5f,
+    val coverLight: Float = 0.75f,
+    val coverBlue: Float = 0.75f,
     val strobeAllowed: Boolean = false,   // admin switch; the live strobe toggle is never persisted as on
     val movingHeadsInChalet: Boolean = false,
     val maxHeadDimmer: Float = 0.8f,      // ceiling for every DMX fixture, whatever the show asks for

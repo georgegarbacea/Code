@@ -53,7 +53,7 @@ val GUEST_CHOICES: List<GuestChoice> = listOf(
  * can be set wrong; the owner turns it on and off in Settings, behind the PIN.
  */
 @Composable
-fun GuestScreen() {
+fun GuestScreen(onFun: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by ShowController.state.collectAsState(); val status by ShowController.status.collectAsState(); val other by ShowController.otherController.collectAsState()
     val cfg by ShowController.config.collectAsState()
@@ -85,6 +85,7 @@ fun GuestScreen() {
                         for (c in row) MoodCard(c.name, c.hint, c.palettes, c.on(st) && !st.blackout, Modifier.weight(1f).fillMaxHeight(), large = true) { ShowController.setState { c.apply(it) } }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    FunButton(onOpen = onFun)
                     if (status.live && st.mode == Mode.PARTY && status.mic == "telefon: fără acord") FlatButton("Permite muzica din telefon", Modifier.fillMaxWidth()) { ShowController.requestPhoneAudio() }
                     LabeledSlider("Cât de tare luminează", st.brightness, 0.1f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
                     FlatButton(if (left >= 0) "Se sting singure în $left min" else "Stinge-le singure mai târziu", Modifier.fillMaxWidth()) { sleep = true }

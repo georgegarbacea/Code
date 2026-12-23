@@ -108,6 +108,7 @@ fun AppRoot() {
     val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     var calib by rememberSaveable { mutableStateOf(false) }
+    var play by rememberSaveable { mutableStateOf(false) }          // the page with messages and games
     // the pages in the bar (the fireplace only when it is set up for the guests)
     val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode) {
         listOfNotNull(Tab.LIGHTS, if (cfg.guestMode) null else Tab.HEADS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
@@ -129,16 +130,17 @@ fun AppRoot() {
     }
     // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN
     LaunchedEffect(onSetup) { if (!onSetup && admin) lockSetup() }
-    BackHandler(calib || pager.currentPage != 0) {
-        if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
+    BackHandler(calib || play || pager.currentPage != 0) {
+        if (play) play = false else if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
     }
     Box(Modifier.fillMaxSize().background(C.bg).navigationBarsPadding()) {      // the pictures on top go up under the status bar
         if (calib && admin) { Box(Modifier.statusBarsPadding()) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }) }; return@Box }
+        if (play) { FunScreen { play = false }; return@Box }
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
-                    Tab.LIGHTS -> if (cfg.guestMode) GuestScreen() else ConsoleScreen()
-                    Tab.HEADS -> PartyStudioScreen()
+                    Tab.LIGHTS -> if (cfg.guestMode) GuestScreen(onFun = { play = true }) else ConsoleScreen(onFun = { play = true })
+                    Tab.HEADS -> PartyStudioScreen(onFun = { play = true })
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
                     Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()
@@ -158,7 +160,7 @@ private val STYLE_EMOJI = mapOf("white" to "🤍", "club" to "🎧", "festival" 
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable
-fun ConsoleScreen(onSetup: () -> Unit = {}) {
+fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}) {
     val ctx = LocalContext.current
     // 30 new frames a second: the pictures read them while drawing; the texts change only when what they say changes
     val frameS = ShowController.frame.collectAsState()
@@ -288,6 +290,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}) {
                         BigButton("Mergi fără muzică", Modifier.weight(1f), height = 44.dp) { ShowController.setState { it.copy(noMusic = true) } }
                     }
                 }
+                if (st.mode != Mode.DJ || djTab == "set") FunButton(onOpen = onFun)
                 when (st.mode) {
                     Mode.CHALET -> Panel("Lumină caldă") {
                         TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }
