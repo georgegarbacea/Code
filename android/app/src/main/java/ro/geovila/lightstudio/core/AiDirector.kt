@@ -23,9 +23,9 @@ object Traits {
     private val SIMPLE = setOf("color_wash", "breath", "lava", "glow_orbs", "horizon", "sun_aura", "relax", "side_pump", "bass_pulse", "vertical_pulse", "horizontal_pulse",
         "cinematic", "lanterns", "tide", "heartbeat", "beat_sweep", "elevator", "color_flip", "golden_hour", "sunset", "ocean", "romantic", "candles")
     private val BUSY = setOf("milkdrop", "kaleidoscope", "confetti", "particles", "fireworks", "tunnel", "geometric", "disco_floor", "quantum_field", "black_hole", "wormhole",
-        "event_horizon", "cosmic_vortex", "lasers", "tracers", "bass_explosion", "disco_80s", "starfield", "geysers", "supernova")
+        "event_horizon", "cosmic_vortex", "lasers", "laser_show", "tracers", "bass_explosion", "disco_80s", "starfield", "geysers", "supernova")
     private val BASSY = Party.SMART_BASS + setOf("bass_pulse", "bass_speakers", "kick_columns", "side_pump", "drum_kit", "beat_ripple", "geysers", "club_flash", "blinders")
-    private val BRIGHT = Party.SMART_BRIGHT + setOf("light_rain", "twinkle", "starfield", "spectrum_sym", "confetti", "comet_chase", "lasers", "aurora", "caustics")
+    private val BRIGHT = Party.SMART_BRIGHT + setOf("light_rain", "twinkle", "starfield", "spectrum_sym", "confetti", "comet_chase", "lasers", "laser_show", "aurora", "caustics")
 
     // how lively each picture really is on the wall (movement, brightness, swing with the music), measured with the same song: 0 … 100
     private val LIVELY: Map<String, Float> = ("bounce:0 disco_ball:1 lanterns:2 comet_chase:2 ping_pong:3 starfield:4 aurora_curtains:5 xmas_tree:5 echo:6 tide:7 shooting_stars:8 teardrops:8 " +
@@ -45,7 +45,7 @@ object Traits {
 
     /** Pictures that leave most of the wall black (measured in the loud passages). */
     val DARK = setOf("twinkle", "comet_chase", "heartbeat", "tunnel", "light_rain", "teardrops", "oscilloscope", "fireworks", "bounce", "disco_ball", "lightning",
-        "starfield", "ping_pong", "lasers", "lanterns", "echo", "sleigh_bells", "music_wave", "double_helix", "shooting_stars", "club_flash", "blinders")
+        "starfield", "ping_pong", "lasers", "laser_show", "lanterns", "echo", "sleigh_bells", "music_wave", "double_helix", "shooting_stars", "club_flash", "blinders")
 
     private val byId: Map<String, EffectTraits> = Effects.ALL.associate { e ->
         val said = if (e.tags.isEmpty()) 0.1f else e.tags.map { ENERGY[it] ?: 0.5f }.average().toFloat()
@@ -116,7 +116,7 @@ object Moods {
             MoodStage("Relaxare", CARP + listOf("breath", "sun_aura"), listOf("midnight", "emerald", "fireplace", "forestgreen", "champagne"), listOf(Choreo.AMBIENT),
                 hi = 0.2f, level = 0.5f, contrast = 0.05f, heads = 0.25f, speed = 0.5f, holdS = 240f, fadeS = 40f, pace = 0.25f)), reactivity = 0.3f, quietBpm = 48f, drops = false),
         Mood("private_club", "💎", "Private Club", "Coregrafii spectaculoase, sincron pe ritm, contrast puternic", listOf(
-            MoodStage("Club", known("stage_beams", "beat_sweep", "side_pump", "bass_speakers", "drum_kit", "club_flash", "build_drop", "blinders", "lasers", "tunnel", "gravity_rings", "black_hole", "wormhole", "bass_explosion",
+            MoodStage("Club", known("stage_beams", "beat_sweep", "side_pump", "bass_speakers", "drum_kit", "club_flash", "build_drop", "blinders", "laser_show", "retro_disc", "lasers", "tunnel", "gravity_rings", "black_hole", "wormhole", "bass_explosion",
                 "spectral_mirror", "circular_orbit", "cosmic_vortex", "neon_tubes", "tracers", "kick_columns", "music_wave", "glow_orbs", "fireplace_burst"),
                 listOf("purpledream", "midnight", "electric", "arctic", "emerald"), listOf(Choreo.CALL, Choreo.COUNTER, Choreo.DUAL, Choreo.EXPANSION, Choreo.CONVERGENCE, Choreo.FREEZE, Choreo.PENDULUM, Choreo.FOLLOW),
                 palettesHigh = listOf("electric", "purpledream", "arctic", "club", "neon"), lo = 0.15f, level = 0.72f, contrast = 0.5f, heads = 1f, speed = 1.1f, holdS = 20f)), reactivity = 1.2f),

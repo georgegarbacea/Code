@@ -37,11 +37,12 @@ class Spectrum(g: Geometry, private val symmetric: Boolean) : Effect(g) {
 }
 
 class BassPulse(g: Geometry) : Effect(g) {
-    private var flash = 0f
+    private var flash = 0f; private var lvl = 0f
     override fun render(c: Ctx) {
         if (c.kick) flash = 1f
         flash *= exp(-c.dt * 7f)
-        val lvl = 0.08f + 0.75f * boost(c.a.bass, c.intensity).pow(1.4f) + 0.35f * flash
+        val want = 0.08f + 0.75f * boost(c.a.bass, c.intensity).pow(1.4f) + 0.35f * flash
+        lvl += (want - lvl) * min(1f, c.dt * (if (want > lvl) 24f else 14f))
         for (col in 0 until N) for (r in 0 until g.rows) {
             val y = g.y[r]
             pal(c, col, r, t * 0.05f + y * 0.25f + g.dist[col] * 0.15f, min(1.2f, lvl * (0.65f + 0.35f * sqrt(1f - y))))
@@ -294,9 +295,13 @@ class ColorWash(g: Geometry) : Effect(g) {
 }
 
 class Heartbeat(g: Geometry) : Effect(g) {
+    private var e = 0f; private var slow = false
     override fun render(c: Ctx) {
-        val ph = if (c.a.bpm > 0) c.a.beatPhase else t % 1f
-        val e = min(1f, exp(-(ph - 0.1f).pow(2) / 0.016f) + 0.7f * exp(-(ph - 0.4f).pow(2) / 0.018f))
+        // no heart beats at 140: in a fast song it takes every second beat, and it swells instead of flashing
+        if (c.a.bpm > 100f) slow = true else if (c.a.bpm < 92f) slow = false
+        val ph = if (c.a.bpm <= 0) t % 1f else if (slow) (c.a.beatCount % 2 + c.a.beatPhase) / 2f else c.a.beatPhase
+        val want = min(1f, exp(-(ph - 0.1f).pow(2) / 0.016f) + 0.7f * exp(-(ph - 0.4f).pow(2) / 0.018f))
+        e += (want - e) * min(1f, c.dt * 22f)
         for (col in 0 until N) for (r in 0 until g.rows) {
             val rad = g.radius[col][r]
             pal(c, col, r, 0.4f + 0.3f * e + rad * 0.2f, (0.08f + 0.92f * e * (0.5f + 0.5f * c.intensity)) * gauss(rad - 0.1f * e, 0.35f + 0.3f * e))

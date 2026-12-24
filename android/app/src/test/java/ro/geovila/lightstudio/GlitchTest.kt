@@ -15,7 +15,7 @@ abstract class Monkey {
     class Report(val cuts: List<Pair<Float, String>>, val blinks: List<Pair<Float, String>>, val names: String)
 
     /** A song with verses, a quiet part and a drop; it can be paused, and another one can start. */
-    protected class Song { var t = 0f; var beat = 0f; var bpm = 122f; var paused = false; var quietFor = 0f; private var drops = 0
+    protected class Song { var t = 0f; var beat = 0f; var bpm = 122f; var paused = false; var quietFor = 0f; var fresh = false; private var drops = 0
         fun step(dt: Float): AudioFeatures { t += dt; if (paused) { quietFor += dt; return AudioFeatures(t = t, beatCount = beat.toInt(), kickCount = beat.toInt(), dropCount = drops, bpm = bpm, silent = quietFor > 0.4f, silenceS = max(0f, quietFor - 0.4f)) }
             quietFor = 0f; val was = beat.toInt(); beat += dt * bpm / 60f; val b = beat.toInt(); val at = b % 96; val calm = at in 64..95; if (b != was && at == 0) drops++
             val ph = beat - b; val hit = exp(-ph * 5f); val en = if (calm) 0.42f else 0.64f
@@ -31,7 +31,7 @@ abstract class Monkey {
         var hush = false; var shoutAt = 0.5f
         repeat(minutes * 3600) { i ->
             wait -= dt; since += dt
-            if (wait <= 0f) { since = 0f; wait = if (rnd.nextInt(4) == 0) 0.05f + rnd.nextFloat() * 0.5f else 1f + rnd.nextFloat() * (if (games) 14f else 6f)
+            if (wait <= 0f) { since = 0f; song.fresh = false; wait = if (rnd.nextInt(4) == 0) 0.05f + rnd.nextFloat() * 0.5f else 1f + rnd.nextFloat() * (if (games) 14f else 6f)
                 when (val n = if (games && rnd.nextInt(3) > 0) 20 + rnd.nextInt(6) else rnd.nextInt(20)) {
                     0, 1 -> { st = st.copy(mode = Mode.entries.random(rnd)); did = "mod ${st.mode}" }
                     2, 3, 4 -> { st = st.copy(mode = Mode.PARTY, partyStyle = styles.random(rnd)); did = "stil ${st.partyStyle}" }
@@ -43,19 +43,20 @@ abstract class Monkey {
                     13 -> { st = st.copy(symmetric = !st.symmetric); did = "simetric" }
                     14 -> { st = st.copy(noMusic = !st.noMusic); did = "fara muzica ${st.noMusic}" }
                     15 -> { song.paused = !song.paused; did = "pauza ${song.paused}" }
-                    16 -> { song.beat = 0f; song.bpm = 80f + rnd.nextInt(70); did = "alta melodie" }
+                    16 -> { song.beat = 0f; song.bpm = 80f + rnd.nextInt(70); song.fresh = true; did = "alta melodie" }
                     17 -> { cfg = cfg.copy(safety = cfg.safety.copy(coverLight = rnd.nextFloat())); e.applyConfig(cfg); did = "setari" }
                     18 -> { val q = QuickFx.entries.random(rnd); e.trigger(q); did = "fx $q" }
                     19 -> { st = st.copy(virtualBpm = 70f + rnd.nextInt(80), warmKelvin = 2000f + rnd.nextInt(2300)); did = "tempo" }
                     20 -> { e.play(null); did = "stop joc" }
                     21 -> { val q = QuickFx.entries.random(rnd); e.trigger(q); did = "fx $q" }
                     else -> { val p = play(); e.play(p); did = "joc ${p::class.simpleName} $n" } } }
-            val f = e.step(if (rnd.nextInt(400) == 0) 0.05f else dt, song.step(dt).let { if (hush) AudioFeatures(t = it.t, beatCount = 7, silent = true, silenceS = 3f) else it }, st)
+            val took = if (rnd.nextInt(400) == 0) 0.05f else dt
+            val f = e.step(took, song.step(dt).let { if (hush) AudioFeatures(t = it.t, beatCount = 7, silent = true, silenceS = 3f) else it }, st)
             hush = f.play?.hush == true; if (rnd.nextInt(40) == 0) shoutAt = rnd.nextFloat(); e.shout += (shoutAt - e.shout) * 0.2f
             val x = f.preview.d.copyOf(); for (v in x) if (!(v in 0f..1.0001f)) throw AssertionError("value $v after $did")
             for (h in f.heads) assertTrue("head after $did", listOf(h.px, h.py, h.dimmer).all { it.isFinite() })
-            past.addLast(x); if (past.size > 5) past.removeFirst(); val a = past.getOrNull(past.size - 2); val what by lazy { "%.2f s dupa «$did» · ${st.mode} ${f.effectId} · ${f.play?.let { "${it.play::class.simpleName} ${it.phase}" } ?: "-"} · ${f.quick ?: "-"} · t=%.1f".format(since, i * dt) }
-            if (a != null) { val m = jump(a, x); if (m > (if (since < 0.1f) CUT else HIT)) cuts += m to what }
+            past.addLast(x); if (past.size > 5) past.removeFirst(); val a = past.getOrNull(past.size - 2); val what by lazy { "cadru ${(took * 1000).toInt()} ms · %.2f s dupa «$did» · ${st.mode} ${f.effectId} · ${f.play?.let { "${it.play::class.simpleName} ${it.phase}" } ?: "-"} · ${f.quick ?: "-"} · t=%.1f".format(since, i * dt) }
+            if (a != null) { val m = jump(a, x); val most = (if (since < 0.1f && !song.fresh) CUT else HIT) * (if (took > dt) 2f else 1f); if (m > most) cuts += m to what }
             if (past.size == 5) { val s = blink(past[0], past[2], x); if (s > BLINK) blinks += s to what }
         }
         return Report(cuts.sortedByDescending { it.first }, blinks.sortedByDescending { it.first }, "$seed")
@@ -70,14 +71,16 @@ abstract class Monkey {
         cuts.take(14).forEach { println("GL   salt %.3f  %s".format(it.first, it.second)) }; blinks.take(14).forEach { println("GL   clipire %.3f  %s".format(it.first, it.second)) }
         assertTrue("cuts: ${cuts.firstOrNull()}", cuts.isEmpty()); assertTrue("blinks: ${blinks.firstOrNull()}", blinks.isEmpty())
     }
-    private companion object { /** Pressing something never cuts; an accent of the music may come within a few frames, but not in one. */
+    /** Pressing something never cuts; an accent of the music (and a new song starts with one) may come within a few frames, but not in one.
+     *  A picture that came late (50 ms) shows the movement of three. */
+    private companion object {
         const val CUT = 0.1f; const val HIT = 0.2f; const val BLINK = 0.06f }
 }
 
 /** Every picture alone, through a whole song: a light that is there for a single frame is a fault, not an accent. */
 class GlitchPicturesTest : Monkey() {
-    /** Lightning is short, a heart beats, and the light organ does exactly what the music does. */
-    private val ACCENTS = setOf("lightning", "color_organ", "heartbeat")
+    /** Lightning is short, and the light organ does exactly what the music does. */
+    private val ACCENTS = setOf("lightning", "color_organ")
     @Test fun noPictureBlinks() { val bad = ArrayList<String>(); val dt = 1f / 60f
         for (x in Effects.ALL.filter { !it.strobe && it.id != "new_year" }) { val e = ShowEngine(AppConfig(), 5); val st = ShowState(mode = Mode.DJ, djEffect = x.id, brightness = 1f, choreo = "off"); val song = Song(); song.beat = 44f; val past = ArrayDeque<FloatArray>(); var blink = 0f; var cut = 0f; var tb = 0f; var tc = 0f
             repeat(60 * 34) { i -> val y = e.step(dt, song.step(dt), st).preview.d.copyOf(); past.addLast(y); if (past.size > 5) past.removeFirst()

@@ -338,6 +338,8 @@ private fun SafetyTab() {
         TextInput("PIN nou (4–8 cifre)", pin, Modifier.fillMaxWidth(), number = true) { pin = it.filter(Char::isDigit).take(8) }
         BigButton("Salvează PIN-ul", Modifier.fillMaxWidth(), height = 46.dp, enabled = pin.length >= 4) { ShowController.setPin(pin); pin = ""; pinMsg = "PIN schimbat." }
         if (pinMsg.isNotEmpty()) Text(pinMsg, color = C.ok, fontSize = 13.sp)
+        val kept by ShowController.adminRemembered.collectAsState()
+        ToggleRow("Ține-mă minte pe acest telefon", if (cfg.guestMode) "Cât timp Guest Mode e pornit, PIN-ul se cere oricum" else "Setările se deschid fără PIN, doar pe telefonul acesta", kept) { ShowController.rememberAdmin(it) }
     }
     if (strobeAsk) AlertDialog(onDismissRequest = { strobeAsk = false }, containerColor = C.surface, title = { Text("⚠ Stroboscop", color = C.warn) },
         text = { Text(STROBE_WARNING, color = C.text) },

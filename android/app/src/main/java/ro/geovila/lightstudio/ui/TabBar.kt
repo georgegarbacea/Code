@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,6 +187,8 @@ fun TabTitle(title: String, action: Pair<String, () -> Unit>? = null) {
 fun SettingsLock() {
     var pin by remember { mutableStateOf("") }
     var err by remember { mutableStateOf(false) }
+    var keep by rememberSaveable { mutableStateOf(false) }
+    val cfg by ShowController.config.collectAsState()
     Column(Modifier.fillMaxSize()) {
       Hero()
       Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -196,7 +200,9 @@ fun SettingsLock() {
             }
             TextInput("PIN", pin, Modifier.fillMaxWidth(), number = true) { pin = it.filter(Char::isDigit).take(8); err = false }
             if (err) Text("PIN greșit", color = C.danger, fontSize = 13.sp)
-            BigButton("Deschide setările", Modifier.fillMaxWidth(), brush = C.accentCool, height = 50.dp) { if (!ShowController.checkPin(pin)) err = true else pin = "" }
+            if (cfg.guestMode) Hint("În Guest Mode PIN-ul se cere de fiecare dată.")
+            else ToggleRow("Ține-mă minte pe acest telefon", "Data viitoare setările se deschid fără PIN. Lacătul de sus le încuie la loc.", keep) { keep = it }
+            BigButton("Deschide setările", Modifier.fillMaxWidth(), brush = C.accentCool, height = 50.dp) { if (!ShowController.checkPin(pin, keep && !cfg.guestMode)) err = true else pin = "" }
         }
         Text("Luminile, șemineul și boxa merg fără PIN, din filele de jos.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
       }

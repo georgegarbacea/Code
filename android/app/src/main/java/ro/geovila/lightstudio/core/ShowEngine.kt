@@ -97,32 +97,32 @@ object Party {
     val STYLES: List<PartyStyle> = listOf(
         PartyStyle("club", "Club", listOf("club", "neon", "house"), mapOf(
             "calm" to listOf("color_wash", "dual_waves", "aurora", "heartbeat", "lava"),
-            "groove" to listOf("stage_beams", "beat_sweep", "side_pump", "bass_speakers", "drum_kit", "club_flash", "spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
+            "groove" to listOf("retro_disc", "laser_show", "stage_beams", "beat_sweep", "side_pump", "bass_speakers", "drum_kit", "club_flash", "spectrum_sym", "beat_ripple", "vertical_pulse", "comet_chase", "eq_sym", "bass_pulse", "winamp_bars", "disco_ball", "bounce", "ping_pong", "lasers", "staircase",
                 "stadium_wave", "kick_columns", "checker", "disco_floor", "zipper", "color_flip", "elevator", "snake", "tetris", "center_eq", "numbers"),
-            "peak" to listOf("stage_beams", "build_drop", "beat_sweep", "blinders", "bass_speakers", "club_flash", "fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
+            "peak" to listOf("laser_show", "stage_beams", "build_drop", "beat_sweep", "blinders", "bass_speakers", "club_flash", "fireplace_burst", "particles", "geometric", "vertical_pulse", "tunnel", "milkdrop", "fireworks", "lasers",
                 "confetti", "geysers", "color_wipe", "tracers", "kick_columns", "color_flip", "hourglass"),
             "build" to listOf("scanner", "vertical_pulse", "comet_chase", "theater_chase", "spiral", "buildup_drop", "staircase", "snake", "elevator", "radar", "zipper"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.2f, heads = "sync"),
+            "drop" to listOf("laser_show", "fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.2f, heads = "sync"),
         PartyStyle("festival", "Festival", listOf("festival", "rainbow", "neon"), mapOf(
             "calm" to listOf("aurora", "dual_waves", "rainbow_waves", "plasma", "lava"),
-            "groove" to listOf("stage_beams", "beat_sweep", "build_drop", "club_flash", "drum_kit", "bass_speakers", "dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
+            "groove" to listOf("laser_show", "stage_beams", "beat_sweep", "build_drop", "club_flash", "drum_kit", "bass_speakers", "dual_waves", "beat_ripple", "rainbow_waves", "spectrum_sym", "light_rain", "kaleidoscope", "winamp_fire", "bounce", "ping_pong", "dna", "staircase",
                 "stadium_wave", "confetti", "disco_floor", "snake", "tetris", "color_wipe", "hourglass", "numbers"),
-            "peak" to listOf("stage_beams", "build_drop", "beat_sweep", "club_flash", "blinders", "fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
+            "peak" to listOf("laser_show", "stage_beams", "build_drop", "beat_sweep", "club_flash", "blinders", "fireplace_burst", "particles", "tunnel", "meteor_shower", "fireworks", "milkdrop", "starfield", "lasers", "confetti", "geysers", "color_wipe", "color_flip", "tracers"),
             "build" to listOf("vertical_pulse", "scanner", "comet_chase", "spiral", "buildup_drop", "staircase", "elevator", "snake", "stadium_wave"),
-            "drop" to listOf("fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.1f, heads = "sync"),
+            "drop" to listOf("laser_show", "fireplace_burst", "particles", "fireworks", "buildup_drop", "confetti", "geysers")), 16, 1.1f, heads = "sync"),
         PartyStyle("techno", "Techno", listOf("techno", "ice", "mono"), mapOf(
             "calm" to listOf("horizontal_pulse", "freq_waves", "twinkle", "digital_rain", "oscilloscope"),
-            "groove" to listOf("stage_beams", "beat_sweep", "side_pump", "drum_kit", "bass_speakers", "club_flash", "geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq", "numbers"),
-            "peak" to listOf("stage_beams", "build_drop", "beat_sweep", "blinders", "club_flash", "geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
+            "groove" to listOf("laser_show", "stage_beams", "beat_sweep", "side_pump", "drum_kit", "bass_speakers", "club_flash", "geometric", "horizontal_pulse", "scanner", "eq_sym", "vertical_pulse", "oscilloscope", "digital_rain", "winamp_bars", "lasers", "checker", "elevator", "zipper", "radar", "tracers", "center_eq", "numbers"),
+            "peak" to listOf("laser_show", "stage_beams", "build_drop", "beat_sweep", "blinders", "club_flash", "geometric", "tunnel", "vertical_pulse", "glitch", "lightning", "milkdrop", "lasers", "tracers", "kick_columns", "checker", "zipper"),
             "build" to listOf("scanner", "geometric", "theater_chase", "buildup_drop", "radar", "elevator", "zipper"),
-            "drop" to listOf("geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f, heads = "sync"),
+            "drop" to listOf("laser_show", "geometric", "fireplace_burst", "lightning", "kick_columns", "tracers")), 16, 1.15f, heads = "sync"),
         // the disco floor: mirror ball, coloured squares, lasers; the moving heads play faster, with prism and gobos
-        PartyStyle("disco", "Disco", listOf("club", "party", "neon", "rainbow"), mapOf(
-            "calm" to listOf("disco_ball", "color_wash", "dual_waves", "glow_orbs"),
-            "groove" to listOf("disco_ball", "disco_floor", "color_flip", "checker", "stadium_wave", "bounce", "ping_pong", "spectrum_sym", "beat_ripple", "glow_sticks", "kick_columns", "lasers"),
-            "peak" to listOf("disco_floor", "lasers", "tracers", "confetti", "kick_columns", "color_flip", "fireworks", "color_wipe", "disco_ball"),
+        PartyStyle("disco", "Disco", listOf("disc", "club", "party", "neon", "rainbow"), mapOf(
+            "calm" to listOf("retro_disc", "disco_ball", "color_wash", "dual_waves", "glow_orbs"),
+            "groove" to listOf("retro_disc", "laser_show", "disco_ball", "disco_floor", "color_flip", "checker", "stadium_wave", "bounce", "ping_pong", "spectrum_sym", "beat_ripple", "glow_sticks", "kick_columns", "lasers"),
+            "peak" to listOf("retro_disc", "laser_show", "disco_floor", "lasers", "tracers", "confetti", "kick_columns", "color_flip", "fireworks", "color_wipe", "disco_ball"),
             "build" to listOf("scanner", "staircase", "buildup_drop", "stadium_wave", "zipper"),
-            "drop" to listOf("confetti", "fireworks", "tracers", "disco_floor")), 16, 1.2f, heads = "disco"),
+            "drop" to listOf("laser_show", "confetti", "fireworks", "tracers", "disco_floor")), 16, 1.2f, heads = "disco"),
         PartyStyle("chill", "Chill", listOf("chill", "ocean", "aurora", "candy"), mapOf(
             "calm" to listOf("aurora", "color_wash", "twinkle", "plasma", "teardrops", "lava", "starfield", "dna", "note_colors", "tide", "lanterns", "echo", "pond"),
             "groove" to listOf("dual_waves", "aurora", "freq_waves", "light_rain", "teardrops", "kaleidoscope", "oscilloscope", "note_colors", "dna", "tide", "echo"),
@@ -151,21 +151,21 @@ object Party {
         // a birthday: cake and candles, balloons, streamers, sparklers and a lot of confetti
         PartyStyle("bday", "La mulți ani", listOf("party", "candy", "rainbow"), mapOf(
             "calm" to listOf("bday_cake", "balloons", "streamers", "lanterns", "twinkle", "glow_orbs"),
-            "groove" to listOf("balloons", "bday_cake", "streamers", "sparklers", "disco_floor", "confetti", "bounce", "stadium_wave", "color_flip", "checker", "disco_ball", "tetris"),
+            "groove" to listOf("retro_disc", "balloons", "bday_cake", "streamers", "sparklers", "disco_floor", "confetti", "bounce", "stadium_wave", "color_flip", "checker", "disco_ball", "tetris"),
             "peak" to listOf("confetti", "sparklers", "fireworks", "balloons", "color_wipe", "geysers", "disco_floor", "kick_columns", "particles"),
             "build" to listOf("streamers", "staircase", "snake", "buildup_drop", "balloons"),
             "drop" to listOf("confetti", "fireworks", "sparklers", "bday_cake")), 16, 1.05f),
         // everything glows: neon tubes, glow sticks, fluorescent paint under black light
         PartyStyle("glow", "Glow", listOf("glow", "neon", "club"), mapOf(
             "calm" to listOf("glow_orbs", "black_light", "neon_tubes", "lava", "plasma", "neon_skyline"),
-            "groove" to listOf("glow_sticks", "neon_tubes", "glow_orbs", "black_light", "neon_skyline", "snake", "zipper", "elevator", "center_eq", "lasers", "kaleidoscope", "jellyfish"),
+            "groove" to listOf("retro_disc", "glow_sticks", "neon_tubes", "glow_orbs", "black_light", "neon_skyline", "snake", "zipper", "elevator", "center_eq", "lasers", "kaleidoscope", "jellyfish"),
             "peak" to listOf("glow_sticks", "neon_tubes", "black_light", "tracers", "lasers", "kick_columns", "color_flip", "confetti", "tunnel"),
             "build" to listOf("neon_tubes", "glow_sticks", "snake", "radar", "buildup_drop"),
             "drop" to listOf("black_light", "tracers", "kick_columns", "glow_sticks")), 16, 1.1f),
         // the eighties: a striped sun over a neon grid, pink, purple and cyan
-        PartyStyle("synth", "Retro '80", listOf("synth", "club", "neon"), mapOf(
-            "calm" to listOf("synth_sun", "neon_skyline", "glow_orbs", "oscilloscope", "nebula"),
-            "groove" to listOf("synth_sun", "neon_skyline", "center_eq", "lasers", "elevator", "tracers", "checker", "oscilloscope", "neon_tubes", "eq_sym", "horizontal_pulse", "hourglass", "numbers"),
+        PartyStyle("synth", "Retro '80", listOf("synth", "disc", "club", "neon"), mapOf(
+            "calm" to listOf("retro_disc", "synth_sun", "neon_skyline", "glow_orbs", "oscilloscope", "nebula"),
+            "groove" to listOf("retro_disc", "synth_sun", "neon_skyline", "center_eq", "lasers", "elevator", "tracers", "checker", "oscilloscope", "neon_tubes", "eq_sym", "horizontal_pulse", "hourglass", "numbers"),
             "peak" to listOf("neon_skyline", "lasers", "tracers", "tunnel", "geometric", "color_flip", "kick_columns", "synth_sun"),
             "build" to listOf("synth_sun", "scanner", "radar", "buildup_drop", "elevator"),
             "drop" to listOf("tracers", "lasers", "fireplace_burst", "neon_tubes")), 16, 1.05f),
@@ -225,10 +225,10 @@ object Party {
         // Concert: the stage projectors on the wall lead, with the other concert looks around them
         PartyStyle("concert", "Concert", listOf("club", "festival", "neon", "techno"), mapOf(
             "calm" to listOf("stage_beams", "spectral_mirror", "circular_orbit", "music_wave"),
-            "groove" to listOf("stage_beams", "blinders", "drum_kit", "club_flash", "stage_beams", "spectral_mirror", "lasers", "circular_orbit", "gravity_rings", "mountain_echo"),
-            "peak" to listOf("stage_beams", "blinders", "club_flash", "stage_beams", "bass_explosion", "lasers", "spectral_mirror", "mountain_echo"),
+            "groove" to listOf("laser_show", "stage_beams", "blinders", "drum_kit", "club_flash", "stage_beams", "spectral_mirror", "lasers", "circular_orbit", "gravity_rings", "mountain_echo"),
+            "peak" to listOf("laser_show", "stage_beams", "blinders", "club_flash", "stage_beams", "bass_explosion", "lasers", "spectral_mirror", "mountain_echo"),
             "build" to listOf("stage_beams", "circular_orbit", "black_hole"),
-            "drop" to listOf("stage_beams", "club_flash", "bass_explosion")), 32, 1f, heads = "sync"),
+            "drop" to listOf("laser_show", "stage_beams", "club_flash", "bass_explosion")), 32, 1f, heads = "sync"),
         // a white night on a big dance floor: everything in white and ice blue, the wall and the heads moving on the beat,
         // long climbs and one white burst at the drop
         PartyStyle("white", "Noapte albă", listOf("white", "white", "ice"), mapOf(
@@ -237,6 +237,13 @@ object Party {
             "peak" to listOf("build_drop", "beat_sweep", "stage_beams", "club_flash", "bass_explosion", "lasers"),
             "build" to listOf("build_drop", "beat_sweep", "stage_beams"),
             "drop" to listOf("build_drop", "club_flash", "bass_explosion")), 32, 1f, heads = "sync"),
+        // Laser: beams and nothing else, with colours that change several times a beat
+        PartyStyle("laser", "Laser", listOf("rainbow", "neon", "glow"), mapOf(
+            "calm" to listOf("laser_show", "scanner", "radar"),
+            "groove" to listOf("laser_show", "lasers", "laser_show", "tracers", "laser_show", "stage_beams"),
+            "peak" to listOf("laser_show", "tracers", "laser_show", "lasers"),
+            "build" to listOf("laser_show", "scanner"),
+            "drop" to listOf("laser_show")), 32, 1.1f, heads = "sync"),
     )
     fun style(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
     /** The styles the "auto" walk goes through when there is no music; the ones for an occasion are only picked by hand. */
@@ -376,9 +383,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var palTo: Palette = pal
     private var palK = 1f
     private var palId = ""
-    private var lastBeat = 0; private var lastKick = 0; private var lastDrop = 0
+    private var lastBeat = 0; private var lastKick = 0; private var lastDrop = 0; private var onInner = false
     private var mix = Frame(cfg.rows)
     private var prevOut = Frame(cfg.rows)
+    private var lastState: ShowState? = null; private var touched = -1f
     private var lumSlow = 0f; private var lumPrev = 0f; private var limitT = 0f
     private val flashes = ArrayDeque<Float>()
     private var clock = 0f
@@ -560,6 +568,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             else -> audio
         }
         val a = shaper.shape(heard, (st.reactivity * (mood?.reactivity ?: 1f)).coerceIn(0f, 1f), dt)
+        // the music and the inner tempo count their beats separately: going from one to the other is not a beat, nor a drop
+        val inner = heard !== audio; if (inner != onInner) { onInner = inner; lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount }
         val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick; val drop = a.dropCount != lastDrop
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
@@ -742,6 +752,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             val most = (0.24f - 0.2f * st.smooth) * dt * 60f * (if (mood != null && moment.part != SongPart.DROP && moment.part != SongPart.CHORUS) 0.4f else 1f)
             var old = 0f; for (v in prevOut.d) old += v; old /= prevOut.d.size
             if (lum - old > most) { val q = most / (lum - old); lum = 0f; for (i in mix.d.indices) { mix.d[i] = prevOut.d[i] + (mix.d[i] - prevOut.d[i]) * q; lum += mix.d[i] }; lum /= mix.d.size }
+        }
+        // the last word, whatever came together (two bursts on one drop, a tap on a beat): no picture is far from the one before
+        // it.  Colours and movement keep their full speed, only what would be a cut takes a few pictures more
+        if (st !== lastState) { if (st != lastState) touched = clock; lastState = st }
+        if (!strobeOk) {
+            var far = 0f; for (i in mix.d.indices) far += kotlin.math.abs(mix.d[i] - prevOut.d[i]); far /= mix.d.size
+            val most = (if (clock - touched < 0.12f) 0.095f else 0.16f) * (dt * 60f).coerceAtLeast(1f)
+            if (far > most) { val q = most / far; lum = 0f; for (i in mix.d.indices) { mix.d[i] = prevOut.d[i] + (mix.d[i] - prevOut.d[i]) * q; lum += mix.d[i] }; lum /= mix.d.size }
         }
 
         // ---- photosensitivity guard while the strobe is off: no more than 3 flashes per second

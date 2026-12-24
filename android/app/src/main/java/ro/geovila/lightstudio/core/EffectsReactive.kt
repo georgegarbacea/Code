@@ -70,8 +70,8 @@ class MusicPulse(g: Geometry) : Effect(g) {
  */
 class BeatBlocks(g: Geometry) : Effect(g) {
     private val blk = FloatArray(4)               // left low, right low, left high, right high
-    private val hue = FloatArray(4)
-    private var kicks = 0; private var hits = 0; private var prevOnset = 0f; private var sinceKick = 1f; private var dropF = 0f
+    private val hue = FloatArray(4); private val lit = FloatArray(4)          // lit: comes on within a few frames, not in one
+    private var kicks = 0; private var hits = 0; private var prevOnset = 0f; private var sinceKick = 1f; private var dropF = 0f; private var dropL = 0f
 
     override fun render(c: Ctx) {
         sinceKick += c.dt
@@ -87,8 +87,8 @@ class BeatBlocks(g: Geometry) : Effect(g) {
         }
         prevOnset = on
         if (c.drop) { dropF = 1f; for (i in 0..3) blk[i] = 1f }
-        dropF *= exp(-c.dt * 3f)
-        for (i in 0..3) blk[i] *= exp(-c.dt * 6.5f)
+        dropF *= exp(-c.dt * 3f); dropL = if (dropF > dropL) dropL + (dropF - dropL) * min(1f, c.dt * 24f) else dropF
+        for (i in 0..3) { blk[i] *= exp(-c.dt * 6.5f); lit[i] = if (blk[i] > lit[i]) lit[i] + (blk[i] - lit[i]) * min(1f, c.dt * 36f) else blk[i] }
         val hat = boost(c.a.high, c.intensity)
         val bass = boost(max(c.a.bass, c.a.sub), c.intensity)
 
@@ -98,11 +98,11 @@ class BeatBlocks(g: Geometry) : Effect(g) {
                 val y = g.y[r]
                 val gap = smoothstep(0.03f, 0.06f, kotlin.math.abs(y - 0.5f))
                 val b = if (y < 0.5f) s else 2 + s
-                pal(c, col, r, hue[b] + y * 0.1f, blk[b] * gap * 0.95f)
+                pal(c, col, r, hue[b] + y * 0.1f, lit[b] * gap * 0.95f)
                 // the bass glows by the fireplace, the hi-hats flicker along the top
                 pal(c, col, r, hue[s] + 0.3f, bass * 0.35f * gauss(g.dist[col], 0.35f) * smoothstep(0.45f, 0f, y))
                 if (y > 0.88f) { val f = hat * (0.4f + 0.6f * noise3(col * 3.1f, t * 18f, 0f)); out.add(col, r, f * 0.9f, f * 0.9f, f) }
-                if (dropF > 0.01f) { val w = dropF * 0.4f; out.add(col, r, w, w, w) }
+                if (dropL > 0.01f) { val w = dropL * 0.4f; out.add(col, r, w, w, w) }
             }
         }
     }

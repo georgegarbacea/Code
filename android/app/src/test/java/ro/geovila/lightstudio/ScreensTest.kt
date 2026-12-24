@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio
 
+import androidx.compose.ui.test.onFirst
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -325,6 +326,28 @@ class ScreensTest {
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("Deschide setările").assertExists()
         shot("13-setari-pin", 1)
+    }
+
+    /** "Ține-mă minte": the PIN once, then never again on this phone – unless it is locked by hand, the PIN changes or the guests have it. */
+    @Test fun thePhoneRemembersTheOwner() {
+        prepare(Mode.PARTY, admin = false, dmx = false); val old = ShowController.config.value
+        try {
+            ShowController.setPin("2468")
+            rule.setContent { GeoVilaTheme { AppRoot() } }
+            fun goTo(tab: String) { rule.onAllNodesWithText(tab).onFirst().performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle() }
+            fun asked() = rule.onAllNodesWithText("Deschide setările").fetchSemanticsNodes().isNotEmpty()
+            goTo("Setări"); assertTrue(asked())
+            // without it, as before: closed again as soon as the page is left
+            assertTrue(!ShowController.checkPin("1111", remember = true) && !ShowController.adminRemembered.value); assertTrue(ShowController.checkPin("2468")); rule.waitForIdle(); assertTrue(!asked()); goTo("Lumini"); goTo("Setări"); assertTrue("asks again", asked())
+            assertTrue(ShowController.checkPin("2468", remember = true)); goTo("Lumini"); goTo("Setări"); assertTrue("remembered", !asked())
+            // the app was started again
+            ShowController.adminUnlocked.value = false; ShowController.adminRemembered.value = false; ShowController.recallAdmin(); assertTrue("after a restart", ShowController.adminUnlocked.value)
+            ShowController.setPin("1357"); assertTrue("the owner changed the PIN on this phone", ShowController.isRemembered())
+            ShowController.editConfig { it.copy(adminPinHash = old.adminPinHash + "x") }; assertTrue("another PIN from elsewhere", !ShowController.isRemembered()); ShowController.setPin("1357")
+            // in the hands of the guests it asks every time
+            ShowController.editConfig { it.copy(guestMode = true) }; goTo("Lumini"); goTo("Setări"); assertTrue("guests", asked()); ShowController.recallAdmin(); assertTrue(!ShowController.adminUnlocked.value); ShowController.editConfig { it.copy(guestMode = false) }
+            assertTrue(ShowController.checkPin("1357")); ShowController.lockAdmin(); goTo("Lumini"); goTo("Setări"); assertTrue("locked by hand", asked()); assertTrue(!ShowController.isRemembered())
+        } finally { ShowController.rememberAdmin(false); ShowController.adminUnlocked.value = false; ShowController.updateConfig(old) }
     }
 
     @Test fun calibration() {

@@ -118,6 +118,7 @@ fun AppRoot() {
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
     fun lockSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin() }
+    fun leaveSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.leaveAdmin() }
     val onSetup = tabs.getOrNull(pager.settledPage) == Tab.SETUP
     // opening the app lights the room (once per opening, not when the phone is turned); another phone that drives the
     // lights already keeps them: the first seconds are used to hear it
@@ -130,8 +131,8 @@ fun AppRoot() {
         kotlinx.coroutines.delay(2500)
         if (!ShowController.status.value.live && ShowController.otherController.value == null) starter.start()
     }
-    // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN
-    LaunchedEffect(onSetup) { if (!onSetup && admin) lockSetup() }
+    // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN, unless the owner is remembered
+    LaunchedEffect(onSetup) { if (!onSetup && admin) leaveSetup() }
     BackHandler(calib || play || pager.currentPage != 0) {
         if (play) play = false else if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
     }
@@ -159,7 +160,7 @@ fun AppRoot() {
 }
 
 private val MODE_EMOJI = mapOf(Mode.CHALET to "🏠", Mode.LOUNGE to "🌙", Mode.PARTY to "🎉", Mode.DJ to "🎛️")
-private val STYLE_EMOJI = mapOf("white" to "🤍", "club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄", "pulse" to "🔊", "smart" to "🧠", "adaptive" to "💎", "concert" to "🎤")
+private val STYLE_EMOJI = mapOf("white" to "🤍", "club" to "🎧", "festival" to "🎪", "techno" to "⚡", "chill" to "🌴", "elegant" to "🥂", "retro" to "📻", "relax" to "🧘", "bday" to "🎂", "glow" to "🔮", "synth" to "🕹️", "galaxy" to "🌌", "deep" to "🐠", "xmas" to "🎄", "whitexmas" to "⛄", "pulse" to "🔊", "smart" to "🧠", "adaptive" to "💎", "concert" to "🎤", "laser" to "🔦")
 private val WARM_PRESETS = listOf(Triple(2000f, "🕯️", "Lumânare"), Triple(2700f, "🔥", "Cald"), Triple(3300f, "🌤️", "Neutru"), Triple(4300f, "☀️", "Zi"))
 
 @Composable

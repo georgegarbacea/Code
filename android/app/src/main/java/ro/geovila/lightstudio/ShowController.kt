@@ -99,6 +99,8 @@ object ShowController {
     private val _status = MutableStateFlow(LinkStatus())
     val status: StateFlow<LinkStatus> = _status
     val adminUnlocked = MutableStateFlow(false)
+    /** "Ține-mă minte": on this phone Settings open without the PIN, until they are locked by hand or the PIN changes. */
+    val adminRemembered = MutableStateFlow(false)
     val demoAudio = MutableStateFlow(false)
 
     private lateinit var engine: ShowEngine
@@ -141,6 +143,7 @@ object ShowController {
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
+        recallAdmin()
         initialised = true
     }
 
@@ -192,14 +195,28 @@ object ShowController {
     /** The PIN in force: the one set in Settings, else the owner's PIN built into the app (1234 only in test builds). */
     private val pinHash: String get() = config.value.adminPinHash.ifEmpty { BuildConfig.DEFAULT_PIN_HASH }
     val pinIsDefault: Boolean get() = pinHash.isEmpty()
-    fun checkPin(pin: String): Boolean {
+    fun checkPin(pin: String, remember: Boolean = false): Boolean {
         val h = pinHash
         val ok = if (h.isEmpty()) pin == "1234" else sha(pin) == h
-        if (ok) adminUnlocked.value = true
+        if (ok) { adminUnlocked.value = true; if (remember) rememberAdmin(true) }
         return ok
     }
-    fun setPin(pin: String) = editConfig { it.copy(adminPinHash = sha(pin)) }
-    fun lockAdmin() { adminUnlocked.value = false }
+    fun setPin(pin: String) { editConfig { it.copy(adminPinHash = sha(pin)) }; if (adminRemembered.value) rememberAdmin(true) }
+
+    private const val REMEMBER = "adminRemembered"
+    /** What is kept belongs to the PIN in force (never the PIN itself): with another PIN it is worth nothing. */
+    private val rememberMark: String get() = sha("remember:$pinHash")
+    internal fun isRemembered() = app.getSharedPreferences("show", Context.MODE_PRIVATE).getString(REMEMBER, null) == rememberMark
+    /** When the app starts: open for the owner's phone, closed for everybody else. */
+    internal fun recallAdmin() { adminRemembered.value = isRemembered(); adminUnlocked.value = adminRemembered.value && !config.value.guestMode }
+    fun rememberAdmin(on: Boolean) {
+        adminRemembered.value = on
+        app.getSharedPreferences("show", Context.MODE_PRIVATE).edit().apply { if (on) putString(REMEMBER, rememberMark) else remove(REMEMBER) }.apply()
+    }
+    /** The lock button: closed, and the PIN is asked for again. */
+    fun lockAdmin() { adminUnlocked.value = false; rememberAdmin(false) }
+    /** Settings were left: they close behind the owner, unless this phone remembers them.  A phone in Guest Mode is in the hands of the guests and always asks. */
+    fun leaveAdmin() { if (!adminRemembered.value || config.value.guestMode) adminUnlocked.value = false }
 
     // ------------------------------------------------------------------ lifecycle
     fun onUiVisible(visible: Boolean) { uiVisible = visible; if (visible) ensureEngine() }

@@ -267,21 +267,22 @@ class Glitch(g: Geometry) : Effect(g) {
 
 /** Branching bolts on strong kicks and drops over dark clouds (single flashes, not a strobe). */
 class Lightning(g: Geometry) : Effect(g) {
-    private val bolt = Array(N) { FloatArray(g.rows) }; private var flash = 0f; private var cool = 0f
+    private val bolt = Array(N) { FloatArray(g.rows) }; private var flash = 0f; private var cool = 0f; private var age = 1f
     override fun render(c: Ctx) {
-        cool -= sdt
+        cool -= sdt; age += c.dt
         if ((c.drop || (c.kick && c.a.bass > 0.6f && rng.nextFloat() < 0.35f)) && cool <= 0f) {
             cool = 0.6f; var col = rng.nextInt(N)
             for (a in bolt) a.fill(0f)
             for (r in g.rows - 1 downTo 0) { bolt[col][r] = 1f; if (rng.nextFloat() < 0.08f) { col = (col + if (rng.nextBoolean()) 1 else -1).coerceIn(0, N - 1); bolt[col][r] = 1f } }
-            flash = 0.3f
+            flash = 0.3f; age = 0f
         }
+        val up = smoothstep(0f, 0.06f, age + 0.01f)                 // it strikes within three pictures, not in one
         flash *= exp(-sdt * 12f)
         for (col in 0 until N) for (r in 0 until g.rows) {
             val clouds = fbm(g.x[col] * 4f * g.aspect + t * 0.05f, g.y[r] * 2f, t * 0.1f) * smoothstep(0.3f, 1f, g.y[r])
             pal(c, col, r, clouds * 0.5f, clouds * 0.25f)
             val b = bolt[col][r]; bolt[col][r] = b * exp(-sdt * 9f)
-            out.add(col, r, 0.85f * b + 0.5f * flash, 0.9f * b + 0.55f * flash, b + 0.7f * flash)
+            out.add(col, r, up * (0.85f * b + 0.5f * flash), up * (0.9f * b + 0.55f * flash), up * (b + 0.7f * flash))
         }
     }
 }

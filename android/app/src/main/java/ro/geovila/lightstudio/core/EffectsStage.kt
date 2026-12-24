@@ -12,6 +12,7 @@ import kotlin.math.sqrt
 
 private const val N = NUM_PROFILES
 private const val TAU = (2 * PI).toFloat()
+private const val PIf = PI.toFloat()
 
 /**
  * Stage projectors drawn on the wall: beams of light as from a concert rig – three levels on the left edge (low,
@@ -463,12 +464,12 @@ class BuildDrop(g: Geometry) : BeatLocked(g, 73) {
  * just as the next beat arrives.
  */
 class SidePump(g: Geometry) : BeatLocked(g, 79) {
-    private var hue = 0f
+    private var hue = 0f; private var duck = 1f
     override fun render(c: Ctx) {
         beatTime(c)
         hue += sdt * 0.01f + (if (c.beat) 0.015f else 0f)
         val f = frac(bt)
-        val duck = 0.16f + 0.84f * smoothstep(0f, 0.65f, f)
+        val open = 0.16f + 0.84f * smoothstep(0f, 0.65f, f); duck = if (open < duck) duck + (open - duck) * min(1f, c.dt * 26f) else open      // it dips within a few frames, it does not cut
         val rad = 45f + 250f * (1f - (1f - f) * (1f - f))
         for (col in 0 until N) for (r in 0 until g.rows) {
             val y = Y[r]
@@ -476,16 +477,120 @@ class SidePump(g: Geometry) : BeatLocked(g, 79) {
             val d = sqrt(dx * dx + dy * dy)
             val pad = (0.2f + 0.5f * levelS) * duck * (0.65f + 0.35f * noise3(abs(dx) * 0.012f, y * 0.02f, t * 0.4f))
             val gp = ringGap(col, y, 0f, midY, rad)
-            val ring = exp(-(gp * gp) / 420f) * (1f - f) * (0.45f + 0.55f * bassS)
+            val ring = exp(-(gp * gp) / 420f) * (1f - f) * smoothstep(0f, 0.1f, f) * (0.45f + 0.55f * bassS)
             put(c, col, r, hue + d / 900f, pad + ring)
             if (ring > 0.02f) { val w = ring * 0.35f; out.add(col, r, w, w, w) }
         }
     }
 }
 
+/**
+ * Laser show, drawn after the neon laser loops played behind a DJ: thin, clean lines in the dark, the same to the left and
+ * to the right, above and below – diamonds one inside the other, fans, scissors, planes – with a new figure every eight beats.
+ * A line has one colour, its neighbour another one, and they jump to new ones several times a beat.  The new colour shoots
+ * from the middle outwards and the neighbours take turns, so the light of the whole wall stays the same however fast it goes.
+ */
+class LaserShow(g: Geometry) : BeatLocked(g, 83) {
+    private var ck = 0f; private var last = Float.NaN; private var rate = 4f; private var wide = 0f
+    private val hop = FloatArray(N); private val tone = FloatArray(3); private val next = FloatArray(3)
+
+    /** One pure colour: as strong as it gets, the ones that look brighter to the eye held back a little. */
+    private fun pure(c: Ctx, n: Float, o: FloatArray) {
+        c.pal.rgb(frac(n * 0.381966f), o); val m = max(0.05f, maxOf(o[0], o[1], o[2])); for (i in 0..2) o[i] /= m
+        val k = 1f - 0.25f * (0.3f * o[0] + 0.59f * o[1] + 0.11f * o[2]); for (i in 0..2) o[i] *= k
+    }
+
+    /** Light of strength [k] at a pixel of line number [n], [d] cm from where the line starts. */
+    private fun lay(c: Ctx, col: Int, r: Int, n: Int, d: Float, k: Float) {
+        if (k < 0.012f) return
+        val at = ck - d / 230f + n * 0.5f; val i = kotlin.math.floor(at); val e = smoothstep(0.74f, 1f, at - i); val own = n % 2 * 1.31f
+        pure(c, i + own, tone); if (e > 0f) { pure(c, i + 1f + own, next); for (ch in 0..2) tone[ch] += (next[ch] - tone[ch]) * e }
+        out.addRgb(col, r, tone, k)
+    }
+
+    /** How much of a line is seen [gap] cm away from it: the sharp line and the haze around it. */
+    private fun ray(gap: Float): Float { val s = 3.2f * (1f + 1.4f * wide); return exp(-gap * gap / (2f * s * s)) + 0.09f * exp(-gap * gap / 260f) }
+
+    /** Distance in cm from height [v] to the line that has the height [v0] at 0 and climbs [m] per cm, over the whole width of a bar. */
+    private fun off(x: Float, v: Float, v0: Float, m: Float): Float {
+        val a = v0 + (x - half) * m; val b = v0 + (x + half) * m; val lo = min(a, b); val hi = max(a, b)
+        return if (v < lo) lo - v else if (v > hi) v - hi else 0f
+    }
+
+    private fun figure(c: Ctx, which: Int, k: Float) {
+        if (k < 0.01f) return
+        for (col in 0 until N) { val x = abs(X[col]); val side = abs(x - 142f)       // from the fireplace, and from the middle of each half
+            for (r in 0 until g.rows) { val v = abs(Y[r] - midY)
+                when (which) {
+                    0 -> for (n in 0 until 3)                                      // diamonds around the fireplace, growing one out of the other
+                        lay(c, col, r, n, x, k * ray(off(x, v, 22f + 153f * frac(bt / 8f + n / 3f), -0.42f)))
+                    1 -> { val open = 0.26f + 0.13f * sin(bt * PIf / 4f)            // a fan from each side of the fireplace, opening and closing
+                        for (n in 0 until 2) lay(c, col, r, n, x, k * ray(off(x - 34f, v, 0f, kotlin.math.tan((n + 0.3f) * open)))) }
+                    2 -> for (n in 0 until 2) { val p = frac(bt / 8f + n / 2f)      // a lattice in each half: diamonds growing and closing through each other
+                        lay(c, col, r, n, side, k * ray(off(side, v, 118f * (if (n % 2 == 0) p else 1f - p), -0.5f))) }
+                    3 -> lay(c, col, r, g.inner[col] / 3, v, k * hop[col])          // a curtain: whole bars, jumping on every half beat
+                    4 -> for (n in 0 until 2) {                                    // scissors in each half
+                        val a = 0.1f + 0.75f * (0.5f - 0.5f * cos(bt * PIf / 4f + n * PIf / 2f))
+                        lay(c, col, r, n, side, k * ray(off(side, v, 0f, kotlin.math.tan(a)))) }
+                    else -> for (n in 0 until 3) {                                 // planes opening and closing like a book
+                        val p = 38f + 32f * sin(TAU * (bt / 8f + n / 3f)); lay(c, col, r, n, x, k * ray(off(x, v, p, -p / 420f))) }
+                } } }
+    }
+
+    override fun render(c: Ctx) {
+        beatTime(c)
+        val moved = if (last.isNaN()) 0f else (bt - last).coerceIn(0f, 1f); last = bt
+        rate += ((if (levelS > 0.3f || c.drop) 4f else 2f) - rate) * min(1f, c.dt * 2f)
+        // as fast as it can be shown cleanly: the panels get 30 pictures a second, a colour needs three of them
+        ck += min(moved * rate * c.speed.coerceIn(0.5f, 2f), c.dt * 10f); if (ck > 4000f) ck -= 4000f
+        if (c.drop) wide = 1f else wide *= exp(-c.dt * 2.2f)
+        val step = kotlin.math.floor(bt * 2f).toInt(); val i0 = HOPS[Math.floorMod(step, 6)]
+        for (col in 0 until N) { val on = g.inner[col] == i0 || g.inner[col] == (i0 + 3) % 6; hop[col] += ((if (on) 1f else 0f) - hop[col]) * min(1f, c.dt * 24f) }
+        val fig = kotlin.math.floor(bt / 8f).toInt(); val into = smoothstep(0f, 0.8f, bt - fig * 8f)
+        val beat = (0.74f + 0.26f * exp(-frac(bt) * 4f)) * (0.75f + 0.35f * levelS)
+        figure(c, Math.floorMod(fig, 6), beat * into); if (into < 1f) figure(c, Math.floorMod(fig - 1, 6), beat * (1f - into))
+        for (i in out.d.indices) out.d[i] = min(1f, out.d[i])
+    }
+    private companion object { val HOPS = intArrayOf(0, 2, 4, 1, 3, 5) }
+}
+
+/**
+ * Retro disc: rings of round lamps turning around the fireplace like a record, violet and dim, and a streak of light that
+ * sweeps across them – pink, white hot along its middle.  On the wall the lamps climb on one side of the fireplace and sink
+ * on the other.  The streak lies flat on every second beat, and every beat sends a wave of light through the rings.
+ */
+class RetroDisc(g: Geometry) : BeatLocked(g, 89) {
+    private class Lamp(val ring: Int, val rad: Float, val at: Float, val own: Float)
+    private val lamps = ArrayList<Lamp>()
+    init { for (k in 0 until 7) { val rad = 52f + 31f * k; val n = (TAU * rad / 41f).toInt(); for (i in 0 until n) lamps += Lamp(k, rad, TAU * i / n + k * 0.4f, frac(i * 0.618f + k * 0.37f)) } }
+
+    override fun render(c: Ctx) {
+        beatTime(c)
+        val turn = bt * TAU / 40f * c.speed.coerceIn(0.5f, 1.6f); val sweep = -bt * PIf / 6f; val f = frac(bt)
+        for (l in lamps) {
+            val a = l.at + turn; val x = l.rad * cos(a); val y = midY + l.rad * sin(a)
+            if (y < -14f || y > 154f || abs(x) > 240f) continue
+            // three arms, 60 degrees apart, so that one is always passing over the bars; the first of them is the bright one
+            var arm = 0f
+            for (n in 0 until 3) { val off = l.rad * sin(a - sweep - n * PIf / 3f); arm = max(arm, (if (n == 0) 1f else 0.68f) * exp(-off * off / 1700f)) }
+            val wave = f * 9f - l.ring; val swell = exp(-wave * wave * 0.7f) * (1f - f) * (0.3f + 0.7f * bassS)
+            val wink = smoothstep(0.86f, 1f, sin(TAU * (bt / 8f + l.own))) * highS
+            val k = (0.15f + 0.15f * l.own + 0.9f * arm * (0.65f + 0.35f * levelS) + 0.6f * swell + 0.45f * wink).coerceAtMost(1.1f)
+            val white = 0.75f * smoothstep(0.72f, 1f, arm) * (0.45f + 0.55f * l.own) + 0.4f * wink
+            c.pal.rgb(frac(0.08f + 0.085f * (l.ring - 2f * bt) + 0.1f * l.own - 0.12f * arm), rgb)      // the colours run outwards, two rings a beat
+            for (ch in 0..2) rgb[ch] += (1f - rgb[ch]) * white.coerceAtMost(0.85f)
+            for (col in 0 until N) { val dx = abs(X[col] - x); if (dx > 25f) continue; val w = smoothstep(25f, 9f, dx)      // a lamp between two bars is seen on both
+                for (r in 0 until g.rows) { val d = abs(Y[r] - y); if (d < 15f) out.addRgb(col, r, rgb, k * w * smoothstep(14f, 7f, d)) } }
+        }
+        for (i in out.d.indices) out.d[i] = min(1f, out.d[i])
+    }
+}
+
 object StageEffects {
     val LIST: List<EffectInfo> = listOf(
         EffectInfo("stage_beams", "Proiectoare de scenă", "screen", "club", setOf("groove", "peak", "build", "drop")) { StageBeams(it) },
+        EffectInfo("laser_show", "Laser Show", "screen", "rainbow", setOf("groove", "peak", "build", "drop")) { LaserShow(it) },
+        EffectInfo("retro_disc", "Disc retro", "screen", "disc", setOf("calm", "groove", "peak")) { RetroDisc(it) },
         EffectInfo("club_flash", "Flash de club", "screen", "club", setOf("groove", "peak", "build", "drop")) { ClubFlash(it) },
         EffectInfo("bass_speakers", "Boxe pe bas", "screen", "club", setOf("groove", "peak", "build")) { BassSpeakers(it) },
         EffectInfo("blinders", "Blindere de concert", "screen", "warm", setOf("groove", "peak", "build", "drop")) { Blinders(it) },
