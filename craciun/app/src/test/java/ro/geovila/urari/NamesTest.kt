@@ -1,0 +1,49 @@
+package ro.geovila.urari
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class NamesTest {
+    private fun check(display: String, given: String?, name: String, sure: Boolean) =
+        assertEquals(display, NameGuess(name, sure), guessFirstName(display, given))
+
+    @Test fun firstNames() {
+        check("Ion Popescu", "Ion", "Ion", true)
+        check("Popescu Mihaela", "Popescu", "Mihaela", true)          // saved family name first
+        check("POPESCU ȘTEFAN", "POPESCU", "Ștefan", true)
+        check("ana-maria ionescu", null, "Ana-Maria", true)
+        check("Ana Maria Ionescu", "Ana", "Ana", true)
+        check("Dr. Elena Vasilescu", "Elena", "Elena", true)
+        check("Andrei instalator", "Andrei", "Andrei", true)
+        check("🎄 Cristina 🎄", "🎄", "Cristina", true)
+        check("Ioana (vecina)", "Ioana", "Ioana", true)
+        // to be checked by the user
+        check("Radu Maria", "Radu", "Radu", false)
+        check("Mama", "Mama", "Mama", false)
+        check("Ing. Popescu", "Popescu", "Popescu", false)
+    }
+
+    @Test fun message() {
+        assertEquals("Dragă Ion, La mulți ani, Ion!", renderMessage("Dragă {nume}, La mulți ani, { Nume }!", "Ion"))
+        assertEquals("Salut A\$1!", renderMessage("Salut {nume}!", "A\$1"))
+        assertFalse(hasNameTag("Crăciun fericit!"))
+    }
+
+    @Test fun numbers() {
+        for (s in listOf("0722 123 456", "+40 722 123 456", "0040722123456", "+40 (0) 722-123-456", "0722.123.456"))
+            assertEquals(s, "40722123456", toWhatsAppNumber(s, "RO"))
+        assertEquals("447911123456", toWhatsAppNumber("+44 7911 123456", "RO"))
+        assertEquals(null, toWhatsAppNumber("112", "RO"))
+        assertEquals(null, toWhatsAppNumber("*100#", "RO"))
+    }
+
+    @Test fun plurals() {
+        assertEquals(listOf("o persoană", "19 persoane", "20 de persoane", "101 persoane", "120 de persoane"), listOf(1, 19, 20, 101, 120).map(::people))
+    }
+}

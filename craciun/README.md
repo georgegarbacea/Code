@@ -1,0 +1,12 @@
+# Urări de Crăciun
+
+Aplicație Android: scrii un mesaj o singură dată, cu `{nume}` unde vrei numele, alegi persoanele din contacte, iar
+aplicația deschide pe rând conversațiile din WhatsApp cu textul gata scris. Ultima apăsare, pe *Trimite*, o faci tu:
+WhatsApp nu oferă trimitere automată din conturile personale.
+
+- APK: [`download/Urari-de-Craciun.apk`](../download/Urari-de-Craciun.apk) (Android 8.0 sau mai nou)
+- Prenumele e ales din contact și când e salvat „Popescu Ion” sau „POPESCU ION”; cele nesigure apar la *De verificat*.
+- Fără permisiune de internet: contactele nu pleacă de pe telefon prin aplicație.
+
+Build: `./gradlew testDebugUnitTest assembleRelease`. Semnarea se ia din `keystore.properties` (necomis).
+Testele parcurg tot fluxul cu o agendă inventată și salvează ecranele în `app/build/screens`.
