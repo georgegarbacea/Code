@@ -112,8 +112,8 @@ fun AppRoot() {
     val pages = rememberSaveableStateHolder()
     var play by rememberSaveable { mutableStateOf(false) }          // the page with messages and games
     // the pages in the bar (the fireplace only when it is set up for the guests)
-    val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode) {
-        listOfNotNull(Tab.LIGHTS, if (cfg.guestMode) null else Tab.HEADS, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
+    val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode, cfg.fixtures.isEmpty()) {
+        listOfNotNull(Tab.LIGHTS, if (cfg.guestMode) null else Tab.HEADS, if (cfg.guestMode || cfg.fixtures.isEmpty()) null else Tab.MOVING, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
     }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
@@ -145,6 +145,7 @@ fun AppRoot() {
                 when (tabs[i]) {
                     Tab.LIGHTS -> if (cfg.guestMode) GuestScreen(onFun = { play = true }) else ConsoleScreen(onFun = { play = true })
                     Tab.HEADS -> PartyStudioScreen(onFun = { play = true })
+                    Tab.MOVING -> HeadsScreen()
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
                     Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()

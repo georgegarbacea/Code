@@ -53,10 +53,13 @@ data class LedNodeCfg(
     val broadcast: Boolean = false, // no longer used: kept so settings saved by 2.3.2 still load
 )
 
+/** Address of the installed Art-Net → DMX convertor for the moving heads (universe 0, heads at 1 and 14). */
+const val DMX_NODE_IP = "192.168.68.110"
+
 @Serializable
 data class DmxNodeCfg(
-    val ip: String = "",
-    val enabled: Boolean = false,
+    val ip: String = DMX_NODE_IP,   // the Eurolite freeDMX AP installed at GeoVila
+    val enabled: Boolean = true,
     val universe: Int = 0,          // 15-bit Art-Net port address: net · 256 + subnet · 16 + universe
     val fps: Int = 30,
 ) {
@@ -244,7 +247,7 @@ data class AppConfig(
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 4,
+    val version: Int = 5,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -436,10 +439,13 @@ fun sanitize(c: AppConfig): AppConfig {
             maxPanSpeed = it.maxPanSpeed.coerceIn(20f, 400f), maxTiltSpeed = it.maxTiltSpeed.coerceIn(20f, 300f),
         )
     }
+    // up to version 4 the convertor of the heads was left empty and off: the installed one is filled in once; an address
+    // somebody typed stays as it is
+    val node = if (c.version < 5 && c.dmxNode.ip.isBlank()) c.dmxNode.copy(ip = DMX_NODE_IP, enabled = true, universe = 0) else c.dmxNode
     return c.copy(
         profiles = profs, ports = ports, fixtures = fixtures, fixtureProfiles = profilesList,
         ledNode = c.ledNode.copy(fps = c.ledNode.fps.coerceIn(5, 60), universesPerPort = c.ledNode.universesPerPort.coerceIn(0, 16)),
-        dmxNode = c.dmxNode.copy(fps = c.dmxNode.fps.coerceIn(5, 40), universe = c.dmxNode.universe.coerceIn(0, 32767)),
+        dmxNode = node.copy(fps = node.fps.coerceIn(5, 40), universe = node.universe.coerceIn(0, 32767)),
         safety = c.safety.copy(
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
             gamma = c.safety.gamma.coerceIn(1f, 3f), coverLight = c.safety.coverLight.coerceIn(0f, 1f), coverBlue = c.safety.coverBlue.coerceIn(0f, 1f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
@@ -453,7 +459,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 4,
+        version = 5,
     )
 }
 

@@ -37,6 +37,44 @@ enum class MhProgram(val label: String) {
     MANUAL("Manual"),
 }
 
+/**
+ * A ready-made "look" for the moving heads, chosen by hand on the Heads page.
+ * "auto" follows the party exactly as before; every other look drives the heads on their own,
+ * whatever the wall is doing: a fixed figure, its own liveliness and, if set, its own colour.
+ */
+data class HeadFx(
+    val id: String, val label: String,
+    val program: MhProgram = MhProgram.SYM_SWEEP,
+    val feel: String = "normal",          // normal | soft | disco | reactive | sync
+    val section: String = "groove",       // calm | groove | peak | drop
+    val palette: String = "current",      // "current" = the colour chosen on the page; otherwise a palette id (e.g. "rainbow")
+    val gobo: Boolean = false,            // true = let patterns (gobos) turn in the beam
+    val strobe: Boolean = false,          // true = strobe on the beats (only if the installation allows strobe)
+    val dimmer: Float = 1f,               // overall level of this look, 0..1
+    val speed: Float = 1f,                // movement speed of this look, relative to the Speed slider
+) {
+    val auto: Boolean get() = id == "auto"
+}
+
+object HeadFxLib {
+    /** The gallery on the Heads page, in the order it is shown. The first one, "auto", follows the party. */
+    val list: List<HeadFx> = listOf(
+        HeadFx("auto",    "🎉 Urmează petrecerea"),
+        HeadFx("sweep",   "↔\uFE0F Baleiaj",        MhProgram.SYM_SWEEP, feel = "sync",     section = "groove"),
+        HeadFx("circle",  "⭕ Cercuri",             MhProgram.CIRCLE,    feel = "sync",     section = "peak"),
+        HeadFx("eight",   "∞ Opt",                  MhProgram.EIGHT,     feel = "sync",     section = "peak"),
+        HeadFx("cross",   "✖\uFE0F Încrucișat",     MhProgram.CROSS,     feel = "sync",     section = "peak"),
+        HeadFx("fan",     "🌀 Evantai",             MhProgram.FAN,       feel = "normal",   section = "groove"),
+        HeadFx("beat",    "🥁 Pe ritm",             MhProgram.NOD,       feel = "reactive", section = "peak"),
+        HeadFx("spot",    "🎯 Spot fix",            MhProgram.HOME,      feel = "normal",   section = "peak"),
+        HeadFx("rainbow", "🌈 Curcubeu lent",       MhProgram.SYM_SWEEP, feel = "soft",     section = "calm",   palette = "rainbow", speed = 0.6f),
+        HeadFx("gobo",    "✨ Gobo show",           MhProgram.EIGHT,     feel = "normal",   section = "groove", gobo = true),
+        HeadFx("strobe",  "⚡ Stroboscop",          MhProgram.CROSS,     feel = "disco",    section = "peak",   strobe = true),
+        HeadFx("home",    "🏠 Acasă (parcare)",     MhProgram.HOME,      feel = "soft",     section = "calm",   dimmer = 0.06f, speed = 0.3f),
+    )
+    fun byId(id: String): HeadFx = list.firstOrNull { it.id == id } ?: list[0]
+}
+
 object FixtureDmx {
     /** Nearest slot of a wheel (or of the ring's fixed colours) to an RGB colour. */
     fun nearest(slots: List<WheelSlot>, rgb: Int, from: Int = 0): Int {
@@ -184,6 +222,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val positions: List<List<SavedPos>> = emptyList(),   // per head: the places saved at calibration
         val aims: List<HeadAim>? = null,   // a figure shared with the wall decides where the heads point and when they are lit
         val projection: Boolean = false,   // the figure paints the walls: always a pattern
+        val look: HeadFx? = null,          // a look picked on the Heads page: its figure, its light, with or without music
     )
 
     private fun pick(section: String, disco: Boolean, reactive: Boolean = false): MhProgram {
@@ -241,7 +280,16 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 }
                 rate = if (sync) (if (rq.section == "calm" || rq.section == "standby") 0.5f else 1f)      // whole or half tempo only
                        else when (rq.section) { "calm", "standby" -> 0.35f; "peak", "drop" -> 1f; else -> 0.6f } * (if (disco) 1.4f else 1f)
+                val look = rq.look
+                if (look != null) { program = look.program; rate *= look.speed }
                 dim = when {
+                    // picked by hand: the heads stay lit in a silent room and only breathe with the music when there is some
+                    look != null -> look.dimmer * when {
+                        look.program == MhProgram.HOME -> 1f
+                        a.silent -> 0.8f
+                        reactive -> 0.1f + 0.9f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)
+                        else -> 0.55f + 0.45f * a.energy.coerceIn(0f, 1f)
+                    }
                     a.silent && a.silenceS > 3f -> 0f
                     // the beam is the bass: it jumps up on every kick and falls back between them
                     reactive -> (0.1f + 0.9f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)) * (1f - 0.6f * rq.still)
@@ -306,7 +354,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         hold = if (reactive) 0f else (hold - dt).coerceAtLeast(0f)
         if (kick && rq.mode == Mode.PARTY) flash = maxOf(flash, if (reactive) 1f else 0.5f)
         flash *= exp(-dt * 5f)
-        dim = (dim + 0.3f * flash).coerceIn(0f, 1f) * rq.dimmer
+        dim = (dim + 0.3f * flash * (rq.look?.dimmer ?: 1f)).coerceIn(0f, 1f) * rq.dimmer
 
         if (program != lastProgram) { lastProgram = program; if (program != MhProgram.MANUAL) ease = 0f }
         ease = min(1f, ease + dt / (if (rq.mode == Mode.LOUNGE) 6f else if (dj) 1.5f else 2f))
@@ -371,7 +419,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 m?.ring != null -> m.ring
                 dj -> brightRgb(ringColor)
                 rq.mode == Mode.LOUNGE -> scaleRgb(ringColor, 0.45f)
-                a.silent && a.silenceS > 3f -> 0
+                a.silent && a.silenceS > 3f && rq.look == null -> 0
+                rq.look != null && a.silent -> scaleRgb(ringColor, 0.7f * rq.look.dimmer)
                 reactive -> scaleRgb(ringColor, 0.15f + 0.85f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv))
                 else -> scaleRgb(ringColor, 0.3f + 0.7f * pulse)
             }

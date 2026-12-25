@@ -139,6 +139,7 @@ object ShowController {
             choreo = prefs.getString("choreo", "auto")!!, reactivity = prefs.getFloat("reactivity", 0.5f), diversity = prefs.getFloat("diversity", 0.5f),
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
+            headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!,
         )
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
@@ -168,7 +169,8 @@ object ShowController {
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
-            .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth).apply()
+            .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth)
+            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).apply()
     }
 
     // ------------------------------------------------------------------ test recording (rhythm and lights, never sound)

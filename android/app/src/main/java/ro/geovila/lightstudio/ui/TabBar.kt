@@ -51,7 +51,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** One page of the app, reached from the bar at the bottom or by swiping. */
-enum class Tab(val label: String) { LIGHTS("Lumini"), HEADS("Studio"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
+enum class Tab(val label: String) { LIGHTS("Lumini"), HEADS("Studio"), MOVING("Heads"), FIRE("Șemineu"), SPEAKER("Boxă"), SETUP("Setări") }
 
 /**
  * The floating bar at the bottom: rounded, in the app's colours, with a violet–cyan pill under the current page
@@ -94,7 +94,8 @@ fun TabIcon(tab: Tab, on: Boolean, modifier: Modifier = Modifier) {
         val st = Stroke(width = size.minDimension * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (tab) {
             Tab.LIGHTS -> bulb(brush, st)
-            Tab.HEADS -> movingHead(brush, st)
+            Tab.HEADS -> stage(brush, st)
+            Tab.MOVING -> movingHead(brush, st)
             Tab.FIRE -> flame(brush, st)
             Tab.SPEAKER -> speaker(brush, st)
             Tab.SETUP -> gear(brush, st)
@@ -115,6 +116,20 @@ private fun DrawScope.bulb(b: Brush, st: Stroke) {
     drawPath(p, b, style = st)
     drawLine(b, Offset(w * 0.4f, h * 0.82f), Offset(w * 0.6f, h * 0.82f), st.width, StrokeCap.Round)
     drawLine(b, Offset(w * 0.44f, h * 0.93f), Offset(w * 0.56f, h * 0.93f), st.width, StrokeCap.Round)
+}
+
+/** The party studio: two sparkles. */
+private fun DrawScope.stage(b: Brush, st: Stroke) {
+    val w = size.width; val h = size.height
+    fun star(cx: Float, cy: Float, r: Float) {
+        val p = Path().apply {
+            moveTo(cx, cy - r); quadraticTo(cx, cy, cx + r, cy); quadraticTo(cx, cy, cx, cy + r)
+            quadraticTo(cx, cy, cx - r, cy); quadraticTo(cx, cy, cx, cy - r); close()
+        }
+        drawPath(p, b, style = st)
+    }
+    star(w * 0.42f, h * 0.56f, w * 0.4f)
+    star(w * 0.76f, h * 0.22f, w * 0.2f)
 }
 
 private fun DrawScope.movingHead(b: Brush, st: Stroke) {

@@ -191,7 +191,9 @@ class ScreensTest {
         rule.waitForIdle()
         rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }
         rule.waitForIdle()
-        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // Party Studio → Șemineu → Boxă
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // Heads → Șemineu
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left + right * 0.1f, durationMillis = 300) }   // Șemineu → Boxă
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("Alege boxa", substring = true).assertExists()
         shot("12-taburi-boxa", 1)
@@ -209,6 +211,17 @@ class ScreensTest {
         rule.onNodeWithText("Start").assertExists()
         rule.onNodeWithText("GeoVila AI Director").assertExists()
         shot("14-party-studio", 6)
+    }
+
+    @Test fun headsPage() {
+        prepare(Mode.PARTY, admin = false)
+        rule.setContent { GeoVilaTheme { AppRoot() } }
+        rule.onNodeWithText("Heads").performClick()
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("⭕ Cercuri").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(500)
+        org.junit.Assert.assertEquals("circle", ShowController.state.value.headFx)
+        shot("14b-heads", 6)
     }
 
     @Test fun partyStudioDisco() {

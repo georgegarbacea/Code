@@ -181,6 +181,10 @@ fun PartyStudioScreen(onFun: () -> Unit = {}) {
                     Expandable("Muzică", if (st.noMusic) "Fără muzică · ${st.virtualBpm.toInt()} BPM" else if (st.source == "phone") "Din telefon" else "Din cameră", open == "mus", { toggle("mus") }) { MusicSource(); MusicMemoryControls() }
                     Expandable("Proiectoare", if (st.headsEnabled) "Pornite" else "Oprite", open == "heads", { toggle("heads") }) {
                         val dark = st.mode == Mode.CHALET && !cfg.safety.movingHeadsInChalet
+                        if (st.headFx != "auto") {
+                            Hint("Acum fac efectul ales pe pagina Heads: ${ro.geovila.lightstudio.core.HeadFxLib.byId(st.headFx).label}.")
+                            BigButton("Urmează petrecerea", Modifier.fillMaxWidth(), height = 44.dp) { ShowController.setState { it.copy(headFx = "auto") } }
+                        }
                         ToggleRow("Proiectoare pornite", if (dark) "În Relax stau stinse" else "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
                         LabeledSlider("Intensitate generală", st.master, 0.05f..1f, "${(st.master * 100).toInt()}%") { v -> ShowController.setState { it.copy(master = v) } }
                         when {
@@ -281,7 +285,7 @@ fun ManualConsole(prof: FixtureProfile?) {
     if (n > 1) SegmentRow(listOf(-1 to "Toate") + cfg.fixtures.mapIndexed { i, f -> i to f.name.removePrefix("Moving Head ").replaceFirstChar { it.uppercase() } }, sel) { v ->
         ShowController.setState { it.copy(manualSel = v) } }
     Panel("Mișcare") {
-        ButtonGrid(MhProgram.entries.map { it to it.label }, st.djProgram) { v -> ShowController.setState { it.copy(djProgram = v) } }
+        ButtonGrid(MhProgram.entries.map { it to it.label }, st.djProgram) { v -> ShowController.setState { it.copy(djProgram = v, headFx = "auto") } }
         ToggleRow("Mișcare în oglindă", "Oprit = toate capetele în aceeași direcție", st.symmetric) { v -> ShowController.setState { it.copy(symmetric = v) } }
         if (st.djProgram == MhProgram.MANUAL) {
             XyPad(m.x, m.y) { x, y -> ShowController.editManual { it.copy(x = x, y = y) } }
