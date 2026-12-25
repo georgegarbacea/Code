@@ -369,7 +369,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private val director = PartyDirector(seed - 12)
     private var mh = MovingHeadShow(cfg.fixtures.size)
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
-    private var headRest = 0f; private var driveK = 0f
+    private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
@@ -724,6 +724,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // says.  What is missing for this moment of the song comes as a glow behind it, in the colours of the evening
         val lit = mood != null && !mute && !mood.alwaysOn && !newYear
         if (lit) glowK = (glowK + (0.33f * ai.cue.level.pow(1.4f) - outAvg) * dt * (if (moment.part == SongPart.DROP) 4f else 1.2f)).coerceIn(0f, 0.5f)
+        // a classic party and a pair get it too, but only where the music is strong: there the wall must not stay dim
+        else if (mood == null && show == null && !newYear && !a.silent && driveK > 0.6f && (st.mode == Mode.PARTY && !director.style.soft || st.duo.isNotEmpty() && st.mode == Mode.DJ))
+            glowK = (glowK + (0.26f - outAvg) * dt * 1.2f).coerceIn(0f, 0.4f)
         else glowK += (0f - glowK) * min(1f, dt * 1.2f)
         if (glowK > 0.01f && info.category != "winamp" && info.id !in BARS) glow(glowK, moment, a, dt)
         val breathless = mood != null && !mute && ai.cue.hold || fx.holding || wall.holding
@@ -809,7 +812,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
         // how strong the music is: the part of the song and its energy
         val force = max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f }, smoothstep(0.45f, 0.8f, a.energy))
-        driveK += (force - driveK) * min(1f, dt * 1.5f)
+        driveK += (force - driveK) * min(1f, dt * (if (force > driveK) 4f else 1.5f))          // it comes up with the music at once and sinks slowly
         // a look in a silent room is dark: it need not go on moving either
         headRest += ((if (picked != null && a.silent && a.silenceS > 2f) 1f else 0f) - headRest) * min(1f, dt * 2f)
         // patterns, prism and a deep pulse that go with the wall: for heads on the floor in the party, and for every look and pair
@@ -850,7 +853,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val strong = if (club) force else 0f
         pumpK += (strong * 0.52f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
         pumpEnv += min((mh.hitNow.pow(0.55f) - pumpEnv) * min(1f, dt * 24f), dt * 8f)          // up within a tenth of a second: a swell, not a cut; it stays up longer than the heads, so the party is not dark on average
-        if (pumpK > 0.01f) { val g = 1f - pumpK + 1.9f * pumpK * pumpEnv; for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
+        // weak music leaves the wall in the dark, strong music brings it up
+        dusk += ((if (club) 0.75f * (1f - driveK) else 0f) - dusk) * min(1f, dt * 2.5f)
+        if (pumpK > 0.01f || dusk > 0.005f) { val g = (1f - pumpK + 1.9f * pumpK * pumpEnv) * (1f - dusk); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
         cfg.fixtures.forEachIndexed { i, fx ->

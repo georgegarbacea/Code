@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -497,7 +498,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             val follow = rq.wall != null && m == null && rq.mode == Mode.PARTY && !reactive && !a.silent && (rq.look != null || lim?.onFloor == true) && rq.look?.program != MhProgram.HOME
             if (follow) {
                 val p = rq.wall!!.pulse[if (side < 0) 0 else 1]
-                want *= if (rq.deep) maxOf(min(1f, hit * 1.25f) * (0.6f + 0.4f * p), 0.2f * p * p)       // every beat a hit as strong as the wall is, then down to nothing
+                want *= if (rq.deep) maxOf(min(1f, hit * 1.25f) * (0.75f + 0.25f * p), 0.2f * p * p) * (0.08f + 0.92f * rq.drive.coerceIn(0f, 1f).pow(1.2f))       // every beat a hit as strong as the wall is, then down to nothing; weak music, weak light
                     else 0.08f + 0.92f * maxOf(p * (0.6f + 0.4f * p), 0.55f * kickEnv, min(1f, flash)).coerceIn(0f, 1f)
             }
             if (hold > 0f) want = 0f

@@ -31,6 +31,7 @@ import ro.geovila.lightstudio.core.Effects
 import ro.geovila.lightstudio.core.Palette
 import ro.geovila.lightstudio.core.after
 import ro.geovila.lightstudio.core.HeadOptics
+import ro.geovila.lightstudio.core.SongPart
 import ro.geovila.lightstudio.core.sanitize
 
 class HeadsTest {
@@ -140,7 +141,8 @@ class HeadsTest {
             val f = e.step(dt, va.step(dt, 124f, false), ShowState(mode = Mode.PARTY, partyStyle = "ai"))
             val h = f.heads[0]
             if (i > 600) {
-                n++; if (h.dimmer > 0.12f) lit++; if (f.program in HeadFxLib.byId("club").mix) club++
+                // (in the weak passages the heads are meant to be nearly dark)
+                if (f.moment.part == SongPart.CHORUS || f.moment.part == SongPart.DROP) { n++; if (h.dimmer > 0.12f) lit++ }; if (f.program in HeadFxLib.byId("club").mix) club++
                 lo = minOf(lo, h.py); hi = maxOf(hi, h.py)
                 step = maxOf(step, kotlin.math.abs(h.px - lx) * 180f, kotlin.math.abs(h.py - ly) * 60f)
             }
@@ -220,7 +222,7 @@ class HeadsTest {
             val e = ShowEngine(cfg); val va = VirtualAudio(); var beat = -1; var top = 0f; var low = 1f; val tops = ArrayList<Float>(); val lows = ArrayList<Float>()
             repeat(60 * 60) { i ->
                 val a = va.step(1f / 60f, 120f, false); val f = e.step(1f / 60f, a, st)
-                if (a.beatCount != beat) { beat = a.beatCount; if (i > 900 && top > 0.02f) { tops += top; lows += low }; top = 0f; low = 1f }
+                if (a.beatCount != beat) { beat = a.beatCount; if (i > 900 && top > 0.02f && (f.moment.part == SongPart.CHORUS || f.moment.part == SongPart.DROP)) { tops += top; lows += low }; top = 0f; low = 1f }
                 top = maxOf(top, f.heads[0].dimmer); low = minOf(low, f.heads[0].dimmer)
             }
             tops.sort(); lows.sort()
@@ -293,5 +295,22 @@ class HeadsTest {
             println("BREATHE way $look strong ${way[0]} quiet ${way[1]}"); if (way[0] <= way[1] * 1.4f) bad += "$look way ${way[0]} ${way[1]}; "
         }
         assertEquals("", bad)
+    }
+
+    /** Weak music, nearly dark; strong music, much light – the heads and the wall, and back again. */
+    @Test fun theLightFollowsTheStrengthOfTheMusic() {
+        val cfg = installedConfig()
+        for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(mode = Mode.PARTY), Duos.byId("bass")!!.apply(ShowState()))) {
+            val e = ShowEngine(cfg); val head = FloatArray(4); val wall = FloatArray(4)
+            for (part in 0..3) repeat(60 * 25) { k ->                                   // weak, strong, weak, strong
+                val i = part * 1500 + k; val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
+                val a = if (part % 2 == 0) AudioFeatures(t = i / 60f, level = 0.25f, bass = 0.1f + 0.1f * hit, mid = 0.3f, high = 0.2f, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = part * 25, energy = 0.25f, energyLong = 0.5f, silent = false, loudDb = -26f, fullDb = -15f)
+                    else AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, bands = FloatArray(32) { 0.45f + 0.3f * hit }, onset = hit, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = (part - 1) * 25 + k / 30, energy = 0.85f, energyLong = 0.6f, silent = false, loudDb = -14f, fullDb = -15f)
+                val f = e.step(1f / 60f, a, st)
+                if (k > 600) { head[part] = maxOf(head[part], f.heads.maxOf { it.dimmer }); wall[part] += f.preview.d.average().toFloat() / 899f }
+            }
+            println("BREATHE strength ${st.mode} ${st.partyStyle} heads ${head.toList()} wall ${wall.toList()}")
+            for (w in listOf(0, 2)) { assertTrue("$st ${head.toList()}", head[w] < 0.45f * head[w + 1] && head[w + 1] > 0.8f); assertTrue("$st ${wall.toList()}", wall[w] < 0.65f * wall[w + 1]) }
+        }
     }
 }
