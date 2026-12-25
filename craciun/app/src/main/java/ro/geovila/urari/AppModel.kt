@@ -58,14 +58,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun nameOf(p: Person) = names[p.phone] ?: p.guess.name
     fun needsCheck(p: Person) = !p.guess.sure && p.phone !in names
-    fun textFor(p: Person) = textFor(nameOf(p))
-    fun textFor(name: String): String {
-        val text = renderMessage(message, name)
-        return if (bySms) plainText(sign(text, signature, "\n")) else sign(text, signature)
-    }
+    fun withoutName(p: Person) = bySms && nameless && needsCheck(p)
+    fun textFor(p: Person) = if (withoutName(p)) finish(renderWithoutName(message)) else textFor(nameOf(p))
+    fun textFor(name: String) = finish(renderMessage(message, name))
+    private fun finish(text: String) = if (bySms) plainText(sign(text, signature, "\n")) else sign(text, signature)
 
     init {
         // up to version 1.0 there was no signature
+        if (prefs.getInt("ideas", 0) < 2) {          // the 2006 PS replaces a suggestion from version 1.2.0, never a text of the user's
+            if (smsMessage.startsWith("{nume}, urarea asta vine prin SMS, ca in 2003") || smsMessage in SMS_IDEAS) smsMessage = SMS_IDEAS[0]
+            prefs.edit { putString("smsMessage", smsMessage).putInt("ideas", 2) }
+        }
         if (!prefs.contains("signature")) {
             editSignature(DEFAULT_SIGNATURE)
             chatMessage = dropTrailingTag(chatMessage)
@@ -142,8 +145,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     // ---- SMS ----
 
-    /** Nobody looks at each message before it goes, so only checked names; numbers abroad cost extra. */
-    val smsQueue: List<Person> get() = queue.filter { isRomanianMobile(it.phone) && !needsCheck(it) }
+    /** Unsure names get the message without a name, if the user says so; otherwise they wait to be checked. */
+    var nameless by mutableStateOf(prefs.getBoolean("nameless", false)); private set
+    fun chooseNameless(on: Boolean) { nameless = on; prefs.edit { putBoolean("nameless", on) } }
+
+    /** Nobody looks at each message before it goes, so no doubtful names; numbers abroad cost extra. */
+    val smsQueue: List<Person> get() = queue.filter { isRomanianMobile(it.phone) && (nameless || !needsCheck(it)) }
     val smsToCheck: Int get() = queue.count { isRomanianMobile(it.phone) && needsCheck(it) }
     val smsAbroad: Int get() = queue.count { !isRomanianMobile(it.phone) }
 
@@ -152,37 +159,52 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var smsProgress by mutableStateOf<Progress?>(null); private set
     var smsProblem by mutableStateOf<String?>(null); private set
     var smsStopping by mutableStateOf(false); private set
-    internal var smsGap = 4000L
 
     fun stopSms() { smsStopping = true }
 
-    /** Sends to [batch], one by one, and stops at the first problem. */
+    /** Sends to everybody in [batch], one by one. A number that fails is left aside; three in a row mean something is wrong, so it stops. */
     fun sendBatch(batch: List<Person>) {
         if (smsProgress != null || pending != null || batch.isEmpty()) return
         smsProblem = null
         smsStopping = false
         smsProgress = Progress(batch[0], 1, batch.size)
+        val app = getApplication<Application>()
+        val service = Intent(app, SendService::class.java)
+        runCatching { app.startService(service) }          // without it, it still works while the app is open
         viewModelScope.launch {
+            val failing = mutableListOf<Person>()
+            val setAside = mutableListOf<Person>()
             try {
                 for ((i, p) in batch.withIndex()) {
-                    if (i > 0) delay(smsGap)
                     if (smsStopping) break
                     if (p.phone in sent) continue
                     smsProgress = Progress(p, i + 1, batch.size)
+                    val text = textFor(p)
+                    val pace = launch { delay(SMS_PACE_MS * smsParts(text)) }
                     // written down first: if the app is closed right now, it asks about this person instead of sending twice
                     markOpened(p)
-                    when (sendSms(getApplication(), p.phone, textFor(p))) {
-                        SmsResult.Sent -> markSent(p, sms = true)
-                        SmsResult.Failed -> {
-                            notSent()
-                            smsProblem = "SMS-ul către ${p.displayName} nu a plecat, așa că m-am oprit. Verifică semnalul, creditul și ca un SIM să fie ales implicit pentru mesaje."
-                            break
+                    when (sendSms(app, p.phone, text)) {
+                        SmsResult.Sent -> {
+                            markSent(p, sms = true)
+                            setAside += failing          // the others go through, so it was that number
+                            failing.clear()
                         }
+                        SmsResult.Failed -> { notSent(); failing += p }
                         SmsResult.Unknown -> break
                     }
+                    if (failing.size == 3) break
+                    if (i < batch.lastIndex) pace.join()
                 }
             } finally {
+                setAside.forEach { skipped = skipped + it.phone }
+                save()
+                smsProblem = when {
+                    failing.isNotEmpty() -> "Nu a plecat către ${failing.joinToString { it.displayName }}. Verifică semnalul, creditul și ca un SIM să fie ales implicit pentru mesaje, apoi încearcă din nou."
+                    setAside.isNotEmpty() -> "Nu a plecat către ${setAside.joinToString { it.displayName }}. Apar la sărite."
+                    else -> null
+                }
                 smsProgress = null
+                app.stopService(service)
             }
         }
     }

@@ -9,10 +9,14 @@ private val NAME_TAG_RE = Regex("""\{\s*nume\s*\}""", RegexOption.IGNORE_CASE)
 fun renderMessage(template: String, name: String): String =
     NAME_TAG_RE.replace(template) { name }.trim()
 
-/** Puts the sender's name under the message, unless the message already ends with it ("George" is enough). */
+private val PS_LINE = Regex("""(?m)^\s*P\.?\s?S\.?\s?[:.\-–]?\s""", RegexOption.IGNORE_CASE)
+
+/** Puts the sender's name under the message (above a PS, if there is one), unless the message already ends with it ("George" is enough). */
 fun sign(text: String, signature: String, gap: String = "\n\n"): String {
     val name = signature.trim()
     if (name.isEmpty() || text.isBlank()) return text
+    val ps = PS_LINE.findAll(text).lastOrNull()?.range?.first ?: 0
+    if (ps > 0 && text.take(ps).isNotBlank()) return sign(text.take(ps).trimEnd(), name, gap) + gap + text.drop(ps).trim()
     val lastLine = nameWords(text.trim().lines().last()).map(::key)
     val signed = lastLine.isNotEmpty() && nameWords(name).map(::key).containsAll(lastLine)
     return if (signed || key(text.trim()).endsWith(key(name))) text else text.trimEnd() + gap + name
@@ -24,6 +28,11 @@ fun dropTrailingTag(template: String): String {
     val rest = lines.dropLast(1).joinToString("\n").trimEnd()
     return if (NAME_TAG_RE.matches(lines.last().trim()) && hasNameTag(rest)) rest else template
 }
+
+/** For contacts without a real first name: "{nume}, Sarbatori fericite" becomes "Sarbatori fericite". */
+fun renderWithoutName(template: String): String =
+    Regex("""(\bDrag[ăa]\s+)?\{\s*nume\s*\}[ \t]*[,!]?\s*""", RegexOption.IGNORE_CASE).replace(template, "")
+        .trim().replaceFirstChar { it.uppercase() }
 
 fun hasNameTag(template: String) = NAME_TAG_RE.containsMatchIn(template)
 

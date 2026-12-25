@@ -37,6 +37,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowPowerManager
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -198,12 +199,15 @@ class UpdateTest : AppTestBase() {
     }
 }
 
-class SmsTest : AppTestBase() {
-    private val sms get() = shadowOf(app.getSystemService(SmsManager::class.java))
-    private fun time(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); rule.waitForIdle() }
+abstract class SmsTestBase : AppTestBase() {
+    protected val sms get() = shadowOf(app.getSystemService(SmsManager::class.java))
+    protected fun time(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); rule.waitForIdle() }
     /** The network's answer for the last message. */
-    private fun answer(code: Int) { sms.lastSentMultipartTextMessageParams.sentIntents.forEach { it.send(code) }; time(10) }
+    protected fun answer(code: Int) { sms.lastSentMultipartTextMessageParams.sentIntents.forEach { it.send(code) }; time(10) }
 
+}
+
+class SmsTest : SmsTestBase() {
     @Test fun batch() {
         tab("Persoane"); allow()
         tap("Bifează toate din listă")
@@ -227,33 +231,71 @@ class SmsTest : AppTestBase() {
         val first = sms.lastSentMultipartTextMessageParams
         assertEquals("+40722000002", first.destinationAddress)
         assertEquals(1, first.parts.size)
-        assertTrue(first.parts[0], first.parts[0].startsWith("Andrei, ") && first.parts[0].endsWith("\nGeorge Garbacea"))
+        assertTrue(first.parts[0], first.parts[0].startsWith("Andrei, ") && first.parts[0].contains("\nGeorge Garbacea\nPS: SMS old school, ca in 2006!"))
         assertEquals("40722000002", AppModel(app).pending)          // closed now, it would ask, not send again
         shot("s3-trimite")
         answer(Activity.RESULT_OK)
         assertEquals(setOf("40722000002"), AppModel(app).sent)
 
-        time(5000)
+        time(1000)
+        assertEquals("+40722000002", sms.lastSentMultipartTextMessageParams.destinationAddress)          // not faster than the pace
+        time(2000)
         assertEquals("+40722000007", sms.lastSentMultipartTextMessageParams.destinationAddress)
-        answer(SmsManager.RESULT_ERROR_NO_SERVICE)                  // it stops, and Elena stays in the queue
-        rule.onNodeWithText("SMS-ul către Elena Dumitrescu nu a plecat", substring = true).assertExists()
-        time(10_000)
-        assertEquals("+40722000007", sms.lastSentMultipartTextMessageParams.destinationAddress)
-        AppModel(app).let { assertEquals(1, it.sent.size); assertNull(it.pending); assertTrue(it.log.single().sms) }
-        shot("s4-oprit")
-
-        // no answer at all: the user has to look
-        tap("Trimite la 2 persoane")
-        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(61_000)
-        rule.onNodeWithText("A plecat mesajul către Elena Dumitrescu?").assertExists()
-        shot("s5-nesigur")
-        tap("Da, a plecat")
-        tap("Trimite un SMS")
-        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(10)
+        answer(SmsManager.RESULT_ERROR_GENERIC_FAILURE)             // one bad number does not stop the rest
+        time(3000)
         assertEquals("+40722000001", sms.lastSentMultipartTextMessageParams.destinationAddress)
         answer(Activity.RESULT_OK)
+        rule.onNodeWithText("Nu a plecat către Elena Dumitrescu. Apar la sărite.").assertExists()
+        AppModel(app).let { assertEquals(2, it.sent.size); assertNull(it.pending); assertEquals(setOf("40722000007"), it.skipped) }
+        shot("s4-oprit")
+
+        // the doubtful name, sent without a name; no answer at all: the user has to look
+        tap("Trimite-le fără nume")
+        tap("Trimite un SMS")
+        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(10)
+        sms.lastSentMultipartTextMessageParams.let {
+            assertEquals("+40722000003", it.destinationAddress)
+            assertTrue(it.parts[0], it.parts[0].startsWith("Sarbatori fericite"))
+        }
+        time(SMS_TIMEOUT_MS + 1000)
+        rule.onNodeWithText("A plecat mesajul către Radu Maria?").assertExists()
+        shot("s5-nesigur")
+        tap("Da, a plecat")
+        rule.onNodeWithText("Gata!").assertExists()
         assertEquals(3, AppModel(app).sent.size)
-        rule.onNodeWithText("Verifică sau alege persoane").assertExists()
+    }
+
+}
+
+class SmsFailureTest : SmsTestBase() {
+    @Test fun stopsWhenNothingGoesOut() {
+        tab("Persoane"); allow(); tap("Bifează toate din listă")
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        tab("Trimite"); tap("Trimite-le fără nume"); tap("Trimite la 4 persoane")
+        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(10)
+        repeat(3) { answer(SmsManager.RESULT_ERROR_NO_SERVICE); time(3000) }
+        assertEquals("+40722000001", sms.lastSentMultipartTextMessageParams.destinationAddress)          // the fourth was not tried
+        rule.onNodeWithText("Nu a plecat către Andrei Ionescu, Elena Dumitrescu, Popescu Mihaela.", substring = true).assertExists()
+        AppModel(app).let { assertEquals(0, it.sent.size + it.skipped.size); assertNull(it.pending) }
+        // only the first one, as a trial
+        tap("Trimite la 4 persoane"); tap("Doar primul, de probă"); time(10)
+        answer(Activity.RESULT_OK); time(10_000)
+        assertEquals(setOf("40722000002"), AppModel(app).sent)
+        rule.onNodeWithText("Trimite la 3 persoane").assertExists()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SendServiceTest {
+    @Test fun runs() {
+        val c = Robolectric.buildService(SendService::class.java).create().startCommand(0, 1)
+        assertEquals("Trimit urările prin SMS", shadowOf(c.get()).lastForegroundNotification.extras.getString("android.title"))
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+        c.destroy()
+        assertTrue(!ShadowPowerManager.getLatestWakeLock().isHeld)
     }
 }
 

@@ -45,6 +45,14 @@ class NamesTest {
         assertEquals("La mulți ani,\n{nume}", dropTrailingTag("La mulți ani,\n{nume}"))          // the only one stays
     }
 
+    @Test fun postscript() {
+        val me = "George Garbacea"
+        assertEquals("La mulți ani!\nGeorge Garbacea\nPS: ca in 2006", sign("La mulți ani!\nPS: ca in 2006", me, "\n"))
+        assertEquals("La mulți ani!\n\nGeorge Garbacea\n\nP.S. ne vedem", sign("La mulți ani!\n\nP.S. ne vedem", me))
+        assertEquals("La mulți ani!\nGeorge\nPS: bip", sign("La mulți ani!\nGeorge\nPS: bip", me, "\n"))          // already signed
+        assertEquals("Sper că ești bine.\nPsihologic, da.\nGeorge Garbacea", sign("Sper că ești bine.\nPsihologic, da.", me, "\n"))
+    }
+
     @Test fun smsTexts() {
         for (idea in SMS_IDEAS) {
             val text = plainText(sign(renderMessage(idea, "Alexandrina"), DEFAULT_SIGNATURE, "\n"))
@@ -54,18 +62,10 @@ class NamesTest {
         assertEquals(1, smsParts(plainText("ă".repeat(160))))
     }
 
-    @Test fun smsLimits() {
-        val now = 1_000_000_000_000L
-        val min = 60_000L
-        fun log(n: Int, ago: Long, sms: Boolean = true) = List(n) { Sending("4072200$it", now - ago, sms) }
-        assertEquals(25, smsAllowance(emptyList(), 1, now))
-        assertEquals(12, smsAllowance(emptyList(), 2, now))
-        assertEquals(25, smsAllowance(log(80, 5 * min, sms = false), 1, now))          // WhatsApp does not count
-        assertEquals(0, smsAllowance(log(25, 5 * min), 1, now))
-        assertEquals(now + 25 * min, nextSmsAt(log(25, 5 * min), 1, now))
-        assertEquals(25, smsAllowance(log(25, 31 * min), 1, now))
-        assertEquals(0, smsAllowance(log(100, 120 * min), 1, now))
-        assertEquals(now + 22 * 60 * min, nextSmsAt(log(100, 120 * min), 1, now))
+    @Test fun withoutName() {
+        assertEquals("Sarbatori fericite!", renderWithoutName("{nume}, Sarbatori fericite!"))
+        assertEquals("Crăciun fericit!", renderWithoutName("Dragă {nume},\n\ncrăciun fericit!"))
+        for (idea in SMS_IDEAS) assertFalse(renderWithoutName(idea), renderWithoutName(idea).let { "{" in it || it.startsWith(",") })
     }
 
     @Test fun numbers() {

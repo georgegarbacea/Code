@@ -28,10 +28,6 @@ fun dayLabel(day: LocalDate?, today: LocalDate = LocalDate.now()): String = when
     else -> day.format(DAY)
 }
 
-/** "la 14:32", "mâine la 09:10" */
-fun timeLabelAhead(time: Long, today: LocalDate = LocalDate.now()): String =
-    local(time).let { (if (it.toLocalDate() > today) "mâine la " else "la ") + it.format(HOUR) }
-
 /** "azi, 14:32" */
 fun timeLabel(time: Long, today: LocalDate = LocalDate.now()): String =
     local(time).let { dayLabel(it.toLocalDate(), today).lowercase(RO) + ", " + it.format(HOUR) }

@@ -16,34 +16,14 @@ import java.text.Normalizer
 
 /** Short, without diacritics: each fits in a single SMS together with the name and the signature. */
 val SMS_IDEAS = listOf(
-    "{nume}, urarea asta vine prin SMS, ca in 2003: fara poze, doar cu drag. Sarbatori fericite! Raspunde repede, ca mi se termina creditul :)",
+    "{nume}, Sarbatori fericite, sanatate si lumina!\nPS: SMS old school, ca in 2006! Raspunde-mi sau da-mi macar un bip, daca n-ai credit :)",
+    "{nume}, Sarbatori fericite, sanatate si lumina!\nPS: SMS ca in 2006. Dupa ce il citesti, inchide clapeta cu stil :)",
     "{nume}, SMS-ul are doar 160 de caractere, asa ca ti le dau pe toate: sanatate, lumina, cozonac si zero calorii. Sarbatori fericite!",
     "{nume}, daca ai citit asta, inca stii sa deschizi un SMS. Bravo! Sarbatori fericite, cu sanatate, lumina si sarmale cat cuprinde!",
 )
 
-// Android itself stops an app that sends more than 30 SMS in 30 minutes; the daily limit is for the operator's sake.
-const val SMS_PER_HALF_HOUR = 25
-const val SMS_PER_DAY = 100
-private const val HALF_HOUR = 30 * 60_000L
-private const val DAY = 24 * 60 * 60_000L
-
-/** How many people can get an SMS of [parts] parts right now. */
-fun smsAllowance(log: List<Sending>, parts: Int, now: Long): Int {
-    val sms = log.filter { it.sms }
-    val soon = SMS_PER_HALF_HOUR / parts.coerceAtLeast(1) - sms.count { now - it.time < HALF_HOUR }
-    val today = SMS_PER_DAY - sms.count { now - it.time < DAY }
-    return minOf(soon, today).coerceAtLeast(0)
-}
-
-/** When the next SMS may go, once the allowance is used up. */
-fun nextSmsAt(log: List<Sending>, parts: Int, now: Long): Long {
-    val times = log.filter { it.sms }.map { it.time }.sorted()
-    fun freeAt(window: Long, max: Int): Long {
-        val recent = times.filter { now - it < window }
-        return if (recent.size < max) now else recent[recent.size - max] + window
-    }
-    return maxOf(freeAt(HALF_HOUR, (SMS_PER_HALF_HOUR / parts.coerceAtLeast(1)).coerceAtLeast(1)), freeAt(DAY, SMS_PER_DAY))
-}
+/** Android asks the user about each SMS over 30 in a minute; this pace stays under it. */
+const val SMS_PACE_MS = 2500L
 
 /** Diacritics more than double the price of an SMS: only 70 characters fit instead of 160. */
 fun plainText(s: String): String =
@@ -55,6 +35,9 @@ fun smsParts(text: String): Int = SmsMessage.calculateLength(text, false)[0]
 fun isRomanianMobile(phone: String) = phone.startsWith("407") && phone.length == 11
 
 enum class SmsResult { Sent, Failed, Unknown }
+
+/** Long, because the phone may be waiting for the user to allow the message. */
+const val SMS_TIMEOUT_MS = 5 * 60_000L
 
 private const val SMS_SENT = "ro.geovila.urari.SMS_SENT"
 private var smsCounter = (System.currentTimeMillis() % 1_000_000).toInt() * 100
@@ -92,7 +75,7 @@ suspend fun sendSms(context: Context, phone: String, text: String): SmsResult {
         } catch (_: Exception) {          // no permission, no SIM
             return SmsResult.Failed
         }
-        return withTimeoutOrNull(60_000) { done.await() } ?: SmsResult.Unknown
+        return withTimeoutOrNull(SMS_TIMEOUT_MS) { done.await() } ?: SmsResult.Unknown
     } finally {
         context.unregisterReceiver(receiver)
     }

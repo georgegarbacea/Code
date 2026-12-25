@@ -7,7 +7,7 @@ WhatsApp nu oferă trimitere automată din conturile personale.
 - APK: [`download/Urari-de-Craciun.apk`](../download/Urari-de-Craciun.apk) (Android 8.0 sau mai nou)
 - Prenumele e ales din contact și când e salvat „Popescu Ion” sau „POPESCU ION”; cele nesigure apar la *De verificat*.
 - Semnătura de la final se schimbă din fila *Mesaj*; mesajul se poate lipi gata scris.
-- Prin SMS trimite singură, în serii de cel mult 25 la jumătate de oră și 100 pe zi, doar la numere de mobil din România și doar cu prenume verificate. Se oprește la prima eroare.
+- Prin SMS trimite singură la toată lista, cam 24 pe minut, doar la numere de mobil din România. Prenumele nesigure așteaptă verificarea sau primesc mesajul fără nume. Trei eșecuri la rând opresc trimiterea.
 - Cei cărora le-ai trimis apar decolorați, iar fila *Statistică* arată câte mesaje au plecat, pe zile.
 - Fără permisiune de internet: contactele nu pleacă de pe telefon prin aplicație.
 

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 private val Fir = Color(0xFF12402F)
@@ -513,15 +512,8 @@ private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Un
         model.queue.isEmpty() -> return AllDone(model, done, model.skippedCount)
     }
 
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(15_000); now = System.currentTimeMillis() } }
-    val time = maxOf(now, model.log.lastOrNull()?.time ?: 0)
     var editing by remember { mutableStateOf<Person?>(null) }
     var asking by remember { mutableStateOf(false) }
-    val parts = queue.firstOrNull()?.let { smsParts(model.textFor(it)) } ?: 1
-    val allowance = smsAllowance(model.log, parts, time)
-    val batch = queue.take(allowance)
-
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
             item {
@@ -531,27 +523,36 @@ private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Un
                     model.smsProblem?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Berry, fontSize = 15.sp) }
                     if (model.smsToCheck > 0) {
                         Spacer(Modifier.height(8.dp))
-                        Text("La ${people(model.smsToCheck)} nu sunt sigur de prenume. Până nu îl verifici, nu trimit nimic acolo.", color = Berry, fontSize = 15.sp)
-                        TextButton({ goTo(1) }, contentPadding = PaddingValues(0.dp)) { Text("Verifică în Persoane") }
+                        Text(
+                            "La ${people(model.smsToCheck)} nu sunt sigur de prenume. " +
+                                if (model.nameless) "Primesc mesajul fără nume." else "Până nu îl verifici, nu trimit nimic acolo.",
+                            color = Berry, fontSize = 15.sp,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            TextButton({ goTo(1) }, contentPadding = PaddingValues(0.dp)) { Text("Verifică în Persoane") }
+                            TextButton({ model.chooseNameless(!model.nameless) }, contentPadding = PaddingValues(0.dp)) {
+                                Text(if (model.nameless) "Nu le mai trimite" else "Trimite-le fără nume")
+                            }
+                        }
                     }
                     if (model.smsAbroad > 0) {
                         Spacer(Modifier.height(8.dp))
                         Text("Numere care nu sunt de mobil din România: ${model.smsAbroad}. Nu primesc SMS, pentru că ar putea costa în plus.", color = Muted, fontSize = 15.sp)
                     }
-                    if (batch.isNotEmpty()) {
+                    if (queue.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
-                        MessageBubble(model.textFor(batch[0]))
-                        SmsSize(model.textFor(batch[0]))
+                        MessageBubble(model.textFor(queue[0]))
+                        SmsSize(model.textFor(queue[0]))
                         Spacer(Modifier.height(16.dp))
-                        Text("Urmează ${people(batch.size)}", fontFamily = FontFamily.Serif, fontSize = 22.sp)
+                        Text("Urmează ${people(queue.size)}", fontFamily = FontFamily.Serif, fontSize = 22.sp)
                     }
                 }
             }
-            items(batch, key = { it.phone }) { p ->
+            items(queue, key = { it.phone }) { p ->
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { editing = p }.padding(vertical = 10.dp)) {
                         Text(p.displayName, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("în mesaj: ${model.nameOf(p)}", color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (model.withoutName(p)) "fără nume în mesaj" else "în mesaj: ${model.nameOf(p)}", color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton({ model.skip(p) }) { Text("Sari") }
                 }
@@ -561,20 +562,32 @@ private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Un
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 8.dp, bottom = 12.dp)) {
             when {
                 queue.isEmpty() -> BigButton("Verifică sau alege persoane", Fir) { goTo(1) }
-                batch.isEmpty() -> BigButton("Pauză până ${nextSmsAt(model.log, parts, time).let { timeLabelAhead(it) }}", Fir, enabled = false) {}
                 !model.smsPermitted -> BigButton("Permite trimiterea de SMS", Fir, onClick = askSms)
-                else -> BigButton(if (batch.size == 1) "Trimite un SMS" else "Trimite la ${people(batch.size)}", Berry) { asking = true }
+                else -> BigButton(if (queue.size == 1) "Trimite un SMS" else "Trimite la ${people(queue.size)}", Berry) { asking = true }
             }
         }
     }
     editing?.let { p -> NamePanel(model, p) { editing = null } }
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text("Trimit la ${people(batch.size)}?", fontSize = 20.sp) },
-        text = { Text("SMS-urile pleacă singure, pe rând, cam unul la 5 secunde. Ține aplicația deschisă. Costul e cel din abonamentul tău (SMS-uri în total: ${batch.sumOf { smsParts(model.textFor(it)) }}).") },
-        confirmButton = { Button({ asking = false; model.sendBatch(batch) }) { Text("Trimite") } },
-        dismissButton = { TextButton({ asking = false }) { Text("Renunță") } },
-    )
+    if (asking) {
+        val messages = remember { queue.sumOf { smsParts(model.textFor(it)) } }
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Trimit la ${people(queue.size)}?", fontSize = 20.sp) },
+            text = {
+                Column {
+                    Text(
+                        "SMS-uri în total: $messages. Pleacă singure, pe rând, în circa ${(messages * SMS_PACE_MS / 60_000).coerceAtLeast(1)} min. " +
+                            "Se plătesc după abonamentul tău, iar ce a plecat nu mai poate fi oprit.",
+                    )
+                    if (queue.size > 1) TextButton({ asking = false; model.sendBatch(queue.take(1)) }, contentPadding = PaddingValues(0.dp)) {
+                        Text("Doar primul, de probă")
+                    }
+                }
+            },
+            confirmButton = { Button({ asking = false; model.sendBatch(queue) }) { Text("Trimite") } },
+            dismissButton = { TextButton({ asking = false }) { Text("Renunță") } },
+        )
+    }
 }
 
 @Composable
@@ -591,6 +604,8 @@ private fun SmsRunning(model: AppModel, progress: AppModel.Progress) {
             color = Berry, trackColor = Line, drawStopIndicator = {},
         )
         Spacer(Modifier.height(28.dp))
+        Text("Poți folosi telefonul între timp, dar nu închide aplicația. Dacă telefonul te întreabă de numărul mare de SMS-uri, apasă Permite.", color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
         BigButton(if (model.smsStopping) "Se oprește…" else "Oprește", Fir, enabled = !model.smsStopping) { model.stopSms() }
     }
 }
