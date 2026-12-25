@@ -482,7 +482,7 @@ object ShowController {
     fun saveShow(s: UserShow) = editConfig { c -> val k = s.clean(); c.copy(userShows = (c.userShows.filter { it.name != k.name } + k).takeLast(UserShow.MAX)) }
     fun deleteShow(name: String) { editConfig { c -> c.copy(userShows = c.userShows.filter { it.name != name }) }
         if (state.value.partyStyle == UserShow.PREFIX + name) setState { it.copy(partyStyle = Moods.DIRECTOR) } }
-    fun playShow(name: String) = setState { it.copy(mode = Mode.PARTY, partyStyle = UserShow.PREFIX + name, blackout = false) }
+    fun playShow(name: String) = setState { it.copy(mode = Mode.PARTY, partyStyle = UserShow.PREFIX + name, blackout = false, headFx = "auto") }
 
     /** Counting down to the dark; null = off. */
     val sleep = MutableStateFlow<SleepTimer?>(null)

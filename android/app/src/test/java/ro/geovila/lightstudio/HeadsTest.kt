@@ -18,6 +18,7 @@ import ro.geovila.lightstudio.core.Frame
 import ro.geovila.lightstudio.core.Geometry
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.SOLORAY_ID
+import ro.geovila.lightstudio.core.VirtualAudio
 import ro.geovila.lightstudio.core.WallLight
 import ro.geovila.lightstudio.core.Zone
 import ro.geovila.lightstudio.core.placeHeads
@@ -117,5 +118,23 @@ class HeadsTest {
             assertEquals(slot, fr.dmx[7].toInt() and 255)
         }
         assertEquals(setOf(0xFFFFFF), colours(base, "fire").first)
+    }
+
+    /** Under the AI Director, with music, the heads on the floor take part: lit, wide and without a jerk when the lead changes. */
+    @Test fun theAiDirectorTakesTheHeadsAlong() {
+        val cfg = floor(HeadReach.WALLS); val e = ShowEngine(cfg); val va = VirtualAudio(); val dt = 1f / 60f
+        var lit = 0; var n = 0; var lo = 9f; var hi = -9f; var club = 0; var step = 0f; var lx = 0f; var ly = 0f
+        repeat(60 * 150) { i ->
+            val f = e.step(dt, va.step(dt, 124f, false), ShowState(mode = Mode.PARTY, partyStyle = "ai"))
+            val h = f.heads[0]
+            if (i > 600) {
+                n++; if (h.dimmer > 0.12f) lit++; if (f.program in HeadFxLib.byId("club").mix) club++
+                lo = minOf(lo, h.py); hi = maxOf(hi, h.py)
+                step = maxOf(step, kotlin.math.abs(h.px - lx) * 180f, kotlin.math.abs(h.py - ly) * 60f)
+            }
+            lx = h.px; ly = h.py
+        }
+        println("AI heads: lit $lit of $n, club $club, tilt $lo..$hi, biggest step $step deg")
+        assertTrue("lit $lit of $n", lit > n * 6 / 10); assertTrue("tilt $lo..$hi", hi - lo > 1.4f); assertTrue("step $step", step < 5f)
     }
 }

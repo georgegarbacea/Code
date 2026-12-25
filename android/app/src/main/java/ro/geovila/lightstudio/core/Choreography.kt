@@ -67,6 +67,9 @@ class Choreographer(private val count: Int) {
 
     fun set(k: Choreo) { if (k != kind) { prev = kind; kind = k; blend = 0f } }
 
+    /** The heads are led by somebody else for a while: afterwards the figure takes over from wherever they are. */
+    fun release() { primed = false }
+
     /** Start a figure from its first beat (Quick FX, a drop). */
     fun restart(k: Choreo, a: AudioFeatures) { set(k); b = 0.0; origin = floor(a.pulse + 0.001f) }
 

@@ -73,8 +73,8 @@ enum class StudioPreset(val emoji: String, val label: String, val hint: String) 
     fun apply(st: ShowState): ShowState = when (this) {
         RELAX -> st.copy(mode = Mode.CHALET, blackout = false)
         LOUNGE -> st.copy(mode = Mode.LOUNGE, blackout = false)
-        PARTY -> st.copy(mode = Mode.PARTY, partyStyle = if (st.partyStyle == "disco") "auto" else st.partyStyle, blackout = false)
-        DISCO -> st.copy(mode = Mode.PARTY, partyStyle = "disco", blackout = false)
+        PARTY -> st.copy(mode = Mode.PARTY, headFx = "auto", partyStyle = if (st.partyStyle == "disco") "auto" else st.partyStyle, blackout = false)
+        DISCO -> st.copy(mode = Mode.PARTY, headFx = "auto", partyStyle = "disco", blackout = false)
         MANUAL -> st.copy(mode = Mode.DJ, blackout = false)
         OFF -> st.copy(blackout = true)
     }
@@ -367,6 +367,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     var mapper = Mapper(cfg); private set
     private val director = PartyDirector(seed - 12)
     private var mh = MovingHeadShow(cfg.fixtures.size)
+    private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
     /**
@@ -790,17 +791,25 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val anyProfile = cfg.fixtures.firstNotNullOfOrNull { fx -> cfg.profile(fx.profileId)?.takeIf { it.kind == "head" } }
         val sides = IntArray(cfg.fixtures.size) { cfg.fixtures[it].side }
         // a look picked on the Heads page takes the heads over, whatever the wall is doing (never in guest mode)
-        val look = HeadFxLib.byId(st.headFx).takeIf { !it.auto && !cfg.guestMode }
-        dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
+        val picked = HeadFxLib.byId(st.headFx).takeIf { !it.auto && !cfg.guestMode }
+        // led by the AI Director the heads dance the figures of the wall; in the strong passages (build, chorus, drop) heads that
+        // stand on the floor go through the whole room like in a club, in the lively chapters only
+        val lively = picked == null && mood != null && mood.drops && !mute && st.choreo == "auto" && fx.figure == null &&
+            cfg.fixtures.any { it.onFloor } && (mood.stages.firstOrNull { it.name == cue.stage } ?: mood.stages[0]).heads >= 0.7f
+        if (lively && (moment.part == SongPart.CHORUS || moment.part == SongPart.DROP || moment.part == SongPart.BUILD)) clubT = 6f
+        else clubT = if (lively) max(0f, clubT - dt) else 0f
+        val look = picked ?: if (clubT > 0f) HeadFxLib.byId("club") else null
+        if (look != null) dance.release()
+        else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
         val headPal = if (look == null) pal else when {
-            st.headPalette != "auto" -> Palette.byId(st.headPalette)
+            picked != null && st.headPalette != "auto" -> Palette.byId(st.headPalette)
             look.palette != "current" -> Palette.byId(look.palette)
             else -> pal
         }
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
-        val own = look != null && (st.headPalette != "auto" || look.palette != "current") || st.mode == Mode.CHALET && look == null
+        val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
         val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
             val c = wallLight.rgb[if (sides[i] < 0) 0 else 1]
             val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
@@ -810,10 +819,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             mode = if (look != null) Mode.PARTY else st.mode,
             section = look?.section ?: if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program, look = look,
-            dimmer = if (fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
+            dimmer = if (picked != null || fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
             palette = headPal, goboCount = if (look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
-            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (look != null) 0f else still,
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null) 0f else still,
             feel = look?.feel ?: if (led) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,

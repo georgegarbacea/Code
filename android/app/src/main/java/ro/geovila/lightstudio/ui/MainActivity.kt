@@ -312,7 +312,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}) {
                     Mode.PARTY -> {
                         Panel("Moduri inteligente") { MoodGrid() }
                         Panel("Stiluri clasice") {
-                            TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v) } }
+                            TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v, headFx = "auto") } }
                             MusicSource()
                         }
                         Panel("Reglaje") {

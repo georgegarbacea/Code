@@ -178,7 +178,7 @@ fun MoodGrid(columns: Int = 2) {
     val frameS = ShowController.frame.collectAsState()
     val stage by remember { derivedStateOf { frameS.value.stage } }
     fun on(id: String) = st.mode == Mode.PARTY && st.partyStyle == id && !st.blackout
-    fun pick(id: String) = ShowController.setState { it.copy(mode = Mode.PARTY, partyStyle = id, partyPalette = "auto", blackout = false) }
+    fun pick(id: String) = ShowController.setState { it.copy(mode = Mode.PARTY, partyStyle = id, partyPalette = "auto", blackout = false, headFx = "auto") }
     val ai = Moods.byId(Moods.DIRECTOR)!!
     MoodCard(ai.name, ai.hint, listOf("midnight", "purpledream", "carpsunset", "liquidgold"), on(ai.id), Modifier.fillMaxWidth(), large = true) { pick(ai.id) }
     for (row in Moods.ALL.filter { it.id != ai.id }.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
