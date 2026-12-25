@@ -23,10 +23,10 @@ val SMS_IDEAS = listOf(
 )
 
 /** Android asks the user about each SMS over 30 in a minute; this pace stays under it. */
-const val SMS_PACE_MS = 2100L
+const val SMS_PACE_MS = 2050L
 
 /** How many may wait for the network's answer at the same time, so that a slow answer does not hold up the rest. */
-const val SMS_AT_ONCE = 4
+const val SMS_AT_ONCE = 20
 
 /** For sending the list in smaller groups. */
 const val SMS_BATCH = 50

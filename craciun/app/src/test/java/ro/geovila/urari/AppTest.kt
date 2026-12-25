@@ -283,15 +283,15 @@ class SmsBatchTest : SmsTestBase() {
         tab("Trimite"); tap("Trimite la 63 de persoane")
         shot("s6-calup")
         tap("Doar următorii 50"); time(10)
-        // a slow network does not hold up the rest, but at most four wait for its answer
+        // a slow network does not hold up the rest, but at most twenty wait for its answer
         val waiting = mutableListOf(sms.lastSentMultipartTextMessageParams)
-        repeat(6) { time(2200); sms.lastSentMultipartTextMessageParams.let { if (it !== waiting.last()) waiting += it } }
-        assertEquals(4, waiting.map { it.destinationAddress }.distinct().size)
-        assertEquals(4, AppModel(app).inFlight.size)
+        repeat(SMS_AT_ONCE + 3) { time(SMS_PACE_MS); sms.lastSentMultipartTextMessageParams.let { if (it !== waiting.last()) waiting += it } }
+        assertEquals(SMS_AT_ONCE, waiting.map { it.destinationAddress }.distinct().size)
+        assertEquals(SMS_AT_ONCE, AppModel(app).inFlight.size)
         assertEquals(0, AppModel(app).sent.size)
         waiting.forEach { w -> w.sentIntents.forEach { it.send(Activity.RESULT_OK) } }; time(10)
-        assertEquals(4, AppModel(app).sent.size)
-        repeat(46) { answer(Activity.RESULT_OK); time(SMS_PACE_MS - 10) }          // one answer for each message
+        assertEquals(SMS_AT_ONCE, AppModel(app).sent.size)
+        repeat(50 - SMS_AT_ONCE) { answer(Activity.RESULT_OK); time(SMS_PACE_MS - 10) }          // one answer for each message
         time(20_000)
         assertEquals(50, AppModel(app).sent.size)
         shot("s7-dupa-calup")

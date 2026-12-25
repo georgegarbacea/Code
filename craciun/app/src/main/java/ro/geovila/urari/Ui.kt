@@ -626,6 +626,10 @@ private fun Unsure(model: AppModel, p: Person) = Column(
     BigButton("Da, a plecat", Fir) { model.markSent(p, sms = p.phone in model.inFlight) }
     Spacer(Modifier.height(8.dp))
     BigButton("Nu a plecat", Berry) { model.notSent(p) }
+    if (model.inFlight.size > 1) {
+        Spacer(Modifier.height(8.dp))
+        TextButton({ model.allInFlightSent() }) { Text("Au plecat toate cele ${model.inFlight.size} neconfirmate") }
+    }
 }
 
 @Composable

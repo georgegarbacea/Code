@@ -141,6 +141,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun notSent(p: Person) = settled(p)
 
+    fun allInFlightSent() = people.filter { it.phone in inFlight }.forEach { markSent(it, sms = true) }
+
     private fun settled(p: Person) {
         if (pending == p.phone) pending = null
         inFlight = inFlight - p.phone
