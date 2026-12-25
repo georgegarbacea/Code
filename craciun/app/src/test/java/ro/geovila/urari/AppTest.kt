@@ -283,7 +283,7 @@ class SmsBatchTest : SmsTestBase() {
         tab("Trimite"); tap("Trimite la 63 de persoane")
         shot("s6-calup")
         tap("Doar următorii 50"); time(10)
-        // a slow network does not hold up the rest, but at most twenty wait for its answer
+        // a slow network does not hold up the rest, but at most four wait for its answer
         val waiting = mutableListOf(sms.lastSentMultipartTextMessageParams)
         repeat(SMS_AT_ONCE + 3) { time(SMS_PACE_MS); sms.lastSentMultipartTextMessageParams.let { if (it !== waiting.last()) waiting += it } }
         assertEquals(SMS_AT_ONCE, waiting.map { it.destinationAddress }.distinct().size)
@@ -297,6 +297,24 @@ class SmsBatchTest : SmsTestBase() {
         shot("s7-dupa-calup")
         tap("Trimite la 13 persoane")          // the next ones wait for a new tap
         rule.onNodeWithText("Doar următorii 50").assertDoesNotExist()
+    }
+}
+
+class SmsDiagnosticTest : SmsTestBase() {
+    @Test fun saysWhy() {
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        tab("Persoane"); allow(); tab("Statistică")
+        rule.onNode(hasSetTextAction()).performScrollTo().performTextInput("0722 000 009")
+        rule.onNodeWithText("Trimite testul").performScrollTo().performClick(); time(10)
+        assertEquals("+40722000009", sms.lastSentMultipartTextMessageParams.destinationAddress)
+        // the network's answer: refused, operator determined barring
+        sms.lastSentMultipartTextMessageParams.sentIntents.single()
+            .send(app, SmsManager.RESULT_ERROR_GENERIC_FAILURE, Intent().putExtra("errorCode", 8)); time(10)
+        rule.onNodeWithText("Pare o restricție pusă de operator", substring = true).performScrollTo()
+        rule.onNodeWithText("RESULT_ERROR_GENERIC_FAILURE (1), cauza rețelei: 8", substring = true).assertExists()
+        shot("s8-diagnostic")
+        assertEquals(0, AppModel(app).log.size)
+        assertTrue(SmsError(SmsManager.RESULT_ERROR_LIMIT_EXCEEDED, 0).meaning.startsWith("Android"))
     }
 }
 

@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.telephony.SmsManager
+import android.telephony.TelephonyManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -218,13 +220,41 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 setAside.forEach { skipped = skipped + it.phone }
                 save()
                 smsProblem = when {
-                    failing.isNotEmpty() -> "Nu a plecat către ${failing.joinToString { it.displayName }}. Verifică semnalul, creditul și ca un SIM să fie ales implicit pentru mesaje, apoi încearcă din nou."
+                    failing.isNotEmpty() -> "Nu a plecat către ${failing.joinToString { it.displayName }}. Verifică semnalul, creditul și ca un SIM să fie ales implicit pentru mesaje, apoi încearcă din nou." +
+                        (lastSmsErrorSince(0)?.let { "\n${it.meaning} (${it.result}/${it.cause})" } ?: "")
                     setAside.isNotEmpty() -> "Nu a plecat către ${setAside.joinToString { it.displayName }}. Apar la sărite."
                     else -> null
                 }
                 smsProgress = null
                 app.stopService(service)
             }
+        }
+    }
+
+    /** One SMS to a number chosen by the user, to find out why they do not go. Not counted and not tied to any contact. */
+    var testing by mutableStateOf(false); private set
+    var testReport by mutableStateOf<String?>(null); private set
+
+    fun testSms(number: String) {
+        val app = getApplication<Application>()
+        val phone = toWhatsAppNumber(number, phoneRegion(app))
+        if (phone == null) { testReport = "Numărul nu e complet."; return }
+        if (testing || smsProgress != null) return
+        testing = true
+        testReport = null
+        viewModelScope.launch {
+            val started = System.currentTimeMillis()
+            val result = sendSms(app, phone, "Test SMS")
+            val error = lastSmsErrorSince(started)
+            val tm = app.getSystemService(TelephonyManager::class.java)
+            testReport = when (result) {
+                SmsResult.Sent -> "SMS-ul a plecat. Rețeaua l-a acceptat."
+                SmsResult.Unknown -> "Rețeaua nu a răspuns în 5 minute."
+                SmsResult.Failed -> error?.let { "${it.meaning}\n\nCod: ${it.name} (${it.result}), cauza rețelei: ${it.cause}" }
+                    ?: "Telefonul nu a primit SMS-ul de la aplicație. Verifică permisiunea SMS și SIM-ul ales pentru mesaje."
+            } + "\nOperator: ${tm?.networkOperatorName.orEmpty().ifEmpty { "necunoscut" }}, SIM: ${if (tm?.simState == TelephonyManager.SIM_STATE_READY) "pregătit" else "nepregătit"}" +
+                ", SIM implicit pentru SMS: ${if (SmsManager.getDefaultSmsSubscriptionId() >= 0) "ales" else "neales"}"
+            testing = false
         }
     }
 

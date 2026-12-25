@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
@@ -81,7 +82,7 @@ fun AppRoot(model: AppModel, askContacts: () -> Unit, askSms: () -> Unit, openCh
                 0 -> MessageScreen(model) { tab = 1 }
                 1 -> PeopleScreen(model, askContacts) { tab = 2 }
                 2 -> if (model.bySms) SmsScreen(model, askContacts, askSms) { tab = it } else SendScreen(model, askContacts, openChat) { tab = it }
-                else -> StatsScreen(model)
+                else -> StatsScreen(model, askSms)
             }
         }
     }
@@ -661,7 +662,7 @@ private fun AllDone(model: AppModel, done: Int, skipped: Int) {
 // ---------------------------------------------------------------- 4. how many were sent
 
 @Composable
-private fun StatsScreen(model: AppModel) {
+private fun StatsScreen(model: AppModel, askSms: () -> Unit) {
     val days = perDay(model.log)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).navigationBarsPadding()) {
         Text("${model.sent.size}", color = Fir, fontFamily = FontFamily.Serif, fontSize = 64.sp, lineHeight = 70.sp)
@@ -679,8 +680,28 @@ private fun StatsScreen(model: AppModel) {
         }
         Spacer(Modifier.height(20.dp))
         Text("SMS-urile se numără singure când pleacă. La WhatsApp se numără cele confirmate de tine cu „Trimis”.", color = Muted, fontSize = 14.sp)
+        Spacer(Modifier.height(28.dp))
+        SmsTest(model, askSms)
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/** Shows why SMS do not go, with the exact code. */
+@Composable
+private fun SmsTest(model: AppModel, askSms: () -> Unit) {
+    var number by rememberSaveable { mutableStateOf("") }
+    Text("Test SMS", fontFamily = FontFamily.Serif, fontSize = 22.sp)
+    Text("Trimite un singur SMS, „Test SMS”, și arată motivul exact dacă nu pleacă.", color = Muted, fontSize = 15.sp)
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(
+        number, { number = it }, Modifier.fillMaxWidth(), label = { Text("Numărul cuiva apropiat") }, singleLine = true,
+        shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+    )
+    Spacer(Modifier.height(10.dp))
+    if (!model.smsPermitted) BigButton("Permite trimiterea de SMS", Fir, onClick = askSms)
+    else BigButton(if (model.testing) "Aștept răspunsul rețelei…" else "Trimite testul", Fir, enabled = !model.testing && number.isNotBlank()) { model.testSms(number) }
+    model.testReport?.let { Spacer(Modifier.height(12.dp)); Text(it, fontSize = 16.sp, lineHeight = 23.sp) }
 }
 
 @Composable

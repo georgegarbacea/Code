@@ -26,7 +26,7 @@ val SMS_IDEAS = listOf(
 const val SMS_PACE_MS = 2050L
 
 /** How many may wait for the network's answer at the same time, so that a slow answer does not hold up the rest. */
-const val SMS_AT_ONCE = 20
+const val SMS_AT_ONCE = 4
 
 /** For sending the list in smaller groups. */
 const val SMS_BATCH = 50
@@ -39,6 +39,31 @@ fun plainText(s: String): String =
 fun smsParts(text: String): Int = SmsMessage.calculateLength(text, false)[0]
 
 fun isRomanianMobile(phone: String) = phone.startsWith("407") && phone.length == 11
+
+/** Why the last SMS did not go: Android's [result] and the network's own [cause] (3GPP 24.011), 0 when it gave none. */
+data class SmsError(val result: Int, val cause: Int, val time: Long = System.currentTimeMillis()) {
+    /** Android's name for it, such as RESULT_ERROR_NO_SERVICE. */
+    val name: String get() = SmsManager::class.java.fields
+        .firstOrNull { it.name.startsWith("RESULT_") && it.type == Int::class.java && it.getInt(null) == result }?.name ?: "necunoscut"
+
+    val meaning: String get() = when {
+        result == SmsManager.RESULT_ERROR_LIMIT_EXCEEDED -> "Android a oprit SMS-ul: prea multe într-un timp scurt."
+        result in listOf(
+            SmsManager.RESULT_ERROR_FDN_CHECK_FAILURE, SmsManager.RESULT_ERROR_SHORT_CODE_NOT_ALLOWED,
+            SmsManager.RESULT_ERROR_SHORT_CODE_NEVER_ALLOWED,
+        ) -> "O setare din telefon nu permite SMS-uri către acest număr."
+        result == SmsManager.RESULT_ERROR_RADIO_OFF || result == SmsManager.RESULT_ERROR_NO_SERVICE ->
+            "Telefonul nu are semnal sau e în modul avion."
+        cause in listOf(8, 10, 21, 29, 50) -> "Rețeaua a refuzat SMS-ul. Pare o restricție pusă de operator pe numărul tău."
+        cause in listOf(38, 41, 42, 47) -> "Rețeaua e aglomerată sau are o problemă trecătoare. Încearcă mai târziu."
+        name.contains("NETWORK") -> "Rețeaua a refuzat SMS-ul, fără să spună de ce. Întreabă operatorul."
+        else -> "Motivul nu e clar. Trimite codul de mai jos."
+    }
+}
+
+private var lastSmsError: SmsError? = null
+
+fun lastSmsErrorSince(time: Long): SmsError? = lastSmsError?.takeIf { it.time >= time }
 
 enum class SmsResult { Sent, Failed, Unknown }
 
@@ -63,7 +88,10 @@ suspend fun sendSms(context: Context, phone: String, text: String): SmsResult {
     var ok = true
     val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (resultCode != Activity.RESULT_OK) ok = false
+            if (resultCode != Activity.RESULT_OK) {
+                ok = false
+                lastSmsError = SmsError(resultCode, i.getIntExtra("errorCode", 0))
+            }
             // part of a long message may have gone out: not a clean failure
             if (--left == 0) done.complete(if (ok) SmsResult.Sent else if (parts.size == 1) SmsResult.Failed else SmsResult.Unknown)
         }
@@ -73,7 +101,8 @@ suspend fun sendSms(context: Context, phone: String, text: String): SmsResult {
         val intents = parts.mapTo(ArrayList()) {
             PendingIntent.getBroadcast(
                 context, smsCounter++, Intent(action).setPackage(context.packageName),
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+                // mutable: the phone adds the network's error code to it
+                PendingIntent.FLAG_ONE_SHOT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
             )
         }
         try {
