@@ -25,6 +25,9 @@ val SMS_IDEAS = listOf(
 /** Android asks the user about each SMS over 30 in a minute; this pace stays under it. */
 const val SMS_PACE_MS = 2500L
 
+/** For sending the list in smaller groups. */
+const val SMS_BATCH = 50
+
 /** Diacritics more than double the price of an SMS: only 70 characters fit instead of 160. */
 fun plainText(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "")

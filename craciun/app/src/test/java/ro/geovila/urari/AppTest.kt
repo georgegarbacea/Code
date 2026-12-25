@@ -45,6 +45,7 @@ private const val WA = "vnd.android.cursor.item/vnd.com.whatsapp.profile"
 
 /** An invented phone book. Honours the columns that are asked for and the MIME types in the query. */
 class FakeContacts : ContentProvider() {
+    companion object { var extra = 0 }
     private val rows = mutableListOf<List<Any?>>()          // id, name, mime, data1, data2
     private fun add(id: Long, name: String, given: String, vararg phones: Pair<String, Int>, wa: String? = null) {
         rows += listOf(id, name, StructuredName.CONTENT_ITEM_TYPE, name, given)
@@ -58,6 +59,7 @@ class FakeContacts : ContentProvider() {
         add(4, "Ștefan instalator", "Ștefan", "0722000004" to 2)
         add(5, "Andrei I. (vechi)", "Andrei", "0722000002" to 2, wa = "40722000002")          // same number twice
         add(6, "Primărie", "Primărie", "021 000 0006" to 1)                                   // landline, no WhatsApp
+        repeat(extra) { add(100L + it, "Ioana Test$it", "Ioana", "07331%05d".format(it) to 2, wa = "407331%05d".format(it)) }
         add(7, "Elena Dumitrescu", "Elena", "0722000007" to 2, wa = "40722000007")
         return true
     }
@@ -185,9 +187,12 @@ class FlowTest : AppTestBase() {
 class UpdateTest : AppTestBase() {
     @Test fun keepsWhatWasSent() {
         app.getSharedPreferences("urari", 0).edit().clear()
-            .putString("message", "Dragă {nume},\nCrăciun fericit!\n{nume}").putStringSet("selected", setOf("40722000001", "40722000002")).putStringSet("sent", setOf("40722000002")).commit()
+            .putString("message", "Dragă {nume},\nCrăciun fericit!\n{nume}").putString("names", """{"40722000003":"Maria"}""").putStringSet("selected", setOf("40722000001", "40722000002")).putStringSet("sent", setOf("40722000002")).commit()
         val m = AppModel(app)
         assertEquals(listOf(Sending("40722000002", 0)), m.log)
+        val corrected = Person("40722000003", "Radu Maria", guessFirstName("Radu Maria", "Radu"), true)
+        assertEquals("Maria", m.nameOf(corrected))                  // names corrected by the user stay, and count as checked
+        assertTrue(!m.needsCheck(corrected) && m.textFor(corrected).startsWith("Maria, "))
         m.chooseWay(false)
         assertEquals("Dragă Ana,\nCrăciun fericit!\n\nGeorge Garbacea", m.textFor("Ana"))
         m.markSent(Person("40722000001", "Popescu Mihaela", NameGuess("Mihaela", true), true))
@@ -265,6 +270,26 @@ class SmsTest : SmsTestBase() {
         assertEquals(3, AppModel(app).sent.size)
     }
 
+}
+
+class SmsBatchTest : SmsTestBase() {
+    init { FakeContacts.extra = 60 }          // each class runs in its own process
+
+    @Test fun fifty() {
+        tab("Persoane"); allow(); tap("Bifează toate din listă")
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        tab("Trimite"); tap("Trimite la 63 de persoane")
+        shot("s6-calup")
+        tap("Doar următorii 50"); time(10)
+        repeat(50) { answer(Activity.RESULT_OK); time(3000) }
+        time(20_000)
+        assertEquals(50, AppModel(app).sent.size)
+        shot("s7-dupa-calup")
+        tap("Trimite la 13 persoane")          // the next ones wait for a new tap
+        rule.onNodeWithText("Doar următorii 50").assertDoesNotExist()
+    }
 }
 
 class SmsFailureTest : SmsTestBase() {

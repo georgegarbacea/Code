@@ -579,12 +579,16 @@ private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Un
                         "SMS-uri în total: $messages. Pleacă singure, pe rând, în circa ${(messages * SMS_PACE_MS / 60_000).coerceAtLeast(1)} min. " +
                             "Se plătesc după abonamentul tău, iar ce a plecat nu mai poate fi oprit.",
                     )
-                    if (queue.size > 1) TextButton({ asking = false; model.sendBatch(queue.take(1)) }, contentPadding = PaddingValues(0.dp)) {
+                    Spacer(Modifier.height(12.dp))
+                    if (queue.size > SMS_BATCH) OutlinedButton({ asking = false; model.sendBatch(queue.take(SMS_BATCH)) }, Modifier.fillMaxWidth()) {
+                        Text("Doar următorii $SMS_BATCH")
+                    }
+                    if (queue.size > 1) OutlinedButton({ asking = false; model.sendBatch(queue.take(1)) }, Modifier.fillMaxWidth()) {
                         Text("Doar primul, de probă")
                     }
                 }
             },
-            confirmButton = { Button({ asking = false; model.sendBatch(queue) }) { Text("Trimite") } },
+            confirmButton = { Button({ asking = false; model.sendBatch(queue) }) { Text(if (queue.size > SMS_BATCH) "Trimite la toți" else "Trimite") } },
             dismissButton = { TextButton({ asking = false }) { Text("Renunță") } },
         )
     }
