@@ -30,6 +30,7 @@ data class ShowState(
     val djPalette: String = "auto",
     val djProgram: MhProgram = MhProgram.SYM_SWEEP,
     val headFx: String = "auto",        // the look of the moving heads picked on the Heads page; auto = they follow the party
+    val duo: String = "",               // an effect for wall and heads together (see [Duos]); empty = none
     val headPalette: String = "auto",   // colours of that look; auto = the colours of the wall
     val manual: List<HeadManual> = listOf(HeadManual(), HeadManual()),     // per fixture: what the hand console set
     val manualSel: Int = -1,            // the fixture the hand console works on, -1 = all of them
@@ -367,6 +368,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     var mapper = Mapper(cfg); private set
     private val director = PartyDirector(seed - 12)
     private var mh = MovingHeadShow(cfg.fixtures.size)
+    private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
+    private var headRest = 0f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -799,9 +802,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (lively && (moment.part == SongPart.CHORUS || moment.part == SongPart.DROP || moment.part == SongPart.BUILD)) clubT = 6f
         else clubT = if (lively) max(0f, clubT - dt) else 0f
         val look = picked ?: if (clubT > 0f) HeadFxLib.byId("club") else null
+        val paired = st.duo.isNotEmpty() && st.mode == Mode.DJ       // wall and heads as one: they also fall silent together
         if (look != null) dance.release()
         else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
+        // a look in a silent room is dark: it need not go on moving either
+        headRest += ((if (picked != null && a.silent && a.silenceS > 2f) 1f else 0f) - headRest) * min(1f, dt * 2f)
+        // patterns, prism and a deep pulse that go with the wall: for heads on the floor in the party, and for every look and pair
+        val rich = look != null || paired || st.mode == Mode.PARTY && cfg.fixtures.any { it.onFloor }
         val headPal = if (look == null) pal else when {
             picked != null && st.headPalette != "auto" -> Palette.byId(st.headPalette)
             look.palette != "current" -> Palette.byId(look.palette)
@@ -816,20 +824,28 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
         }
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
-            mode = if (look != null) Mode.PARTY else st.mode,
+            mode = if (look != null || paired) Mode.PARTY else st.mode,
             section = look?.section ?: if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program, look = look,
-            dimmer = if (picked != null || fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
-            palette = headPal, goboCount = if (look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
+            dimmer = if (lively) max(cue.heads, if (look != null) 1f else 0.85f) else if (picked != null || fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
+            palette = headPal, goboCount = if (!rich && look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
-            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null) 0f else still,
-            feel = look?.feel ?: if (led) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null && !paired) headRest else still,
+            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
+            feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
-            projection = if (look != null) look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
+            projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
             limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
             wall = wallLight, wallRgb = wallRgb,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), sides)
+        // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
+        if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
+        cfg.fixtures.forEachIndexed { i, fx ->
+            val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
+            if (inTheEyes(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S else eyeT[i] = max(0f, eyeT[i] - dt)
+            if (eyeT[i] > 0f) h.dimmer = 0f
+        }
 
         // ---- outputs
         val tp = test
@@ -942,3 +958,6 @@ class Calibration(private val base: AppConfig) {
         return sanitize(base.copy(profiles = profs))
     }
 }
+
+/** How long a head stays dark after it has left the height of the eyes. */
+const val EYE_WAIT_S = 0.3f

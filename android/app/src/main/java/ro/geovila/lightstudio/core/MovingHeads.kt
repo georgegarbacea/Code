@@ -56,6 +56,7 @@ data class HeadFx(
     val strobe: Boolean = false,          // true = strobe on the beats (only if the installation allows strobe)
     val dimmer: Float = 1f,               // overall level of this look, 0..1
     val speed: Float = 1f,                // movement speed of this look, relative to the Speed slider
+    val optics: HeadOptics? = null,       // what this look puts into the beam; null = what goes with the picture on the wall
     val mix: List<MhProgram> = emptyList(),   // these figures take turns, a new one every 16 beats and at every drop
 ) {
     val auto: Boolean get() = id == "auto"
@@ -77,12 +78,12 @@ object HeadFxLib {
         HeadFx("cross",   "✖\uFE0F Încrucișat",     MhProgram.CROSS,     section = "peak"),
         HeadFx("jump",    "🎲 Salturi",             MhProgram.RANDOM,    section = "peak"),
         HeadFx("beat",    "🥁 Pe bas",              MhProgram.NOD,       feel = "reactive", section = "peak"),
-        HeadFx("gobo",    "✨ Modele rotite",       MhProgram.CIRCLE,    gobo = true),
-        HeadFx("strobe",  "⚡ Stroboscop",          MhProgram.CROSS,     section = "peak",   strobe = true),
+        HeadFx("gobo",    "✨ Modele rotite",       MhProgram.CIRCLE,    gobo = true, optics = HeadOptics.KALEIDO),
+        HeadFx("strobe",  "⚡ Stroboscop",          MhProgram.CROSS,     section = "peak",   strobe = true, optics = HeadOptics.BEAM),
         HeadFx("fan",     "🌬\uFE0F Evantai lent",  MhProgram.FAN),
         HeadFx("rainbow", "🌈 Curcubeu lent",       MhProgram.SYM_SWEEP, section = "calm",   palette = "rainbow", speed = 0.6f),
-        HeadFx("spot",    "🎯 Spot fix",            MhProgram.HOME,      section = "peak"),
-        HeadFx("home",    "🏠 Acasă (parcare)",     MhProgram.HOME,      feel = "soft", section = "calm",   dimmer = 0.06f, speed = 0.3f),
+        HeadFx("spot",    "🎯 Spot fix",            MhProgram.HOME,      section = "peak", optics = HeadOptics.BEAM),
+        HeadFx("home",    "🏠 Acasă (parcare)",     MhProgram.HOME,      feel = "soft", section = "calm",   dimmer = 0.06f, speed = 0.3f, optics = HeadOptics.BEAM),
     )
     fun byId(id: String): HeadFx = list.firstOrNull { it.id == id } ?: list[0]
 }
@@ -145,6 +146,7 @@ object FixtureDmx {
         val m = master.coerceIn(0f, 1f)
         var dim = min((s.dimmer * m).coerceIn(0f, 1f), min(fx.maxDimmer, cap))
         if (fx.avoid?.contains(s.px, s.py) == true) dim = 0f           // the beam is crossing a protected zone
+        if (inTheEyes(fx, p, s.px, s.py)) dim = 0f
         val on = dim > 0.004f
         put(dmx, fx, p.dimmer, (dim * 255f).roundToInt())
         val shutter = when {
@@ -216,6 +218,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var ease = 1f                  // 0 right after a change of figure, 1 once the heads have glided into it
     private var hold = 0f                  // short dark gap while a wheel turns
     private var flash = 0f
+    private var hit = 0f                   // 1 on a beat, nearly 0 when the next one comes
+    private var sinceHit = 9f
+    private var shownPicture = ""
+    private var patternN = 0
+    private var prismBeats = 0             // beats the turning prism of a drop still stays
     private var kickEnv = 0f               // 1 on a kick, gone after a fraction of a second
     private val target = Array(count) { floatArrayOf(0f, 0f) }
     private val rnd = Array(count) { floatArrayOf(0f, 0f) }
@@ -241,6 +248,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val limits: List<HeadLimits> = emptyList(),          // per head: how far and how fast it may turn, and whether it stands on the floor
         val wall: WallLight? = null,       // what the LED wall shows: where its light is and which colour it has
         val wallRgb: IntArray? = null,     // per head: the colour of its half of the wall, as the head can show it; null = own colours
+        val optics: HeadOptics? = null,    // patterns and prism that go with [picture]; null = the older free choice
+        val picture: String = "",          // the effect on the wall
+        val deep: Boolean = false,         // the light falls to nothing between the beats
         val look: HeadFx? = null,          // a look picked on the Heads page: its figure, its light, with or without music
     )
 
@@ -276,6 +286,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val reactive = rq.feel == "reactive"
         if (kick) kickEnv = 1f
         kickEnv *= exp(-dt * 7f)
+        // the pulse of the light: one hit per beat, whatever the tempo; never more than about three in a second
+        sinceHit += dt
+        if ((heard || kick) && !a.silent && sinceHit > 0.3f) { hit = 1f; sinceHit = 0f }
+        hit *= exp(-dt * bpm / 60f * 3f)
         val dj = rq.mode == Mode.DJ
         var rate = 1f                      // movement cycles relative to tempo
         var dim: Float
@@ -318,13 +332,14 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                     // picked by hand: the heads stay lit in a silent room and only breathe with the music when there is some
                     look != null -> look.dimmer * when {
                         look.program == MhProgram.HOME -> 1f
-                        a.silent -> 0.8f
-                        reactive -> 0.1f + 0.9f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)
-                        else -> 0.45f + 0.3f * a.energy.coerceIn(0f, 1f) + 0.35f * kickEnv          // it beats together with the wall
+                        a.silent -> 0f                                // no music, no light
+                        reactive -> max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)
+                        else -> 1f                                    // the wall sets the level, head by head (see [follow])
                     }
                     a.silent && a.silenceS > 3f -> 0f
                     // the beam is the bass: it jumps up on every kick and falls back between them
                     reactive -> (0.1f + 0.9f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv)) * (1f - 0.6f * rq.still)
+                    rq.wall != null && rq.limits.any { it.onFloor } -> 1f - 0.6f * rq.still
                     else -> (0.25f + 0.75f * a.energy.coerceIn(0f, 1f)) * (1f - 0.6f * rq.still)
                 }
             }
@@ -350,7 +365,18 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         if (auto && (beatsInColor >= colorEvery && beat || drop || sectionChanged && beatsInColor >= 4)) {
             beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f; hold = 0.12f
         }
-        if (rq.goboCount > 1) {
+        val optics = rq.optics
+        if (optics != null) {
+            // the beam goes with the picture on the wall; the wheels turn on a beat, in the dark, and not at every whim of the director
+            if (drop && !a.silent) prismBeats = 8 else if (beat && prismBeats > 0) prismBeats--
+            val fresh = rq.picture != shownPicture
+            if (beat && (fresh && beatsInGobo >= 4 || shownPicture.isEmpty() || beatsInGobo >= optics.every)) { beatsInGobo = 0; shownPicture = rq.picture; patternN++ }
+            val on = HeadOptics.of(shownPicture).takeIf { rq.look?.optics == null && shownPicture.isNotEmpty() } ?: optics
+            val g = if (on.gobo || rq.projection) HeadOptics.pattern(shownPicture, patternN, rq.goboCount) else 0
+            val pr = (if (prismBeats > 0) 2 else on.prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
+            if (g != gobo) { gobo = g; hold = maxOf(hold, 0.15f) }
+            if (pr != prism) { prism = pr; hold = maxOf(hold, 0.1f) }
+        } else if (rq.goboCount > 1) {
             val goboEvery = when { rq.look != null -> 8; rq.mode == Mode.LOUNGE -> 96; reactive -> 8; disco -> 16; else -> 32 }
             if (!auto) gobo = 0
             else if (beatsInGobo >= goboEvery && beat || sectionChanged && beatsInGobo >= 8 || (rq.mode == Mode.LOUNGE || rq.projection) && gobo == 0) {
@@ -359,9 +385,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 gobo = if (rq.mode == Mode.LOUNGE || rq.projection) 1 + rng.nextInt(rq.goboCount - 1) else rng.nextInt(rq.goboCount)
             }
         } else gobo = 0
-        if (rq.prismCount > 1) {
+        if (optics != null) {} else if (rq.prismCount > 1) {
             val want = when {
-                rq.look != null -> rq.look.mix.isNotEmpty() && (beats / 16) % 2 == 1
+                rq.look != null -> rq.look.mix.isNotEmpty() && (beats / 16) % 3 == 2        // a prism shares the light out: not too often
                 rq.mode != Mode.PARTY && !dj -> false
                 dj -> prism > 0
                 disco -> rq.section != "calm" && rq.section != "standby" && (beats / 32) % 2 == 0
@@ -457,8 +483,15 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 if (program == MhProgram.CHASE && Math.floorMod(floor(phase / 2f).toInt() + i, 2) == 1) want *= 0.06f       // it travels in the dark while the other one shines
                 if (program == MhProgram.WALL) want *= 0.3f + 0.7f * (rq.wall?.spot?.get(if (side < 0) 0 else 1)?.get(2) ?: 1f)
             }
+            // like the wall: strong when the wall is bright, nearly gone when it is dark, full on a drop
+            val follow = rq.wall != null && m == null && rq.mode == Mode.PARTY && !reactive && !a.silent && (rq.look != null || lim?.onFloor == true) && rq.look?.program != MhProgram.HOME
+            if (follow) {
+                val p = rq.wall!!.pulse[if (side < 0) 0 else 1]
+                want *= if (rq.deep) maxOf(min(1f, hit * 1.25f) * (0.65f + 0.35f * p), 0.12f * p * p)       // every beat a hit as strong as the wall is, then down to nothing
+                    else 0.08f + 0.92f * maxOf(p * (0.6f + 0.4f * p), 0.55f * kickEnv, min(1f, flash)).coerceIn(0f, 1f)
+            }
             if (hold > 0f) want = 0f
-            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive) 40f else 10f) else if (reactive || aim != null || rq.look != null) 9f else 3f))
+            level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive || follow && rq.deep) 45f else if (follow) 25f else 10f) else if (follow && rq.deep) 16f else if (reactive || aim != null || rq.look != null) 9f else 3f))
             h.dimmer = level[i]
             h.strobe = if (rq.strobe && rq.mode != Mode.CHALET && rq.mode != Mode.LOUNGE && flash > 0.6f) 0.6f else 0f
             h.gobo = m?.gobo ?: gobo
@@ -479,7 +512,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 dj -> brightRgb(ringColor)
                 rq.mode == Mode.LOUNGE -> scaleRgb(ringColor, 0.45f)
                 a.silent && a.silenceS > 3f && rq.look == null -> 0
-                rq.look != null && a.silent -> scaleRgb(ringColor, 0.7f * rq.look.dimmer)
+                rq.look != null && a.silent -> if (rq.look.program == MhProgram.HOME) scaleRgb(ringColor, 0.7f * rq.look.dimmer) else 0
+                rq.deep -> scaleRgb(ringColor, 0.1f + 0.9f * hit)
                 reactive -> scaleRgb(ringColor, 0.15f + 0.85f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv))
                 else -> scaleRgb(ringColor, 0.3f + 0.7f * pulse)
             }
@@ -505,29 +539,42 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private fun floorFigure(i: Int, side: Float, w: Float, beatPhase: Float, beat: Boolean, reactive: Boolean, rq: Request, lim: HeadLimits) {
         val q = 90f / max(1f, lim.panSpan)               // a quarter turn
         val full = min(1f, 2f * q)                       // half a circle to each side = all the way round
+        // with the floor allowed, y up to 0.7 is the ceiling and the walls, from there to 1 the floor (see [overTheEyes])
+        val room = lim.tiltSpan > EYES_TO
+        val down = room && floor(phase / 16f).toInt() % 2 == 1      // figures that go round do it in turns above and on the floor
+        val two = Math.floorMod(floor(phase / 2f).toInt(), 8)
         var x = 0f; var y = 0f
         when (program) {
             MhProgram.HOME, MhProgram.MANUAL -> {}
             MhProgram.SYM_SWEEP -> { x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); y = sin(w) }
-            MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = 0.85f }
+            MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = if (room) 0.62f + 0.38f * sin(w * 0.25f) else 0.85f }
             MhProgram.CROSS -> { x = -side * q * 0.5f; y = side * sin(w) }
-            MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = 0.7f }
-            MhProgram.SPIN -> { x = -side * full * cos(w); y = 0.85f + 0.15f * sin(w * 0.5f) }
+            MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = if (down) 0.88f else if (room) 0.55f else 0.7f }
+            MhProgram.SPIN -> { x = -side * full * cos(w); y = if (down) 0.93f else if (room) 0.6f else 0.85f + 0.15f * sin(w * 0.5f) }
             MhProgram.EIGHT -> { x = side * q * 0.7f * sin(w * 0.5f); y = sin(w) * 0.95f }
             MhProgram.FAN -> { x = side * q * (0.55f + 0.45f * sin(w * 0.5f)); y = 0.6f + 0.35f * sin(w * 0.25f) }
-            MhProgram.NOD -> { x = side * q * (0.4f + 0.6f * sin(w * 0.125f)); y = (if ((beats / 4) % 2 == 0) 1f else -1f) * (0.3f + 0.7f * exp(-beatPhase * 3f)) }
-            MhProgram.WHIP -> { x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); y = if (floor(phase / 2f).toInt() % 2 == 0) 0.9f else -0.9f }
+            MhProgram.NOD -> {
+                x = side * q * (0.4f + 0.6f * sin(w * 0.125f)); val e = exp(-beatPhase * 3f)
+                y = if (!room) (if ((beats / 4) % 2 == 0) 1f else -1f) * (0.3f + 0.7f * e) else if ((beats / 8) % 2 == 0) 0.25f + 0.42f * e else 1f - 0.25f * e
+            }
+            MhProgram.WHIP -> {
+                x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); val up = two % 2 == 0
+                if (room && two >= 4) { x = side * q * (if (up) 0.1f else 0.9f); y = if (up) 0.95f else 0.8f }      // on the floor: from side to side
+                else y = (if (room) 0.66f else 0.9f) * (if (up) 1f else -1f)
+            }
             MhProgram.CHASE -> { val p = CHASE[Math.floorMod(turn(i), CHASE.size)]; x = side * q * p[0]; y = p[1] }
             MhProgram.RANDOM -> {
-                if (beat && (reactive || beatsInProgram % 2 == 0) && i == 0) {
-                    val rx = rng.nextFloat() * 2f - 1f; val ry = (0.45f + 0.55f * rng.nextFloat()) * (if (rng.nextBoolean()) 1f else -1f)
+                if (beat && (reactive || beatsInProgram % (if (room) 4 else 2) == 0) && i == 0) {
+                    val rx = rng.nextFloat() * 2f - 1f
+                    val ry = (if (!room) 0.45f + 0.55f * rng.nextFloat() else if (rng.nextBoolean()) 0.78f + 0.2f * rng.nextFloat() else 0.2f + 0.48f * rng.nextFloat()) * (if (rng.nextBoolean()) 1f else -1f)
                     for (k in 0 until count) { rnd[k][0] = rx; rnd[k][1] = if (rq.symmetric) ry else ry * (if (k % 2 == 0) 1f else -1f) }
                 }
                 x = side * q * rnd[i][0]; y = rnd[i][1]
             }
             MhProgram.TOUR -> { val p = CHASE[Math.floorMod(floor(phase / 8f).toInt(), CHASE.size)]; x = side * q * p[0]; y = p[1] }
-            MhProgram.WALL -> { wallPoint(side, rq); val p = Choreographer.floorAngles(aimAt[0], aimAt[1], lim); x = p.first; y = p.second }
+            MhProgram.WALL -> { wallPoint(side, rq); val p = Choreographer.floorAngles(aimAt[0], aimAt[1], lim); aimAt[0] = p.first; aimAt[1] = p.second; return }
         }
+        y = overTheEyes(y, lim.tiltSpan)
         aimAt[0] = x; aimAt[1] = y
     }
 
@@ -537,6 +584,25 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         /** A round for a room without haze, where the light is seen where it lands: ceiling, side wall, floor, across. */
         private val DEFAULT_TOUR = arrayOf(floatArrayOf(0.7f, 0.75f), floatArrayOf(0.9f, 0.1f), floatArrayOf(0.25f, -0.6f), floatArrayOf(-0.3f, 0.4f))
     }
+}
+
+/** Leaning this far (degrees from straight up) a head on the floor shines into faces: between the two it is always dark. */
+const val EYES_FROM = 64f
+const val EYES_TO = 96f
+
+/** No light from a head on the floor that is turned to where the eyes are. */
+fun inTheEyes(fx: FixtureCfg, p: FixtureProfile, px: Float, py: Float): Boolean =
+    fx.onFloor && kotlin.math.abs(FixtureDmx.angles(fx, p, px, py).second - fx.tiltCenterDeg).let { it > EYES_FROM && it < EYES_TO }
+
+/**
+ * A lean of -1..1 for a head whose limit [span] reaches the floor: up to 0.7 it stays above the eyes, beyond that it is
+ * already below them, and in between it jumps.  With a smaller limit nothing changes.
+ */
+fun overTheEyes(y: Float, span: Float): Float {
+    if (span <= EYES_TO) return y
+    val a = kotlin.math.abs(y).coerceAtMost(1f)
+    val deg = if (a <= 0.7f) a / 0.7f * (EYES_FROM - 2f) else EYES_TO + 2f + (a - 0.7f) / 0.3f * (span - EYES_TO - 2f)
+    return deg / span * (if (y < 0f) -1f else 1f)
 }
 
 /** A colour of the palette near [v] that is a colour: palettes that pass through black (fire, embers) have dark stretches. */

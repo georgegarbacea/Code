@@ -296,6 +296,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}) {
                     }
                 }
                 if (st.mode != Mode.DJ || djTab == "set") FunButton(onOpen = onFun)
+                if (cfg.fixtures.isNotEmpty()) Panel("Panouri + Heads împreună") { DuoCards() }
                 when (st.mode) {
                     Mode.CHALET -> Panel("Lumină caldă") {
                         TileGrid(WARM_PRESETS, WARM_PRESETS.firstOrNull { kotlin.math.abs(it.first - st.warmKelvin) < 60f }?.first) { v -> ShowController.setState { it.copy(warmKelvin = v) } }

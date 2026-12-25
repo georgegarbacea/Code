@@ -192,6 +192,19 @@ fun MoodGrid(columns: Int = 2) {
     }
 }
 
+/** Effects for the wall and the heads together: a row to swipe, or (on the Heads page) all of them at once. */
+@Composable
+fun DuoCards(grid: Boolean = false) {
+    val st by ShowController.state.collectAsState()
+    @Composable fun card(d: ro.geovila.lightstudio.core.Duo, m: Modifier) =
+        MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) { ShowController.setState { d.apply(it) } }
+    if (grid) for (row in ro.geovila.lightstudio.core.Duos.ALL.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (d in row) card(d, Modifier.weight(1f).fillMaxHeight())
+    } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (d in ro.geovila.lightstudio.core.Duos.ALL) card(d, Modifier.width(168.dp).fillMaxHeight())
+    }
+}
+
 /** The Carpathian Collection as a row of quiet cards. */
 @Composable
 fun CarpathianRow() {

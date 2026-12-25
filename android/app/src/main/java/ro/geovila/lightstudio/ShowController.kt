@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.installedConfig
+import ro.geovila.lightstudio.core.Duos
+import ro.geovila.lightstudio.core.after
 import ro.geovila.lightstudio.core.ArtNet
 import ro.geovila.lightstudio.core.AudioAnalyzer
 import ro.geovila.lightstudio.core.AudioFeatures
@@ -141,7 +143,7 @@ object ShowController {
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
             headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!,
-        )
+        ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
@@ -163,7 +165,7 @@ object ShowController {
     inline fun editConfig(block: (AppConfig) -> AppConfig) = updateConfig(block(config.value))
 
     fun setState(block: (ShowState) -> ShowState) {
-        val s = block(state.value)
+        val s = block(state.value).after(state.value)
         state.value = s
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel).putFloat("master", s.master)
@@ -171,7 +173,7 @@ object ShowController {
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
             .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth)
-            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).apply()
+            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).putString("duo", s.duo).apply()
     }
 
     // ------------------------------------------------------------------ test recording (rhythm and lights, never sound)

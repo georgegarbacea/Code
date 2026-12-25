@@ -366,6 +366,7 @@ fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifi
                     // standing on the floor: the beam leans away from straight up, in the direction it is turned to
                     val a = hd.px * pans.getOrElse(i) { 90f } * (PI / 180).toFloat()
                     tx = hx + sin(a) * hd.py * (r - l) * 0.24f; ty = hy - cos(a) * hd.py * (b - t) * 0.75f - (b - t) * 0.12f
+                    ty = ty.coerceIn(t + h * 0.08f, b - h * 0.02f)
                 }
                 val color = rgbColor(hd.rgb)
                 if (hd.dimmer > 0.01f) {

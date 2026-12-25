@@ -95,8 +95,8 @@ fun FixturesTab() {
         Hint("Peretele cu LED-uri este cel de la intrarea în living. Alege pe ce perete atârnă proiectoarele, privind cu fața spre peretele cu LED-uri. Contează pentru desenul din aplicație; direcția reală a fasciculelor se reglează mai jos, la calibrare.")
         ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
         val floor = cfg.fixtures.any { it.onFloor }
-        ChipGroup(listOf(false to "⬇ Agățate sus", true to "⬆ Așezate pe podea"), floor) { v -> stopRaw(); ShowController.editConfig { if (v) reachHeads(it, HeadReach.WALLS) else placeHeads(it, false) }
-            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${HeadReach.WALLS.tiltDeg.toInt()}°. Cât de departe merg se alege pe pagina Heads." else "Gata: setările pentru aparatele agățate sus." }
+        ChipGroup(listOf(false to "⬇ Agățate sus", true to "⬆ Așezate pe podea"), floor) { v -> stopRaw(); ShowController.editConfig { if (v) reachHeads(it, HeadReach.ROOM) else placeHeads(it, false) }
+            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${HeadReach.ROOM.tiltDeg.toInt()}°. Cât de departe merg se alege pe pagina Heads." else "Gata: setările pentru aparatele agățate sus." }
         Hint(if (floor) "Pe podea: fasciculul pornește spre tavan și se înclină cel mult ${fx.tiltSpanDeg.toInt()}° în orice parte (se alege pe pagina Heads). Pune-le la 20–30 cm de perete. Pozițiile salvate au fost șterse – salvează-le din nou, dacă vrei." else "Agățate sus, cu capul în jos: fasciculul pornește spre podea.")
         if (placeMsg.isNotEmpty()) Hint(placeMsg)
     }
@@ -175,7 +175,7 @@ fun FixturesTab() {
             LabeledSlider("Pan centru", fx.panCenterDeg, 0f..prof.panRangeDeg, "${fx.panCenterDeg.toInt()}°") { v -> updFx { it.copy(panCenterDeg = v) } }
             LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..prof.tiltRangeDeg, "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
             LabeledSlider("Limită pan ±", fx.panSpanDeg, 0f..180f, "±${fx.panSpanDeg.toInt()}°") { v -> updFx { it.copy(panSpanDeg = v) } }
-            LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..90f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
+            LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..125f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
             LabeledSlider("Viteză maximă pan", fx.maxPanSpeed.toFloat(), 30f..300f, "${fx.maxPanSpeed.toInt()}°/s") { v -> updFx { it.copy(maxPanSpeed = v) } }
             LabeledSlider("Viteză maximă tilt", fx.maxTiltSpeed.toFloat(), 20f..200f, "${fx.maxTiltSpeed.toInt()}°/s") { v -> updFx { it.copy(maxTiltSpeed = v) } }
             LabeledSlider("Intensitate maximă", fx.maxDimmer, 0.05f..1f, "${(fx.maxDimmer * 100).toInt()}%") { v -> updFx { it.copy(maxDimmer = v) } }

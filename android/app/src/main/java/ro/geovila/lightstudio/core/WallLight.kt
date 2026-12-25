@@ -17,6 +17,13 @@ class WallLight {
     private val px = FloatArray(3)
     /** per panel: distance from the fireplace 0..1, height 0..1, brightness 0..1 */
     val spot = Array(2) { floatArrayOf(0.5f, 0.5f, 0f) }
+    /**
+     * per panel, 0..1: how the light of the wall rises and falls right now, stretched over the whole scale.  Its own peak
+     * fades only over many seconds, so a verse stays weaker than the chorus after it; a wall that stands still gives 1.
+     */
+    val pulse = floatArrayOf(1f, 1f)
+    private val fast = FloatArray(2); private val peak = FloatArray(2); private val low = FloatArray(2)
+
     /** per panel: the dominant colour at full brightness */
     val rgb = intArrayOf(0xFFFFFF, 0xFFFFFF)
 
@@ -40,6 +47,13 @@ class WallLight {
             val c = spot[s]
             if (w > 0.02f) { c[0] += (sx / w - c[0]) * k; c[1] += (sy / w - c[1]) * k }
             c[2] += ((top / (6f * f.rows) * 2.5f).coerceIn(0f, 1f) - c[2]) * min(1f, dt * 10f)
+            val lum = top / (6f * f.rows)
+            fast[s] += (lum - fast[s]) * min(1f, dt * 20f)
+            peak[s] = maxOf(fast[s], peak[s] - peak[s] * dt / 30f, 0.03f)
+            low[s] = if (fast[s] < low[s]) fast[s] else low[s] + (fast[s] - low[s]) * min(1f, dt / 5f)
+            val whole = fast[s] / peak[s]; val span = peak[s] - low[s]
+            val r = (span / peak[s] * 2.5f).coerceIn(0f, 1f)                   // how much it moves at all
+            pulse[s] = ((1f - r) * whole + r * (0.35f * whole + 0.65f * (fast[s] - low[s]) / max(0.01f, span))).coerceIn(0f, 1f)
             held[s] += dt
             if (w < 0.05f) continue                                            // a dark wall: the last colour stays
             val kc = min(1f, dt * 2.5f)                                         // the colour of a phrase, not of one flash

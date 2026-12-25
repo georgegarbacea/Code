@@ -155,6 +155,7 @@ fun PartyStudioScreen(onFun: () -> Unit = {}) {
                 @Composable fun moods() {
                     SectionTitle("Atmosferă")
                     MoodGrid()
+                    if (cfg.fixtures.isNotEmpty()) { SectionTitle("Panouri + Heads împreună"); DuoCards() }
                     SectionTitle("Carpathian Collection")
                     CarpathianRow()
                     SectionTitle("Moduri clasice")

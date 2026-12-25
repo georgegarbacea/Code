@@ -68,8 +68,11 @@ fun HeadsScreen() {
         if (!status.live) BigButton(if (other != null) "Preia luminile" else "Start", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { starter.start() }
         else if (st.blackout) BigButton("Aprinde luminile", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.blackout(false) }
 
+        if (st.duo.isNotEmpty()) Hint("Acum merge un efect comun cu panourile. Dacă alegi ceva la «Doar heads», capetele se despart de perete.")
         if (look.auto && st.mode == Mode.CHALET && !cfg.safety.movingHeadsInChalet)
             Hint("În modul Relax capetele stau stinse. Alege mai jos un efect, de exemplu 🕺 Club, sau pornește petrecerea.", warn = true)
+        if (status.live && !st.noMusic && !look.auto && look.program != ro.geovila.lightstudio.core.MhProgram.HOME && ShowController.frame.collectAsState().value.silent)
+            Hint("Nu aud muzică, de aceea capetele sunt stinse. Pornește muzica și intră pe ritm.", warn = true)
         WheelWizard()
 
         Panel {
@@ -77,17 +80,18 @@ fun HeadsScreen() {
             LabeledSlider("Luminozitate", st.headsLevel, 0.05f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
             LabeledSlider("Viteza mișcării", st.headsSpeed, 0f..1f, "${(st.headsSpeed * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsSpeed = v) } }
         }
+        Panel("Panouri + Heads împreună") { DuoCards(grid = true) }
         Panel("Cât de departe se mișcă") {
             val reach = HeadReach.of(cfg)
             ChipGroup(HeadReach.entries.map { it to it.label }, reach) { r -> ShowController.editConfig { reachHeads(it, r) } }
             Hint(when (reach) {
-                HeadReach.ROOM -> "Fasciculul coboară până aproape de nivelul ochilor. Folosește-l doar dacă nimeni nu stă aproape de aparate."
+                HeadReach.ROOM -> "Tavan, pereți și podea. Când trece prin dreptul ochilor, lumina se stinge o clipă și se reaprinde pe podea."
                 HeadReach.WALLS -> "Se rotesc complet și trec de la un perete la altul, pe deasupra capetelor."
                 HeadReach.CEILING -> "Mișcare mică, doar pe tavan."
                 null -> "Acum sunt setate ca agățate sus. Dacă stau pe podea, alege una dintre variante."
-            }, warn = reach == HeadReach.ROOM)
+            })
         }
-        Panel("Efecte") {
+        Panel("Doar heads") {
             ButtonGrid(looks.map { it.id to it.label }, look.id) { v -> ShowController.setState { it.copy(headFx = v, headsEnabled = true) } }
         }
         if (!look.auto) Panel("Culoare") {

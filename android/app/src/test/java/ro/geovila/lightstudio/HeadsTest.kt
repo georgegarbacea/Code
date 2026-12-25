@@ -23,6 +23,14 @@ import ro.geovila.lightstudio.core.WallLight
 import ro.geovila.lightstudio.core.Zone
 import ro.geovila.lightstudio.core.placeHeads
 import ro.geovila.lightstudio.core.reachHeads
+import ro.geovila.lightstudio.core.EYES_FROM
+import ro.geovila.lightstudio.core.EYES_TO
+import ro.geovila.lightstudio.core.installedConfig
+import ro.geovila.lightstudio.core.Duos
+import ro.geovila.lightstudio.core.Effects
+import ro.geovila.lightstudio.core.Palette
+import ro.geovila.lightstudio.core.after
+import ro.geovila.lightstudio.core.HeadOptics
 import ro.geovila.lightstudio.core.sanitize
 
 class HeadsTest {
@@ -40,13 +48,14 @@ class HeadsTest {
         for (look in HeadFxLib.list.filter { !it.auto }) for (mode in listOf(Mode.CHALET, Mode.PARTY)) {
             val engine = ShowEngine(AppConfig())
             var f = engine.step(1f / 60f, AudioFeatures(), ShowState(mode = mode, headFx = look.id))
-            var moved = 0f; var lastX = 0f
+            var moved = 0f; var lastX = 0f; val va = VirtualAudio(); val top = FloatArray(2)
             repeat(600) {
-                f = engine.step(1f / 60f, AudioFeatures(), ShowState(mode = mode, headFx = look.id))
+                f = engine.step(1f / 60f, va.step(1f / 60f, 124f, false), ShowState(mode = mode, headFx = look.id))
+                for (k in 0..1) top[k] = maxOf(top[k], f.heads[k].dimmer)
                 for (h in f.heads) assertTrue(look.id, h.px in -1f..1f && h.py in -1f..1f)
                 moved += kotlin.math.abs(f.heads[0].px - lastX) + kotlin.math.abs(f.heads[0].py); lastX = f.heads[0].px
             }
-            assertTrue("${look.id} dark in $mode", f.heads.all { it.dimmer > 0f })
+            assertTrue("${look.id} dark in $mode", top.all { it > 0.04f })
             if (look.mix.isEmpty()) assertEquals(look.id, look.program, f.program) else assertTrue(f.program in look.mix)
             if (look.program != MhProgram.HOME) assertTrue("${look.id} still", moved > 1f)
             assertTrue(look.id, f.dmx.any { it.toInt() != 0 })
@@ -66,10 +75,10 @@ class HeadsTest {
 
     @Test fun onTheFloorTheHeadsCrossTheWholeRoomInsideTheirLimits() {
         for (r in HeadReach.entries) for (look in HeadFxLib.list.filter { !it.auto }) {
-            val cfg = floor(r); val engine = ShowEngine(cfg)
+            val cfg = floor(r); val engine = ShowEngine(cfg); val va = VirtualAudio()
             var lo = 999f; var hi = -999f; var plo = 999f; var phi = -999f; var prev: Pair<Float, Float>? = null; var fast = 0f
             repeat(60 * 25) {
-                val f = engine.step(1f / 60f, AudioFeatures(), ShowState(mode = Mode.PARTY, headFx = look.id))
+                val f = engine.step(1f / 60f, va.step(1f / 60f, 124f, false), ShowState(mode = Mode.PARTY, headFx = look.id))
                 val (pan, tilt) = FixtureDmx.angles(cfg.fixtures[0], cfg.profile(cfg.fixtures[0].profileId)!!, f.heads[0].px, f.heads[0].py)
                 assertTrue("${look.id} $tilt", kotlin.math.abs(tilt - 135f) <= r.tiltDeg + 0.1f)
                 prev?.let { fast = maxOf(fast, kotlin.math.abs(pan - it.first) * 60f) }; prev = pan to tilt
@@ -85,11 +94,14 @@ class HeadsTest {
 
     @Test fun untouchedHeadsGetTheWideMovementOnceAndChangedOnesStay() {
         val old = AppConfig(version = 5)
-        assertTrue(sanitize(old).fixtures.all { it.onFloor && it.tiltSpanDeg == HeadReach.WALLS.tiltDeg })
-        assertTrue(sanitize(placeHeads(old, true)).fixtures.all { it.tiltSpanDeg == HeadReach.WALLS.tiltDeg })
+        assertTrue(sanitize(old).fixtures.all { it.onFloor && it.tiltSpanDeg == HeadReach.ROOM.tiltDeg })
+        assertTrue(sanitize(placeHeads(old, true)).fixtures.all { it.tiltSpanDeg == HeadReach.ROOM.tiltDeg })
+        val v35 = reachHeads(old, HeadReach.WALLS).copy(version = 6)
+        assertTrue(sanitize(v35).let { c -> HeadReach.of(c) == HeadReach.ROOM && c.fixtures.all { it.maxDimmer == 1f } && c.safety.maxHeadDimmer == 1f })
+        assertEquals(HeadReach.WALLS, HeadReach.of(sanitize(v35.copy(version = 7))))
         val own = old.copy(fixtures = old.fixtures.map { it.copy(tiltSpanDeg = 22f) })
         assertTrue(sanitize(own).fixtures.all { it.tiltSpanDeg == 22f && !it.onFloor })
-        assertEquals(HeadReach.CEILING, HeadReach.of(sanitize(reachHeads(old, HeadReach.CEILING).copy(version = 6))))
+        assertEquals(HeadReach.CEILING, HeadReach.of(sanitize(reachHeads(old, HeadReach.CEILING).copy(version = 7))))
         // a protected zone keeps protecting the same directions
         val z = placeHeads(old, true).let { c -> c.copy(fixtures = c.fixtures.map { it.copy(avoid = Zone(-0.5f, 0.5f, 0.5f, 1f)) }) }
         val a = reachHeads(z, HeadReach.WALLS).fixtures[0].avoid!!
@@ -136,5 +148,106 @@ class HeadsTest {
         }
         println("AI heads: lit $lit of $n, club $club, tilt $lo..$hi, biggest step $step deg")
         assertTrue("lit $lit of $n", lit > n * 6 / 10); assertTrue("tilt $lo..$hi", hi - lo > 1.4f); assertTrue("step $step", step < 5f)
+    }
+
+    /** Lit on the floor and above, never at the height of the eyes, not even while the motors are still catching up. */
+    @Test fun theBeamReachesTheFloorAndIsDarkInFrontOfTheEyes() {
+        val cfg = installedConfig(); val p = cfg.profile(cfg.fixtures[0].profileId)!!; val out = StringBuilder()
+        for (look in HeadFxLib.list.filter { it.dimmer == 1f }) {
+            val e = ShowEngine(cfg); val va = VirtualAudio(); var past = 9f; var down = 0; var up = 0; var lit = 0; val n = 60 * 45
+            repeat(n) {
+                val f = e.step(1f / 60f, va.step(1f / 60f, 124f, false), ShowState(mode = Mode.PARTY, partyStyle = "ai", headFx = look.id))
+                val lean = kotlin.math.abs(FixtureDmx.angles(cfg.fixtures[0], p, f.heads[0].px, f.heads[0].py).second - 135f)
+                val dmx = f.dmx[cfg.fixtures[0].address - 1 + p.dimmer - 1].toInt() and 255
+                past = if (lean > EYES_FROM && lean < EYES_TO) 0f else past + 1f / 60f
+                if (past < 0.25f) assertEquals("${look.id} lit at $lean", 0, dmx)
+                if (dmx > 12) { lit++; if (lean >= EYES_TO) down++ else up++ }
+            }
+            out.append("${look.id} lit ${lit * 100 / n}% floor ${down * 100 / n}% above ${up * 100 / n}%; ")
+            assertTrue("${look.id} lit $lit", lit > n * 35 / 100)
+            if (look.id in setOf("auto", "club", "sweep", "spin", "circle", "whip", "chase", "jump", "cross", "eight")) assertTrue("${look.id} floor $down above $up", down > n / 25 && up > n / 10)
+        }
+        println("ROOM $out")
+    }
+
+    /** The heads swell and fade together with the wall, from nearly nothing to full light. */
+    @Test fun theHeadsBreatheWithTheWall() {
+        val cfg = installedConfig()
+        for (fxId in listOf("auto", "sweep")) {
+            val e = ShowEngine(cfg.copy(fixtures = cfg.fixtures.map { it.copy(tiltSpanDeg = 60f) })); val va = VirtualAudio()
+            val w = ArrayList<Double>(); val h = ArrayList<Double>()
+            repeat(60 * 90) { i ->
+                val f = e.step(1f / 60f, va.step(1f / 60f, 124f, false), ShowState(mode = Mode.PARTY, partyStyle = "ai", headFx = fxId))
+                if (i > 900) { w += f.preview.d.average(); h += f.heads.maxOf { it.dimmer }.toDouble() }      // when they take turns, the lit one
+            }
+            val mw = w.average(); val mh = h.average()
+            val r = w.indices.sumOf { (w[it] - mw) * (h[it] - mh) } / Math.sqrt(w.sumOf { (it - mw) * (it - mw) } * h.sumOf { (it - mh) * (it - mh) })
+            val s = h.sorted()
+            println("BREATHE $fxId r=$r low=${s[s.size / 10]} high=${s[s.size * 95 / 100]} max=${s.last()} mean=$mh")
+            assertTrue("$fxId r $r", r > 0.4); assertTrue("$fxId ${s.last()}", s.last() > 0.9); assertTrue("$fxId low ${s[s.size / 10]}", s[s.size / 10] < 0.45)
+        }
+    }
+
+    @Test fun aPairLightsWallAndHeadsTogetherAndEndsWithTheNextChoice() {
+        val cfg = installedConfig(); val out = StringBuilder()
+        for (d in Duos.ALL) {
+            assertEquals(d.effect, Effects.info(d.effect).id); assertEquals(d.palette, Palette.byId(d.palette).id); assertEquals(d.look, HeadFxLib.byId(d.look).id)
+            assertTrue(d.id, !Effects.info(d.effect).strobe)
+            val e = ShowEngine(cfg); val va = VirtualAudio(); val st = d.apply(ShowState()); var heads = 0; var wall = 0; var n = 0; var lo = 9f; var hi = -9f
+            repeat(60 * 40) { i ->
+                val f = e.step(1f / 60f, va.step(1f / 60f, 124f, false), st)
+                if (i > 300) { n++; if (f.heads.any { it.dimmer > 0.05f }) heads++; if (f.preview.d.any { it > 0.1f }) wall++; lo = minOf(lo, f.heads[0].py); hi = maxOf(hi, f.heads[0].py) }
+            }
+            out.append("${d.id} heads ${heads * 100 / n}% wall ${wall * 100 / n}% lean $lo..$hi; ")
+            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > n / 2)
+            // no music: both calm down
+            var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
+            repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
+            assertTrue("${d.id} silent ${f.heads[0].dimmer}", f.heads.all { it.dimmer < 0.2f })
+        }
+        println("ROOM pairs $out")
+        val on = Duos.byId("bass")!!.apply(ShowState())
+        assertEquals("bass", on.copy(brightness = 0.3f).after(on).duo)
+        on.copy(mode = Mode.PARTY).after(on).let { assertEquals("", it.duo); assertEquals("auto", it.headFx) }
+        on.copy(headFx = "spin").after(on).let { assertEquals("", it.duo); assertEquals("spin", it.headFx) }
+        Duos.byId("call")!!.apply(on).after(on).let { assertEquals("call", it.duo); assertEquals("CALL", it.choreo) }
+    }
+
+    /** On every beat up, before the next one nearly out; without music out altogether, and the motors rest. */
+    @Test fun theLightPulsesOnTheBeatAndGoesOutWithTheMusic() {
+        val cfg = installedConfig()
+        for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(mode = Mode.PARTY, headFx = "spin"), ShowState(headFx = "club"), Duos.byId("vortex")!!.apply(ShowState()))) {
+            val e = ShowEngine(cfg); val va = VirtualAudio(); var beat = -1; var top = 0f; var low = 1f; val tops = ArrayList<Float>(); val lows = ArrayList<Float>()
+            repeat(60 * 60) { i ->
+                val a = va.step(1f / 60f, 120f, false); val f = e.step(1f / 60f, a, st)
+                if (a.beatCount != beat) { beat = a.beatCount; if (i > 900 && top > 0.02f) { tops += top; lows += low }; top = 0f; low = 1f }
+                top = maxOf(top, f.heads[0].dimmer); low = minOf(low, f.heads[0].dimmer)
+            }
+            tops.sort(); lows.sort()
+            println("BREATHE pulse ${st.mode} ${st.headFx} beats ${tops.size} top ${tops[tops.size / 2]} low ${lows[lows.size / 2]}")
+            assertTrue("$st low ${lows[lows.size / 2]}", lows[lows.size / 2] < 0.12f); assertTrue("$st top ${tops[tops.size / 2]}", tops[tops.size / 2] > 0.6f)
+            var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
+            repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
+            assertTrue("$st in silence ${f.heads[0].dimmer}", f.heads.all { it.dimmer < 0.01f }); val x = f.heads[0].px
+            repeat(120) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
+            assertTrue("$st still", kotlin.math.abs(f.heads[0].px - x) < 0.02f)
+        }
+    }
+
+    /** The beam goes with the picture: other pictures, other patterns and prisms; the wheels do not rattle. */
+    @Test fun patternsAndPrismGoWithThePictureOnTheWall() {
+        val cfg = installedConfig(); val seen = HashMap<String, Set<Pair<Int, Int>>>()
+        for (fx in listOf("bass_explosion", "laser_show", "checker", "cosmic_vortex", "fireworks", "aurora_curtains")) {
+            val e = ShowEngine(cfg); val va = VirtualAudio(); val n = HashMap<Pair<Int, Int>, Int>(); var turns = 0; var last = -1
+            repeat(60 * 60) { i ->
+                val f = e.step(1f / 60f, va.step(1f / 60f, 120f, false), ShowState(mode = Mode.DJ, djEffect = fx, headFx = "spin"))
+                val h = f.heads[0]; if (i > 300) { n.merge(h.gobo to h.prism, 1, Int::plus); if (h.gobo != last) { turns++; last = h.gobo } }
+            }
+            val main = n.filter { it.value > 200 }.keys; seen[fx] = main; val o = HeadOptics.of(fx)
+            println("ROOM optics $fx $o $n turns $turns")
+            assertTrue("$fx $n", main.any { (it.first > 0) == o.gobo && it.second == o.prism }); assertTrue("$fx turns $turns", turns <= 18)
+        }
+        assertEquals("$seen", seen.size, seen.values.toSet().size)
+        for (i in Effects.ALL) HeadOptics.of(i.id)
     }
 }

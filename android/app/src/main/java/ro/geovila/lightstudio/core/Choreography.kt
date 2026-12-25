@@ -276,7 +276,9 @@ class Choreographer(private val count: Int) {
                     vel[i][ax] = (vel[i][ax] + acc * dt).coerceIn(-top, top)
                     pos[i][ax] = (pos[i][ax] + vel[i][ax] * dt).coerceIn(-1f, 1f)
                 } else vel[i][ax] *= exp(-dt * 14f)
-                errDeg = max(errDeg, abs(want[ax] - pos[i][ax]) * span)
+                // near the zenith a turn hardly moves the beam
+                val far = if (ax == 0 && lim.onFloor) max(0.2f, abs(sin(pos[i][1] * lim.tiltSpan * PI.toFloat() / 180f))) else 1f
+                errDeg = max(errDeg, abs(want[ax] - pos[i][ax]) * span * far)
             }
             val a = aims[i]
             a.x = pos[i][0]; a.y = pos[i][1]
@@ -294,7 +296,7 @@ class Choreographer(private val count: Int) {
             val v = max(0.14f, 0.42f + 0.42f * y)
             val lean = sqrt(x * x + v * v).coerceAtMost(1f)
             val deg = atan2(x, v) * 180f / PI.toFloat()
-            return (deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to lean
+            return (deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to overTheEyes(if (lim.tiltSpan > EYES_TO) lean * 0.7f else lean, lim.tiltSpan)      // the shared figures stay above the eyes
         }
     }
 }

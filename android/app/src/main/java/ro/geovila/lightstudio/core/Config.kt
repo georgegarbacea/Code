@@ -247,7 +247,7 @@ data class AppConfig(
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 6,
+    val version: Int = 7,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -294,11 +294,11 @@ fun placeHeads(c: AppConfig, floor: Boolean): AppConfig {
     })
 }
 
-/** How far the heads on the floor may go.  From 60° on the beam is on the walls; more than that and it can meet the eyes. */
+/** How far the heads on the floor may go.  Around the height of the eyes the beam is always dark (see [inTheEyes]). */
 enum class HeadReach(val label: String, val panDeg: Float, val tiltDeg: Float) {
     CEILING("Doar tavanul", 90f, FLOOR_TILT_SPAN),
     WALLS("Tavan și pereți", 180f, 60f),
-    ROOM("Toată camera", 180f, 75f);
+    ROOM("Toată camera, și podeaua", 180f, 112f);
     companion object {
         /** null = hanging from above */
         fun of(c: AppConfig): HeadReach? = c.fixtures.firstOrNull { it.onFloor && c.profile(it.profileId)?.kind == "head" }?.let { f ->
@@ -312,14 +312,19 @@ fun reachHeads(c: AppConfig, r: HeadReach): AppConfig {
     return base.copy(fixtures = base.fixtures.map { f ->
         if (base.profile(f.profileId)?.kind != "head") return@map f
         val kx = f.panSpanDeg / r.panDeg; val ky = f.tiltSpanDeg / r.tiltDeg
-        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = r.tiltDeg, maxPanSpeed = 220f, maxTiltSpeed = 160f,
+        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = r.tiltDeg, maxPanSpeed = 220f, maxTiltSpeed = 180f,
             positions = f.positions.map { it.copy(x = (it.x * kx).coerceIn(-1f, 1f), y = (it.y * ky).coerceIn(-1f, 1f)) },
             avoid = f.avoid?.let { z -> z.copy(x0 = z.x0 * kx, y0 = z.y0 * ky, x1 = z.x1 * kx, y1 = z.y1 * ky) })
     })
 }
 
 /** The configuration of a new phone: as installed at GeoVila, with the heads on the floor. */
-fun installedConfig(): AppConfig = reachHeads(AppConfig(), HeadReach.WALLS)
+fun installedConfig(): AppConfig = fullLight(reachHeads(AppConfig(), HeadReach.ROOM))
+
+/** The heads up to their full light, where nobody has chosen another ceiling than the 80 % of the first versions. */
+fun fullLight(c: AppConfig): AppConfig = c.copy(
+    safety = if (c.safety.maxHeadDimmer == 0.8f) c.safety.copy(maxHeadDimmer = 1f) else c.safety,
+    fixtures = c.fixtures.map { if (it.maxDimmer == 0.8f && c.profile(it.profileId)?.kind == "head") it.copy(maxDimmer = 1f) else it })
 
 /**
  * Fractal Lights SOLORAY 100W LED + LED ring (L1910214), 13-channel mode – from the manual printed in the box
@@ -486,14 +491,16 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 6,
+        version = 7,
     ).let { n ->
         // up to version 5 the heads were set as if hanging, or on the floor but only for the ceiling: the settings nobody
         // changed get the wide movement
         val heads = n.fixtures.filter { n.profile(it.profileId)?.kind == "head" }
         val untouched = heads.isNotEmpty() && heads.all { f -> f.tiltCenterDeg == 135f && (f.onFloor && f.panSpanDeg == 90f && f.tiltSpanDeg == FLOOR_TILT_SPAN ||
             !f.onFloor && f.panSpanDeg == 45f && f.tiltSpanDeg == 30f) }
-        if (c.version < 6 && untouched) reachHeads(n, HeadReach.WALLS) else n
+        // 3.5 had two wide settings that both stopped above the floor
+        val wide = heads.isNotEmpty() && heads.all { f -> f.onFloor && f.tiltCenterDeg == 135f && f.panSpanDeg == 180f && (f.tiltSpanDeg == 60f || f.tiltSpanDeg == 75f) }
+        if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
     }
 }
 
