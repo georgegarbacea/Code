@@ -370,7 +370,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var mh = MovingHeadShow(cfg.fixtures.size)
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f
-    private var pumpEnv = 0f; private var pumpK = 0f
+    private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -841,12 +841,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), sides)
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
+        pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back
         val club = (st.mode == Mode.PARTY && mood == null && show == null && !director.style.soft || paired || mood != null && mood.drops && !mood.alwaysOn) &&
-            !newYear && !a.silent && !breathless && wall.now == null
+            !newYear && !a.silent && !breathless && pumpWait <= 0f
         val strong = if (!club) 0f else max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f },
             smoothstep(0.45f, 0.8f, a.energy))
-        pumpK += (strong * 0.65f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
-        pumpEnv += (mh.hitNow - pumpEnv) * min(1f, dt * 24f)
+        pumpK += (strong * 0.52f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
+        pumpEnv += min((mh.hitNow.pow(0.55f) - pumpEnv) * min(1f, dt * 24f), dt * 8f)          // up within a tenth of a second: a swell, not a cut; it stays up longer than the heads, so the party is not dark on average
         if (pumpK > 0.01f) { val g = 1f - pumpK + 1.9f * pumpK * pumpEnv; for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
