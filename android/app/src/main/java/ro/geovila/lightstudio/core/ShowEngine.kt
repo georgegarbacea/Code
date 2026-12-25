@@ -369,7 +369,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private val director = PartyDirector(seed - 12)
     private var mh = MovingHeadShow(cfg.fixtures.size)
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
-    private var headRest = 0f
+    private var headRest = 0f; private var driveK = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
@@ -807,6 +807,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (look != null) dance.release()
         else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
+        // how strong the music is: the part of the song and its energy
+        val force = max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f }, smoothstep(0.45f, 0.8f, a.energy))
+        driveK += (force - driveK) * min(1f, dt * 1.5f)
         // a look in a silent room is dark: it need not go on moving either
         headRest += ((if (picked != null && a.silent && a.silenceS > 2f) 1f else 0f) - headRest) * min(1f, dt * 2f)
         // patterns, prism and a deep pulse that go with the wall: for heads on the floor in the party, and for every look and pair
@@ -832,7 +835,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             palette = headPal, goboCount = if (!rich && look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null && !paired) headRest else still,
-            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
+            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, drive = driveK, deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
@@ -844,8 +847,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back
         val club = (st.mode == Mode.PARTY && mood == null && show == null && !director.style.soft || paired || mood != null && mood.drops && !mood.alwaysOn) &&
             !newYear && !a.silent && !breathless && pumpWait <= 0f
-        val strong = if (!club) 0f else max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f },
-            smoothstep(0.45f, 0.8f, a.energy))
+        val strong = if (club) force else 0f
         pumpK += (strong * 0.52f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
         pumpEnv += min((mh.hitNow.pow(0.55f) - pumpEnv) * min(1f, dt * 24f), dt * 8f)          // up within a tenth of a second: a swell, not a cut; it stays up longer than the heads, so the party is not dark on average
         if (pumpK > 0.01f) { val g = 1f - pumpK + 1.9f * pumpK * pumpEnv; for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }

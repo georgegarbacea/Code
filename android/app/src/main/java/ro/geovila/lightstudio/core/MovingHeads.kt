@@ -218,8 +218,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var ease = 1f                  // 0 right after a change of figure, 1 once the heads have glided into it
     private var hold = 0f                  // short dark gap while a wheel turns
     private var flash = 0f
+    private var push = 0f
     private var hit = 0f                   // 1 on a beat, nearly 0 when the next one comes
     private var sinceHit = 9f
+    private var half = false               // the figures run at half tempo: a verse, a quiet passage
     /** The hit of the beat, 1 falling to nearly 0: the wall pumps with the very same one. */
     val hitNow: Float get() = min(1f, hit * 1.25f)
     private var shownPicture = ""
@@ -252,6 +254,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val wallRgb: IntArray? = null,     // per head: the colour of its half of the wall, as the head can show it; null = own colours
         val optics: HeadOptics? = null,    // patterns and prism that go with [picture]; null = the older free choice
         val picture: String = "",          // the effect on the wall
+        val drive: Float = 1f,             // how strong the music is right now, 0..1: it sets the pace of the movement
         val deep: Boolean = false,         // the light falls to nothing between the beats
         val look: HeadFx? = null,          // a look picked on the Heads page: its figure, its light, with or without music
     )
@@ -350,12 +353,15 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 dim = 1f
             }
         }
+        // quiet music, slow figures; strong music, full pace – in halves, so that the turning points stay on the beats
+        if (rq.deep) { if (rq.drive < 0.5f) half = true else if (rq.drive > 0.6f) half = false; if (half) rate *= 0.5f }
         if (beat) { beatsInProgram++; beatsInColor++; beatsInGobo++; beats++ }
         phase += dt * bpm / 60f * rate * rq.speed * (1f - rq.still.coerceIn(0f, 1f))
         if (sync && rq.mode == Mode.PARTY && !a.silent && rq.still < 0.5f) {
             // pulled gently onto the beat grid of the song (a figure is 8 beats long): a sweep turns round on a beat
             var d = (a.pulse % 16f * rate + 2f - phase) % 8f
             if (d > 4f) d -= 8f else if (d < -4f) d += 8f
+            if (rq.deep) d = d.coerceIn(-0.5f, 0.5f)            // after a change of pace: found again without a rush
             phase += d * min(1f, dt * 1.5f)
         }
 
@@ -430,7 +436,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 
         if (program != lastProgram) { lastProgram = program; if (program != MhProgram.MANUAL) ease = 0f }
         ease = min(1f, ease + dt / (if (rq.mode == Mode.LOUNGE) 6f else if (dj) 1.5f else 2f))
-        val w = 2f * PI.toFloat() * phase / 8f          // one cycle = 8 beats
+        // every beat gives the movement a push: fast on the hit, slow just before the next one, on the whole as far as the figure asks
+        push += ((if (rq.deep && !a.silent) 0.45f + 0.4f * rq.drive else 0f) - push) * min(1f, dt * 2f)
+        val w = 2f * PI.toFloat() * (phase + push * rate / (2f * PI.toFloat()) * sin(2f * PI.toFloat() * a.beatPhase)) / 8f          // one cycle = 8 beats
         val stop = floor(phase / 8f).toInt()            // the tour moves on once a cycle
         val pulse = exp(-a.beatPhase * 3f)
         for (i in 0 until count) {
@@ -552,7 +560,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = if (room) 0.62f + 0.38f * sin(w * 0.25f) else 0.85f }
             MhProgram.CROSS -> { x = -side * q * 0.5f; y = side * sin(w) }
             MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = if (down) 0.88f else if (room) 0.55f else 0.7f }
-            MhProgram.SPIN -> { x = -side * full * cos(w); y = if (down) 0.93f else if (room) 0.6f else 0.85f + 0.15f * sin(w * 0.5f) }
+            MhProgram.SPIN -> {
+                // all the way round in six beats and back, a sixth of the circle on each: as fast as the motors can still mark the beat
+                val turn = w * 8f / (2f * PI.toFloat()) / 12f; x = side * full * (1f - 4f * kotlin.math.abs(turn - floor(turn) - 0.5f)); y = if (down) 0.93f else if (room) 0.6f else 0.85f + 0.15f * sin(w * 0.5f) }
             MhProgram.EIGHT -> { x = side * q * 0.7f * sin(w * 0.5f); y = sin(w) * 0.95f }
             MhProgram.FAN -> { x = side * q * (0.55f + 0.45f * sin(w * 0.5f)); y = 0.6f + 0.35f * sin(w * 0.25f) }
             MhProgram.NOD -> {

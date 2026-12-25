@@ -268,4 +268,30 @@ class HeadsTest {
             assertTrue("$st $ratio", ratio[ratio.size / 5] < 0.6); assertTrue("$st silent", f.preview.d.average() < 0.04 && f.preview.d.max() < 0.05f)
         }
     }
+
+    /** The movement follows the music: a push on every beat, and further in the strong parts than in the quiet ones. */
+    @Test fun theMovementFollowsTheMusic() {
+        val cfg = installedConfig(); val p = cfg.profile(cfg.fixtures[0].profileId)!!
+        var bad = ""
+        for (look in listOf("spin", "sweep", "circle", "eight", "fan")) {
+            val way = FloatArray(2)
+            for (quiet in listOf(false, true)) {
+                val e = ShowEngine(cfg); var last: Pair<Float, Float>? = null; val on = FloatArray(2); val n = IntArray(2)
+                repeat(60 * 60) { i ->
+                    val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
+                    val a = if (quiet) AudioFeatures(t = i / 60f, level = 0.25f, bass = 0.1f + 0.1f * hit, mid = 0.3f, high = 0.2f, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, energy = 0.2f, energyLong = 0.25f, silent = false)
+                        else AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.7f, silent = false)
+                    val f = e.step(1f / 60f, a, ShowState(mode = Mode.PARTY, partyStyle = "ai", headFx = look))
+                    val now = FixtureDmx.angles(cfg.fixtures[0], p, f.heads[0].px, f.heads[0].py)
+                    last?.let { val d = kotlin.math.abs(now.first - it.first) + kotlin.math.abs(now.second - it.second)
+                        if (i > 900) { val k = if ((a.beatPhase + 0.95f) % 1f < 0.45f) 0 else 1; on[k] += d; n[k]++; way[if (quiet) 1 else 0] += d } }
+                    last = now
+                }
+                println("BREATHE move $look quiet=$quiet on the beat ${on[0] / n[0] * 60f} deg/s, before the next ${on[1] / n[1] * 60f} deg/s")
+                if (on[0] / n[0] <= 1.15f * on[1] / n[1]) bad += "$look quiet=$quiet not on the beat; "
+            }
+            println("BREATHE way $look strong ${way[0]} quiet ${way[1]}"); if (way[0] <= way[1] * 1.4f) bad += "$look way ${way[0]} ${way[1]}; "
+        }
+        assertEquals("", bad)
+    }
 }
