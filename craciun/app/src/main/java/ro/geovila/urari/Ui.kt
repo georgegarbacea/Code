@@ -1,5 +1,7 @@
 package ro.geovila.urari
 
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -45,6 +48,7 @@ private val Fir = Color(0xFF12402F)
 private val Paper = Color(0xFFF7F4EC)
 private val Ink = Color(0xFF1C2822)
 private val Muted = Color(0xFF5B675F)
+private val Faded = Color(0xFF8D968F)
 private val Berry = Color(0xFFB0222B)
 private val Line = Color(0xFFDDD8CA)
 private val Bubble = Color(0xFFD9F2CF)
@@ -61,7 +65,7 @@ fun UrariTheme(content: @Composable () -> Unit) = MaterialTheme(
     content = content,
 )
 
-private val Tabs = listOf("Mesaj", "Persoane", "Trimite")
+private val Tabs = listOf("Mesaj", "Persoane", "Trimite", "Statistică")
 
 @Composable
 fun AppRoot(model: AppModel, askContacts: () -> Unit, openChat: (Person) -> Unit) {
@@ -75,7 +79,8 @@ fun AppRoot(model: AppModel, askContacts: () -> Unit, openChat: (Person) -> Unit
             when (tab) {
                 0 -> MessageScreen(model) { tab = 1 }
                 1 -> PeopleScreen(model, askContacts) { tab = 2 }
-                else -> SendScreen(model, askContacts, openChat) { tab = it }
+                2 -> SendScreen(model, askContacts, openChat) { tab = it }
+                else -> StatsScreen(model)
             }
         }
     }
@@ -88,7 +93,7 @@ private fun Header(tab: Int, onTab: (Int) -> Unit) {
             "Urări de Crăciun", Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
             color = Paper, fontFamily = FontFamily.Serif, fontSize = 24.sp,
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             Tabs.forEachIndexed { i, title ->
                 val on = i == tab
                 Column(
@@ -97,7 +102,7 @@ private fun Header(tab: Int, onTab: (Int) -> Unit) {
                 ) {
                     Text(
                         title, color = if (on) Color.White else Color(0xFFB9CCC1), maxLines = 1,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, letterSpacing = 0.sp,
                     )
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(28.dp).height(3.dp).background(if (on) Bulbs[1] else Color.Transparent, RoundedCornerShape(2.dp)))
@@ -135,11 +140,25 @@ private fun StringLights() = Canvas(Modifier.fillMaxWidth().height(22.dp)) {
 @Composable
 private fun MessageScreen(model: AppModel, next: () -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(model.message, TextRange(model.message.length))) }
+    var before by remember { mutableStateOf<String?>(null) }          // what the pasted message replaced
+    val context = LocalContext.current
     fun set(v: TextFieldValue) { field = v; if (v.text != model.message) model.editMessage(v.text) }
 
     WithBottomButton("Alege persoanele", enabled = field.text.isNotBlank(), onClick = next) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Text("Scrie mesajul o singură dată. Unde apare $NAME_TAG, fiecare își vede numele lui.", color = Muted, fontSize = 15.sp)
+            Text("Lipește sau scrie mesajul. Unde apare $NAME_TAG, fiecare își vede numele lui.", color = Muted, fontSize = 15.sp)
+            Spacer(Modifier.height(12.dp))
+            BigButton("Lipește mesajul copiat", Fir) {
+                val text = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                    ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+                if (text.isNullOrEmpty()) {
+                    Toast.makeText(context, "Copiază întâi mesajul, apoi revino aici", Toast.LENGTH_LONG).show()
+                } else {
+                    before = field.text
+                    set(TextFieldValue(text, TextRange(text.length)))
+                }
+            }
+            before?.let { old -> TextButton({ set(TextFieldValue(old, TextRange(old.length))); before = null }) { Text("Înapoi la mesajul dinainte") } }
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 field, ::set, Modifier.fillMaxWidth().heightIn(min = 170.dp),
@@ -158,12 +177,22 @@ private fun MessageScreen(model: AppModel, next: () -> Unit) {
             if (field.text.isNotBlank() && !hasNameTag(field.text)) {
                 Spacer(Modifier.height(8.dp))
                 Text("Mesajul nu conține $NAME_TAG, așa că va fi identic pentru toți.", color = Berry, fontSize = 15.sp)
+                OutlinedButton({ ("Dragă $NAME_TAG,\n\n" + field.text.trimStart()).let { set(TextFieldValue(it, TextRange(it.length))) } }) {
+                    Text("Pune „Dragă $NAME_TAG,” la început")
+                }
             }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                model.signature, model::editSignature, Modifier.fillMaxWidth(), label = { Text("Semnătura de la final") },
+                singleLine = true, shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+            )
             Spacer(Modifier.height(20.dp))
             val sample = model.current ?: model.chosen.firstOrNull()
             Text("Așa ajunge la ${sample?.displayName ?: "Andrei Popescu"}", color = Muted, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
-            MessageBubble(renderMessage(field.text, sample?.let(model::nameOf) ?: "Andrei"))
+            MessageBubble(model.textFor(sample?.let(model::nameOf) ?: "Andrei"))
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -189,7 +218,7 @@ private fun MessageBubble(text: String) = Box(Modifier.fillMaxWidth().padding(st
 
 // ---------------------------------------------------------------- 2. the people
 
-private enum class Show(val label: String) { All("Toți"), Chosen("Aleși"), Check("De verificat") }
+private enum class Show(val label: String) { All("Toți"), Chosen("Aleși"), Check("De verificat"), Sent("Trimise") }
 
 @Composable
 private fun PeopleScreen(model: AppModel, askContacts: () -> Unit, next: () -> Unit) {
@@ -201,14 +230,15 @@ private fun PeopleScreen(model: AppModel, askContacts: () -> Unit, next: () -> U
     var editing by remember { mutableStateOf<Person?>(null) }
 
     val onlyWhatsApp = model.anyOnWhatsApp && !everyone
-    val base = model.people.filter { !onlyWhatsApp || it.onWhatsApp || it.phone in model.selected }
+    val base = model.people.filter { !onlyWhatsApp || it.onWhatsApp || it.phone in model.selected || it.phone in model.sent }
     val q = key(search.trim())
     val digits = search.filter { it.isDigit() }.trimStart('0')
     val list = base.filter { p ->
         (when (show) {
             Show.All -> true
-            Show.Chosen -> p.phone in model.selected
-            Show.Check -> p.phone in model.selected && model.needsCheck(p)
+            Show.Chosen -> p.phone in model.selected && p.phone !in model.sent
+            Show.Check -> p.phone in model.selected && p.phone !in model.sent && model.needsCheck(p)
+            Show.Sent -> p.phone in model.sent
         }) && (q.isEmpty() || key(p.displayName).contains(q) || (digits.length >= 3 && p.phone.contains(digits)))
     }
     val toCheck = model.chosen.count(model::needsCheck)
@@ -227,15 +257,16 @@ private fun PeopleScreen(model: AppModel, askContacts: () -> Unit, next: () -> U
             )
             FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Show.entries.forEach { s ->
-                    val n = when (s) { Show.All -> base.size; Show.Chosen -> count; Show.Check -> toCheck }
+                    val n = when (s) { Show.All -> base.size; Show.Chosen -> count; Show.Check -> toCheck; Show.Sent -> base.count { it.phone in model.sent } }
                     FilterChip(show == s, { show = s }, label = { Text("${s.label} $n") })
                 }
             }
             LazyColumn(Modifier.weight(1f)) {
                 item {
-                    val allOn = list.isNotEmpty() && list.all { it.phone in model.selected }
+                    val open = list.filter { it.phone !in model.sent }          // the ones already sent stay as they are
+                    val allOn = open.isNotEmpty() && open.all { it.phone in model.selected }
                     FlowRow(Modifier.padding(horizontal = 8.dp)) {
-                        if (list.isNotEmpty()) TextButton({ model.select(list.map { it.phone }, !allOn) }) {
+                        if (open.isNotEmpty()) TextButton({ model.select(open.map { it.phone }, !allOn) }) {
                             Text(if (allOn) "Debifează toate din listă" else "Bifează toate din listă")
                         }
                         if (model.anyOnWhatsApp) TextButton({ everyone = !everyone }) {
@@ -249,18 +280,33 @@ private fun PeopleScreen(model: AppModel, askContacts: () -> Unit, next: () -> U
                             q.isNotEmpty() -> "Niciun contact nu se potrivește."
                             show == Show.Chosen -> "Nu ai ales încă pe nimeni."
                             show == Show.Check -> "Toate numele alese sunt în regulă."
+                            show == Show.Sent -> "Nu ai trimis încă niciun mesaj în runda asta."
                             else -> "Nu am găsit contacte cu nume și număr de telefon."
                         },
                         Modifier.fillMaxWidth().padding(32.dp), color = Muted, textAlign = TextAlign.Center,
                     )
                 }
                 items(list, key = { it.phone }) { p ->
-                    PersonRow(model, p, onToggle = { model.select(listOf(p.phone), p.phone !in model.selected) }, onEdit = { editing = p })
+                    if (p.phone in model.sent) SentRow(model, p) else PersonRow(model, p, onToggle = { model.select(listOf(p.phone), p.phone !in model.selected) }, onEdit = { editing = p })
                 }
             }
         }
     }
     editing?.let { p -> NamePanel(model, p) { editing = null } }
+}
+
+/** Somebody who already got the message: faded and ticked, no longer part of the choice. */
+@Composable
+private fun SentRow(model: AppModel, p: Person) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFFEFECE2)).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp), Alignment.Center) { Text("✓", color = Faded, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Text(p.displayName, color = Faded, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Trimis" + (model.sentAt(p)?.let { " " + timeLabel(it) } ?: ""), color = Faded, fontSize = 13.sp, maxLines = 1)
+        }
+        TextButton({ model.undoSent(p) }) { Text("Anulează", color = Faded) }
+    }
+    HorizontalDivider(Modifier.padding(start = 56.dp), color = Line)
 }
 
 @Composable
@@ -273,7 +319,7 @@ private fun PersonRow(model: AppModel, p: Person, onToggle: () -> Unit, onEdit: 
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             Text(p.displayName, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "+" + p.phone + if (p.phone in model.sent) " · trimis" else "",
+                "+" + p.phone,
                 color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -343,11 +389,12 @@ private fun SendScreen(model: AppModel, askContacts: () -> Unit, openChat: (Pers
     if (!ContactsReady(model, askContacts)) return
     val chosen = model.chosen
     val person = model.current
-    val done = chosen.count { it.phone in model.sent }
-    val skipped = chosen.count { it.phone in model.skipped && it.phone !in model.sent }
+    val done = model.sent.size
+    val skipped = model.skippedCount
+    val total = done + chosen.size
 
     when {
-        chosen.isEmpty() -> return Notice("Nu ai ales pe nimeni", "Bifează întâi persoanele cărora vrei să le scrii.", "Alege persoanele") { goTo(1) }
+        total == 0 -> return Notice("Nu ai ales pe nimeni", "Bifează întâi persoanele cărora vrei să le scrii.", "Alege persoanele") { goTo(1) }
         model.message.isBlank() -> return Notice("Mesajul e gol", "Scrie întâi mesajul.", "Scrie mesajul") { goTo(0) }
         model.whatsApp == null -> return Notice("WhatsApp nu e instalat", "Instalează WhatsApp pe acest telefon, apoi revino aici.", null) {}
         person == null -> return AllDone(model, done, skipped)
@@ -360,12 +407,12 @@ private fun SendScreen(model: AppModel, askContacts: () -> Unit, openChat: (Pers
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text(
-                "Trimise $done din ${chosen.size}" + if (skipped > 0) " · sărite $skipped" else "",
+                "Trimise $done din $total" + if (skipped > 0) " · sărite $skipped" else "",
                 color = Muted, fontSize = 15.sp,
             )
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(
-                { (done + skipped).toFloat() / chosen.size }, Modifier.fillMaxWidth().height(6.dp),
+                { (done + skipped).toFloat() / total }, Modifier.fillMaxWidth().height(6.dp),
                 color = Berry, trackColor = Line, drawStopIndicator = {},
             )
             Spacer(Modifier.height(20.dp))
@@ -434,6 +481,39 @@ private fun AllDone(model: AppModel, done: Int, skipped: Int) {
         confirmButton = { Button({ asking = false; model.startOver() }) { Text("Rundă nouă") } },
         dismissButton = { TextButton({ asking = false }) { Text("Renunță") } },
     )
+}
+
+// ---------------------------------------------------------------- 4. how many were sent
+
+@Composable
+private fun StatsScreen(model: AppModel) {
+    val days = perDay(model.log)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).navigationBarsPadding()) {
+        Text("${model.sent.size}", color = Fir, fontFamily = FontFamily.Serif, fontSize = 64.sp, lineHeight = 70.sp)
+        Text(if (model.sent.size == 1) "mesaj trimis în runda asta" else "mesaje trimise în runda asta", fontSize = 18.sp)
+        Spacer(Modifier.height(20.dp))
+        StatLine("Mai ai de trimis", model.queue.size)
+        StatLine("Sărite", model.skippedCount)
+        StatLine("Total, în toate rundele", model.log.size)
+        if (days.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Text("Pe zile", fontFamily = FontFamily.Serif, fontSize = 22.sp)
+            Spacer(Modifier.height(4.dp))
+            days.forEach { (day, n) -> StatLine(dayLabel(day), n) }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Se numără mesajele confirmate de tine cu „Trimis”. Aplicația nu poate vedea în WhatsApp dacă au plecat.", color = Muted, fontSize = 14.sp)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun StatLine(label: String, n: Int) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), Arrangement.SpaceBetween) {
+        Text(label, Modifier.weight(1f), fontSize = 17.sp)
+        Text("$n", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+    HorizontalDivider(color = Line)
 }
 
 // ---------------------------------------------------------------- shared parts

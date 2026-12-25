@@ -9,6 +9,22 @@ private val NAME_TAG_RE = Regex("""\{\s*nume\s*\}""", RegexOption.IGNORE_CASE)
 fun renderMessage(template: String, name: String): String =
     NAME_TAG_RE.replace(template) { name }.trim()
 
+/** Puts the sender's name under the message, unless the message already ends with it ("George" is enough). */
+fun sign(text: String, signature: String): String {
+    val name = signature.trim()
+    if (name.isEmpty() || text.isBlank()) return text
+    val lastLine = nameWords(text.trim().lines().last()).map(::key)
+    val signed = lastLine.isNotEmpty() && nameWords(name).map(::key).containsAll(lastLine)
+    return if (signed || key(text.trim()).endsWith(key(name))) text else text.trimEnd() + "\n\n" + name
+}
+
+/** Takes out a {nume} left alone on the last line, where the sender's own name was meant to be. */
+fun dropTrailingTag(template: String): String {
+    val lines = template.trimEnd().lines()
+    val rest = lines.dropLast(1).joinToString("\n").trimEnd()
+    return if (NAME_TAG_RE.matches(lines.last().trim()) && hasNameTag(rest)) rest else template
+}
+
 fun hasNameTag(template: String) = NAME_TAG_RE.containsMatchIn(template)
 
 /** [sure] is false when the name should be checked by the user before sending. */

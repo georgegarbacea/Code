@@ -2,6 +2,8 @@ package ro.geovila.urari
 
 import android.Manifest
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
@@ -97,7 +99,11 @@ abstract class AppTestBase {
 class FlowTest : AppTestBase() {
     @Test fun wholeFlow() {
         shot("1-mesaj")
-        rule.onNode(hasSetTextAction()).performTextReplacement("Dragă {nume}, Crăciun fericit & un an bun! 🎄")
+        // the message written elsewhere and copied, without a place for the name
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "Crăciun fericit & un an bun! 🎄\n"))
+        tap("Lipește mesajul copiat")
+        rule.onNodeWithText("Pune „Dragă {nume},” la început").performScrollTo().performClick()
+        shot("1b-lipit")
         tap("Alege persoanele")
         shot("2-permisiune")
         allow()
@@ -125,7 +131,7 @@ class FlowTest : AppTestBase() {
         val first = opened()!!
         assertEquals(WHATSAPP, first.`package`)
         assertEquals("40722000002", first.data!!.getQueryParameter("phone"))
-        assertEquals("Dragă Andrei, Crăciun fericit & un an bun! 🎄", first.data!!.getQueryParameter("text"))
+        assertEquals("Dragă Andrei,\n\nCrăciun fericit & un an bun! 🎄\n\nGeorge Garbacea", first.data!!.getQueryParameter("text"))
         shot("6-revenit")
 
         tap("Trimis. Urmează Elena")
@@ -146,8 +152,43 @@ class FlowTest : AppTestBase() {
         shot("7-gata")
         rule.onNodeWithText("Ai trimis urarea la 3 persoane. Ai sărit peste o persoană.").assertExists()
         tap("Începe o rundă nouă"); shot("8-runda-noua"); tap("Renunță")
+        tap("Persoane")
+        rule.onNodeWithText("Trimise 3").assertExists()
+        rule.onNodeWithText("Aleși 1").assertExists()              // the skipped one
+        rule.onAllNodesWithText("Trimis azi", substring = true).assertCountEquals(3)
+        shot("9-persoane-trimise")
+        tap("Statistică")
+        rule.onAllNodesWithText("3").assertCountEquals(3)          // this round, all rounds, today
+        shot("10-statistica")
+
+        // marked by mistake: back in the queue, out of the count
+        tap("Persoane"); rule.onAllNodesWithText("Anulează")[0].performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Aleși 2").assertExists()
+        assertEquals(2, AppModel(app).log.size)
+        tap("Trimite")
+        rule.onNodeWithText("Andrei Ionescu").assertExists()
+        rule.onNodeWithText("Trimise 2 din 4 · sărite 1").assertExists()
+        tap("Deschide în WhatsApp"); opened(); tap("Trimis. Am terminat")
+
         tap("Reia-i pe cei săriți")
         rule.onNodeWithText("Popescu Mihaela").assertExists()
+    }
+}
+
+/** The data left on the phone by version 1.0, which only knew who got the message, not when. */
+class UpdateTest : AppTestBase() {
+    @Test fun keepsWhatWasSent() {
+        app.getSharedPreferences("urari", 0).edit().clear()
+            .putString("message", "Dragă {nume},\nCrăciun fericit!\n{nume}").putStringSet("selected", setOf("40722000001", "40722000002")).putStringSet("sent", setOf("40722000002")).commit()
+        val m = AppModel(app)
+        assertEquals(listOf(Sending("40722000002", 0)), m.log)
+        assertEquals("Dragă Ana,\nCrăciun fericit!\n\nGeorge Garbacea", m.textFor("Ana"))
+        m.markSent(Person("40722000001", "Popescu Mihaela", NameGuess("Mihaela", true), true))
+        val again = AppModel(app)
+        assertEquals(2, again.log.size)
+        assertEquals(listOf("Azi" to 1, "Mai devreme" to 1), perDay(again.log).map { dayLabel(it.first) to it.second })
+        again.startOver()                                          // a new round keeps the grand total
+        assertEquals(0 to 2, AppModel(app).let { it.sent.size to it.log.size })
     }
 }
 

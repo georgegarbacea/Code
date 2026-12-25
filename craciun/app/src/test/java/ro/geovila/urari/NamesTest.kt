@@ -35,6 +35,16 @@ class NamesTest {
         assertFalse(hasNameTag("Crăciun fericit!"))
     }
 
+    @Test fun signature() {
+        val me = "George Garbacea"
+        assertEquals("La mulți ani!\n\nGeorge Garbacea", sign("La mulți ani!", me))
+        for (signed in listOf("La mulți ani!\nGeorge", "La mulți ani!\nGeorge Gârbacea", "La mulți ani! George Garbacea"))
+            assertEquals(signed, sign(signed, me))                    // not twice
+        assertEquals("La mulți ani!", sign("La mulți ani!", ""))
+        assertEquals("Dragă {nume},\nLa mulți ani!", dropTrailingTag("Dragă {nume},\nLa mulți ani!\n{nume}"))
+        assertEquals("La mulți ani,\n{nume}", dropTrailingTag("La mulți ani,\n{nume}"))          // the only one stays
+    }
+
     @Test fun numbers() {
         for (s in listOf("0722 123 456", "+40 722 123 456", "0040722123456", "+40 (0) 722-123-456", "0722.123.456"))
             assertEquals(s, "40722123456", toWhatsAppNumber(s, "RO"))
