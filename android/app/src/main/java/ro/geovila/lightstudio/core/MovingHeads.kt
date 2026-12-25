@@ -220,6 +220,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var flash = 0f
     private var hit = 0f                   // 1 on a beat, nearly 0 when the next one comes
     private var sinceHit = 9f
+    /** The hit of the beat, 1 falling to nearly 0: the wall pumps with the very same one. */
+    val hitNow: Float get() = min(1f, hit * 1.25f)
     private var shownPicture = ""
     private var patternN = 0
     private var prismBeats = 0             // beats the turning prism of a drop still stays
@@ -487,7 +489,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             val follow = rq.wall != null && m == null && rq.mode == Mode.PARTY && !reactive && !a.silent && (rq.look != null || lim?.onFloor == true) && rq.look?.program != MhProgram.HOME
             if (follow) {
                 val p = rq.wall!!.pulse[if (side < 0) 0 else 1]
-                want *= if (rq.deep) maxOf(min(1f, hit * 1.25f) * (0.65f + 0.35f * p), 0.12f * p * p)       // every beat a hit as strong as the wall is, then down to nothing
+                want *= if (rq.deep) maxOf(min(1f, hit * 1.25f) * (0.6f + 0.4f * p), 0.2f * p * p)       // every beat a hit as strong as the wall is, then down to nothing
                     else 0.08f + 0.92f * maxOf(p * (0.6f + 0.4f * p), 0.55f * kickEnv, min(1f, flash)).coerceIn(0f, 1f)
             }
             if (hold > 0f) want = 0f

@@ -295,8 +295,7 @@ class CoreTest {
             repeat(30 * 6) { last = eng.step(1f / 30f, quiet, st) }                 // the music stops
             val (ledQ, headQ) = moves(eng, st, { quiet }, 0)
             assertEquals("${st.mode} wall still", 0f, ledQ, 0.5f); assertEquals("${st.mode} heads still", 0f, headQ, 0.01f)
-            var lit = 0f; for (v in last!!.preview.d) lit += v
-            assertTrue("${st.mode} keeps a dim glow ($lit)", lit > 5f)               // still, but not a black room
+            assertTrue("${st.mode} is nearly dark (${last!!.preview.d.max()})", last!!.preview.d.max() < 0.05f)      // the owner wants no light without music
             assertTrue(last!!.standby)
             val (ledB, headB) = moves(eng, st, ::music, 500)                         // … and comes back with the music
             assertTrue("${st.mode} wall wakes up ($ledB)", ledB > 50f); assertTrue("${st.mode} heads wake up ($headB)", headB > 0.3f)

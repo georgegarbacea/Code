@@ -250,4 +250,22 @@ class HeadsTest {
         assertEquals("$seen", seen.size, seen.values.toSet().size)
         for (i in Effects.ALL) HeadOptics.of(i.id)
     }
+
+    /** In the strong parts the wall pumps on the beat too; without music it sinks to almost nothing. */
+    @Test fun theWallPumpsWithTheHeadsAndSinksWithoutMusic() {
+        val cfg = installedConfig()
+        for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(mode = Mode.PARTY), Duos.byId("vortex")!!.apply(ShowState()))) {
+            val e = ShowEngine(cfg); val va = VirtualAudio(); var beat = -1; var top = 0.0; var low = 9.0; val ratio = ArrayList<Double>()
+            repeat(60 * 60) { i ->
+                val a = va.step(1f / 60f, 120f, false); val f = e.step(1f / 60f, a, st); val v = f.preview.d.average()
+                if (a.beatCount != beat) { beat = a.beatCount; if (i > 900 && top > 0.01) ratio += low / top; top = 0.0; low = 9.0 }
+                top = maxOf(top, v); low = minOf(low, v)
+            }
+            ratio.sort()
+            var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
+            repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
+            println("BREATHE wall ${st.mode} ${st.partyStyle} low/top strong ${ratio[ratio.size / 5]} median ${ratio[ratio.size / 2]} silent ${f.preview.d.average()}")
+            assertTrue("$st $ratio", ratio[ratio.size / 5] < 0.6); assertTrue("$st silent", f.preview.d.average() < 0.04 && f.preview.d.max() < 0.05f)
+        }
+    }
 }

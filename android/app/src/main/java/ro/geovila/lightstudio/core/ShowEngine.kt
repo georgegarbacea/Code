@@ -370,6 +370,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var mh = MovingHeadShow(cfg.fixtures.size)
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f
+    private var pumpEnv = 0f; private var pumpK = 0f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -680,7 +681,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the drop lifts the light: a quick swell in the colours of the picture, not a white cut
         if (flashT > 0f) { flashT -= dt; val q = 1f - flashT / FLASH_S; val b = smoothstep(0f, 0.12f, q) * (1f - smoothstep(0.12f, 1f, q)) * (if (mood != null) 0.3f else 0.42f) * (1.25f - 0.5f * st.smooth)
             for (col in 0 until NUM_PROFILES) { val c = pal.rgb(geometry.dist[col] * 0.5f); for (r in 0 until mix.rows) { val o = mix.idx(col, r); for (ch in 0..2) mix.d[o + ch] += b * (0.45f + 0.55f * c[ch]) } } }
-        // ---- no sound, no movement: while a music mode hears nothing, the wall holds a dim, still glow
+        // ---- no sound, no movement: while a music mode hears nothing, the wall sinks to almost nothing
         // (scenes picked in DJ are not music effects and keep running)
         val quiet = !newYear && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !st.noMusic && a.silent && a.silenceS > 1.5f &&
             mood?.alwaysOn != true && show == null && !(st.mode == Mode.DJ && info.category in Effects.QUIET)
@@ -688,7 +689,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (still > 0.002f) {
             for (col in 0 until NUM_PROFILES) {
                 val c = pal.rgb(0.5f * kotlin.math.abs(col - 5.5f) / 5.5f)
-                for (r in 0 until mix.rows) { val o = mix.idx(col, r); for (ch in 0..2) mix.d[o + ch] += (c[ch] * 0.2f - mix.d[o + ch]) * still }
+                for (r in 0 until mix.rows) { val o = mix.idx(col, r); for (ch in 0..2) mix.d[o + ch] += (c[ch] * SILENT_GLOW - mix.d[o + ch]) * still }
             }
         } else still = 0f
         // left / right synchronisation around the fireplace (it comes and goes softly too)
@@ -839,6 +840,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             wall = wallLight, wallRgb = wallRgb,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), sides)
+        // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
+        val club = (st.mode == Mode.PARTY && mood == null && show == null && !director.style.soft || paired || mood != null && mood.drops && !mood.alwaysOn) &&
+            !newYear && !a.silent && !breathless && wall.now == null
+        val strong = if (!club) 0f else max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f },
+            smoothstep(0.45f, 0.8f, a.energy))
+        pumpK += (strong * 0.65f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
+        pumpEnv += (mh.hitNow - pumpEnv) * min(1f, dt * 24f)
+        if (pumpK > 0.01f) { val g = 1f - pumpK + 1.9f * pumpK * pumpEnv; for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
         cfg.fixtures.forEachIndexed { i, fx ->
@@ -961,3 +970,6 @@ class Calibration(private val base: AppConfig) {
 
 /** How long a head stays dark after it has left the height of the eyes. */
 const val EYE_WAIT_S = 0.3f
+
+/** What is left of the wall when a music mode hears nothing: nearly dark. */
+const val SILENT_GLOW = 0.04f
