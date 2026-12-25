@@ -27,6 +27,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val askSms = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        model.refresh()
+        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            Toast.makeText(this, "Meniul ⋮ → Permite setările restricționate, apoi Permisiuni → SMS → Permite", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
@@ -38,6 +46,7 @@ class MainActivity : ComponentActivity() {
                 AppRoot(
                     model = model,
                     askContacts = { askContacts.launch(Manifest.permission.READ_CONTACTS) },
+                    askSms = { askSms.launch(Manifest.permission.SEND_SMS) },
                     openChat = ::openChat,
                 )
             }

@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** One message sent; [time] is 0 when it is not known. */
-data class Sending(val phone: String, val time: Long)
+data class Sending(val phone: String, val time: Long, val sms: Boolean = false)
 
 private val RO = Locale.forLanguageTag("ro")
 private val DAY = DateTimeFormatter.ofPattern("d MMMM", RO)
@@ -27,6 +27,10 @@ fun dayLabel(day: LocalDate?, today: LocalDate = LocalDate.now()): String = when
     today.minusDays(1) -> "Ieri"
     else -> day.format(DAY)
 }
+
+/** "la 14:32", "mâine la 09:10" */
+fun timeLabelAhead(time: Long, today: LocalDate = LocalDate.now()): String =
+    local(time).let { (if (it.toLocalDate() > today) "mâine la " else "la ") + it.format(HOUR) }
 
 /** "azi, 14:32" */
 fun timeLabel(time: Long, today: LocalDate = LocalDate.now()): String =

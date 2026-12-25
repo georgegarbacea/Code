@@ -1,6 +1,7 @@
 package ro.geovila.urari
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,9 +12,11 @@ import android.content.pm.PackageInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
+import android.telephony.SmsManager
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.IdlingPolicies
@@ -34,6 +37,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 private const val WA = "vnd.android.cursor.item/vnd.com.whatsapp.profile"
@@ -99,6 +103,7 @@ abstract class AppTestBase {
 class FlowTest : AppTestBase() {
     @Test fun wholeFlow() {
         shot("1-mesaj")
+        tap("WhatsApp")
         // the message written elsewhere and copied, without a place for the name
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "Crăciun fericit & un an bun! 🎄\n"))
         tap("Lipește mesajul copiat")
@@ -182,6 +187,7 @@ class UpdateTest : AppTestBase() {
             .putString("message", "Dragă {nume},\nCrăciun fericit!\n{nume}").putStringSet("selected", setOf("40722000001", "40722000002")).putStringSet("sent", setOf("40722000002")).commit()
         val m = AppModel(app)
         assertEquals(listOf(Sending("40722000002", 0)), m.log)
+        m.chooseWay(false)
         assertEquals("Dragă Ana,\nCrăciun fericit!\n\nGeorge Garbacea", m.textFor("Ana"))
         m.markSent(Person("40722000001", "Popescu Mihaela", NameGuess("Mihaela", true), true))
         val again = AppModel(app)
@@ -189,6 +195,65 @@ class UpdateTest : AppTestBase() {
         assertEquals(listOf("Azi" to 1, "Mai devreme" to 1), perDay(again.log).map { dayLabel(it.first) to it.second })
         again.startOver()                                          // a new round keeps the grand total
         assertEquals(0 to 2, AppModel(app).let { it.sent.size to it.log.size })
+    }
+}
+
+class SmsTest : AppTestBase() {
+    private val sms get() = shadowOf(app.getSystemService(SmsManager::class.java))
+    private fun time(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); rule.waitForIdle() }
+    /** The network's answer for the last message. */
+    private fun answer(code: Int) { sms.lastSentMultipartTextMessageParams.sentIntents.forEach { it.send(code) }; time(10) }
+
+    @Test fun batch() {
+        tab("Persoane"); allow()
+        tap("Bifează toate din listă")
+        tab("Trimite")
+        shot("s1-permisiune")
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+
+        // "Radu Maria" is not sure, so she is left out
+        rule.onNodeWithText("La o persoană nu sunt sigur", substring = true).assertExists()
+        tap("Trimite la 3 persoane")
+        assertNull(sms.lastSentMultipartTextMessageParams)              // nothing before the confirmation
+        shot("s2-confirmare")
+        tap("Renunță")
+        assertNull(sms.lastSentMultipartTextMessageParams)
+        tap("Trimite la 3 persoane")
+        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(10)
+
+        val first = sms.lastSentMultipartTextMessageParams
+        assertEquals("+40722000002", first.destinationAddress)
+        assertEquals(1, first.parts.size)
+        assertTrue(first.parts[0], first.parts[0].startsWith("Andrei, ") && first.parts[0].endsWith("\nGeorge Garbacea"))
+        assertEquals("40722000002", AppModel(app).pending)          // closed now, it would ask, not send again
+        shot("s3-trimite")
+        answer(Activity.RESULT_OK)
+        assertEquals(setOf("40722000002"), AppModel(app).sent)
+
+        time(5000)
+        assertEquals("+40722000007", sms.lastSentMultipartTextMessageParams.destinationAddress)
+        answer(SmsManager.RESULT_ERROR_NO_SERVICE)                  // it stops, and Elena stays in the queue
+        rule.onNodeWithText("SMS-ul către Elena Dumitrescu nu a plecat", substring = true).assertExists()
+        time(10_000)
+        assertEquals("+40722000007", sms.lastSentMultipartTextMessageParams.destinationAddress)
+        AppModel(app).let { assertEquals(1, it.sent.size); assertNull(it.pending); assertTrue(it.log.single().sms) }
+        shot("s4-oprit")
+
+        // no answer at all: the user has to look
+        tap("Trimite la 2 persoane")
+        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(61_000)
+        rule.onNodeWithText("A plecat mesajul către Elena Dumitrescu?").assertExists()
+        shot("s5-nesigur")
+        tap("Da, a plecat")
+        tap("Trimite un SMS")
+        rule.onAllNodesWithText("Trimite").filterToOne(hasAnyAncestor(isDialog())).performClick(); time(10)
+        assertEquals("+40722000001", sms.lastSentMultipartTextMessageParams.destinationAddress)
+        answer(Activity.RESULT_OK)
+        assertEquals(3, AppModel(app).sent.size)
+        rule.onNodeWithText("Verifică sau alege persoane").assertExists()
     }
 }
 

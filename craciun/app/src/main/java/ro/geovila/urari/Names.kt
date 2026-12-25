@@ -10,12 +10,12 @@ fun renderMessage(template: String, name: String): String =
     NAME_TAG_RE.replace(template) { name }.trim()
 
 /** Puts the sender's name under the message, unless the message already ends with it ("George" is enough). */
-fun sign(text: String, signature: String): String {
+fun sign(text: String, signature: String, gap: String = "\n\n"): String {
     val name = signature.trim()
     if (name.isEmpty() || text.isBlank()) return text
     val lastLine = nameWords(text.trim().lines().last()).map(::key)
     val signed = lastLine.isNotEmpty() && nameWords(name).map(::key).containsAll(lastLine)
-    return if (signed || key(text.trim()).endsWith(key(name))) text else text.trimEnd() + "\n\n" + name
+    return if (signed || key(text.trim()).endsWith(key(name))) text else text.trimEnd() + gap + name
 }
 
 /** Takes out a {nume} left alone on the last line, where the sender's own name was meant to be. */

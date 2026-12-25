@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 private val Fir = Color(0xFF12402F)
@@ -68,7 +70,7 @@ fun UrariTheme(content: @Composable () -> Unit) = MaterialTheme(
 private val Tabs = listOf("Mesaj", "Persoane", "Trimite", "Statistică")
 
 @Composable
-fun AppRoot(model: AppModel, askContacts: () -> Unit, openChat: (Person) -> Unit) {
+fun AppRoot(model: AppModel, askContacts: () -> Unit, askSms: () -> Unit, openChat: (Person) -> Unit) {
     // coming back after Android closed the app in the background: straight to the person in progress
     var tab by rememberSaveable { mutableIntStateOf(if (model.pending != null) 2 else 0) }
     BackHandler(enabled = tab > 0) { tab-- }
@@ -79,7 +81,7 @@ fun AppRoot(model: AppModel, askContacts: () -> Unit, openChat: (Person) -> Unit
             when (tab) {
                 0 -> MessageScreen(model) { tab = 1 }
                 1 -> PeopleScreen(model, askContacts) { tab = 2 }
-                2 -> SendScreen(model, askContacts, openChat) { tab = it }
+                2 -> if (model.bySms) SmsScreen(model, askContacts, askSms) { tab = it } else SendScreen(model, askContacts, openChat) { tab = it }
                 else -> StatsScreen(model)
             }
         }
@@ -139,13 +141,14 @@ private fun StringLights() = Canvas(Modifier.fillMaxWidth().height(22.dp)) {
 
 @Composable
 private fun MessageScreen(model: AppModel, next: () -> Unit) {
-    var field by remember { mutableStateOf(TextFieldValue(model.message, TextRange(model.message.length))) }
-    var before by remember { mutableStateOf<String?>(null) }          // what the pasted message replaced
+    var field by remember(model.bySms) { mutableStateOf(TextFieldValue(model.message, TextRange(model.message.length))) }
+    var before by remember(model.bySms) { mutableStateOf<String?>(null) }          // what the pasted message replaced
     val context = LocalContext.current
     fun set(v: TextFieldValue) { field = v; if (v.text != model.message) model.editMessage(v.text) }
 
     WithBottomButton("Alege persoanele", enabled = field.text.isNotBlank(), onClick = next) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+            WayPicker(model)
             Text("Lipește sau scrie mesajul. Unde apare $NAME_TAG, fiecare își vede numele lui.", color = Muted, fontSize = 15.sp)
             Spacer(Modifier.height(12.dp))
             BigButton("Lipește mesajul copiat", Fir) {
@@ -174,11 +177,19 @@ private fun MessageScreen(model: AppModel, next: () -> Unit) {
                 val at = field.selection
                 set(TextFieldValue(field.text.replaceRange(at.min, at.max, NAME_TAG), TextRange(at.min + NAME_TAG.length)))
             }) { Text("Inserează numele") }
+            if (model.bySms) {
+                OutlinedButton({
+                    val next = SMS_IDEAS[(SMS_IDEAS.indexOf(field.text) + 1) % SMS_IDEAS.size]
+                    if (field.text !in SMS_IDEAS) before = field.text
+                    set(TextFieldValue(next, TextRange(next.length)))
+                }) { Text("Altă idee haioasă") }
+            }
             if (field.text.isNotBlank() && !hasNameTag(field.text)) {
                 Spacer(Modifier.height(8.dp))
                 Text("Mesajul nu conține $NAME_TAG, așa că va fi identic pentru toți.", color = Berry, fontSize = 15.sp)
-                OutlinedButton({ ("Dragă $NAME_TAG,\n\n" + field.text.trimStart()).let { set(TextFieldValue(it, TextRange(it.length))) } }) {
-                    Text("Pune „Dragă $NAME_TAG,” la început")
+                val hello = if (model.bySms) "$NAME_TAG, " else "Dragă $NAME_TAG,\n\n"
+                OutlinedButton({ (hello + field.text.trimStart()).let { set(TextFieldValue(it, TextRange(it.length))) } }) {
+                    Text("Pune „${hello.trim()}” la început")
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -193,6 +204,7 @@ private fun MessageScreen(model: AppModel, next: () -> Unit) {
             Text("Așa ajunge la ${sample?.displayName ?: "Andrei Popescu"}", color = Muted, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
             MessageBubble(model.textFor(sample?.let(model::nameOf) ?: "Andrei"))
+            if (model.bySms) SmsSize(model.textFor(sample?.let(model::nameOf) ?: "Andrei"))
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -406,6 +418,7 @@ private fun SendScreen(model: AppModel, askContacts: () -> Unit, openChat: (Pers
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+            WayPicker(model)
             Text(
                 "Trimise $done din $total" + if (skipped > 0) " · sărite $skipped" else "",
                 color = Muted, fontSize = 15.sp,
@@ -457,6 +470,145 @@ private fun SendScreen(model: AppModel, askContacts: () -> Unit, openChat: (Pers
     if (editing) NamePanel(model, person) { editing = false }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WayPicker(model: AppModel) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        listOf(true to "SMS", false to "WhatsApp").forEachIndexed { i, (sms, label) ->
+            SegmentedButton(
+                model.bySms == sms, { model.chooseWay(sms) }, SegmentedButtonDefaults.itemShape(i, 2),
+                enabled = model.smsProgress == null,
+            ) { Text(label) }
+        }
+    }
+}
+
+@Composable
+private fun SmsSize(text: String) {
+    val parts = smsParts(text)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        if (parts == 1) "Încape într-un singur SMS. Se trimite fără diacritice."
+        else "Ocupă $parts SMS-uri de persoană. Scurtează textul sau scoate emoji, ca să încapă într-unul singur.",
+        color = if (parts == 1) Muted else Berry, fontSize = 15.sp,
+    )
+}
+
+// ---------------------------------------------------------------- 3b. sending by SMS, in batches
+
+@Composable
+private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Unit, goTo: (Int) -> Unit) {
+    if (!ContactsReady(model, askContacts)) return
+    val done = model.sent.size
+    val total = done + model.chosen.size
+    val progress = model.smsProgress
+    val unsure = model.people.firstOrNull { it.phone == model.pending }
+    val queue = model.smsQueue
+
+    if (progress != null) return SmsRunning(model, progress)
+    when {
+        total == 0 -> return Notice("Nu ai ales pe nimeni", "Bifează întâi persoanele cărora vrei să le scrii.", "Alege persoanele") { goTo(1) }
+        model.message.isBlank() -> return Notice("Mesajul e gol", "Scrie întâi mesajul.", "Scrie mesajul") { goTo(0) }
+        unsure != null -> return Unsure(model, unsure)
+        model.queue.isEmpty() -> return AllDone(model, done, model.skippedCount)
+    }
+
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(15_000); now = System.currentTimeMillis() } }
+    val time = maxOf(now, model.log.lastOrNull()?.time ?: 0)
+    var editing by remember { mutableStateOf<Person?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    val parts = queue.firstOrNull()?.let { smsParts(model.textFor(it)) } ?: 1
+    val allowance = smsAllowance(model.log, parts, time)
+    val batch = queue.take(allowance)
+
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    WayPicker(model)
+                    Text("Trimise $done din $total" + if (model.skippedCount > 0) " · sărite ${model.skippedCount}" else "", color = Muted, fontSize = 15.sp)
+                    model.smsProblem?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Berry, fontSize = 15.sp) }
+                    if (model.smsToCheck > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("La ${people(model.smsToCheck)} nu sunt sigur de prenume. Până nu îl verifici, nu trimit nimic acolo.", color = Berry, fontSize = 15.sp)
+                        TextButton({ goTo(1) }, contentPadding = PaddingValues(0.dp)) { Text("Verifică în Persoane") }
+                    }
+                    if (model.smsAbroad > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Numere care nu sunt de mobil din România: ${model.smsAbroad}. Nu primesc SMS, pentru că ar putea costa în plus.", color = Muted, fontSize = 15.sp)
+                    }
+                    if (batch.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        MessageBubble(model.textFor(batch[0]))
+                        SmsSize(model.textFor(batch[0]))
+                        Spacer(Modifier.height(16.dp))
+                        Text("Urmează ${people(batch.size)}", fontFamily = FontFamily.Serif, fontSize = 22.sp)
+                    }
+                }
+            }
+            items(batch, key = { it.phone }) { p ->
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).clickable { editing = p }.padding(vertical = 10.dp)) {
+                        Text(p.displayName, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("în mesaj: ${model.nameOf(p)}", color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    TextButton({ model.skip(p) }) { Text("Sari") }
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Line)
+            }
+        }
+        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 8.dp, bottom = 12.dp)) {
+            when {
+                queue.isEmpty() -> BigButton("Verifică sau alege persoane", Fir) { goTo(1) }
+                batch.isEmpty() -> BigButton("Pauză până ${nextSmsAt(model.log, parts, time).let { timeLabelAhead(it) }}", Fir, enabled = false) {}
+                !model.smsPermitted -> BigButton("Permite trimiterea de SMS", Fir, onClick = askSms)
+                else -> BigButton(if (batch.size == 1) "Trimite un SMS" else "Trimite la ${people(batch.size)}", Berry) { asking = true }
+            }
+        }
+    }
+    editing?.let { p -> NamePanel(model, p) { editing = null } }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text("Trimit la ${people(batch.size)}?", fontSize = 20.sp) },
+        text = { Text("SMS-urile pleacă singure, pe rând, cam unul la 5 secunde. Ține aplicația deschisă. Costul e cel din abonamentul tău (SMS-uri în total: ${batch.sumOf { smsParts(model.textFor(it)) }}).") },
+        confirmButton = { Button({ asking = false; model.sendBatch(batch) }) { Text("Trimite") } },
+        dismissButton = { TextButton({ asking = false }) { Text("Renunță") } },
+    )
+}
+
+@Composable
+private fun SmsRunning(model: AppModel, progress: AppModel.Progress) {
+    val view = LocalView.current
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    Column(Modifier.fillMaxSize().padding(28.dp).navigationBarsPadding(), Arrangement.Center, Alignment.CenterHorizontally) {
+        Text("Trimit ${progress.index} din ${progress.total}", color = Muted, fontSize = 17.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(progress.person.displayName, fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        LinearProgressIndicator(
+            { (progress.index - 1f) / progress.total }, Modifier.fillMaxWidth().height(6.dp),
+            color = Berry, trackColor = Line, drawStopIndicator = {},
+        )
+        Spacer(Modifier.height(28.dp))
+        BigButton(if (model.smsStopping) "Se oprește…" else "Oprește", Fir, enabled = !model.smsStopping) { model.stopSms() }
+    }
+}
+
+/** The app was closed, or got no answer, in the middle of a message: only the user can tell if it went. */
+@Composable
+private fun Unsure(model: AppModel, p: Person) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.Center, Alignment.CenterHorizontally,
+) {
+    Text("A plecat mesajul către ${p.displayName}?", fontFamily = FontFamily.Serif, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(10.dp))
+    Text("Nu am o confirmare. Uită-te în WhatsApp sau în Mesaje, ca să nu îl primească de două ori.", color = Muted, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(22.dp))
+    BigButton("Da, a plecat", Fir) { model.markSent(p) }
+    Spacer(Modifier.height(8.dp))
+    BigButton("Nu a plecat", Berry) { model.notSent() }
+}
+
 @Composable
 private fun AllDone(model: AppModel, done: Int, skipped: Int) {
     var asking by remember { mutableStateOf(false) }
@@ -495,6 +647,7 @@ private fun StatsScreen(model: AppModel) {
         StatLine("Mai ai de trimis", model.queue.size)
         StatLine("Sărite", model.skippedCount)
         StatLine("Total, în toate rundele", model.log.size)
+        model.log.count { it.sms }.let { if (it > 0) StatLine("Din total, prin SMS", it) }
         if (days.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
             Text("Pe zile", fontFamily = FontFamily.Serif, fontSize = 22.sp)
@@ -502,7 +655,7 @@ private fun StatsScreen(model: AppModel) {
             days.forEach { (day, n) -> StatLine(dayLabel(day), n) }
         }
         Spacer(Modifier.height(20.dp))
-        Text("Se numără mesajele confirmate de tine cu „Trimis”. Aplicația nu poate vedea în WhatsApp dacă au plecat.", color = Muted, fontSize = 14.sp)
+        Text("SMS-urile se numără singure când pleacă. La WhatsApp se numără cele confirmate de tine cu „Trimis”.", color = Muted, fontSize = 14.sp)
         Spacer(Modifier.height(16.dp))
     }
 }
