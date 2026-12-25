@@ -237,7 +237,7 @@ class SmsTest : SmsTestBase() {
         assertEquals("+40722000002", first.destinationAddress)
         assertEquals(1, first.parts.size)
         assertTrue(first.parts[0], first.parts[0].startsWith("Andrei, ") && first.parts[0].contains("\nGeorge Garbacea\nPS: SMS old school, ca in 2006!"))
-        assertEquals("40722000002", AppModel(app).pending)          // closed now, it would ask, not send again
+        assertEquals(setOf("40722000002"), AppModel(app).inFlight)          // closed now, it would ask, not send again
         shot("s3-trimite")
         answer(Activity.RESULT_OK)
         assertEquals(setOf("40722000002"), AppModel(app).sent)
@@ -251,7 +251,7 @@ class SmsTest : SmsTestBase() {
         assertEquals("+40722000001", sms.lastSentMultipartTextMessageParams.destinationAddress)
         answer(Activity.RESULT_OK)
         rule.onNodeWithText("Nu a plecat către Elena Dumitrescu. Apar la sărite.").assertExists()
-        AppModel(app).let { assertEquals(2, it.sent.size); assertNull(it.pending); assertEquals(setOf("40722000007"), it.skipped) }
+        AppModel(app).let { assertEquals(2, it.sent.size); assertTrue(it.inFlight.isEmpty()); assertEquals(setOf("40722000007"), it.skipped) }
         shot("s4-oprit")
 
         // the doubtful name, sent without a name; no answer at all: the user has to look
@@ -283,7 +283,15 @@ class SmsBatchTest : SmsTestBase() {
         tab("Trimite"); tap("Trimite la 63 de persoane")
         shot("s6-calup")
         tap("Doar următorii 50"); time(10)
-        repeat(50) { answer(Activity.RESULT_OK); time(3000) }
+        // a slow network does not hold up the rest, but at most four wait for its answer
+        val waiting = mutableListOf(sms.lastSentMultipartTextMessageParams)
+        repeat(6) { time(2200); sms.lastSentMultipartTextMessageParams.let { if (it !== waiting.last()) waiting += it } }
+        assertEquals(4, waiting.map { it.destinationAddress }.distinct().size)
+        assertEquals(4, AppModel(app).inFlight.size)
+        assertEquals(0, AppModel(app).sent.size)
+        waiting.forEach { w -> w.sentIntents.forEach { it.send(Activity.RESULT_OK) } }; time(10)
+        assertEquals(4, AppModel(app).sent.size)
+        repeat(46) { answer(Activity.RESULT_OK); time(SMS_PACE_MS - 10) }          // one answer for each message
         time(20_000)
         assertEquals(50, AppModel(app).sent.size)
         shot("s7-dupa-calup")
@@ -303,7 +311,7 @@ class SmsFailureTest : SmsTestBase() {
         repeat(3) { answer(SmsManager.RESULT_ERROR_NO_SERVICE); time(3000) }
         assertEquals("+40722000001", sms.lastSentMultipartTextMessageParams.destinationAddress)          // the fourth was not tried
         rule.onNodeWithText("Nu a plecat către Andrei Ionescu, Elena Dumitrescu, Popescu Mihaela.", substring = true).assertExists()
-        AppModel(app).let { assertEquals(0, it.sent.size + it.skipped.size); assertNull(it.pending) }
+        AppModel(app).let { assertEquals(0, it.sent.size + it.skipped.size + it.inFlight.size) }
         // only the first one, as a trial
         tap("Trimite la 4 persoane"); tap("Doar primul, de probă"); time(10)
         answer(Activity.RESULT_OK); time(10_000)

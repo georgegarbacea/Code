@@ -13,8 +13,10 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -52,6 +54,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var pending by mutableStateOf(prefs.getString("pending", null)); private set
     /** Every message sent, in order, all rounds together: the statistics. */
     var log by mutableStateOf(readLog()); private set
+    /** SMS handed to the phone and not confirmed yet; written down, so that none is sent twice if the app is closed. */
+    var inFlight by mutableStateOf(readSet("inFlight")); private set
+    /** Somebody who may or may not have got the message: only the user can tell. */
+    val unsure: Person? get() = people.firstOrNull { it.phone == pending || it.phone in inFlight }
     private var chosenApp by mutableStateOf(prefs.getString("app", null))
 
     val anyOnWhatsApp get() = people.any { it.onWhatsApp }
@@ -121,8 +127,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun markSent(p: Person, sms: Boolean = false) {
         sent = sent + p.phone
         log = log + Sending(p.phone, System.currentTimeMillis(), sms)
-        pending = null
-        save()
+        settled(p)
     }
 
     /** Marked by mistake: back in the queue and out of the statistics. */
@@ -134,7 +139,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun sentAt(p: Person): Long? = log.lastOrNull { it.phone == p.phone }?.time?.takeIf { it > 0 }
 
-    fun notSent() { pending = null; save() }
+    fun notSent(p: Person) = settled(p)
+
+    private fun settled(p: Person) {
+        if (pending == p.phone) pending = null
+        inFlight = inFlight - p.phone
+        save()
+    }
 
     fun skip(p: Person) { skipped = skipped + p.phone; pending = null; save() }
 
@@ -162,9 +173,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun stopSms() { smsStopping = true }
 
-    /** Sends to everybody in [batch], one by one. A number that fails is left aside; three in a row mean something is wrong, so it stops. */
+    /** Sends to everybody in [batch], at a steady pace. A number that fails is left aside; three in a row mean something is wrong, so it stops. */
     fun sendBatch(batch: List<Person>) {
-        if (smsProgress != null || pending != null || batch.isEmpty()) return
+        if (smsProgress != null || unsure != null || batch.isEmpty()) return
         smsProblem = null
         smsStopping = false
         smsProgress = Progress(batch[0], 1, batch.size)
@@ -175,25 +186,31 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val failing = mutableListOf<Person>()
             val setAside = mutableListOf<Person>()
             try {
-                for ((i, p) in batch.withIndex()) {
-                    if (smsStopping) break
-                    if (p.phone in sent) continue
-                    smsProgress = Progress(p, i + 1, batch.size)
-                    val text = textFor(p)
-                    val pace = launch { delay(SMS_PACE_MS * smsParts(text)) }
-                    // written down first: if the app is closed right now, it asks about this person instead of sending twice
-                    markOpened(p)
-                    when (sendSms(app, p.phone, text)) {
-                        SmsResult.Sent -> {
-                            markSent(p, sms = true)
-                            setAside += failing          // the others go through, so it was that number
-                            failing.clear()
+                var noAnswer = false
+                val slots = Semaphore(SMS_AT_ONCE)
+                coroutineScope {
+                    for ((i, p) in batch.withIndex()) {
+                        slots.acquire()
+                        if (smsStopping || noAnswer || failing.size >= 3) break
+                        if (p.phone in sent) { slots.release(); continue }
+                        smsProgress = Progress(p, i + 1, batch.size)
+                        val text = textFor(p)
+                        inFlight = inFlight + p.phone
+                        save()
+                        launch {
+                            when (sendSms(app, p.phone, text)) {
+                                SmsResult.Sent -> {
+                                    markSent(p, sms = true)
+                                    setAside += failing          // the others go through, so it was that number
+                                    failing.clear()
+                                }
+                                SmsResult.Failed -> { notSent(p); failing += p }
+                                SmsResult.Unknown -> noAnswer = true          // stays in flight: the user is asked
+                            }
+                            slots.release()
                         }
-                        SmsResult.Failed -> { notSent(); failing += p }
-                        SmsResult.Unknown -> break
+                        if (i < batch.lastIndex) delay(SMS_PACE_MS * smsParts(text))
                     }
-                    if (failing.size == 3) break
-                    if (i < batch.lastIndex) pace.join()
                 }
             } finally {
                 setAside.forEach { skipped = skipped + it.phone }
@@ -244,5 +261,6 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         putStringSet("sent", sent)
         putStringSet("skipped", skipped)
         putString("pending", pending)
+        putStringSet("inFlight", inFlight)
     }
 }

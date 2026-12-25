@@ -71,7 +71,7 @@ private val Tabs = listOf("Mesaj", "Persoane", "Trimite", "Statistică")
 @Composable
 fun AppRoot(model: AppModel, askContacts: () -> Unit, askSms: () -> Unit, openChat: (Person) -> Unit) {
     // coming back after Android closed the app in the background: straight to the person in progress
-    var tab by rememberSaveable { mutableIntStateOf(if (model.pending != null) 2 else 0) }
+    var tab by rememberSaveable { mutableIntStateOf(if (model.pending != null || model.inFlight.isNotEmpty()) 2 else 0) }
     BackHandler(enabled = tab > 0) { tab-- }
 
     Column(Modifier.fillMaxSize().background(Paper).imePadding()) {
@@ -501,7 +501,7 @@ private fun SmsScreen(model: AppModel, askContacts: () -> Unit, askSms: () -> Un
     val done = model.sent.size
     val total = done + model.chosen.size
     val progress = model.smsProgress
-    val unsure = model.people.firstOrNull { it.phone == model.pending }
+    val unsure = model.unsure
     val queue = model.smsQueue
 
     if (progress != null) return SmsRunning(model, progress)
@@ -623,9 +623,9 @@ private fun Unsure(model: AppModel, p: Person) = Column(
     Spacer(Modifier.height(10.dp))
     Text("Nu am o confirmare. Uită-te în WhatsApp sau în Mesaje, ca să nu îl primească de două ori.", color = Muted, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
     Spacer(Modifier.height(22.dp))
-    BigButton("Da, a plecat", Fir) { model.markSent(p) }
+    BigButton("Da, a plecat", Fir) { model.markSent(p, sms = p.phone in model.inFlight) }
     Spacer(Modifier.height(8.dp))
-    BigButton("Nu a plecat", Berry) { model.notSent() }
+    BigButton("Nu a plecat", Berry) { model.notSent(p) }
 }
 
 @Composable
