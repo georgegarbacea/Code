@@ -12,6 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -21,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.HeadFxLib
+import ro.geovila.lightstudio.core.HeadReach
+import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
+import ro.geovila.lightstudio.core.reachHeads
 
 /**
  * The moving heads on their own page: a gallery of looks, like the effects of the LED wall.
@@ -53,24 +63,83 @@ fun HeadsScreen() {
             else -> C.warn to "Convertorul DMX nu mai răspunde"
         }
         StatusDot(line, dot)
-        RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = 150.dp, floor = cfg.fixtures.map { it.onFloor })
+        RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = 150.dp, floor = cfg.fixtures.map { it.onFloor }, pans = cfg.fixtures.map { it.panSpanDeg })
 
         if (!status.live) BigButton(if (other != null) "Preia luminile" else "Start", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { starter.start() }
         else if (st.blackout) BigButton("Aprinde luminile", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.blackout(false) }
+
+        if (look.auto && st.mode == Mode.CHALET && !cfg.safety.movingHeadsInChalet)
+            Hint("În modul Relax capetele stau stinse. Alege mai jos un efect, de exemplu 🪩 Club, sau pornește petrecerea.", warn = true)
+        WheelWizard()
 
         Panel {
             ToggleRow("Heads pornite", "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
             LabeledSlider("Luminozitate", st.headsLevel, 0.05f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
             LabeledSlider("Viteza mișcării", st.headsSpeed, 0f..1f, "${(st.headsSpeed * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsSpeed = v) } }
         }
+        Panel("Cât de departe se mișcă") {
+            val reach = HeadReach.of(cfg)
+            ChipGroup(HeadReach.entries.map { it to it.label }, reach) { r -> ShowController.editConfig { reachHeads(it, r) } }
+            Hint(when (reach) {
+                HeadReach.ROOM -> "Fasciculul coboară până aproape de nivelul ochilor. Folosește-l doar dacă nimeni nu stă aproape de aparate."
+                HeadReach.WALLS -> "Se rotesc complet și trec de la un perete la altul, pe deasupra capetelor."
+                HeadReach.CEILING -> "Mișcare mică, doar pe tavan."
+                null -> "Acum sunt setate ca agățate sus. Dacă stau pe podea, alege una dintre variante."
+            }, warn = reach == HeadReach.ROOM)
+        }
         Panel("Efecte") {
             ButtonGrid(looks.map { it.id to it.label }, look.id) { v -> ShowController.setState { it.copy(headFx = v, headsEnabled = true) } }
         }
         if (!look.auto) Panel("Culoare") {
             PaletteRow(st.headPalette) { v -> ShowController.setState { it.copy(headPalette = v) } }
-            Hint("Automat = culorile efectului de pe perete.")
+            Hint("Automat = aceeași culoare ca panourile.")
         }
         Hint("La prima pornire stai la o parte: aparatele se mișcă imediat. Limitele de mișcare se reglează în Setări → Proiectoare.", warn = true)
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+/**
+ * The manual of the heads does not say which colours its nine filters are.  The heads show them one after the other and
+ * the owner taps what the ceiling shows; from then on the heads can wear the colours of the wall.
+ */
+@Composable
+private fun WheelWizard() {
+    val cfg by ShowController.config.collectAsState()
+    val st by ShowController.state.collectAsState()
+    val status by ShowController.status.collectAsState()
+    val prof = cfg.fixtures.firstNotNullOfOrNull { f -> cfg.profile(f.profileId)?.takeIf { it.kind == "head" && it.color > 0 && it.colors.size > 1 && !it.simulated } } ?: return
+    var step by remember { mutableIntStateOf(0) }            // 0 = closed, otherwise the slot of the wheel being shown
+    var before by remember { mutableStateOf("auto") }
+    fun close(next: String) { step = 0; ShowController.dmxOverride = null; ShowController.setState { it.copy(headFx = next) } }
+    LaunchedEffect(step) {
+        if (step in 1 until prof.colors.size)
+            ShowController.dmxOverride = cfg.fixtures.filter { it.profileId == prof.id }.associate { it.address + prof.color - 1 to prof.colors[step].dmx }
+    }
+    DisposableEffect(Unit) { onDispose { if (step > 0) close(before) } }
+    val unknown = prof.colors.count { it.name.startsWith(SOLORAY_COLOR_PREFIX) }
+
+    if (step == 0) {
+        if (unknown > 0) Panel("Culorile capetelor") {
+            Hint("Aplicația nu știe încă ce culori au filtrele aparatelor, așa că lumina rămâne albă. Le învață o singură dată, în circa un minut; apoi capetele iau culoarea panourilor.", warn = true)
+            BigButton("🎨  Învață culorile", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp, enabled = status.live && cfg.dmxNode.enabled) {
+                before = st.headFx; step = 1
+                ShowController.setState { it.copy(headFx = "spot", headsEnabled = true, blackout = false) }
+            }
+            if (!status.live) Hint("Apasă întâi Start.")
+        }
+        return
+    }
+    fun next() { if (step + 1 < prof.colors.size) step++ else close("club") }
+    Panel("Culoarea $step din ${prof.colors.size - 1}") {
+        Text("Ce culoare vezi pe tavan?", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        ButtonGrid(WHEEL_NAMES + (0xFFFFFF to "Alb"), null as Int?, colors = { rgbColor(it) }) { rgb ->
+            val name = (WHEEL_NAMES + (0xFFFFFF to "Alb")).first { it.first == rgb }.second; val slot = step
+            ShowController.editConfig { c -> c.copy(fixtureProfiles = c.fixtureProfiles.map { p ->
+                if (p.id != prof.id) p else p.copy(colors = p.colors.mapIndexed { j, s -> if (j == slot) s.copy(name = name, rgb = rgb) else s }) }) }
+            next()
+        }
+        BigButton("Sar peste", Modifier.fillMaxWidth(), height = 44.dp) { next() }
+        BigButton("Oprește", Modifier.fillMaxWidth(), height = 44.dp) { close(before) }
     }
 }

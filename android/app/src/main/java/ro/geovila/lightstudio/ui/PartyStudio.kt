@@ -150,7 +150,7 @@ fun PartyStudioScreen(onFun: () -> Unit = {}) {
                 NowCard(line, dot) { frameS.value }
 
                 @Composable fun stage() {
-                    RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = if (wide) 150.dp else 72.dp, floor = cfg.fixtures.map { it.onFloor })
+                    RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = if (wide) 150.dp else 72.dp, floor = cfg.fixtures.map { it.onFloor }, pans = cfg.fixtures.map { it.panSpanDeg })
                 }
                 @Composable fun moods() {
                     SectionTitle("Atmosferă")

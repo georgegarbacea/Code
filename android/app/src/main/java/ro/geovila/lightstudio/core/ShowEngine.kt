@@ -367,6 +367,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     var mapper = Mapper(cfg); private set
     private val director = PartyDirector(seed - 12)
     private var mh = MovingHeadShow(cfg.fixtures.size)
+    private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
     /**
      * The pictures on the wall, oldest first.  While one gives way to the next both keep playing, and a change that comes
@@ -797,6 +798,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             look.palette != "current" -> Palette.byId(look.palette)
             else -> pal
         }
+        // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
+        wallLight.read(mix, geometry, dt)
+        val own = look != null && (st.headPalette != "auto" || look.palette != "current") || st.mode == Mode.CHALET && look == null
+        val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
+            val c = wallLight.rgb[if (sides[i] < 0) 0 else 1]
+            val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
+            if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
+        }
         mh.step(dt, a, beat, kick, drop, MovingHeadShow.Request(
             mode = if (look != null) Mode.PARTY else st.mode,
             section = look?.section ?: if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
@@ -807,7 +816,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (look != null) 0f else still,
             feel = look?.feel ?: if (led) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
-            projection = if (look != null) look.gobo else figure == Choreo.AMBIENT,
+            projection = if (look != null) look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
+            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
+            wall = wallLight, wallRgb = wallRgb,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
         ), sides)
 

@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ro.geovila.lightstudio.core.AppConfig
+import ro.geovila.lightstudio.core.installedConfig
 import ro.geovila.lightstudio.core.ArtNet
 import ro.geovila.lightstudio.core.AudioAnalyzer
 import ro.geovila.lightstudio.core.AudioFeatures
@@ -122,7 +123,7 @@ object ShowController {
         if (initialised) return
         app = context.applicationContext
         val f = File(app.filesDir, "config.json")
-        val cfg = try { if (f.exists()) configFromJson(f.readText()) else AppConfig() } catch (e: Exception) { AppConfig() }
+        val cfg = try { if (f.exists()) configFromJson(f.readText()) else installedConfig() } catch (e: Exception) { installedConfig() }
         config.value = cfg
         engine = ShowEngine(cfg, evening())
         Fireplace.init(app)

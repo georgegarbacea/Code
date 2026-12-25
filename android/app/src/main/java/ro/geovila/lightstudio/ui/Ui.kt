@@ -326,7 +326,7 @@ fun <T> TileGrid(items: List<Triple<T, String, String>>, selected: T?, columns: 
 fun RoomView(frame: UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp) = RoomView({ frame }, headsWall, sides, modifier, height)
 
 @Composable
-fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp, floor: List<Boolean> = emptyList()) {
+fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifier: Modifier = Modifier, height: Dp = 84.dp, floor: List<Boolean> = emptyList(), pans: List<Float> = emptyList()) {
     Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp)).background(Color(0xFF090A10)).border(1.dp, C.border, RoundedCornerShape(14.dp))) {
         Canvas(Modifier.matchParentSize()) {
             val frame = frameOf()
@@ -364,7 +364,7 @@ fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifi
                 }
                 if (floor.getOrElse(i) { false }) {
                     // standing on the floor: the beam leans away from straight up, in the direction it is turned to
-                    val a = hd.px * (PI / 2).toFloat()
+                    val a = hd.px * pans.getOrElse(i) { 90f } * (PI / 180).toFloat()
                     tx = hx + sin(a) * hd.py * (r - l) * 0.24f; ty = hy - cos(a) * hd.py * (b - t) * 0.75f - (b - t) * 0.12f
                 }
                 val color = rgbColor(hd.rgb)
