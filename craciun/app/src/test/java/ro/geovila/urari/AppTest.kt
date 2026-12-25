@@ -134,9 +134,9 @@ class FlowTest : AppTestBase() {
         assertEquals("Dragă Andrei,\n\nCrăciun fericit & un an bun! 🎄\n\nGeorge Garbacea", first.data!!.getQueryParameter("text"))
         shot("6-revenit")
 
-        tap("Trimis. Urmează Elena")
+        tap("Trimis. Urmează Elena Dumitrescu")
         assertEquals("40722000007", opened()!!.data!!.getQueryParameter("phone"))
-        tap("Trimis. Urmează Mihaela")
+        tap("Trimis. Urmează Popescu Mihaela")
         assertTrue(opened()!!.data!!.getQueryParameter("text")!!.startsWith("Dragă Mihaela,"))
         tap("Sari peste")
         assertNull(opened())

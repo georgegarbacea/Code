@@ -440,7 +440,7 @@ private fun SendScreen(model: AppModel, askContacts: () -> Unit, openChat: (Pers
         }
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 10.dp)) {
             if (opened) {
-                BigButton(if (following != null) "Trimis. Urmează ${model.nameOf(following)}" else "Trimis. Am terminat", Berry) {
+                BigButton(if (following != null) "Trimis. Urmează ${following.displayName}" else "Trimis. Am terminat", Berry) {
                     model.markSent(person)
                     if (following != null) openChat(following)
                 }
