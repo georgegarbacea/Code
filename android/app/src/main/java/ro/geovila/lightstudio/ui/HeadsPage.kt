@@ -69,7 +69,7 @@ fun HeadsScreen() {
         else if (st.blackout) BigButton("Aprinde luminile", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.blackout(false) }
 
         if (look.auto && st.mode == Mode.CHALET && !cfg.safety.movingHeadsInChalet)
-            Hint("În modul Relax capetele stau stinse. Alege mai jos un efect, de exemplu 🪩 Club, sau pornește petrecerea.", warn = true)
+            Hint("În modul Relax capetele stau stinse. Alege mai jos un efect, de exemplu 🕺 Club, sau pornește petrecerea.", warn = true)
         WheelWizard()
 
         Panel {

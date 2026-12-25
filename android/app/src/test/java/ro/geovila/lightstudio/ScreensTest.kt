@@ -215,9 +215,12 @@ class ScreensTest {
 
     @Test fun headsPage() {
         prepare(Mode.PARTY, admin = false)
+        ShowController.editConfig { ro.geovila.lightstudio.core.reachHeads(it, ro.geovila.lightstudio.core.HeadReach.WALLS) }
         rule.setContent { GeoVilaTheme { AppRoot() } }
         rule.onNodeWithText("Heads").performClick()
         rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("🎨  Învață culorile").assertExists()
+        shot("14a-heads-sus", 6)
         rule.onNodeWithText("⭕ Cercuri").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(500)
         org.junit.Assert.assertEquals("circle", ShowController.state.value.headFx)

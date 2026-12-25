@@ -65,7 +65,7 @@ object HeadFxLib {
     /** The gallery on the Heads page, in the order it is shown. The first one, "auto", follows the party. */
     val list: List<HeadFx> = listOf(
         HeadFx("auto",    "🎉 Urmează petrecerea"),
-        HeadFx("club",    "🪩 Club (de toate)",     MhProgram.SPIN, section = "peak", gobo = true,
+        HeadFx("club",    "🕺 Club (de toate)",     MhProgram.SPIN, section = "peak", gobo = true,
             mix = listOf(MhProgram.SPIN, MhProgram.SYM_SWEEP, MhProgram.WHIP, MhProgram.CIRCLE, MhProgram.CROSS, MhProgram.CHASE, MhProgram.EIGHT, MhProgram.RANDOM)),
         HeadFx("panels",  "🔗 Ca panourile",        MhProgram.WALL),
         HeadFx("spin",    "🌀 Rotire prin cameră",  MhProgram.SPIN,      section = "peak"),
@@ -389,7 +389,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         if (wallRgb != null) for (i in 0 until count) {
             val want = wallRgb.getOrElse(i) { 0xFFFFFF }
             sinceColor[i] += dt
-            val rest = if (rq.mode == Mode.LOUNGE) 4f else 0.3f
+            val rest = when { rq.mode == Mode.LOUNGE -> 4f; rq.look != null || disco || reactive -> 0.9f; else -> 1.9f }     // a wheel is a motor: no rattling
             if (want != colRgb[i] && sinceColor[i] > rest && (beat || sinceColor[i] > rest + 0.6f)) { colRgb[i] = want; sinceColor[i] = 0f; hold = maxOf(hold, 0.08f) }
             val raw = rq.wall?.rgb?.get(if (sides.getOrElse(i) { 1 } < 0) 0 else 1) ?: want
             ringRgb[i][0] = (raw shr 16 and 255) / 255f; ringRgb[i][1] = (raw shr 8 and 255) / 255f; ringRgb[i][2] = (raw and 255) / 255f

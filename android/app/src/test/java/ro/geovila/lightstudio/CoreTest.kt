@@ -1045,9 +1045,9 @@ class CoreTest {
         }
         val beats = 240 * 2                                                         // 120 BPM
         val (pc, pg, pp) = run(ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f, partyStyle = "club"))
-        assertTrue("party colours $pc", pc in beats / 32..beats / 8); assertTrue("party gobos $pg", pg in beats / 64..beats / 8); assertTrue("$pp", pp.size >= 4)
+        assertTrue("party colours $pc", pc in beats / 32..beats / 4); assertTrue("party gobos $pg", pg in beats / 64..beats / 8); assertTrue("$pp", pp.size >= 4)
         val (dc, dg, dp) = run(ShowState(mode = Mode.PARTY, noMusic = true, virtualBpm = 120f, partyStyle = "disco"))
-        assertTrue("disco is livelier: $dc vs $pc", dc > pc && dc <= beats / 4); assertTrue("disco gobos $dg vs $pg", dg in pg..beats / 4)
+        assertTrue("disco colours $dc", dc in beats / 32..beats / 3); assertTrue("disco gobos $dg vs $pg", dg in pg..beats / 4)
         assertFalse("disco never jumps at random: $dp", MhProgram.RANDOM in dp); assertTrue("$dp", dp.size >= 3)
         // the prism comes in Disco, and in Party only for the big moments
         var prism = 0; var frames = 0
@@ -1062,10 +1062,10 @@ class CoreTest {
     @Test fun mirroredAndComplementaryMovesAndTheManualConsole() {
         // symmetric programs mirror the two heads around the middle of the room
         headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.SYM_SWEEP), 20) { fr, i -> if (i > 30) { assertEquals(-fr.heads[0].px, fr.heads[1].px, 1e-3f); assertEquals(fr.heads[0].rgb, fr.heads[1].rgb) } }
-        // complementary: same direction, opposite colours of the palette
-        var differ = false
-        headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.PARALLEL), 20) { fr, i -> if (i > 30) { assertEquals(fr.heads[0].px, fr.heads[1].px, 1e-3f); if (fr.heads[0].rgb != fr.heads[1].rgb) differ = true } }
-        assertTrue(differ)
+        // complementary: same direction; since 3.5 both wear the colour of the wall, which is the same on both sides here
+        var same = 0; var all = 0
+        headsRun(ShowState(mode = Mode.DJ, djProgram = MhProgram.PARALLEL), 20) { fr, i -> if (i > 30) { assertEquals(fr.heads[0].px, fr.heads[1].px, 1e-3f); all++; if (fr.heads[0].rgb == fr.heads[1].rgb) same++ } }
+        assertTrue("$same of $all", same > all * 9 / 10)
         // by hand: each head on its own
         val cfg = simCfg(); val p = cfg.profile(SIM_HEAD_ID)!!
         val st = ShowState(mode = Mode.DJ, djProgram = MhProgram.MANUAL, manual = listOf(

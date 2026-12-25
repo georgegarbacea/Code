@@ -42,11 +42,12 @@ class WallLight {
             c[2] += ((top / (6f * f.rows) * 2.5f).coerceIn(0f, 1f) - c[2]) * min(1f, dt * 10f)
             held[s] += dt
             if (w < 0.05f) continue                                            // a dark wall: the last colour stays
-            for (b in 0..BINS) { hist[s][b] += (now[b] - hist[s][b]) * k; for (ch in 0..2) sum[s][b][ch] += (nowSum[b][ch] - sum[s][b][ch]) * k }
+            val kc = min(1f, dt * 2.5f)                                         // the colour of a phrase, not of one flash
+            for (b in 0..BINS) { hist[s][b] += (now[b] - hist[s][b]) * kc; for (ch in 0..2) sum[s][b][ch] += (nowSum[b][ch] - sum[s][b][ch]) * kc }
             fun score(b: Int) = if (b == BINS) hist[s][b] else hist[s][b] + 0.5f * (hist[s][(b + 1) % BINS] + hist[s][(b + BINS - 1) % BINS])
             var best = 0; for (b in 1..BINS) if (score(b) > score(best)) best = b
             val old = bin[s]
-            if (old < 0 || best != old && held[s] > 0.25f && score(best) > 1.25f * score(old)) { bin[s] = best; held[s] = 0f }
+            if (old < 0 || best != old && held[s] > 0.5f && score(best) > 1.5f * score(old)) { bin[s] = best; held[s] = 0f }
             val v = sum[s][bin[s]]
             if (maxOf(v[0], v[1], v[2]) > 1e-3f) rgb[s] = pure(v)
         }
