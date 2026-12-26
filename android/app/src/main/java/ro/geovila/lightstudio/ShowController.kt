@@ -496,7 +496,7 @@ object ShowController {
     val maxLeft = MutableStateFlow(0)
     private fun maxTick() {
         val now = android.os.SystemClock.elapsedRealtime(); val minutes = config.value.safety.maxMinutes
-        if (maxClock.over(now, state.value.duo == Duos.MAX, live, minutes)) Handler(Looper.getMainLooper()).post { setState { it.afterMax() } }
+        if (maxClock.over(now, Duos.storms(state.value.duo), live, minutes)) Handler(Looper.getMainLooper()).post { setState { it.afterMax() } }
         maxLeft.value = maxClock.left(now, minutes)
     }
     private fun sleepTick() {
@@ -792,7 +792,7 @@ object ShowController {
                     }
                 }
                 val dmx = fr.dmxOut
-                val dmxInt = 1f / (if (st.duo == Duos.MAX) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
+                val dmxInt = 1f / (if (Duos.storms(st.duo)) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
                 dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
                 if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {
                     dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)

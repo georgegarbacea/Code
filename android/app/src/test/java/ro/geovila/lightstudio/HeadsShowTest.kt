@@ -126,6 +126,27 @@ class HeadsShowTest {
         assertTrue("$bright of ${travel.size}", bright > travel.size * 8 / 10)          // dark only while a wheel turns; assertTrue("$stands of $hits", stands > hits * 7 / 10); assertTrue("${travel.average()}", travel.average() > 130)
     }
 
+    /** Levels Color: the beam and the ring wear the colour of the panels, white strikes in between, and no wheel is seen turning. */
+    @Test fun levelsColorWearsTheColourOfThePanels() {
+        val base = installedConfig().let { it.copy(ledNode = it.ledNode.copy(fps = 60)) }; val names = listOf(0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0)
+        val cfg = base.copy(fixtureProfiles = base.fixtureProfiles.map { p -> if (p.id != SOLO) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }); val p = cfg.profile(SOLO)!!
+        for (named in listOf(true, false)) for (bpm in listOf(126f, 136f, 174f)) {
+            val c = if (named) cfg else base; val e = ShowEngine(c); val st = Duos.byId("levelscolor")!!.apply(ShowState()); var white = 0; var colour = 0; var seen = 0; var turns = 0; var turned = 9f; var wheel = -1; var off = 0; var ringOff = 0; var ringColour = 0; val worn = HashSet<Int>()
+            repeat(60 * 60) { i -> val b = (i / 60f * bpm / 60f).toInt(); val ph = i / 60f * bpm / 60f - b; val hit = kotlin.math.exp(-ph * 5f)
+                val f = e.step(1f / 60f, AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.6f, silent = false), st); if (i < 360) return@repeat
+                val w = f.dmx[7].toInt() and 255; if (wheel >= 0 && w != wheel) { turned = 0f; turns++ }; wheel = w; val lit = (f.dmx[5].toInt() and 255) > 0; if (lit && turned < 0.15f) seen++; turned += 1f / 60f
+                if (lit) { val h = f.heads[0]; if (h.rgb == 0xFFFFFF) white++ else { colour++; worn += h.rgb }; if (h.ring != 0xFFFFFF) ringColour++
+                    if (h.rgb != 0xFFFFFF && FixtureDmx.nearest(p.rings, h.ring, 1) != FixtureDmx.nearest(p.rings, FixtureDmx.fullBright(h.rgb), 1)) ringOff++
+                    // the panels in the same moment: the hue of their light, as the wheel would show it
+                    var r = 0f; var g = 0f; var bl = 0f; for (k in f.preview.d.indices step 3) { r += f.preview.d[k]; g += f.preview.d[k + 1]; bl += f.preview.d[k + 2] }; val top = maxOf(r, g, bl)
+                    if (h.rgb != 0xFFFFFF && top > 30f) { val x = floatArrayOf((h.rgb shr 16 and 255) / 255f, (h.rgb shr 8 and 255) / 255f, (h.rgb and 255) / 255f); val y = floatArrayOf(r / top, g / top, bl / top); if ((0..2).maxOf { kotlin.math.abs(x[it] - y[it]) } > 0.75f) off++ } } }
+            println("BREATHE maxcolour named=$named $bpm white $white colour $colour worn ${worn.map { it.toString(16) }} turns $turns seen $seen off $off ring other $ringOff ring coloured $ringColour")
+            assertEquals("a wheel seen turning", 0, seen)
+            if (named) { assertTrue("$colour in colour, $white white", colour > white && white > colour / 6); assertTrue("$worn", worn.size >= 2); assertEquals(0, ringOff); assertTrue("$off of $colour unlike the panels", off < colour / 5); assertTrue("$turns turns a minute", turns in 6..40) }
+            else { assertEquals(0, colour); assertTrue("the ring brings the colour", ringColour > white / 2) }
+        }
+    }
+
     /**
      * What the first film from GeoVila showed: without haze an open beam is a dot, the wheels were seen turning, the ring lit
      * the wall without a pause and the heads stood for seconds.  Now: patterns, dark wheels, a ring that strikes, no standing.

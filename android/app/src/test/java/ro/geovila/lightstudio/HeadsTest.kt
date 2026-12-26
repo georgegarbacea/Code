@@ -222,7 +222,7 @@ class HeadsTest {
                 if (i > 300) { n++; if (f.heads.any { it.dimmer > 0.05f }) heads++; if (f.preview.d.any { it > 0.1f }) wall++; lo = minOf(lo, f.heads[0].py); hi = maxOf(hi, f.heads[0].py) }
             }
             out.append("${d.id} heads ${heads * 100 / n}% wall ${wall * 100 / n}% lean $lo..$hi; ")
-            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > (if (d.id == Duos.MAX) n / 5 else if (d.id == Duos.LEVELS) n / 4 else n / 2))       // Levels is dark between its flashes, those of the other one are shorter still
+            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > (if (Duos.storms(d.id)) n / 5 else if (d.id == Duos.LEVELS) n / 4 else n / 2))       // Levels is dark between its flashes, those of the other one are shorter still
             // no music: both calm down
             var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
             repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }

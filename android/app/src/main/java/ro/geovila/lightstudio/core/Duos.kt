@@ -10,20 +10,25 @@ data class Loudness(val brightness: Float, val heads: Float, val master: Float, 
 class Duo(val id: String, val name: String, val hint: String, val effect: String, val palette: String, val look: String = "auto", val choreo: Choreo = Choreo.NONE) {
     fun apply(st: ShowState) = st.copy(mode = Mode.DJ, djEffect = effect, djPalette = palette, headFx = look, headPalette = "auto", headsEnabled = true,
         choreo = if (choreo == Choreo.NONE) "auto" else choreo.name, duo = id, blackout = false)
-        .let { if (id != Duos.MAX || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master, st)) }
+        .let { if (!Duos.storms(id) || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master, st)) }
 }
 
 object Duos {
     /** The one that is a show of its own (see [LevelsShow]). */
     const val LEVELS = "levels"
-    /** The same without restraint: white heads and everything at full light. */
+    /** The same without restraint: the heads, too, flash at full light. */
     const val MAX = "levelsmax"
+    /** The storm in the colours of the wall, with white blows in between. */
+    const val COLOR = "levelscolor"
+    /** Those at full light, which end by themselves after a while. */
+    fun storms(id: String) = id == MAX || id == COLOR
     /** Fast flashes: asked about every time, and never started again by themselves. */
-    fun flashes(id: String) = id == LEVELS || id == MAX
+    fun flashes(id: String) = id == LEVELS || storms(id)
 
     val ALL = listOf(
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),
+        Duo(COLOR, "🎨 Levels Color", "Ca MAX, cu capetele în culorile panourilor", "club_flash", "neon", look = "show"),
         Duo("stage", "🎬 Show de scenă", "Fiecare lovitură a capetelor se vede și pe panouri", "rainbow_waves", "club", look = "show"),
         Duo("room", "🗺 Din perete prin cameră", "Lumina iese din panouri, trece pe tavan și prin cameră, apoi se întoarce", "rainbow_waves", "electric", look = "room"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),
@@ -46,13 +51,13 @@ object Duos {
 fun ShowState.after(old: ShowState): ShowState {
     val n = ended(old); val b = n.before ?: return n
     // Levels MAX is over: the light goes back to where it was, except what was moved by hand meanwhile
-    return if (n.duo == Duos.MAX) n else n.copy(before = null, brightness = if (n.brightness == 1f) b.brightness else n.brightness, headsLevel = if (n.headsLevel == 1f) b.heads else n.headsLevel, master = if (n.master == 1f) b.master else n.master)
+    return if (Duos.storms(n.duo)) n else n.copy(before = null, brightness = if (n.brightness == 1f) b.brightness else n.brightness, headsLevel = if (n.headsLevel == 1f) b.heads else n.headsLevel, master = if (n.master == 1f) b.master else n.master)
 }
 
 /** Levels MAX has run its time: on with what was there before it, everything else as it is now. */
 fun ShowState.afterMax(): ShowState {
     val b = before?.back
-    return if (duo != Duos.MAX) this else if (b == null) copy(duo = "", headFx = "auto", choreo = "auto")
+    return if (!Duos.storms(duo)) this else if (b == null) copy(duo = "", headFx = "auto", choreo = "auto")
         else copy(mode = b.mode, djEffect = b.djEffect, djPalette = b.djPalette, headFx = b.headFx, headPalette = b.headPalette, choreo = b.choreo, duo = b.duo, headsEnabled = b.headsEnabled)
 }
 

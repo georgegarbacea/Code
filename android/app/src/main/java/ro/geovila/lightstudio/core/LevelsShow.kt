@@ -17,7 +17,7 @@ import kotlin.math.sin
  * before it starts.  Without fast there are at most two or three flashes a second.
  *
  * With storm on as well ("Levels MAX") nothing is held back: the wall flashes up to [STORM_A_SECOND] times a second and the
- * heads at full white on every sixteenth, from fully lit to fully dark.  Their own strobe is not used: the manual promises
+ * heads at full light on every sixteenth, white or ("Levels Color") in the colour of the wall, from fully lit to fully dark.  Their own strobe is not used: the manual promises
  * 25 a second, but the film from GeoVila shows about three, off the music, and heads that are dark most of the time.
  */
 class LevelsShow(private val g: Geometry) {
@@ -32,11 +32,17 @@ class LevelsShow(private val g: Geometry) {
     val head = FloatArray(2)
     /** The colour the heads wear now: one for a whole bar, a wheel is a motor. */
     var headColour = 0f; private set
-    /** The heads are to be plain white now, without a pattern in the beam: every filter costs light. */
-    val white100: Boolean get() = stormy && k > 0.5f
-    /** False while the wheels are still on their way to white. */
-    val whiteThere: Boolean get() = whiteFor > 0.2f
-    private var whiteFor = 0f
+    /** The storm decides what the heads wear: no pattern in the beam, white or the colour of the wall. */
+    val storming: Boolean get() = stormy && k > 0.5f
+    private var inColour = false
+    /** Plain white, for every filter costs light: always in "Levels MAX"; in "Levels Color" for the return of the bass and the first two of every eight bars. */
+    var whiteHeads = true; private set
+    private var twoColours = false
+    /** The place in the palette for a head: that of the wall, and where its halves differ, that of its half. */
+    fun colourOf(right: Boolean) = headColour + (if (twoColours && right) SECOND else 0f)
+    /** False while the colour wheels are still turning to what the storm asks for. */
+    val settled: Boolean get() = wornFor > 0.2f
+    private var worn = 9f; private var wornFor = 0f
     var stormy = false; private set
     /** The rhythm of this bar, one bit for every sixteenth. */
     private var bar = 0; private var lastTick = -1; private var div = 1; private var accent = 1f
@@ -53,10 +59,9 @@ class LevelsShow(private val g: Geometry) {
     private fun fire(col: Int) { env[col] = 1f }
     private fun left(col: Int) = col < NUM_PROFILES / 2
 
-    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, quickWall: Boolean = true) {
+    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true) {
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; return }
-        if (on) stormy = storm && fast
-        whiteFor = if (white100) whiteFor + dt else 0f
+        if (on) { stormy = storm && fast; inColour = stormy && coloured }
         t += dt; since += dt; bassAge += dt
         if (kick) bassAge = 0f
         val climbing = m.part == SongPart.BUILD || a.buildup > 0.5f
@@ -77,10 +82,18 @@ class LevelsShow(private val g: Geometry) {
         if (back) { beats = 0; n = 0; figure = Figure.ALL; white = 1f }
         if (beat) {
             beats++
-            if (beats % 8 == 0) { val f = Figure.entries; figure = if (stage == Stage.PEAK && beats % 32 == 0) Figure.ALL else f[(figure.ordinal + 1) % f.size]; n = 0; if (stage == Stage.PEAK) white = 0.8f }
-            if (beats % 4 == 0) hue = (hue + 0.29f) % 1f
-            if (beats % 4 == 3) headColour = (hue + 0.29f) % 1f          // the wheel is on its way before the first beat of the bar
+            if (beats % 8 == 0) { figure = nextFigure(beats); n = 0; if (stage == Stage.PEAK && (!inColour || whiteBars())) white = 0.8f }
+            if (beats % (if (inColour) 8 else 4) == 0) hue = (hue + 0.29f) % 1f
+            if (!inColour && beats % 4 == 3) headColour = (hue + 0.29f) % 1f          // the wheel is on its way before the first beat of the bar
         }
+        if (!inColour) { whiteHeads = stormy; twoColours = false } else {
+            // a wheel needs a fifth of a second: it turns at the end of two bars, and the darkness makes the next blow stronger
+            val turn = beats % 8 == 7 && a.beatPhase > 1f - (0.22f * (if (a.bpm in 60f..200f) a.pulseBpm else 120f) / 60f).coerceIn(0.2f, 0.7f)
+            if (stage == Stage.LOW || stage == Stage.CLIMB) whiteHeads = true          // ready for the bass to come back
+            else if (turn) { whiteHeads = whiteBars(beats + 1); headColour = (hue + 0.29f) % 1f; twoColours = nextFigure(beats + 1).let { it == Figure.SIDES || it == Figure.COLUMNS } }
+        }
+        val wear = if (whiteHeads) -1f else headColour + (if (twoColours) 2f else 0f)
+        if (!storming || wear != worn) { worn = wear; wornFor = 0f } else wornFor += dt
         // the bass itself where it can be heard, the beat where a wall of sound hides it
         val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 120f
         // sixteenths; eighths where sixteenths would be too fast for the wall
@@ -118,6 +131,9 @@ class LevelsShow(private val g: Geometry) {
             head[s] += (want - head[s]) * min(1f, dt * (if (want > head[s] && stage != Stage.LOW) 60f else if (stage == Stage.LOW) 2f else if (div > 1) 60f else 25f))
         }
     }
+
+    private fun nextFigure(b: Int) = if (stage == Stage.PEAK && b % 32 == 0) Figure.ALL else Figure.entries[(figure.ordinal + 1) % Figure.entries.size]
+    private fun whiteBars(b: Int = beats) = b / 8 % 4 == 0
 
     private fun mask() = if (stage == Stage.CLIMB) (if (climb > 0.75f) ROLL else EIGHTHS) else if (stormy) STORM[(beats / 4) % STORM.size] else BARS[(beats / 4) % BARS.size]
 
@@ -166,7 +182,7 @@ class LevelsShow(private val g: Geometry) {
     /** Over the picture of the wall, as far as the show is on. */
     fun paint(mix: Frame, pal: Palette) {
         if (k <= 0f) return
-        val a = pal.rgb(hue).copyOf(); val b = pal.rgb(hue + 0.37f).copyOf()
+        val a = pal.rgb(hue).copyOf(); val b = pal.rgb(hue + SECOND).copyOf()
         for (c in listOf(a, b)) { val top = max(0.05f, maxOf(c[0], c[1], c[2])); for (ch in 0..2) c[ch] = c[ch] / top }
         val lone = 0.5f + 0.5f * sin(t * 0.5f * PI.toFloat() / 3f)
         for (col in 0 until NUM_PROFILES) {
@@ -179,13 +195,15 @@ class LevelsShow(private val g: Geometry) {
                     Stage.GROOVE -> 0.6f * env[col] * (0.45f + 0.55f * (1f - abs(y - 0.5f) * 1.4f).coerceIn(0f, 1f))
                     Stage.PEAK -> env[col] * accent
                 }
-                val w = if (stage == Stage.PEAK) max(white, if (!stormy) 0f else if (mask() == ROLL) 1f else 0.4f) * env[col] else 0f
+                val w = if (stage == Stage.PEAK) max(white, if (!stormy) 0f else if (inColour && !whiteBars()) 0.1f else if (mask() == ROLL) 1f else 0.4f) * env[col] else 0f
                 for (ch in 0..2) { val x = ((c[ch] + (1f - c[ch]) * w) * v).coerceIn(0f, 1f); mix.d[o + ch] += (x - mix.d[o + ch]) * k }
             }
         }
     }
 
     companion object {
+        /** From the first to the second colour of a figure. */
+        const val SECOND = 0.37f
         const val MIN_GAP_S = 0.4f
         const val MOST_A_SECOND = 12f
         const val STORM_A_SECOND = 18f

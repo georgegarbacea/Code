@@ -205,11 +205,11 @@ fun DuoCards(grid: Boolean = false) {
             if (ro.geovila.lightstudio.core.Duos.flashes(d.id) && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
         }
     val left by ShowController.maxLeft.collectAsState()
-    if (st.duo == ro.geovila.lightstudio.core.Duos.MAX && left > 0) Hint("🌩 Levels MAX se oprește singur în $left min.", warn = true)
+    if (ro.geovila.lightstudio.core.Duos.storms(st.duo) && left > 0) Hint("${ro.geovila.lightstudio.core.Duos.byId(st.duo)?.name} se oprește singur în $left min.", warn = true)
     ask?.let { d ->
         AlertDialog(onDismissRequest = { ask = null }, containerColor = C.surface,
             title = { Text("⚠ Stroboscop rapid", color = C.warn) },
-            text = { Text((if (d.id == ro.geovila.lightstudio.core.Duos.MAX) "Levels MAX aprinde și stinge luminile de până la ${ro.geovila.lightstudio.core.LevelsShow.STORM_A_SECOND.toInt()} ori pe secundă, alb, la intensitate maximă. E intervalul cel mai periculos pentru epilepsie. Se oprește singur după ${cfg.safety.maxMinutes.let { if (it == 60) "o oră" else "$it minute" }}." else "Levels aprinde și stinge luminile de circa 10 ori pe secundă.") + " Nu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize.\n\nPornește-l doar dacă toți cei din cameră știu și sunt de acord.", color = C.text) },
+            text = { Text((if (ro.geovila.lightstudio.core.Duos.storms(d.id)) "${d.name} aprinde și stinge luminile de până la ${ro.geovila.lightstudio.core.LevelsShow.STORM_A_SECOND.toInt()} ori pe secundă, la intensitate maximă. E intervalul cel mai periculos pentru epilepsie. Se oprește singur după ${cfg.safety.maxMinutes.let { if (it == 60) "o oră" else "$it minute" }}." else "Levels aprinde și stinge luminile de circa 10 ori pe secundă.") + " Nu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize.\n\nPornește-l doar dacă toți cei din cameră știu și sunt de acord.", color = C.text) },
             confirmButton = { TextButton({ ShowController.setState { d.apply(it) }; ask = null }) { Text("Pornesc", color = C.warn) } },
             dismissButton = { TextButton({ ask = null }) { Text("Nu") } })
     }

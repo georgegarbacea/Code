@@ -837,10 +837,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
         val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
-        levels.step(dt, Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = st.duo == Duos.MAX, quickWall = cfg.ledNode.fps >= 50)
+        levels.step(dt, Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = Duos.storms(st.duo), coloured = st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50)
         val flashing = levels.k > 0.5f
-        val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
-            val c = if (levels.white100) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.headColour)).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
+        val wallRgb = if (own && !levels.storming) null else IntArray(cfg.fixtures.size) { i ->
+            val c = if (levels.storming && levels.whiteHeads) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
             val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
             if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
         }
@@ -875,9 +875,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
-            for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.white100) !levels.whiteThere else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
-                if (levels.stormy) h.strobe = 0f; if (flashing) h.ring = if (v > 0.25f) (if (levels.white100) 0xFFFFFF else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
-                if (levels.white100) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0 } }
+            for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
+                if (levels.stormy) h.strobe = 0f
+                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = 0 }
+                // a wheel whose colours nobody has named yet stays white: then the ring alone brings the colour of the wall
+                val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads
+                if (flashing) h.ring = if (v > 0.25f) (if (levels.storming) (if (filter) FixtureDmx.fullBright(h.rgb) else FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))))) else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
+            }
         }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)

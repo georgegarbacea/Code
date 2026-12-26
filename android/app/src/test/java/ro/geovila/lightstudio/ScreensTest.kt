@@ -237,6 +237,9 @@ class ScreensTest {
         assertTrue(ShowController.state.value.duo == ""); rule.onNodeWithText("de până la 18 ori pe secundă", substring = true).assertExists()
         rule.onNodeWithText("Pornesc").performClick(); rule.waitForIdle()
         ShowController.state.value.let { assertTrue("$it", it.duo == "levelsmax" && it.brightness == 1f && it.headsLevel == 1f) }
+        // its sister in colour asks as well, keeps the full light and does not forget how it was before
+        rule.onNodeWithText("🎨 Levels Color").performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.duo == "levelsmax"); rule.onNodeWithText("Pornesc").performClick(); rule.waitForIdle()
+        ShowController.state.value.let { assertTrue("$it", it.duo == "levelscolor" && it.brightness == 1f && it.before?.brightness == 0.5f) }
         rule.onNodeWithText("🕺 Disco").performClick(); rule.waitForIdle()
         ShowController.state.value.let { assertTrue("$it", it.duo == "disco" && it.brightness == 0.5f && it.headsLevel == 0.6f) }
     }
