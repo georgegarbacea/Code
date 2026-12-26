@@ -255,7 +255,7 @@ data class AppConfig(
     val mapMirror: Boolean = false,      // the map: the arrows left and right as seen from the other side of the room
     val guardDance: Boolean = true,       // heads on the floor light the ceiling, the wall behind them and the floor, never the people in front
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 9,
+    val version: Int = 10,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -352,6 +352,16 @@ fun measureTilt(c: AppConfig, profileId: String, rangeDeg: Float): AppConfig {
     return if (n.fixtures.any { it.onFloor }) reachHeads(n, if (floorReachable(n)) HeadReach.ROOM else HeadReach.WALLS) else n
 }
 
+/**
+ * How fast a head on the floor is asked to go, degrees a second.  The maker does not say what the motors can do; a head
+ * that cannot follow only lags a little, for the figures wait at their ends.  The first versions stopped at 220 and 180.
+ */
+const val HEAD_PAN_SPEED = 320f
+const val HEAD_TILT_SPEED = 260f
+
+/** Heads still at the old limits get the new ones; a limit set by hand stays. */
+fun quickerHeads(c: AppConfig): AppConfig = c.copy(fixtures = c.fixtures.map { if (it.maxPanSpeed == 220f && it.maxTiltSpeed == 180f) it.copy(maxPanSpeed = HEAD_PAN_SPEED, maxTiltSpeed = HEAD_TILT_SPEED) else it })
+
 /** Every head stands on the floor and goes as far as [r]; saved places and protected zones keep pointing where they did. */
 fun reachHeads(c: AppConfig, want: HeadReach): AppConfig {
     val r = if (want == HeadReach.ROOM && !floorReachable(c)) HeadReach.WALLS else want
@@ -359,7 +369,7 @@ fun reachHeads(c: AppConfig, want: HeadReach): AppConfig {
     return base.copy(fixtures = base.fixtures.map { f ->
         if (base.profile(f.profileId)?.kind != "head") return@map f
         val kx = f.panSpanDeg / r.panDeg; val tilt = min(r.tiltDeg, f.tiltRange(base.profile(f.profileId)!!) / 2f); val ky = f.tiltSpanDeg / tilt
-        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = tilt, maxPanSpeed = 220f, maxTiltSpeed = 180f,
+        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = tilt, maxPanSpeed = HEAD_PAN_SPEED, maxTiltSpeed = HEAD_TILT_SPEED,
             positions = f.positions.map { it.copy(x = (it.x * kx).coerceIn(-1f, 1f), y = (it.y * ky).coerceIn(-1f, 1f)) },
             avoid = f.avoid?.let { z -> z.copy(x0 = z.x0 * kx, y0 = z.y0 * ky, x1 = z.x1 * kx, y1 = z.y1 * ky) })
     })
@@ -540,7 +550,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 9,
+        version = 10,
     ).let { n ->
         // up to version 5 the heads were set as if hanging, or on the floor but only for the ceiling: the settings nobody
         // changed get the wide movement
@@ -554,7 +564,7 @@ fun sanitize(c: AppConfig): AppConfig {
         val moved = if (flat) reachHeads(n, HeadReach.ROOM) else if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
         // nobody goes below the height of the eyes on the word of a manual
         val low = moved.fixtures.any { f -> f.onFloor && moved.profile(f.profileId)?.kind == "head" && f.tiltSpanDeg > EYES_FROM }
-        if (low && !floorReachable(moved)) reachHeads(moved, HeadReach.WALLS) else moved
+        (if (low && !floorReachable(moved)) reachHeads(moved, HeadReach.WALLS) else moved).let { if (c.version < 10) quickerHeads(it) else it }
     }
 }
 

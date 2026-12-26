@@ -85,6 +85,7 @@ fun HeadsScreen() {
             ToggleRow("Heads pornite", "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
             LabeledSlider("Luminozitate", st.headsLevel, 0.05f..1f, "${(st.headsLevel * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsLevel = v) } }
             LabeledSlider("Viteza mișcării", st.headsSpeed, 0f..1f, "${(st.headsSpeed * 100).toInt()}%") { v -> ShowController.setState { it.copy(headsSpeed = v) } }
+            Hint("La refren și la drop capetele merg singure de două ori mai repede. Peste 70% fac asta mai des, sub 30% deloc.")
         }
         Panel("Panouri + Heads împreună") { DuoCards(grid = true) }
         Panel("Cât de departe se mișcă") {

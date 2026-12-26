@@ -856,7 +856,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
-            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor, cfg.guardDance && it.backDeg() != null) },
+            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed * (0.75f + 0.5f * st.headsSpeed), it.maxTiltSpeed * (0.75f + 0.5f * st.headsSpeed), it.onFloor, cfg.guardDance && it.backDeg() != null) },
             wall = wallLight, wallRgb = wallRgb,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { f -> val prof = cfg.profile(f.profileId); if (cfg.guardDance && f.onFloor && prof != null) f.positions.map { forTheShow(f, prof, it, !deep(f, prof)) } else f.positions }, room = rooms(), mapped = mapped,
         ), sides)

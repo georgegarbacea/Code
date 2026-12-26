@@ -52,6 +52,10 @@ class StageWall(private val g: Geometry) {
                 RoomPlace.DANCE -> 1f - smoothstep(0.25f, 0.6f, y); RoomPlace.DOOR -> smoothstep(0.3f, 0.65f, out) * smoothstep(0.3f, 0.6f, y)
                 else -> smoothstep(0.4f, 0.75f, y)
             }
+            MovingHeadShow.SNAP -> gauss(out - s.out, 0.28f)
+            MovingHeadShow.FLYOUT -> { val u = s.pos % 2f; if (u < 1.35f) gauss(y - u / 1.35f, 0.24f) else 0.05f }                          // it rises with them, then waits in the dark
+            MovingHeadShow.BALLYHOO -> gauss(out - (0.5f + 0.5f * sin(TAU * s.pos / 4f)), 0.3f)
+            MovingHeadShow.PINGPONG -> { val n = if (s.pos < 6f) s.beat else (s.pos * 2f).toInt(); if (left == (n % 2 == 0)) 1f - 0.5f * out else 0.05f }
             else -> gauss(out - min(1f, into * 1.3f), 0.3f)                // a star: out from the middle
         }.coerceIn(0f, 1f)
     }
