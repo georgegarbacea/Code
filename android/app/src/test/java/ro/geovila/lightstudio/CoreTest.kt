@@ -715,7 +715,7 @@ class CoreTest {
         val fixed = listOf(2, 1, 0, 2, 1, 0, 0, 1, 2, 0, 1, 2)
         assertEquals(fixed, pos(AppConfig()))
         val up = sanitize(AppConfig(profiles = old, version = 2))
-        assertEquals(fixed, pos(up)); assertEquals(8, up.version)
+        assertEquals(fixed, pos(up)); assertEquals(9, up.version)
         assertEquals(old.map { it.dataUp }, up.profiles.map { it.dataUp })
         assertEquals(old.map { it.port }, up.profiles.map { it.port })
         // a mapping the owner set on purpose after the update stays as it is
@@ -1102,7 +1102,7 @@ class CoreTest {
         val old = AppConfig(version = 3, fixtureProfiles = listOf(panther40Profile(), genericDimmerProfile()),
             fixtures = listOf(FixtureCfg("Moving Head stânga", "beamz_panther40_11ch", address = 1), FixtureCfg("Moving Head dreapta", "beamz_panther40_11ch", address = 12, side = 1)))
         val up = sanitize(old)
-        assertEquals(8, up.version); assertEquals(listOf(1, 14), up.fixtures.map { it.address }); assertTrue(up.fixtures.all { it.profileId == SOLORAY_ID })
+        assertEquals(9, up.version); assertEquals(listOf(1, 14), up.fixtures.map { it.address }); assertTrue(up.fixtures.all { it.profileId == SOLORAY_ID })
         assertNull(up.profile("beamz_panther40_11ch")); assertNotNull(up.profile(SIM_HEAD_ID)); assertTrue(up.profile(SIM_HEAD_ID)!!.simulated)
         // a profile the owner had verified himself is kept
         val kept = sanitize(old.copy(fixtureProfiles = listOf(panther40Profile().copy(verified = true), genericDimmerProfile())))
