@@ -126,6 +126,30 @@ class HeadsShowTest {
         assertTrue("$bright of ${travel.size}", bright > travel.size * 8 / 10)          // dark only while a wheel turns; assertTrue("$stands of $hits", stands > hits * 7 / 10); assertTrue("${travel.average()}", travel.average() > 130)
     }
 
+    /**
+     * What the first film from GeoVila showed: without haze an open beam is a dot, the wheels were seen turning, the ring lit
+     * the wall without a pause and the heads stood for seconds.  Now: patterns, dark wheels, a ring that strikes, no standing.
+     */
+    @Test fun whatTheFilmShowed() {
+        val base = floor(HeadReach.WALLS); val names = listOf(0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0)
+        val cfg = base.copy(fixtureProfiles = base.fixtureProfiles.map { p -> if (p.id != SOLO) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }); val p = cfg.profile(SOLO)!!
+        for (id in listOf("stage", "bass", "laser", "disco", "eq")) for (bpm in listOf(93f, 126f)) {
+            val e = ShowEngine(cfg); val st = Duos.byId(id)!!.apply(ShowState()); var lit = 0; var open = 0; var ring = 0; var n = 0; var strikes = 0; var was = false; var other = 0; var still = 0; var longest = 0; var last: Pair<Float, Float>? = null; val wheel = IntArray(3) { -1 }; var turned = 9f; var seen = 0; var turns = 0
+            repeat(60 * 60) { i -> val b = (i / 60f * bpm / 60f).toInt(); val ph = i / 60f * bpm / 60f - b; val hit = kotlin.math.exp(-ph * 5f)
+                val f = e.step(1f / 60f, AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.7f, silent = false), st)
+                val h = f.heads[0]; val now = FixtureDmx.angles(cfg.fixtures[0], p, h.px, h.py); if (i < 600) { last = now; return@repeat }
+                n++; val dmx = f.dmx[5].toInt() and 255; if (dmx > 20) { lit++; if (h.gobo == 0 || h.prism == 0) open++ }
+                for ((k, ch) in listOf(7, 8, 9).withIndex()) { val v = f.dmx[ch].toInt() and 255; if (wheel[k] >= 0 && v != wheel[k]) { turned = 0f; turns++ }; wheel[k] = v }
+                if (turned < 0.12f && dmx > 5) seen++; turned += 1f / 60f
+                val r = h.ring != 0; if (r) { ring++; if (!was) strikes++; if (h.rgb != 0xFFFFFF && FixtureDmx.nearest(p.rings, h.ring, 1) != FixtureDmx.nearest(p.rings, FixtureDmx.fullBright(h.rgb), 1)) other++ }; was = r
+                last?.let { if (kotlin.math.hypot(now.first - it.first, now.second - it.second) < 0.1f) { still++; longest = maxOf(longest, still) } else still = 0 }; last = now }
+            println("BREATHE film $id $bpm lit ${100 * lit / n}% open ${100 * open / lit}% ring ${100 * ring / n}% strikes ${strikes * 60f / n}/s other $other seen $seen of $turns turns still ${longest / 60f}s")
+            assertTrue("$id open $open of $lit", open < lit / 10); assertEquals("$id wheels seen", 0, seen); assertTrue("$id ring $ring of $n", ring in n / 6..n * 7 / 10); assertTrue("$id strikes $strikes", strikes * 60f / n in 0.8f..3.2f)
+            assertEquals("$id colour of the ring", 0, other); assertTrue("$id stands ${longest / 60f}", longest < 75)
+            var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st); repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }; assertTrue("$id ring in silence", f.heads.all { it.ring == 0 })
+        }
+    }
+
     /** Heads at the old limits of the show get the new ones once, one set by hand stays; nothing else is touched. */
     @Test fun theHeadsGetQuickerOnce() {
         val old = floor(HeadReach.WALLS).let { c -> c.copy(version = 9, fixtures = c.fixtures.mapIndexed { i, f -> if (i == 0) f.copy(maxPanSpeed = 220f, maxTiltSpeed = 180f) else f.copy(maxPanSpeed = 90f, maxTiltSpeed = 180f) }) }

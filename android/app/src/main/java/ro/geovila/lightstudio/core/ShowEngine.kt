@@ -852,7 +852,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             palette = headPal, goboCount = if (!rich && look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null && !paired) headRest else still,
-            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, drive = driveK, part = moment.part, tension = max(moment.tension, a.buildup), deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
+            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, bigPicture = !cfg.haze, drive = driveK, part = moment.part, tension = max(moment.tension, a.buildup), deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
@@ -876,7 +876,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
-                if (levels.stormy) h.strobe = levels.strobe[if (sides[i] < 0) 0 else 1]; if (levels.white100) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0 } }
+                if (levels.stormy) h.strobe = levels.strobe[if (sides[i] < 0) 0 else 1]; if (flashing) h.ring = if (v > 0.25f && !mh.turning) (if (levels.white100) 0xFFFFFF else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
+                if (levels.white100) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0 } }
         }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)

@@ -75,7 +75,8 @@ class LevelsShow(private val g: Geometry) {
         if (beat) {
             beats++
             if (beats % 8 == 0) { val f = Figure.entries; figure = if (stage == Stage.PEAK && beats % 32 == 0) Figure.ALL else f[(figure.ordinal + 1) % f.size]; n = 0; if (stage == Stage.PEAK) white = 0.8f }
-            if (beats % 4 == 0) { hue = (hue + 0.29f) % 1f; headColour = hue }
+            if (beats % 4 == 0) hue = (hue + 0.29f) % 1f
+            if (beats % 4 == 3) headColour = (hue + 0.29f) % 1f          // the wheel is on its way before the first beat of the bar
         }
         // the bass itself where it can be heard, the beat where a wall of sound hides it
         val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 120f

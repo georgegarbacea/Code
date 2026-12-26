@@ -265,6 +265,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val part: SongPart = SongPart.VERSE, val tension: Float = 0f,      // where the song is, for the figures that tell a story
         val room: List<Map<RoomPlace, SavedPos>> = emptyList(), val mapped: Boolean = false,      // per head: the map of the room; mapped = complete enough for the figures
         val drive: Float = 1f,             // how strong the music is right now, 0..1: it sets the pace of the movement
+        val bigPicture: Boolean = false,   // no haze in the air: an open beam is but a dot on the wall, so there is nearly always a pattern in it, spread by the prism
         val deep: Boolean = false,         // the light falls to nothing between the beats
         val look: HeadFx? = null,          // a look picked on the Heads page: its figure, its light, with or without music
     )
@@ -364,11 +365,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             }
         }
         // quiet music, slow figures; strong music, full pace – in halves, so that the turning points stay on the beats
-        if (rq.deep) { if (rq.drive < 0.5f) half = true else if (rq.drive > 0.6f) half = false; if (half) rate *= 0.5f }
+        if (rq.deep) { if (rq.drive < 0.36f) half = true else if (rq.drive > 0.46f) half = false; if (half) rate *= 0.5f }
         // the strong part of the song goes at double tempo, as fast as the motors can; the slider moves the point where that begins.
         // Not with the floor in reach: there the beam would cross the height of the eyes, dark, twice as often
         val strong = rq.part == SongPart.CHORUS || rq.part == SongPart.DROP
-        val from = if (rq.speed >= 1.25f) 0.55f else if (rq.speed <= 0.75f) 9f else if (strong) 0.75f else 0.9f
+        val from = (if (bpm < 105f) -0.2f else 0f) + if (rq.speed >= 1.25f) 0.55f else if (rq.speed <= 0.75f) 9f else if (strong) 0.75f else 0.9f
         twice = sync && rq.deep && !half && !staged && !a.silent && rate == 1f && program !in ONCE && !floor(rq) && rq.drive > (if (twice) from - 0.12f else from)
         if (twice) rate = 2f
         if (beat) { beatsInProgram++; beatsInColor++; beatsInGobo++; beats++ }
@@ -387,8 +388,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val auto = rq.mode != Mode.CHALET
         val colorEvery = when { rq.mode == Mode.LOUNGE -> 48; reactive -> 4; disco -> 8; else -> 16 }
         if (auto && (beatsInColor >= colorEvery && beat || drop || sectionChanged && beatsInColor >= 4)) {
-            beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f; hold = 0.12f
+            beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f; hold = WHEEL_S
         }
+        val offBeat = a.silent || a.beatPhase in 0.48f..0.7f
         val optics = rq.optics
         if (optics != null) {
             // the beam goes with the picture on the wall; the wheels turn on a beat, in the dark, and not at every whim of the director
@@ -396,10 +398,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             val fresh = rq.picture != shownPicture
             if (beat && (fresh && beatsInGobo >= 4 || shownPicture.isEmpty() || beatsInGobo >= optics.every)) { beatsInGobo = 0; shownPicture = rq.picture; patternN++ }
             val on = HeadOptics.of(shownPicture).takeIf { rq.look?.optics == null && shownPicture.isNotEmpty() } ?: optics
-            val g = if (on.gobo || rq.projection) HeadOptics.pattern(shownPicture, patternN, rq.goboCount) else 0
-            val pr = (if (prismBeats > 0 || program == MhProgram.SHOW && picture(rq) == 7) 2 else on.prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
-            if (g != gobo) { gobo = g; hold = maxOf(hold, 0.15f) }
-            if (pr != prism) { prism = pr; hold = maxOf(hold, 0.1f) }
+            val big = rq.bigPicture && rq.look?.optics != HeadOptics.BEAM
+            val g = if (on.gobo || rq.projection || big) HeadOptics.pattern(shownPicture, patternN, rq.goboCount) else 0
+            val pr = (if (prismBeats > 0 || program == MhProgram.SHOW && picture(rq) == 7) 2 else if (big) maxOf(on.prism, 1 + patternN % 2) else on.prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
+            // the wheels turn between two beats, where the light is down anyway, and are there for the next one
+            if (offBeat) { if (g != gobo) { gobo = g; hold = WHEEL_S }; if (pr != prism) { prism = pr; hold = maxOf(hold, 0.15f) } }
         } else if (rq.goboCount > 1) {
             val goboEvery = when { rq.look != null -> 8; rq.mode == Mode.LOUNGE -> 96; reactive -> 8; disco -> 16; else -> 32 }
             if (!auto) gobo = 0
@@ -440,8 +443,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             val want = wallRgb.getOrElse(i) { 0xFFFFFF }
             sinceColor[i] += dt
             val rest = when { rq.mode == Mode.LOUNGE -> 4f; rq.look != null || disco || reactive -> 0.9f; else -> 1.9f }     // a wheel is a motor: no rattling
-            if (want != colRgb[i] && sinceColor[i] > rest && (beat || sinceColor[i] > rest + 0.6f)) { colRgb[i] = want; sinceColor[i] = 0f; hold = maxOf(hold, 0.08f) }
-            val raw = rq.wall?.rgb?.get(if (sides.getOrElse(i) { 1 } < 0) 0 else 1) ?: want
+            if (want != colRgb[i] && sinceColor[i] > rest && (offBeat || sinceColor[i] > rest + 0.6f)) { colRgb[i] = want; sinceColor[i] = 0f; hold = WHEEL_S }
+            // the ring shows the colour of the beam, so that a head is one colour; while the colours of the wheel are unknown, that of the wall
+            val raw = if (colRgb[i] != 0xFFFFFF) colRgb[i] else rq.wall?.rgb?.get(if (sides.getOrElse(i) { 1 } < 0) 0 else 1) ?: want
             ringRgb[i][0] = (raw shr 16 and 255) / 255f; ringRgb[i][1] = (raw shr 8 and 255) / 255f; ringRgb[i][2] = (raw and 255) / 255f
         }
         // in the very lively style the wheels turn under the light: a dark gap would land exactly on the kick
@@ -527,6 +531,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             if (staged && aim == null && m == null) want *= gate[i]
             if (hold > 0f) want = 0f
             level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive || follow && rq.deep) 45f else if (follow) 25f else 10f) else if (follow && staged && shape[i] >= 0f) 45f else if (follow && rq.deep) 16f else if (reactive || aim != null || rq.look != null) 9f else 3f))
+            if (hold > 0f) level[i] = 0f                       // at once: nobody is to see the other colours of the wheel pass by
             h.dimmer = level[i]
             h.strobe = if (rq.strobe && rq.mode != Mode.CHALET && rq.mode != Mode.LOUNGE && flash > 0.6f) 0.6f else 0f
             h.gobo = m?.gobo ?: gobo
@@ -548,7 +553,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 rq.mode == Mode.LOUNGE -> scaleRgb(ringColor, 0.45f)
                 a.silent && a.silenceS > 3f && rq.look == null -> 0
                 rq.look != null && a.silent -> if (rq.look.program == MhProgram.HOME) scaleRgb(ringColor, 0.7f * rq.look.dimmer) else 0
-                rq.deep -> scaleRgb(ringColor, 0.1f + 0.9f * hit)
+                // it lights the whole wall behind the head, and it cannot be dimmed: on with the hit, off in between, dark where the beam is
+                rq.deep -> { val own = staged && shape[i] >= 0f && picture(rq) != BALLYHOO
+                    if (if (own) shape[i] > 0.5f else hit > (if (rq.drive > 0.4f) 0.3f else 0.6f) && (!staged || gate[i] > 0.5f)) scaleRgb(ringColor, 1f) else 0 }
                 reactive -> scaleRgb(ringColor, 0.15f + 0.85f * max(max(a.bass, a.sub).coerceIn(0f, 1f), kickEnv))
                 else -> scaleRgb(ringColor, 0.3f + 0.7f * pulse)
             }
@@ -595,8 +602,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         when (pic) {
             RIVER -> { goTo(i, side, if (p < 2f || p >= 7.4f) RoomPlace.PANEL else if (p < 3.5f) RoomPlace.CEILING else landing(rq), rq); gate[i] = if (p >= 1f && p < 7.4f) 1f else 0f }
             HOMEWARD -> { goTo(i, side, if (p < 2.5f) landing(rq) else if (p < 4.2f) RoomPlace.CEILING else RoomPlace.PANEL, rq); gate[i] = if (p < 6.4f) 1f else 0f }
-            else -> goTo(i, side, place(rq), rq)
+            else -> { goTo(i, side, place(rq), rq); return }
         }
+        // it stays there for beats, but it does not stand: a small round on the wall
+        val t = PI.toFloat() * p; aimAt[0] = (aimAt[0] + side * 0.1f * sin(t)).coerceIn(-1f, 1f); if (!floor(rq)) aimAt[1] = (aimAt[1] + 0.07f * cos(t)).coerceIn(-1f, 1f)
     }
 
     /**
@@ -638,7 +647,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 val n = if (p < 6f) b else (p * 2f).toInt(); val mine = Math.floorMod(n + i, 2) == 0
                 x = 0.3f + 0.7f * sin(tau * p / 8f); y = 0.62f * cos(tau * p / 8f); shape[i] = if (mine) 1f else 0f
             }
-            else -> { x = 0.5f; y = if (b < 4) 0.45f else -0.45f }         // a star: it stands, the prism turns
+            else -> { x = 0.5f + 0.18f * sin(tau * p / 4f); y = (if (b < 4) 0.45f else -0.45f) + 0.06f * cos(tau * p / 4f) }         // a star: it only sways, the prism turns
         }
         // half a beat of darkness before the next picture: it makes the first strike
         if (rq.part != SongPart.BUILD && p > 7.5f) gate[i] = 0f
@@ -709,6 +718,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     }
 
     companion object {
+        /** So long a wheel needs to its next slot. */
+        private const val WHEEL_S = 0.2f
         /** Places all around the room (direction in quarter turns, lean) for the heads that take turns. */
         private val CHASE = arrayOf(floatArrayOf(0.6f, 0.8f), floatArrayOf(0.1f, -0.9f), floatArrayOf(-0.5f, 0.6f), floatArrayOf(0.4f, -0.95f), floatArrayOf(0.9f, 1f), floatArrayOf(0.3f, 0.35f))
         private val STRIKES = arrayOf(floatArrayOf(0.2f, 0.15f), floatArrayOf(0.5f, 0.6f), floatArrayOf(0.9f, 0.3f), floatArrayOf(1.1f, 0.66f),

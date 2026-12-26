@@ -259,7 +259,7 @@ class HeadsTest {
 
     /** The beam goes with the picture: other pictures, other patterns and prisms; the wheels do not rattle. */
     @Test fun patternsAndPrismGoWithThePictureOnTheWall() {
-        val cfg = installedConfig(); val seen = HashMap<String, Set<Pair<Int, Int>>>()
+        val cfg = installedConfig().copy(haze = true); val seen = HashMap<String, Set<Pair<Int, Int>>>()
         for (fx in listOf("bass_explosion", "laser_show", "checker", "cosmic_vortex", "fireworks", "aurora_curtains")) {
             val e = ShowEngine(cfg); val va = VirtualAudio(); val n = HashMap<Pair<Int, Int>, Int>(); var turns = 0; var last = -1
             repeat(60 * 60) { i ->
