@@ -18,6 +18,11 @@ import ro.geovila.lightstudio.core.FixtureDmx
 import ro.geovila.lightstudio.core.Frame
 import ro.geovila.lightstudio.core.Geometry
 import ro.geovila.lightstudio.core.HeadReach
+import ro.geovila.lightstudio.core.MovingHeadShow
+import ro.geovila.lightstudio.core.RoomPlace
+import ro.geovila.lightstudio.core.learn
+import ro.geovila.lightstudio.core.roomReady
+import ro.geovila.lightstudio.core.spot
 import ro.geovila.lightstudio.core.SOLORAY_ID
 import ro.geovila.lightstudio.core.VirtualAudio
 import ro.geovila.lightstudio.core.WallLight
@@ -388,5 +393,48 @@ class HeadsTest {
         assertTrue("$seen", seen.containsAll((0..7).toList())); assertTrue("k $most", most > 0.7f)
         assertTrue("floor", floorY.average() < 0.42); assertTrue("wings", wings[0].average() > wings[1].average() + 0.15)
         assertTrue("jump $jump", jump < 0.25f); assertTrue("mean ${mean / n}", mean / n > 0.5); assertTrue("$tops", tops.values.all { it > 0.5f })
+    }
+
+    /** The map: a place keeps its direction when the limits change, and the light goes wall, ceiling, floor – and never into the eyes. */
+    @Test fun theLightCrossesTheMappedRoom() {
+        val plain = installedConfig(); assertTrue(!roomReady(plain))
+        val at = mapOf(RoomPlace.PANEL to (0.35f to 0.45f), RoomPlace.CEILING to (0.05f to 0.1f), RoomPlace.DANCE to (0.2f to 0.9f), RoomPlace.TABLE to (0.7f to 0.3f))
+        val cfg = plain.copy(fixtures = plain.fixtures.map { f -> at.entries.fold(f) { o, (pl, xy) -> o.learn(pl, plain.profile(f.profileId)!!, f.side * xy.first, xy.second) } })
+        assertTrue(roomReady(cfg)); assertEquals(cfg.fixtures.map { it.room }, sanitize(cfg).fixtures.map { it.room })
+        for (f in cfg.fixtures) { val s = f.spot(RoomPlace.PANEL)!!; assertEquals(f.side * 0.35f, s.x, 0.001f); assertEquals(0.45f, s.y, 0.001f) }
+        val near = reachHeads(cfg, HeadReach.WALLS); val p = cfg.profile(cfg.fixtures[0].profileId)!!
+        near.fixtures[0].let { f -> val s = f.spot(RoomPlace.PANEL)!!; val was = cfg.fixtures[0].spot(RoomPlace.PANEL)!!
+            assertEquals(FixtureDmx.angles(cfg.fixtures[0], p, was.x, was.y).second, FixtureDmx.angles(f, p, s.x, s.y).second, 0.01f); assertEquals(null, f.spot(RoomPlace.DANCE)) }
+        assertTrue(!roomReady(near)); assertTrue(placeHeads(cfg, false).fixtures.all { it.room.isEmpty() })
+
+        fun play(c: AppConfig, st: ShowState, each: (Int, Int, EngineFrame, ShowEngine) -> Unit) { val e = ShowEngine(c)
+            repeat(60 * 100) { i -> val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
+                each(i, b, e.step(1f / 60f, AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.7f, silent = false), st), e) } }
+        val first = FloatArray(3) { -1f }; var order = 0; var runs = 0; val near2 = HashMap<RoomPlace, Float>(); var wallHigh = 0.0; var wallLow = 9.0; var jump = 0f; var last: FloatArray? = null
+        play(cfg, Duos.byId("room")!!.apply(ShowState())) { i, _, f, e ->
+            val s = e.mh.stage
+            if (i > 900 && s != null) {
+                assertTrue("${s.picture}", s.picture in listOf(MovingHeadShow.RIVER, MovingHeadShow.HOMEWARD, MovingHeadShow.PLACES))
+                val h = f.heads[0]; val fx = cfg.fixtures[0]; val lean = kotlin.math.abs(FixtureDmx.angles(fx, p, h.px, h.py).second - 135f)
+                if (h.dimmer > 0.02f) assertTrue("lit at $lean", lean <= EYES_FROM || lean >= EYES_TO)
+                if (h.dimmer > 0.3f) for (pl in at.keys) { val t = fx.spot(pl)!!; val d = maxOf(kotlin.math.abs(t.x - h.px) * fx.panSpanDeg, kotlin.math.abs(t.y - h.py) * fx.tiltSpanDeg); near2.merge(pl, d, ::minOf) }
+                val w = e.stageWall.gain.average()
+                if (s.picture == MovingHeadShow.RIVER) {
+                    if (s.pos < 0.6f) first.fill(-1f)          // the light of the picture before is still going out
+                    if (s.pos in 0.8f..1.6f) wallHigh = maxOf(wallHigh, w); if (s.pos in 4f..6.5f) wallLow = minOf(wallLow, w)
+                    if (h.dimmer > 0.3f && s.pos >= 0.6f) { val k = if (lean > EYES_TO) 2 else if (lean < 25f) 1 else 0; if (first[k] < 0f) first[k] = s.pos }
+                    if (s.pos > 7.9f && first.any { it >= 0f }) { runs++; if (first.all { it >= 0f } && first[0] < first[1] && first[1] < first[2]) order++; first.fill(-1f) }
+                }
+                val g = e.stageWall.gain; last?.let { l -> var d = 0f; for (k in l.indices) d += kotlin.math.abs(g[k] - l[k]); jump = maxOf(jump, d / l.size) }; last = g.copyOf()
+            }
+        }
+        println("BREATHE room places $near2 river $order of $runs wall $wallHigh then $wallLow jump $jump")
+        assertTrue("$near2", at.keys.all { near2[it]!! < 6f }); assertTrue("$order of $runs", runs >= 2 && order == runs)
+        assertTrue("wall $wallHigh $wallLow", wallLow < wallHigh * 0.8); assertTrue("jump $jump", jump < 0.25f)
+        // the AI Director and the stage show take the map along, and do without it where there is none
+        val with = HashSet<Int>(); val without = HashSet<Int>()
+        play(cfg, ShowState(mode = Mode.PARTY, headFx = "show")) { _, _, _, e -> e.mh.stage?.let { with += it.picture } }
+        play(plain, ShowState(mode = Mode.PARTY, headFx = "show")) { _, _, _, e -> e.mh.stage?.let { without += it.picture } }
+        assertTrue("$with", with.containsAll(listOf(MovingHeadShow.RIVER, MovingHeadShow.HOMEWARD, MovingHeadShow.PLACES))); assertTrue("$without", without.none { it >= MovingHeadShow.RIVER })
     }
 }

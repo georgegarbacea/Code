@@ -44,6 +44,13 @@ class StageWall(private val g: Geometry) {
             4 -> { val at = s.pos / 4f - kotlin.math.floor(s.pos / 4f); val d = abs(across - at); gauss(min(d, 1f - d), 0.17f) }                // round and round
             5 -> gauss(y - (1f - min(1f, into * 2.2f)) * 0.9f, 0.24f)      // it falls down the wall and lands on the floor with the heads
             6 -> (1f - 0.75f * smoothstep(0.35f, 0.75f, y)) * gauss(out - (0.5f + 0.5f * sin(TAU * s.pos / 4f)), 0.4f)      // low and wide
+            MovingHeadShow.RIVER -> if (s.pos < 2.2f) gauss(out - s.pos / 1.2f, 0.3f) else if (s.pos < 7.2f) 0.12f else 1f - out      // the light runs outwards and leaves the wall; the heads take it over
+            MovingHeadShow.HOMEWARD -> if (s.pos < 5f) 0.12f else if (s.pos < 6.8f) gauss(out - (1f - (s.pos - 5f) / 1.8f), 0.32f) else 1f                      // the heads bring it back, it gathers at the fireplace
+            MovingHeadShow.PLACES -> when (s.place) {                       // the part of the wall that is nearest to where the heads strike
+                RoomPlace.PANEL -> smoothstep(0.3f, 0.65f, out); RoomPlace.FIRE -> 1f - smoothstep(0.3f, 0.65f, out)
+                RoomPlace.DANCE -> 1f - smoothstep(0.25f, 0.6f, y); RoomPlace.DOOR -> smoothstep(0.3f, 0.65f, out) * smoothstep(0.3f, 0.6f, y)
+                else -> smoothstep(0.4f, 0.75f, y)
+            }
             else -> gauss(out - min(1f, into * 1.3f), 0.3f)                // a star: out from the middle
         }.coerceIn(0f, 1f)
     }

@@ -40,6 +40,7 @@ enum class MhProgram(val label: String) {
     CHASE("Pe rând"),
     WALL("Ca panourile"),
     SHOW("Show de scenă"),
+    ROOM("Prin cameră (după hartă)"),
     MANUAL("Manual"),
 }
 
@@ -71,6 +72,7 @@ object HeadFxLib {
         HeadFx("club",    "🕺 Club (de toate)",     MhProgram.SPIN, section = "peak", gobo = true,
             mix = listOf(MhProgram.SPIN, MhProgram.SYM_SWEEP, MhProgram.WHIP, MhProgram.CIRCLE, MhProgram.CROSS, MhProgram.CHASE, MhProgram.EIGHT, MhProgram.RANDOM)),
         HeadFx("show",    "🎬 Show de scenă",       MhProgram.SHOW,      section = "peak"),
+        HeadFx("room",    "🗺 Harta camerei",       MhProgram.ROOM,      section = "peak"),
         HeadFx("panels",  "🔗 Ca panourile",        MhProgram.WALL),
         HeadFx("spin",    "🌀 Rotire prin cameră",  MhProgram.SPIN,      section = "peak"),
         HeadFx("sweep",   "↔\uFE0F Baleiaj",        MhProgram.SYM_SWEEP),
@@ -260,6 +262,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val optics: HeadOptics? = null,    // patterns and prism that go with [picture]; null = the older free choice
         val picture: String = "",          // the effect on the wall
         val part: SongPart = SongPart.VERSE, val tension: Float = 0f,      // where the song is, for the figures that tell a story
+        val room: List<Map<RoomPlace, SavedPos>> = emptyList(), val mapped: Boolean = false,      // per head: the map of the room; mapped = complete enough for the figures
         val drive: Float = 1f,             // how strong the music is right now, 0..1: it sets the pace of the movement
         val deep: Boolean = false,         // the light falls to nothing between the beats
         val look: HeadFx? = null,          // a look picked on the Heads page: its figure, its light, with or without music
@@ -387,7 +390,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             if (beat && (fresh && beatsInGobo >= 4 || shownPicture.isEmpty() || beatsInGobo >= optics.every)) { beatsInGobo = 0; shownPicture = rq.picture; patternN++ }
             val on = HeadOptics.of(shownPicture).takeIf { rq.look?.optics == null && shownPicture.isNotEmpty() } ?: optics
             val g = if (on.gobo || rq.projection) HeadOptics.pattern(shownPicture, patternN, rq.goboCount) else 0
-            val pr = (if (prismBeats > 0 || program == MhProgram.SHOW && picture() == 7) 2 else on.prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
+            val pr = (if (prismBeats > 0 || program == MhProgram.SHOW && picture(rq) == 7) 2 else on.prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
             if (g != gobo) { gobo = g; hold = maxOf(hold, 0.15f) }
             if (pr != prism) { prism = pr; hold = maxOf(hold, 0.1f) }
         } else if (rq.goboCount > 1) {
@@ -441,15 +444,15 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         dim = (dim + 0.3f * flash * (rq.look?.dimmer ?: 1f)).coerceIn(0f, 1f) * rq.dimmer
 
         if (program != lastProgram) { lastProgram = program; if (program != MhProgram.MANUAL) ease = 0f }
-        ease = min(1f, ease + dt / (if (rq.mode == Mode.LOUNGE) 6f else if (dj) 1.5f else if (program == MhProgram.SHOW) 0.7f else 2f))
+        ease = min(1f, ease + dt / (if (rq.mode == Mode.LOUNGE) 6f else if (dj) 1.5f else if (staged) 0.7f else 2f))
         // every beat gives the movement a push: fast on the hit, slow just before the next one, on the whole as far as the figure asks
         push += ((if (rq.deep && !a.silent) 0.45f + 0.4f * rq.drive else 0f) - push) * min(1f, dt * 2f)
         val w = 2f * PI.toFloat() * (phase + push * rate / (2f * PI.toFloat()) * sin(2f * PI.toFloat() * a.beatPhase)) / 8f          // one cycle = 8 beats
         val stop = floor(phase / 8f).toInt()            // the tour moves on once a cycle
         val pulse = exp(-a.beatPhase * 3f)
-        stage = if (program != MhProgram.SHOW || a.silent) null else shown.also {
+        stage = if (!staged || a.silent) null else shown.also {
             it.beat = Math.floorMod(floor(phase).toInt(), 8); it.pos = (phase % 8f + 8f) % 8f; it.tension = rq.tension.coerceIn(0f, 1f)
-            it.picture = if (rq.part == SongPart.BUILD) CLIMB else picture(); it.out = min(1f, kotlin.math.abs(STRIKES[it.beat][0]) / 1.1f)
+            it.picture = if (rq.part == SongPart.BUILD) CLIMB else picture(rq); it.place = place(rq); it.out = min(1f, kotlin.math.abs(STRIKES[it.beat][0]) / 1.1f)
         }
         for (i in 0 until count) {
             val side = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat()
@@ -482,11 +485,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 MhProgram.WHIP -> { tx = side * 0.6f * sin(w * 0.25f); ty = if (floor(phase / 2f).toInt() % 2 == 0) 0.85f else -0.7f }
                 MhProgram.CHASE -> { val p = CHASE[Math.floorMod(turn(i), CHASE.size)]; tx = side * p[0] * 1.6f; ty = p[1] }
                 MhProgram.WALL -> { wallPoint(side, rq); tx = aimAt[0]; ty = aimAt[1] }
-                MhProgram.SHOW -> { stage(i, side, rq); tx = aimAt[0] * 0.8f; ty = aimAt[1] }
+                MhProgram.SHOW, MhProgram.ROOM -> { stage(i, side, rq); tx = aimAt[0] * 0.8f; ty = aimAt[1] }
                 MhProgram.MANUAL -> { tx = m?.x ?: 0f; ty = m?.y ?: 0f }
             }
             // slew limiting keeps the motion smooth and protects the mechanics; into a new figure the heads glide, they do not snap
-            val full = when (program) { MhProgram.TOUR -> if (rq.mode == Mode.LOUNGE) 0.9f else 2.2f; MhProgram.RANDOM, MhProgram.MANUAL -> 6f; MhProgram.SHOW -> 24f; else -> 12f }
+            val full = when (program) { MhProgram.TOUR -> if (rq.mode == Mode.LOUNGE) 0.9f else 2.2f; MhProgram.RANDOM, MhProgram.MANUAL -> 6f; MhProgram.SHOW, MhProgram.ROOM -> 24f; else -> 12f }
             val soft = minOf(full, if (rq.mode == Mode.LOUNGE || rq.mode == Mode.CHALET) 0.7f else 2.5f)
             val k = min(1f, dt * (soft + (full - soft) * ease * ease))
             var dx = (tx - target[i][0]) * k; var dy = (ty - target[i][1]) * k
@@ -509,10 +512,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             if (follow) {
                 val p = rq.wall!!.pulse[if (side < 0) 0 else 1]
                 // in the stage show the beam is lit while it strikes, for the movement is what one sees, and out before the next beat
-                val sustain = if (program == MhProgram.SHOW) 0.6f * (1f - smoothstep(0.42f, 0.62f, a.beatPhase)) else 0f
+                val sustain = if (staged) 0.6f * (1f - smoothstep(0.42f, 0.62f, a.beatPhase)) else 0f
                 want *= if (rq.deep) maxOf(sustain, min(1f, hit * 1.25f) * (0.75f + 0.25f * p), 0.2f * p * p) * (0.08f + 0.92f * rq.drive.coerceIn(0f, 1f).pow(1.2f))       // every beat a hit as strong as the wall is, then down to nothing; weak music, weak light
                     else 0.08f + 0.92f * maxOf(p * (0.6f + 0.4f * p), 0.55f * kickEnv, min(1f, flash)).coerceIn(0f, 1f)
             }
+            if (staged && aim == null && m == null) want *= gate[i]
             if (hold > 0f) want = 0f
             level[i] += (want - level[i]) * min(1f, dt * (if (want > level[i]) (if (reactive || follow && rq.deep) 45f else if (follow) 25f else 10f) else if (follow && rq.deep) 16f else if (reactive || aim != null || rq.look != null) 9f else 3f))
             h.dimmer = level[i]
@@ -547,26 +551,53 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private fun turn(i: Int) = Math.floorDiv(floor(phase / 2f).toInt() + i + 1, 2)
 
     /** What the heads play in the stage show, for the wall's half of it (see [StageWall]). */
-    class Stage { var picture = 0; var beat = 0; var pos = 0f; var out = 0f; var tension = 0f }
+    class Stage { var picture = 0; var place = RoomPlace.CEILING; var beat = 0; var pos = 0f; var out = 0f; var tension = 0f }
     private val shown = Stage()
     /** The picture of the stage show that is on, null while the heads do something else. */
     var stage: Stage? = null; private set
 
     /** The picture of the stage show that is on now: another one every eight beats. */
-    private fun picture() = ORDER[Math.floorMod(floor(phase / 8f).toInt(), ORDER.size)]
+    private fun picture(rq: Request): Int {
+        val order = if (program == MhProgram.ROOM) ROOM_ORDER else if (rq.mapped) MAPPED_ORDER else ORDER
+        return order[Math.floorMod(floor(phase / 8f).toInt(), order.size)]
+    }
+    private val staged: Boolean get() = program == MhProgram.SHOW || program == MhProgram.ROOM
+    private val gate = FloatArray(count) { 1f }
+
+    /** The place both heads strike now: a new one every two beats, only places that every head knows. */
+    private fun place(rq: Request): RoomPlace {
+        val known = TRIP.filter { p -> p.need || p == RoomPlace.FIRE && !rq.mapped || rq.room.isNotEmpty() && rq.room.all { p in it } }
+        return known[Math.floorMod(floor(phase / 2f).toInt(), known.size)]
+    }
+    private fun goTo(i: Int, side: Float, p: RoomPlace, rq: Request) {
+        val lim = rq.limits.getOrNull(i)
+        val s = rq.room.getOrNull(i)?.get(p) ?: p.guess(side, lim?.panSpan ?: 90f, lim?.tiltSpan ?: 40f)
+        aimAt[0] = s.x; aimAt[1] = s.y
+    }
+
+    /** The figures of the room (see [RoomPlace]): the light leaves the wall, crosses the ceiling, lands on the floor – and goes home. */
+    private fun roomPicture(i: Int, side: Float, pic: Int, p: Float, rq: Request) {
+        when (pic) {
+            RIVER -> { goTo(i, side, if (p < 2f || p >= 7.4f) RoomPlace.PANEL else if (p < 3.5f) RoomPlace.CEILING else RoomPlace.DANCE, rq); gate[i] = if (p >= 1f && p < 7.4f) 1f else 0f }
+            HOMEWARD -> { goTo(i, side, if (p < 2.5f) RoomPlace.DANCE else if (p < 4.2f) RoomPlace.CEILING else RoomPlace.PANEL, rq); gate[i] = if (p < 6.4f) 1f else 0f }
+            else -> goTo(i, side, place(rq), rq)
+        }
+    }
 
     /**
      * The stage show of a head on the floor, as on a big rig: quick strikes from one place to the next that start on the beat
      * and then stand, wings, waves, scissors, fast cones, strikes on the floor.  Each way is short enough for the motors.
-     * [aimAt]: x in quarter turns, y as in [floorFigure].
+     * [aimAt]: x in quarter turns, y as in [floorFigure]; true = a place of the room, already as the head takes it.
      */
-    private fun stage(i: Int, side: Float, rq: Request) {
+    private fun stage(i: Int, side: Float, rq: Request): Boolean {
+        gate[i] = 1f
         val b = Math.floorMod(floor(phase).toInt(), 8); val p = (phase % 8f + 8f) % 8f; val tau = 2f * PI.toFloat()
         val s = if (Math.floorMod(floor(phase / 96f).toInt(), 2) == 0) side else 1f          // mostly mirrored, for a while in parallel
         var x = 0f; var y = 0f
         if (rq.part == SongPart.BUILD) {                                   // the climb: trembling from side to side, narrower and narrower, up to the zenith
             x = 0.5f; y = 0.62f * (1f - 0.9f * rq.tension.coerceIn(0f, 1f)) * (if (b % 2 == 0) 1f else -1f)
-        } else when (picture()) {
+        } else if (picture(rq) >= RIVER) { roomPicture(i, side, picture(rq), p, rq); return true }
+        else when (picture(rq)) {
             0 -> { x = STRIKES[b][0]; y = STRIKES[b][1] }                  // every beat another place
             1 -> { x = 0.9f; y = if (b % 2 == 0) 0.66f else 0.1f }         // the wings open and close
             2 -> { x = 0.25f; y = 0.55f * sin(tau * (p - i * 1f) / 4f) }   // a wave over the ceiling, the second head follows
@@ -576,7 +607,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             6 -> { x = 0.5f + 0.75f * sin(tau * p / 4f); y = 0.88f }       // wide over the floor
             else -> { x = 0.5f; y = if (b < 4) 0.45f else -0.45f }         // a star: it stands, the prism turns
         }
-        aimAt[0] = (s * x).coerceIn(-2f, 2f); aimAt[1] = y
+        aimAt[0] = (s * x).coerceIn(-2f, 2f); aimAt[1] = y; return false
     }
 
     /** The place that corresponds to the light of the head's half of the wall. */
@@ -630,7 +661,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 }
                 x = side * q * rnd[i][0]; y = rnd[i][1]
             }
-            MhProgram.SHOW -> { stage(i, side, rq); x = q * aimAt[0]; y = aimAt[1] }
+            MhProgram.SHOW, MhProgram.ROOM -> { if (stage(i, side, rq)) return; x = q * aimAt[0]; y = aimAt[1] }
             MhProgram.TOUR -> { val p = CHASE[Math.floorMod(floor(phase / 8f).toInt(), CHASE.size)]; x = side * q * p[0]; y = p[1] }
             MhProgram.WALL -> { wallPoint(side, rq); val p = Choreographer.floorAngles(aimAt[0], aimAt[1], lim); aimAt[0] = p.first; aimAt[1] = p.second; return }
         }
@@ -646,6 +677,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         private val FLOOR = arrayOf(floatArrayOf(0.1f, 0.95f), floatArrayOf(0.6f, 0.82f), floatArrayOf(1.1f, 0.95f), floatArrayOf(0.6f, 1f))
         /** The picture of [Stage] that belongs to the climb before a drop. */
         const val CLIMB = 8
+        const val RIVER = 10; const val HOMEWARD = 11; const val PLACES = 12
+        private val ROOM_ORDER = intArrayOf(RIVER, PLACES, HOMEWARD, PLACES)
+        private val MAPPED_ORDER = intArrayOf(0, 5, RIVER, 1, 6, HOMEWARD, 4, 5, PLACES, 3, 6, RIVER, 7, 5, HOMEWARD, 2, 6, PLACES)
+        private val TRIP = listOf(RoomPlace.PANEL, RoomPlace.DANCE, RoomPlace.FIRE, RoomPlace.CEILING, RoomPlace.DANCE, RoomPlace.TABLE, RoomPlace.DOOR)
         /** Every other picture is on the floor. */
         private val ORDER = intArrayOf(0, 5, 1, 6, 4, 5, 3, 6, 7, 5, 2, 6)
         /** A round for a room without haze, where the light is seen where it lands: ceiling, side wall, floor, across. */

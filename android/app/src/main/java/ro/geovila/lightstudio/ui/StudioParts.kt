@@ -196,6 +196,9 @@ fun MoodGrid(columns: Int = 2) {
 @Composable
 fun DuoCards(grid: Boolean = false) {
     val st by ShowController.state.collectAsState()
+    val cfg by ShowController.config.collectAsState()
+    // the pair that needs the map of the room is offered once there is one
+    val duos = ro.geovila.lightstudio.core.Duos.ALL.filter { it.look != "room" || ro.geovila.lightstudio.core.roomReady(cfg) }
     var ask by remember { mutableStateOf<ro.geovila.lightstudio.core.Duo?>(null) }
     @Composable fun card(d: ro.geovila.lightstudio.core.Duo, m: Modifier) =
         MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) {
@@ -208,10 +211,10 @@ fun DuoCards(grid: Boolean = false) {
             confirmButton = { TextButton({ ShowController.setState { d.apply(it) }; ask = null }) { Text("Pornesc", color = C.warn) } },
             dismissButton = { TextButton({ ask = null }) { Text("Nu") } })
     }
-    if (grid) for (row in ro.geovila.lightstudio.core.Duos.ALL.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (grid) for (row in duos.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (d in row) card(d, Modifier.weight(1f).fillMaxHeight())
     } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (d in ro.geovila.lightstudio.core.Duos.ALL) card(d, Modifier.width(168.dp).fillMaxHeight())
+        for (d in duos) card(d, Modifier.width(168.dp).fillMaxHeight())
     }
 }
 

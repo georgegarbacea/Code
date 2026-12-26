@@ -208,6 +208,7 @@ data class FixtureCfg(
     val onFloor: Boolean = false,       // standing on the floor, beam up, instead of hanging from above
     val maxPanSpeed: Float = 150f,      // degrees a second the choreographies may ask for: the show plans its moves inside this
     val maxTiltSpeed: Float = 100f,
+    val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
 )
 
 @Serializable
@@ -288,9 +289,9 @@ fun placeHeads(c: AppConfig, floor: Boolean): AppConfig {
         val p = c.profile(f.profileId)
         if (p == null || p.kind != "head") f
         else if (floor) f.copy(onFloor = true, invertTilt = false, tiltCenterDeg = p.tiltRangeDeg / 2f, tiltSpanDeg = FLOOR_TILT_SPAN,
-            panSpanDeg = 90f, positions = emptyList())
+            panSpanDeg = 90f, positions = emptyList(), room = emptyList())
         else { val d = def.getOrNull(i) ?: def[0]
-            f.copy(onFloor = false, invertTilt = d.invertTilt, tiltCenterDeg = d.tiltCenterDeg, tiltSpanDeg = d.tiltSpanDeg, panSpanDeg = d.panSpanDeg) }
+            f.copy(onFloor = false, invertTilt = d.invertTilt, tiltCenterDeg = d.tiltCenterDeg, tiltSpanDeg = d.tiltSpanDeg, panSpanDeg = d.panSpanDeg, room = emptyList()) }
     })
 }
 
@@ -467,7 +468,7 @@ fun sanitize(c: AppConfig): AppConfig {
         it.copy(
             address = it.address.coerceIn(1, 512), panSpanDeg = it.panSpanDeg.coerceIn(0f, 270f),
             tiltSpanDeg = it.tiltSpanDeg.coerceIn(0f, 135f), maxDimmer = it.maxDimmer.coerceIn(0f, 1f),
-            focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8),
+            focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8), room = it.room.filter { r -> r.pan.isFinite() && r.tilt.isFinite() }.distinctBy { r -> r.place }.take(16),
             maxPanSpeed = it.maxPanSpeed.coerceIn(20f, 400f), maxTiltSpeed = it.maxTiltSpeed.coerceIn(20f, 300f),
         )
     }

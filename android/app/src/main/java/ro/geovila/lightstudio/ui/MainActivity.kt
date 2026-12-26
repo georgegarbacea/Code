@@ -483,15 +483,16 @@ fun DjPanel(tab: String, onStrobe: () -> Unit) {
 
 /** Pan / tilt pad: drag the dot; both axes are -1..1 inside the calibrated, limited window of the heads. */
 @Composable
-fun XyPad(x: Float, y: Float, onChange: (Float, Float) -> Unit) {
+fun XyPad(x: Float, y: Float, label: String = "PAN ↔  ·  TILT ↕", onChange: (Float, Float) -> Unit) {
     var sz by remember { mutableStateOf(IntSize(1, 1)) }
     val density = LocalDensity.current
-    fun at(px: Float, py: Float) = onChange((px / sz.width * 2f - 1f).coerceIn(-1f, 1f), (1f - py / sz.height * 2f).coerceIn(-1f, 1f))
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
+    fun at(px: Float, py: Float) = change((px / sz.width * 2f - 1f).coerceIn(-1f, 1f), (1f - py / sz.height * 2f).coerceIn(-1f, 1f))
     Box(Modifier.fillMaxWidth().aspectRatio(1.8f).clip(RoundedCornerShape(14.dp)).background(C.surface2).border(1.dp, C.border, RoundedCornerShape(14.dp))
         .onSizeChanged { sz = it }
         .pointerInput(Unit) { detectTapGestures { at(it.x, it.y) } }
-        .pointerInput(Unit) { detectDragGestures { change, _ -> at(change.position.x, change.position.y) } }) {
-        Text("PAN ↔  ·  TILT ↕", color = C.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(6.dp))
+        .pointerInput(Unit) { detectDragGestures { c, _ -> at(c.position.x, c.position.y) } }) {
+        Text(label, color = C.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(6.dp))
         val dx = with(density) { ((x + 1f) / 2f * sz.width).toDp() } - 14.dp
         val dy = with(density) { ((1f - y) / 2f * sz.height).toDp() } - 14.dp
         Box(Modifier.offset(dx, dy).size(28.dp).clip(CircleShape).background(C.accent))

@@ -373,6 +373,12 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
     private var clubT = 0f                         // the heads stay in the club figures at least this long
+    private var mapOf: AppConfig? = null; private var spots: List<Map<RoomPlace, SavedPos>> = emptyList(); private var mapped = false
+    /** The map of the room for every head, worked out once for every configuration. */
+    private fun rooms(): List<Map<RoomPlace, SavedPos>> {
+        if (mapOf !== cfg) { mapOf = cfg; mapped = roomReady(cfg); spots = cfg.fixtures.map { f -> RoomPlace.entries.mapNotNull { p -> f.spot(p)?.let { p to it } }.toMap() } }
+        return spots
+    }
     val stageWall = StageWall(geometry)            // the panels' half of the heads' stage show
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -848,7 +854,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
             limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
             wall = wallLight, wallRgb = wallRgb,
-            prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions },
+            prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions }, room = rooms(), mapped = mapped,
         ), sides)
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
         pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back

@@ -16,6 +16,7 @@ object Duos {
     val ALL = listOf(
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo("stage", "🎬 Show de scenă", "Fiecare lovitură a capetelor se vede și pe panouri", "rainbow_waves", "club", look = "show"),
+        Duo("room", "🗺 Din perete pe podea", "Lumina iese din panouri, trece pe tavan și cade pe podea", "rainbow_waves", "electric", look = "room"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),
         Duo("call", "🗣 Întrebare și răspuns", "Peretele întreabă, capetele răspund", "club_flash", "electric", choreo = Choreo.CALL),
         Duo("bass", "💥 Explozie pe bas", "Basul lovește peste tot", "bass_explosion", "festival", look = "whip"),

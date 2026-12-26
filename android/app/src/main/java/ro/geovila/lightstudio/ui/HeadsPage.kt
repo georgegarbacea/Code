@@ -31,6 +31,7 @@ import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
 import ro.geovila.lightstudio.core.reachHeads
+import ro.geovila.lightstudio.core.roomReady
 
 /**
  * The moving heads on their own page: a gallery of looks, like the effects of the LED wall.
@@ -46,7 +47,7 @@ fun HeadsScreen() {
     val frameS = ShowController.frame.collectAsState()
     val starter = rememberStarter()
     val look = HeadFxLib.byId(st.headFx)
-    val looks = HeadFxLib.list.filter { !it.strobe || cfg.safety.strobeAllowed }
+    val looks = HeadFxLib.list.filter { (!it.strobe || cfg.safety.strobeAllowed) && (it.id != "room" || roomReady(cfg)) }
     val sim = cfg.fixtures.isNotEmpty() && cfg.fixtures.all { cfg.profile(it.profileId)?.simulated == true }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -74,6 +75,7 @@ fun HeadsScreen() {
         if (status.live && !st.noMusic && !look.auto && look.program != ro.geovila.lightstudio.core.MhProgram.HOME && ShowController.frame.collectAsState().value.silent)
             Hint("Nu aud muzică, de aceea capetele sunt stinse. Pornește muzica și intră pe ritm.", warn = true)
         WheelWizard()
+        RoomWizard()
 
         Panel {
             ToggleRow("Heads pornite", "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
