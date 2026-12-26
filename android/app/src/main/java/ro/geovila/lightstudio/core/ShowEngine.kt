@@ -806,7 +806,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             cfg.fixtures.any { it.onFloor } && (mood.stages.firstOrNull { it.name == cue.stage } ?: mood.stages[0]).heads >= 0.7f
         if (lively && (moment.part == SongPart.CHORUS || moment.part == SongPart.DROP || moment.part == SongPart.BUILD)) clubT = 6f
         else clubT = if (lively) max(0f, clubT - dt) else 0f
-        val look = picked ?: if (clubT > 0f) HeadFxLib.byId("club") else null
+        val look = picked ?: if (clubT > 0f) HeadFxLib.byId("show") else null
         val paired = st.duo.isNotEmpty() && st.mode == Mode.DJ       // wall and heads as one: they also fall silent together
         if (look != null) dance.release()
         else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
@@ -841,7 +841,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             palette = headPal, goboCount = if (!rich && look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
             chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null && !paired) headRest else still,
-            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, drive = driveK, deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
+            optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, drive = driveK, part = moment.part, tension = max(moment.tension, a.buildup), deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,

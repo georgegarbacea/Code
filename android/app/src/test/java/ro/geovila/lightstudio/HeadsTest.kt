@@ -144,7 +144,7 @@ class HeadsTest {
             val h = f.heads[0]
             if (i > 600) {
                 // (in the weak passages the heads are meant to be nearly dark)
-                if (f.moment.part == SongPart.CHORUS || f.moment.part == SongPart.DROP) { n++; if (h.dimmer > 0.12f) lit++ }; if (f.program in HeadFxLib.byId("club").mix) club++
+                if (f.moment.part == SongPart.CHORUS || f.moment.part == SongPart.DROP) { n++; if (h.dimmer > 0.12f) lit++ }; if (f.program == MhProgram.SHOW) club++
                 lo = minOf(lo, h.py); hi = maxOf(hi, h.py)
                 step = maxOf(step, kotlin.math.abs(h.px - lx) * 180f, kotlin.math.abs(h.py - ly) * 60f)
             }
@@ -338,6 +338,27 @@ class HeadsTest {
             for (p in listOf(0, 2)) { assertTrue("dark ${top.toList()}", top[p] < 0.08f); assertTrue("heads ${headTop.toList()}", headTop[p] < 0.12f) }
             for (p in listOf(1, 3)) { assertTrue("bright ${top.toList()}", top[p] > 0.35f); assertTrue("dark between ${low.toList()}", low[p] < 0.03f); assertTrue("heads ${headTop.toList()}", headTop[p] > 0.9f) }
             assertTrue("figures $pictures", pictures.size >= 6); assertTrue("$worst flashes a second at $bpm", worst in (if (fast) 7..13 else 1..3))
+        }
+    }
+
+    /** The stage show: more way than the club look, strikes that stand still before the next beat, lit on the way, and on the floor. */
+    @Test fun theStageShowStrikesAndStands() {
+        val cfg = installedConfig(); val p = cfg.profile(cfg.fixtures[0].profileId)!!; val way = HashMap<String, Float>()
+        for (look in listOf("club", "show")) {
+            val e = ShowEngine(cfg); var last: Pair<Float, Float>? = null; var lit = 0; var down = 0; var n = 0; var stands = 0; var beatsN = 0; var late = 0f; var early = 0f; var sum = 0f; var fast = 0f; val places = HashSet<Pair<Int, Int>>()
+            repeat(60 * 100) { i ->
+                val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
+                val f = e.step(1f / 60f, AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.7f, silent = false), ShowState(mode = Mode.PARTY, partyStyle = "ai", headFx = look))
+                val now = FixtureDmx.angles(cfg.fixtures[0], p, f.heads[0].px, f.heads[0].py)
+                last?.let { if (i > 600) { val d = kotlin.math.abs(now.first - it.first) + kotlin.math.abs(now.second - it.second); sum += d; n++; fast = maxOf(fast, kotlin.math.abs(now.first - it.first) * 60f)
+                    if (f.heads[0].dimmer > 0.1f) { lit++; if (kotlin.math.abs(now.second - 135f) >= EYES_TO) down++ }
+                    if (ph < 0.5f) early += d else if (ph > 0.8f) late += d
+                    if (i % 30 == 29) { beatsN++; if (late < 0.25f * early && early > 10f) stands++; early = 0f; late = 0f; places += (now.first / 20f).toInt() to (now.second / 20f).toInt() } } }
+                last = now
+            }
+            way[look] = sum / n * 60f
+            println("BREATHE stage $look ${way[look]} deg/s lit ${lit * 100 / n}% floor ${down * 100 / n}% strikes $stands of $beatsN places ${places.size} fastest $fast")
+            if (look == "show") { assertTrue("$stands of $beatsN", stands > beatsN / 5); assertTrue("lit $lit of $n", lit > n * 6 / 10); assertTrue("floor $down", down > n / 4); assertTrue("$places", places.size >= 20); assertTrue("$fast", fast <= 221f) }
         }
     }
 }
