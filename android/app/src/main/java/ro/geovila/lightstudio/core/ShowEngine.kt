@@ -371,6 +371,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
+    private var levels = LevelsShow(Geometry(cfg.rows))
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -462,7 +463,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
             return
         }
-        geometry = Geometry(c.rows)
+        geometry = Geometry(c.rows); levels = LevelsShow(geometry)
         mapper = Mapper(c)
         ctx = Ctx(geometry)
         layers.clear(); curId = ""
@@ -825,8 +826,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
         val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
+        levels.step(dt, st.duo == Duos.LEVELS && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick)
+        val flashing = levels.k > 0.5f
         val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
-            val c = wallLight.rgb[if (sides[i] < 0) 0 else 1]
+            val c = if (flashing) rgbInt(pal.rgb(levels.headColour)).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
             val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
             if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
         }
@@ -849,13 +852,17 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
         pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back
         val club = (st.mode == Mode.PARTY && mood == null && show == null && !director.style.soft || paired || mood != null && mood.drops && !mood.alwaysOn) &&
-            !newYear && !a.silent && !breathless && pumpWait <= 0f
+            !newYear && !a.silent && !breathless && pumpWait <= 0f && levels.k <= 0f
         val strong = if (club) force else 0f
         pumpK += (strong * 0.52f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
         pumpEnv += min((mh.hitNow.pow(0.55f) - pumpEnv) * min(1f, dt * 24f), dt * 8f)          // up within a tenth of a second: a swell, not a cut; it stays up longer than the heads, so the party is not dark on average
         // weak music leaves the wall in the dark, strong music brings it up
         dusk += ((if (club) 0.75f * (1f - driveK) else 0f) - dusk) * min(1f, dt * 2.5f)
         if (pumpK > 0.01f || dusk > 0.005f) { val g = (1f - pumpK + 1.9f * pumpK * pumpEnv) * (1f - dusk); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
+        if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
+            levels.paint(mix, pal)
+            for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k }
+        }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
         cfg.fixtures.forEachIndexed { i, fx ->

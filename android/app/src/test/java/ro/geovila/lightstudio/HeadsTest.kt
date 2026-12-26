@@ -201,7 +201,7 @@ class HeadsTest {
                 if (i > 300) { n++; if (f.heads.any { it.dimmer > 0.05f }) heads++; if (f.preview.d.any { it > 0.1f }) wall++; lo = minOf(lo, f.heads[0].py); hi = maxOf(hi, f.heads[0].py) }
             }
             out.append("${d.id} heads ${heads * 100 / n}% wall ${wall * 100 / n}% lean $lo..$hi; ")
-            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > n / 2)
+            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > (if (d.id == Duos.LEVELS) n / 4 else n / 2))       // Levels is dark between its flashes
             // no music: both calm down
             var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
             repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
@@ -311,6 +311,31 @@ class HeadsTest {
             }
             println("BREATHE strength ${st.mode} ${st.partyStyle} heads ${head.toList()} wall ${wall.toList()}")
             for (w in listOf(0, 2)) { assertTrue("$st ${head.toList()}", head[w] < 0.45f * head[w + 1] && head[w + 1] > 0.8f); assertTrue("$st ${wall.toList()}", wall[w] < 0.65f * wall[w + 1]) }
+        }
+    }
+
+    /** Levels: nearly dark without bass, flashes on the bass when it is back, dark in between, in changing figures; and never a fast strobe. */
+    @Test fun levelsFlashesOnTheBassAndRestsWithoutIt() {
+        for (bpm in listOf(126f, 174f)) {
+            val cfg = installedConfig(); val e = ShowEngine(cfg); val st = Duos.byId("levels")!!.apply(ShowState(brightness = 1f)); val spb = 60f / bpm
+            val top = FloatArray(4); val low = FloatArray(4) { 9f }; val headTop = FloatArray(4); val pictures = HashSet<Int>(); var worst = 0; var both = 0; var peaks = 0
+            val ups = ArrayDeque<Float>(); var armed = true; var peakV = 0f
+            for (part in 0..3) for (k in 0 until 60 * 30) {                               // no bass, bass, no bass, bass
+                val i = part * 1800 + k; val t = i / 60f; val beats = t / spb; val b = beats.toInt(); val ph = beats - b; val hit = kotlin.math.exp(-ph * 5f)
+                val b0 = (part * 30f / spb).toInt(); val kicks = when (part) { 0 -> 0; 1 -> b - b0; 2 -> (60f / spb).toInt() - (30f / spb).toInt(); else -> (60f / spb).toInt() - (30f / spb).toInt() + b - b0 }
+                val a = if (part % 2 == 0) AudioFeatures(t = t, level = 0.25f, bass = 0.1f, mid = 0.3f, high = 0.2f, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = kicks, energy = 0.25f, energyLong = 0.5f, silent = false)
+                    else AudioFeatures(t = t, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = kicks, energy = 0.85f, energyLong = 0.6f, silent = false)
+                val f = e.step(1f / 60f, a, st); val v = f.preview.d.average().toFloat(); val h = f.heads.maxOf { it.dimmer }
+                if (k > 360) {
+                    top[part] = maxOf(top[part], v); low[part] = minOf(low[part], v); headTop[part] = maxOf(headTop[part], h)
+                    if (part == 1 && ph < 0.12f) { var p = 0; for (c in 0 until 12) if (f.preview.d[f.preview.idx(c, 5)] + f.preview.d[f.preview.idx(c, 5) + 1] + f.preview.d[f.preview.idx(c, 5) + 2] > 0.3f) p = p or (1 shl c); pictures += p }
+                    if (part % 2 == 1) { if (armed && v > 0.15f) { ups.addLast(t); armed = false }; if (v < 0.06f) armed = true; while (ups.isNotEmpty() && t - ups.first() > 1f) ups.removeFirst(); worst = maxOf(worst, ups.size) }
+                }
+            }
+            println("BREATHE levels $bpm wall top ${top.toList()} low ${low.toList()} heads ${headTop.toList()} pictures ${pictures.size} flashes a second $worst")
+            for (p in listOf(0, 2)) { assertTrue("dark ${top.toList()}", top[p] < 0.08f); assertTrue("heads ${headTop.toList()}", headTop[p] < 0.12f) }
+            for (p in listOf(1, 3)) { assertTrue("bright ${top.toList()}", top[p] > 0.35f); assertTrue("dark between ${low.toList()}", low[p] < 0.03f); assertTrue("heads ${headTop.toList()}", headTop[p] > 0.9f) }
+            assertTrue("figures $pictures", pictures.size >= 6); assertTrue("$worst flashes a second", worst in 1..3)
         }
     }
 }

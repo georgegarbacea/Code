@@ -10,7 +10,11 @@ class Duo(val id: String, val name: String, val hint: String, val effect: String
 }
 
 object Duos {
+    /** The one that is a show of its own (see [LevelsShow]). */
+    const val LEVELS = "levels"
+
     val ALL = listOf(
+        Duo(LEVELS, "⚡ Levels", "Flash puternic pe bas, întuneric în pauze", "club_flash", "festival", look = "club"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),
         Duo("call", "🗣 Întrebare și răspuns", "Peretele întreabă, capetele răspund", "club_flash", "electric", choreo = Choreo.CALL),
         Duo("bass", "💥 Explozie pe bas", "Basul lovește peste tot", "bass_explosion", "festival", look = "whip"),

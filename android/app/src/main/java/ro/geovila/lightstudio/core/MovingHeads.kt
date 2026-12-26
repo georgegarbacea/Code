@@ -223,6 +223,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var hit = 0f                   // 1 on a beat, nearly 0 when the next one comes
     private var sinceHit = 9f
     private var half = false               // the figures run at half tempo: a verse, a quiet passage
+    /** A wheel is on its way: the beam is dark for that moment. */
+    val turning: Boolean get() = hold > 0f
     /** The hit of the beat, 1 falling to nearly 0: the wall pumps with the very same one. */
     val hitNow: Float get() = min(1f, hit * 1.25f)
     private var shownPicture = ""
