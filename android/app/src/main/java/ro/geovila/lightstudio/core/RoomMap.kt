@@ -3,28 +3,48 @@ package ro.geovila.lightstudio.core
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
-/** Places of the room every head is shown once.  All of them are above the eyes or on the floor: in between the beam is dark. */
+/** Places of the room every head is shown once.  The first one also tells where the dancers are not (see [frontLimit]). */
 enum class RoomPlace(val label: String, val ask: String, private val need: Boolean) {
-    PANEL("Deasupra panoului", "spre panoul din partea acestui cap: pe perete, deasupra lui, sau pe tavan, cât mai aproape de el", true),
+    BACK("Peretele din spate", "pe peretele din spatele acestui cap, cel cu televizorul", true),
     CEILING("Mijlocul tavanului", "în mijlocul tavanului", true),
+    PANEL("Tavanul spre panou", "pe tavan, spre panoul din partea acestui cap", true),
     DANCE("Podeaua de dans", "pe podea, unde se dansează (cam la 1–3 m de cap)", true),
-    SIDE("Peretele de lângă cap", "pe peretele lateral din partea acestui cap, cât mai sus", true),
-    FIRE("Deasupra șemineului", "deasupra șemineului, sau pe tavan, cât mai aproape de el", false),
+    FIRE("Tavanul spre șemineu", "pe tavan, spre șemineu", false),
     TABLE("Tavanul de deasupra mesei", "pe tavan, deasupra mesei", false),
-    DOOR("Deasupra ușii", "pe perete, deasupra ușii", false);
+    DOOR("Tavanul spre ușă", "pe tavan, spre ușă", false);
 
-    /** Needed for the figures of the room; the light ends on the floor or, where the heads do not reach it, on the wall beside them. */
-    fun needed(floor: Boolean) = need && this != (if (floor) SIDE else DANCE)
+    /** Needed for the figures of the room; without the floor their light ends on the wall behind the heads. */
+    fun needed(floor: Boolean) = need && (floor || this != DANCE)
 
-    /** Where it probably is, before anybody has shown it: x and y as the head takes them. */
+    /** Where it probably is, before anybody has shown it: x and y as the head takes them; a positive lean is towards the wall behind. */
     fun guess(side: Float, panSpan: Float, tiltSpan: Float): SavedPos {
-        val q = 90f / maxOf(1f, panSpan)
-        val (x, y) = when (this) {
-            PANEL -> side * 0.5f to 0.62f; CEILING -> 0f to 0.12f; DANCE -> side * 0.3f to 0.92f; SIDE -> side * 1f to 0.68f
-            FIRE -> -side * 0.3f to 0.6f; TABLE -> side * 1.2f to 0.45f; DOOR -> side * 1.6f to 0.62f
+        val (turn, lean) = when (this) {
+            BACK -> side * 15f to 42f; CEILING -> 0f to 8f; PANEL -> side * 25f to -22f; DANCE -> side * 25f to -112f
+            FIRE -> -side * 25f to -20f; TABLE -> side * 60f to -23f; DOOR -> side * 80f to -23f
         }
-        return SavedPos(name, (x * q).coerceIn(-1f, 1f), overTheEyes(y, tiltSpan))
+        return SavedPos(name, (turn / maxOf(1f, panSpan)).coerceIn(-1f, 1f), (lean / maxOf(1f, tiltSpan)).coerceIn(-1f, 1f))
     }
+}
+
+/** The direction (degrees of the pan, for a positive lean) of the wall behind the head; null = not shown yet. */
+fun FixtureCfg.backDeg(): Float? = room.firstOrNull { it.place == RoomPlace.BACK.name }?.let { it.pan + (if (it.tilt < tiltCenterDeg) 180f else 0f) }
+
+/**
+ * How far a head on the floor may lean in this direction without shining at the people in front of it: towards the wall
+ * right behind it, where nobody stands, up to [EYES_FROM]; towards the room only so little that the light stays on the
+ * ceiling.  While nobody has shown it where that wall is, it stays near the ceiling all round.
+ */
+fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float {
+    val back = fx.backDeg() ?: return FLOOR_TILT_SPAN
+    val d = ((pan + (if (lean < 0f) 180f else 0f) - back) % 360f + 540f) % 360f - 180f
+    return EYES_FROM - (EYES_FROM - FRONT_LEAN) * ((abs(d) - 50f) / 60f).coerceIn(0f, 1f)
+}
+const val FRONT_LEAN = 25f
+
+/** Would the light of this position reach the people who dance? */
+fun atTheDancers(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Boolean {
+    val (pan, tilt) = FixtureDmx.angles(fx, p, x, y); val lean = tilt - fx.tiltCenterDeg
+    return fx.onFloor && abs(lean) < EYES_TO && abs(lean) > frontLimit(fx, pan, lean) + 0.5f
 }
 
 /** A place as one head sees it, in degrees of its motors: it stays right when the limits of the movement are changed. */
@@ -44,7 +64,23 @@ fun FixtureCfg.spot(place: RoomPlace): SavedPos? {
 /** Remember that [place] is where the head points now. */
 fun FixtureCfg.learn(place: RoomPlace, p: FixtureProfile, x: Float, y: Float): FixtureCfg {
     val (pan, tilt) = FixtureDmx.angles(this, p, x, y)
-    return copy(room = room.filter { it.place != place.name } + RoomSpot(place.name, pan, tilt))
+    val n = copy(room = room.filter { it.place != place.name } + RoomSpot(place.name, pan, tilt))
+    return if (place == RoomPlace.BACK && onFloor) n.faceBack(p) else n
+}
+
+/** The figures are drawn around the wall behind the head: x = 0 is its direction, a positive lean goes towards it.  Nothing already saved moves. */
+private fun FixtureCfg.faceBack(p: FixtureProfile): FixtureCfg {
+    val back = backDeg() ?: return this
+    if (p.panRangeDeg < 540f || panSpanDeg < 1f) return this
+    val c = generateSequence(back % 180f) { it + 180f }.first { it >= p.panRangeDeg / 2f - 90f }
+    val turned = Math.round((c - back) / 180f) % 2 != 0
+    val flip = turned != invertTilt; val shift = (panCenterDeg - c) / panSpanDeg * (if (invertPan) -1f else 1f); val sy = if (flip) -1f else 1f
+    // the same directions, said so that they lie within half a turn of the new middle
+    val spots = room.map { s ->
+        if (s.place == RoomPlace.BACK.name) RoomSpot(s.place, c, if (turned == (s.tilt < tiltCenterDeg)) s.tilt else 2f * tiltCenterDeg - s.tilt)
+        else if (s.pan - c > 180f) s.copy(pan = s.pan - 360f) else if (c - s.pan > 180f) s.copy(pan = s.pan + 360f) else s }
+    return copy(room = spots, panCenterDeg = c, invertTilt = turned, positions = positions.map { it.copy(x = (it.x + shift).coerceIn(-1f, 1f), y = it.y * sy) },
+        avoid = avoid?.let { z -> z.copy(x0 = z.x0 + shift, x1 = z.x1 + shift, y0 = z.y0 * sy, y1 = z.y1 * sy) })
 }
 
 /** Every head on the floor knows the places the figures of the room cannot do without. */

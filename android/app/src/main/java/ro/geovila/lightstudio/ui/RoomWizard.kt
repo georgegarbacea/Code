@@ -27,6 +27,7 @@ import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.ShowState
+import ro.geovila.lightstudio.core.atTheDancers
 import ro.geovila.lightstudio.core.inTheEyes
 import ro.geovila.lightstudio.core.learn
 import ro.geovila.lightstudio.core.roomReady
@@ -47,7 +48,7 @@ fun RoomWizard(preview: Boolean = false) {
     // first of all the real angles of the heads (see [TiltWizard]): they decide which places there are
     if (heads.any { cfg.fixtures[it].onFloor && !cfg.fixtures[it].tiltMeasured && cfg.profile(cfg.fixtures[it].profileId)?.simulated != true }) return
     val floor = heads.all { cfg.fixtures[it].tiltSpanDeg > EYES_TO }
-    val places = RoomPlace.entries.filter { it != (if (floor) RoomPlace.SIDE else RoomPlace.DANCE) }
+    val places = RoomPlace.entries.filter { floor || it != RoomPlace.DANCE }
     val steps = heads.flatMap { h -> places.map { h to it } }
     var step by remember { mutableIntStateOf(-1) }                       // -1 = closed
     var before by remember { mutableStateOf<ShowState?>(null) }
@@ -91,9 +92,11 @@ fun RoomWizard(preview: Boolean = false) {
     }
     fun next() { if (step + 1 < steps.size) step++ else { done = true; close() } }
     val dark = inTheEyes(fx, prof, x, y)
+    val front = !dark && cfg.guardDance && place != RoomPlace.BACK && atTheDancers(fx, prof, x, y)
     Panel("${fx.name} · ${step % places.size + 1} din ${places.size}") {
         Text("Du lumina ${place.ask}.", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         XyPad(x, 1f - 2f * y, if (floor) "SUS = TAVAN  ·  JOS = PODEA" else "SUS = TAVAN  ·  JOS = PERETE") { px, py -> point(px, (1f - py) / 2f) }
+        if (front) Hint("De aici lumina ar bate spre cei care dansează. Mută punctul mai sus, spre tavan.", warn = true)
         if (dark) Hint("Aici lumina e stinsă, fiindcă ar bate în ochi. Mută punctul mai sus sau mai jos.", warn = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val dx = 2f / fx.panSpanDeg; val dy = 2f / fx.tiltSpanDeg
@@ -102,7 +105,7 @@ fun RoomWizard(preview: Boolean = false) {
             BigButton("▼", Modifier.weight(1f), height = 44.dp) { point(x, y + dy) }
             BigButton("▶", Modifier.weight(1f), height = 44.dp) { point(x + dx, y) }
         }
-        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp, enabled = !dark) {
+        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp, enabled = !dark && !front) {
             ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learn(place, prof, x, y) else f }) }
             next()
         }

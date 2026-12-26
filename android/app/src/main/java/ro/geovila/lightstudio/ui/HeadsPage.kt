@@ -30,6 +30,7 @@ import ro.geovila.lightstudio.core.HeadFxLib
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
+import ro.geovila.lightstudio.core.backDeg
 import ro.geovila.lightstudio.core.floorReachable
 import ro.geovila.lightstudio.core.reachHeads
 import ro.geovila.lightstudio.core.roomReady
@@ -88,15 +89,20 @@ fun HeadsScreen() {
         Panel("Cât de departe se mișcă") {
             val reach = HeadReach.of(cfg)
             val floorOk = floorReachable(cfg)
-            ChipGroup(HeadReach.entries.filter { it != HeadReach.ROOM || floorOk }.map { it to it.label }, reach) { r -> ShowController.editConfig { reachHeads(it, r) } }
+            var floorAsked by remember { mutableStateOf(false) }
+            ChipGroup(HeadReach.entries.map { it to it.label }, reach) { r ->
+                floorAsked = r == HeadReach.ROOM && !floorOk
+                if (!floorAsked) ShowController.editConfig { reachHeads(it, r) } }
             Hint(when (reach) {
                 HeadReach.ROOM -> "Tavan, pereți și podea. Când trece prin dreptul ochilor, lumina se stinge o clipă și se reaprinde pe podea."
                 HeadReach.WALLS -> "Se rotesc complet și trec de la un perete la altul, pe deasupra capetelor."
                 HeadReach.CEILING -> "Mișcare mică, doar pe tavan."
                 null -> "Acum sunt setate ca agățate sus. Dacă stau pe podea, alege una dintre variante."
             })
-            if (!floorOk) Hint(if (cfg.fixtures.any { it.tiltMeasured }) "Podeaua nu e în listă: din locul de pe podea, aparatele acestea nu se apleacă destul sub orizontală."
-                else "Podeaua apare aici după ce măsori înclinarea, mai sus.")
+            if (floorAsked && !floorOk) Hint(if (cfg.fixtures.any { it.tiltMeasured }) "Aparatele tale nu se apleacă destul ca să bată pe podea din locul în care stau. Ca să ajungă acolo, trebuie agățate sus, cu capul în jos."
+                else "Pentru podea, măsoară întâi înclinarea, mai sus: durează un minut.", warn = true)
+            ToggleRow("Nu lumina spre cei care dansează", "Doar tavanul, peretele din spatele aparatelor și podeaua", cfg.guardDance) { v -> ShowController.editConfig { it.copy(guardDance = v) } }
+            if (cfg.guardDance && reach != null && cfg.fixtures.any { it.onFloor && it.backDeg() == null }) Hint("Până faci harta camerei nu știu unde e peretele din spate, așa că lumina rămâne aproape de tavan.")
         }
         Panel("Doar heads") {
             ButtonGrid(looks.map { it.id to it.label }, look.id) { v -> ShowController.setState { it.copy(headFx = v, headsEnabled = true) } }

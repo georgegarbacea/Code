@@ -877,6 +877,12 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
         cfg.fixtures.forEachIndexed { i, fx ->
             val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
+            if (cfg.guardDance && fx.onFloor && prof.kind == "head" && mh.currentProgram != MhProgram.MANUAL) {
+                val (pan, tilt) = FixtureDmx.angles(fx, prof, h.px, h.py); val lean = kotlin.math.abs(tilt - fx.tiltCenterDeg); val most = frontLimit(fx, pan, tilt - fx.tiltCenterDeg)
+                // towards the dancers the beam stays on the ceiling; on its way to the floor in front it is dark
+                val floor = fx.tiltSpanDeg > EYES_TO && (fx.tiltMeasured || prof.simulated)
+                if (lean > most && (lean < EYES_TO || !floor)) { if (floor) eyeT[i] = EYE_WAIT_S + dt else h.py *= most / lean }
+            }
             if (inTheEyes(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S else eyeT[i] = max(0f, eyeT[i] - dt)
             if (eyeT[i] > 0f) h.dimmer = 0f
         }

@@ -567,12 +567,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     /** The place both heads strike now: a new one every two beats, only places that every head knows. */
     private fun place(rq: Request): RoomPlace {
         val floor = floor(rq)
-        val known = TRIP.map { if (it == RoomPlace.DANCE && !floor) RoomPlace.SIDE else it }.filter { p -> p.needed(floor) || p == RoomPlace.FIRE && !rq.mapped || rq.room.isNotEmpty() && rq.room.all { p in it } }
+        val known = TRIP.map { if (it == RoomPlace.DANCE && !floor) RoomPlace.BACK else it }.filter { p -> p.needed(floor) || p == RoomPlace.FIRE && !rq.mapped || rq.room.isNotEmpty() && rq.room.all { p in it } }
         return known[Math.floorMod(floor(phase / 2f).toInt(), known.size)]
     }
     private fun floor(rq: Request) = rq.limits.any { it.tiltSpan > EYES_TO }
-    /** Where the light ends its way: on the floor, or high on the wall beside the head if that cannot reach the floor. */
-    private fun landing(rq: Request) = if (floor(rq)) RoomPlace.DANCE else RoomPlace.SIDE
+    /** Where the light ends its way: on the floor, or on the wall behind the head if that cannot reach the floor. */
+    private fun landing(rq: Request) = if (floor(rq)) RoomPlace.DANCE else RoomPlace.BACK
     private fun goTo(i: Int, side: Float, p: RoomPlace, rq: Request) {
         val lim = rq.limits.getOrNull(i)
         val s = rq.room.getOrNull(i)?.get(p) ?: p.guess(side, lim?.panSpan ?: 90f, lim?.tiltSpan ?: 40f)
@@ -684,7 +684,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         const val RIVER = 10; const val HOMEWARD = 11; const val PLACES = 12
         private val ROOM_ORDER = intArrayOf(RIVER, PLACES, HOMEWARD, PLACES)
         private val MAPPED_ORDER = intArrayOf(0, 5, RIVER, 1, 6, HOMEWARD, 4, 5, PLACES, 3, 6, RIVER, 7, 5, HOMEWARD, 2, 6, PLACES)
-        private val TRIP = listOf(RoomPlace.PANEL, RoomPlace.DANCE, RoomPlace.FIRE, RoomPlace.CEILING, RoomPlace.DANCE, RoomPlace.TABLE, RoomPlace.DOOR)
+        private val TRIP = listOf(RoomPlace.PANEL, RoomPlace.DANCE, RoomPlace.FIRE, RoomPlace.CEILING, RoomPlace.DANCE, RoomPlace.BACK, RoomPlace.TABLE, RoomPlace.DOOR)
         /** Every other picture is on the floor. */
         private val ORDER = intArrayOf(0, 5, 1, 6, 4, 5, 3, 6, 7, 5, 2, 6)
         /** A round for a room without haze, where the light is seen where it lands: ceiling, side wall, floor, across. */

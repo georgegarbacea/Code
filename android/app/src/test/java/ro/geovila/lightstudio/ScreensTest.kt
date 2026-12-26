@@ -381,16 +381,16 @@ class ScreensTest {
             androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
         shot("30-harta-start", 1)
         rule.onNodeWithText("Fă harta camerei").performClick(); rule.waitForIdle()
-        shot("31-harta-panou", 1)
+        shot("31-harta-spate", 1)
         val was = ShowController.state.value.manual[0].x
         rule.onNodeWithText("▶").performClick(); rule.waitForIdle()
         assertTrue("moved", ShowController.state.value.manual[0].x > was); assertTrue("only one is lit", ShowController.state.value.manual[1].dimmer == 0f)
-        repeat(3) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
         shot("32-harta-semineu", 1)
         repeat(3) { rule.onNodeWithText("Sar peste").performScrollTo().performClick(); rule.waitForIdle() }
         val twin = ShowController.config.value.fixtures[0].room.size
-        assertTrue("$twin", twin == 3); assertTrue(!ro.geovila.lightstudio.core.roomReady(ShowController.config.value))
-        repeat(3) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        assertTrue("$twin", twin == 4); assertTrue(!ro.geovila.lightstudio.core.roomReady(ShowController.config.value))
+        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
         repeat(3) { rule.onNodeWithText("Sar peste").performScrollTo().performClick(); rule.waitForIdle() }
         assertTrue(ro.geovila.lightstudio.core.roomReady(ShowController.config.value)); assertTrue(ShowController.state.value.mode == Mode.PARTY)
         shot("33-harta-gata", 1)

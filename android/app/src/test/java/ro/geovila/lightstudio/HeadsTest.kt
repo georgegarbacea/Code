@@ -82,7 +82,7 @@ class HeadsTest {
     }
 
     /** Heads whose tilt was measured and is as wide as the manual says: they may go to the floor. */
-    private fun measured(c: AppConfig = AppConfig()) = measureTilt(c, SOLO, 270f)
+    private fun measured(c: AppConfig = AppConfig()) = measureTilt(c, SOLO, 270f).copy(guardDance = false)
     private fun installedConfig() = measured(asInstalled())
     private fun floor(r: HeadReach) = reachHeads(measured(), r)
 
@@ -404,14 +404,15 @@ class HeadsTest {
     /** The map: a place keeps its direction when the limits change, and the light goes wall, ceiling, floor – and never into the eyes. */
     @Test fun theLightCrossesTheMappedRoom() {
         val plain = installedConfig(); assertTrue(!roomReady(plain))
-        val at = mapOf(RoomPlace.PANEL to (0.35f to 0.45f), RoomPlace.CEILING to (0.05f to 0.1f), RoomPlace.DANCE to (0.2f to 0.9f), RoomPlace.TABLE to (0.7f to 0.3f))
+        val at = mapOf(RoomPlace.PANEL to (0.35f to 0.45f), RoomPlace.CEILING to (0.05f to 0.1f), RoomPlace.DANCE to (0.2f to 0.9f), RoomPlace.TABLE to (0.7f to 0.3f), RoomPlace.BACK to (0f to 0.4f))
         val cfg = plain.copy(fixtures = plain.fixtures.map { f -> at.entries.fold(f) { o, (pl, xy) -> o.learn(pl, plain.profile(f.profileId)!!, f.side * xy.first, xy.second) } })
         assertTrue(roomReady(cfg)); assertEquals(cfg.fixtures.map { it.room }, sanitize(cfg).fixtures.map { it.room })
         for (f in cfg.fixtures) { val s = f.spot(RoomPlace.PANEL)!!; assertEquals(f.side * 0.35f, s.x, 0.001f); assertEquals(0.45f, s.y, 0.001f) }
         val near = reachHeads(cfg, HeadReach.WALLS); val p = cfg.profile(cfg.fixtures[0].profileId)!!
         near.fixtures[0].let { f -> val s = f.spot(RoomPlace.PANEL)!!; val was = cfg.fixtures[0].spot(RoomPlace.PANEL)!!
             assertEquals(FixtureDmx.angles(cfg.fixtures[0], p, was.x, was.y).second, FixtureDmx.angles(f, p, s.x, s.y).second, 0.01f); assertEquals(null, f.spot(RoomPlace.DANCE)) }
-        assertTrue(!roomReady(near)); assertTrue(placeHeads(cfg, false).fixtures.all { it.room.isEmpty() })
+        assertTrue(roomReady(near))                  // without the floor the light ends on the wall behind
+        assertTrue(placeHeads(cfg, false).fixtures.all { it.room.isEmpty() })
 
         fun play(c: AppConfig, st: ShowState, each: (Int, Int, EngineFrame, ShowEngine) -> Unit) { val e = ShowEngine(c)
             repeat(60 * 100) { i -> val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
@@ -453,7 +454,7 @@ class HeadsTest {
         // what was learned keeps its real direction: 150 of 270 is 100 of 180; the "floor" was the height of the eyes and is forgotten
         assertEquals(100f, narrow.fixtures[0].room.first { it.place == "CEILING" }.tilt, 0.01f); assertTrue(narrow.fixtures[0].spot(RoomPlace.CEILING) != null)
         assertEquals(null, narrow.fixtures[0].spot(RoomPlace.DANCE)); assertTrue(!roomReady(narrow))
-        val mapped = narrow.copy(fixtures = narrow.fixtures.map { it.learn(RoomPlace.SIDE, narrow.profile(it.profileId)!!, it.side * 0.5f, 0.9f).learn(RoomPlace.PANEL, narrow.profile(it.profileId)!!, 0f, 0.8f) }); assertTrue(roomReady(mapped))
+        val mapped = narrow.copy(fixtures = narrow.fixtures.map { it.learn(RoomPlace.BACK, narrow.profile(it.profileId)!!, it.side * 0.2f, 0.7f).learn(RoomPlace.PANEL, narrow.profile(it.profileId)!!, 0f, -0.35f) }); assertTrue(roomReady(mapped))
         val forced = updated.copy(fixtures = updated.fixtures.map { it.copy(tiltSpanDeg = 125f) })          // even with the limit pulled up by hand
         for ((name, c) in listOf("had" to forced, "updated" to updated, "narrow" to narrow, "mapped" to mapped)) for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), Duos.byId("room")!!.apply(ShowState()), Duos.byId("levels")!!.apply(ShowState()), ShowState(headFx = "spin"), ShowState(headFx = "show"))) {
             val e = ShowEngine(c); val va = VirtualAudio(); var lit = 0; var top = 0f; val fx = c.fixtures[0]; val at = fx.address - 1
@@ -464,6 +465,31 @@ class HeadsTest {
             }
             println("BREATHE eyes $name ${st.duo}${st.headFx}${st.partyStyle} lit $lit highest lean $top")
             assertTrue("$name $top", top <= EYES_FROM + 0.1f); assertTrue("$name ${st.duo} ${st.headFx} lit $lit", lit > (if (name == "had") 60 else 300))
+        }
+    }
+
+    /** With the dancers guarded the beam is on the ceiling, on the wall behind the heads or on the floor – whatever wall that is, whichever way it was shown. */
+    @Test fun theDancersAreNeverLit() {
+        for (range in listOf(180f, 270f)) for ((bx, by) in listOf(0.1f to 0.7f, 0.6f to 0.7f, -0.8f to -0.6f)) {
+            val base = measureTilt(asInstalled(), SOLO, range); val p = base.profile(base.fixtures[0].profileId)!!; val y = by * 60f / base.fixtures[0].tiltSpanDeg
+            val shown = base.fixtures.map { FixtureDmx.angles(it, p, it.side * bx, y) }
+            val cfg = base.copy(fixtures = base.fixtures.map { it.learn(RoomPlace.BACK, p, it.side * bx, y) })
+            cfg.fixtures.forEachIndexed { i, f -> val s = f.spot(RoomPlace.BACK)!!; assertEquals(0f, s.x, 0.01f); assertTrue(s.y > 0f); assertTrue(f.panCenterDeg in 179.9f..360.1f)
+                val (pan, tilt) = FixtureDmx.angles(f, p, s.x, s.y); val d = kotlin.math.abs(pan - shown[i].first) % 360f
+                assertTrue("$pan $tilt ${shown[i]}", (d < 0.1f || d > 359.9f) && kotlin.math.abs(tilt - shown[i].second) < 0.1f || kotlin.math.abs(d - 180f) < 0.1f) }
+            val back = Math.toRadians((shown[0].first + (if (shown[0].second < range / 2f) 180f else 0f)).toDouble())
+            for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(headFx = "show"), ShowState(headFx = "spin"), ShowState(headFx = "sweep"), Duos.byId("wave")!!.apply(ShowState()))) {
+                val e = ShowEngine(cfg); val va = VirtualAudio(); var lit = 0; var wall = 0; var ceiling = 0; var floor = 0; var worst = 0f; var n = 0
+                repeat(60 * 40) { i ->
+                    val f = e.step(1f / 60f, va.step(1f / 60f, 126f, false), st); val at = cfg.fixtures[0].address - 1; val b = { c: Int -> f.dmx[at + c].toInt() and 255 }
+                    val pan = Math.toRadians((b(0) * 256 + b(1)) / 65535.0 * 540.0); val lean = Math.toRadians(((b(2) * 256 + b(3)) / 65535.0 - 0.5) * range)
+                    val out = Math.toDegrees(kotlin.math.acos(kotlin.math.cos(lean).coerceIn(-1.0, 1.0))).toFloat(); val toBack = kotlin.math.sin(lean) * kotlin.math.cos(pan - back)       // > 0: towards the wall behind
+                    if (i > 300) n++
+                    if (b(5) > 3) { lit++; if (out >= EYES_TO) floor++ else if (out <= 26f) ceiling++ else if (toBack > 0) wall++; if (out < EYES_TO && toBack < -0.05) worst = maxOf(worst, out) }
+                }
+                println("BREATHE dancers $range $bx ${st.duo}${st.headFx} lit $lit wall $wall ceiling $ceiling floor $floor worst $worst")
+                assertTrue("$range ${st.headFx} $worst", worst <= 48f); assertTrue("lit $lit", lit > (if (range == 180f) 600 else 200)); assertTrue("wall $wall", wall > 0)
+            }
         }
     }
 }
