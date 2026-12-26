@@ -6,7 +6,7 @@ import kotlin.math.abs
 /** Places of the room every head is shown once.  The first one also tells where the dancers are not (see [frontLimit]). */
 enum class RoomPlace(val label: String, val ask: String, private val need: Boolean) {
     BACK("Peretele din spate", "pe peretele din spatele acestui cap, cel cu televizorul", true),
-    CEILING("Mijlocul tavanului", "în mijlocul tavanului", true),
+    CEILING("Tavanul din față", "pe tavan, cât te lasă aplicația spre mijlocul camerei", true),
     PANEL("Tavanul spre panou", "pe tavan, spre panoul din partea acestui cap", true),
     DANCE("Podeaua de dans", "pe podea, unde se dansează (cam la 1–3 m de cap)", true),
     FIRE("Tavanul spre șemineu", "pe tavan, spre șemineu", false),
@@ -19,7 +19,7 @@ enum class RoomPlace(val label: String, val ask: String, private val need: Boole
     /** Where it probably is, before anybody has shown it: x and y as the head takes them; a positive lean is towards the wall behind. */
     fun guess(side: Float, panSpan: Float, tiltSpan: Float): SavedPos {
         val (turn, lean) = when (this) {
-            BACK -> side * 15f to 42f; CEILING -> 0f to 8f; PANEL -> side * 25f to -22f; DANCE -> side * 25f to -112f
+            BACK -> side * 15f to 42f; CEILING -> 0f to -8f; PANEL -> side * 25f to -22f; DANCE -> side * 25f to -112f
             FIRE -> -side * 25f to -20f; TABLE -> side * 60f to -23f; DOOR -> side * 80f to -23f
         }
         return SavedPos(name, (turn / maxOf(1f, panSpan)).coerceIn(-1f, 1f), (lean / maxOf(1f, tiltSpan)).coerceIn(-1f, 1f))
@@ -39,7 +39,15 @@ fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float {
     val d = ((pan + (if (lean < 0f) 180f else 0f) - back) % 360f + 540f) % 360f - 180f
     return EYES_FROM - (EYES_FROM - FRONT_LEAN) * ((abs(d) - 50f) / 60f).coerceIn(0f, 1f)
 }
-const val FRONT_LEAN = 25f
+/** At this lean the beam passes the height of a face about a metre in front of the head and lands on the ceiling half a metre further on. */
+const val FRONT_LEAN = 35f
+
+/** The same direction, leaning only as far as the people in front allow (see [atTheDancers]). */
+fun sparingTheDancers(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Float {
+    if (!atTheDancers(fx, p, x, y)) return y
+    val (pan, tilt) = FixtureDmx.angles(fx, p, x, y); val lean = tilt - fx.tiltCenterDeg
+    return y * frontLimit(fx, pan, lean) / abs(lean)
+}
 
 /** Would the light of this position reach the people who dance? */
 fun atTheDancers(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Boolean {

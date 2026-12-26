@@ -27,7 +27,7 @@ import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.ShowState
-import ro.geovila.lightstudio.core.atTheDancers
+import ro.geovila.lightstudio.core.sparingTheDancers
 import ro.geovila.lightstudio.core.inTheEyes
 import ro.geovila.lightstudio.core.learn
 import ro.geovila.lightstudio.core.roomReady
@@ -77,26 +77,31 @@ fun RoomWizard(preview: Boolean = false) {
 
     val (h, place) = steps[step]
     val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
-    /** Only this head is lit, white and without a pattern. */
+    // the wall behind lies on one side of straight up, all the other places on the other side: both in the middle of the pad
+    val way = if (place == RoomPlace.BACK) 1f else -1f
+    var held by remember { mutableStateOf(false) }                      // the finger wanted to go on towards the dancers
+    /** Only this head is lit, white and without a pattern; [ny] = how far it leans, 0..1. */
     fun point(nx: Float, ny: Float) {
-        x = nx.coerceIn(-1f, 1f); y = ny.coerceIn(0f, 1f)
+        // all the way round: past the edge of the pad it goes on at the other one
+        x = (if (fx.panSpanDeg >= 180f && nx > 1f) nx - 2f else if (fx.panSpanDeg >= 180f && nx < -1f) nx + 2f else nx).coerceIn(-1f, 1f); y = ny.coerceIn(0f, 1f)
+        val most = if (cfg.guardDance && place != RoomPlace.BACK) abs(sparingTheDancers(fx, prof, x, y * way)) else y
+        held = most < y - 0.001f; y = most
         ShowController.setState { s -> s.copy(mode = Mode.DJ, djProgram = MhProgram.MANUAL, headFx = "auto", choreo = "auto", duo = "", manualSel = h, blackout = false, headsEnabled = true,
             manual = List(cfg.fixtures.size) { i -> val m = s.manual.getOrNull(i) ?: HeadManual()
-                if (i == h) m.copy(x = x, y = y, dimmer = 1f, speed = 1f, color = 0xFFFFFF, gobo = 0, prism = 0) else m.copy(dimmer = 0f) }) }
+                if (i == h) m.copy(x = x, y = y * way, dimmer = 1f, speed = 1f, color = 0xFFFFFF, gobo = 0, prism = 0) else m.copy(dimmer = 0f) }) }
     }
     LaunchedEffect(step) {
         // where it was shown before; else the mirror image of what the other head has learned; else a guess
         val twin = cfg.fixtures.withIndex().firstOrNull { (i, f) -> i != h && f.side != fx.side && f.spot(place) != null }?.value?.spot(place)
         val p = fx.spot(place) ?: twin?.copy(x = -twin.x) ?: place.guess(fx.side.toFloat(), fx.panSpanDeg, fx.tiltSpanDeg)
-        if (p.y >= 0f) point(p.x, p.y) else point(if (p.x > 0f) p.x - 180f / fx.panSpanDeg else p.x + 180f / fx.panSpanDeg, abs(p.y))
+        if (p.y * way >= 0f) point(p.x, abs(p.y)) else point(if (p.x > 0f) p.x - 180f / fx.panSpanDeg else p.x + 180f / fx.panSpanDeg, abs(p.y))
     }
     fun next() { if (step + 1 < steps.size) step++ else { done = true; close() } }
-    val dark = inTheEyes(fx, prof, x, y)
-    val front = !dark && cfg.guardDance && place != RoomPlace.BACK && atTheDancers(fx, prof, x, y)
+    val dark = inTheEyes(fx, prof, x, y * way)
     Panel("${fx.name} · ${step % places.size + 1} din ${places.size}") {
         Text("Du lumina ${place.ask}.", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         XyPad(x, 1f - 2f * y, if (floor) "SUS = TAVAN  ·  JOS = PODEA" else "SUS = TAVAN  ·  JOS = PERETE") { px, py -> point(px, (1f - py) / 2f) }
-        if (front) Hint("De aici lumina ar bate spre cei care dansează. Mută punctul mai sus, spre tavan.", warn = true)
+        if (held) Hint("Mai departe nu merge: lumina ar bate în ochii celor care dansează. E bine și aici.")
         if (dark) Hint("Aici lumina e stinsă, fiindcă ar bate în ochi. Mută punctul mai sus sau mai jos.", warn = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val dx = 2f / fx.panSpanDeg; val dy = 2f / fx.tiltSpanDeg
@@ -105,8 +110,8 @@ fun RoomWizard(preview: Boolean = false) {
             BigButton("▼", Modifier.weight(1f), height = 44.dp) { point(x, y + dy) }
             BigButton("▶", Modifier.weight(1f), height = 44.dp) { point(x + dx, y) }
         }
-        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp, enabled = !dark && !front) {
-            ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learn(place, prof, x, y) else f }) }
+        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp, enabled = !dark) {
+            ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learn(place, prof, x, y * way) else f }) }
             next()
         }
         if (!place.needed(floor)) BigButton("Sar peste", Modifier.fillMaxWidth(), height = 44.dp) { next() }

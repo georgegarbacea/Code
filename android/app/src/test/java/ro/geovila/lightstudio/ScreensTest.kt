@@ -22,6 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 import ro.geovila.lightstudio.core.FireLink
 import ro.geovila.lightstudio.core.FireState
 import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.spot
 import ro.geovila.lightstudio.ui.C
 import ro.geovila.lightstudio.ui.AppRoot
 import androidx.compose.ui.test.onNodeWithText
@@ -415,5 +416,29 @@ class ScreensTest {
         val c = ShowController.config.value
         assertTrue(ShowController.dmxOverride == null); assertTrue("${c.fixtures}", c.fixtures.all { it.tiltMeasured && it.tiltSpanDeg == 60f && it.tiltCenterDeg == 90f })
         rule.onNodeWithText("Fă harta camerei").assertExists(); shot("37-inclinare-gata", 1)
+    }
+
+    /** As at GeoVila, 96 degrees to each side: every place can be confirmed wherever the finger goes, and none of them shines at the dancers. */
+    @Test fun roomMapWithTheDancersSpared() {
+        prepare(Mode.PARTY, admin = true)
+        ShowController.editConfig { ro.geovila.lightstudio.core.measureTilt(ro.geovila.lightstudio.core.placeHeads(it, true), ro.geovila.lightstudio.core.SOLORAY_ID, 192f).copy(guardDance = true) }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
+        rule.onNodeWithText("Fă harta camerei").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
+        val left = ShowController.state.value.manual[0].x; rule.onNodeWithText("◀").performClick(); rule.waitForIdle()
+        assertTrue("left", ShowController.state.value.manual[0].x < left); val seen = arrayListOf(left, ShowController.state.value.manual[0].x)
+        repeat(3) { rule.onNodeWithText("▶").performClick(); rule.waitForIdle(); seen += ShowController.state.value.manual[0].x }; assertTrue("$seen", kotlin.math.abs(left) < 0.01f && seen[1] < left && seen[4] > left)
+        repeat(100) { rule.onNodeWithText("▶").performClick() }; rule.waitForIdle()          // round the edge, no dead end
+        assertTrue("edge", ShowController.state.value.manual[0].x < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
+        repeat(30) { rule.onNodeWithText("▼").performClick(); rule.waitForIdle() }          // as far into the room as it goes
+        rule.onNodeWithText("Mai departe nu merge", substring = true).assertExists(); shot("38-harta-tavan", 1)
+        repeat(5) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        repeat(6) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        val c = ShowController.config.value; assertTrue(ro.geovila.lightstudio.core.roomReady(c))
+        for (f in c.fixtures) { val p = c.profile(f.profileId)!!; assertTrue("${f.room}", f.room.size == 6)
+            for (pl in ro.geovila.lightstudio.core.RoomPlace.entries) f.spot(pl)?.let { s -> assertTrue("$pl $s", !ro.geovila.lightstudio.core.atTheDancers(f, p, s.x, s.y)) } }
+        val s = c.fixtures[0].spot(ro.geovila.lightstudio.core.RoomPlace.CEILING)!!
+        assertTrue("$s", kotlin.math.abs(kotlin.math.abs(s.y) * c.fixtures[0].tiltSpanDeg - 35f) < 0.6f)
     }
 }
