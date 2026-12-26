@@ -196,8 +196,18 @@ fun MoodGrid(columns: Int = 2) {
 @Composable
 fun DuoCards(grid: Boolean = false) {
     val st by ShowController.state.collectAsState()
+    var ask by remember { mutableStateOf<ro.geovila.lightstudio.core.Duo?>(null) }
     @Composable fun card(d: ro.geovila.lightstudio.core.Duo, m: Modifier) =
-        MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) { ShowController.setState { d.apply(it) } }
+        MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) {
+            if (d.id == ro.geovila.lightstudio.core.Duos.LEVELS && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
+        }
+    ask?.let { d ->
+        AlertDialog(onDismissRequest = { ask = null }, containerColor = C.surface,
+            title = { Text("⚠ Stroboscop rapid", color = C.warn) },
+            text = { Text("Levels aprinde și stinge luminile de circa 10 ori pe secundă. Nu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize.\n\nPornește-l doar dacă toți cei din cameră știu și sunt de acord.", color = C.text) },
+            confirmButton = { TextButton({ ShowController.setState { d.apply(it) }; ask = null }) { Text("Pornesc", color = C.warn) } },
+            dismissButton = { TextButton({ ask = null }) { Text("Nu") } })
+    }
     if (grid) for (row in ro.geovila.lightstudio.core.Duos.ALL.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (d in row) card(d, Modifier.weight(1f).fillMaxHeight())
     } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

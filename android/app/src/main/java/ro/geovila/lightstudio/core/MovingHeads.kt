@@ -554,20 +554,21 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val full = min(1f, 2f * q)                       // half a circle to each side = all the way round
         // with the floor allowed, y up to 0.7 is the ceiling and the walls, from there to 1 the floor (see [overTheEyes])
         val room = lim.tiltSpan > EYES_TO
-        val down = room && floor(phase / 16f).toInt() % 2 == 1      // figures that go round do it in turns above and on the floor
+        val down = room && floor(phase / 16f).toInt() % 3 != 0      // figures that go round do it twice on the floor, once above
+        val wide = if (room) 1.2f else 1f                          // a swing stays longer at its ends, and those are on the floor
         val two = Math.floorMod(floor(phase / 2f).toInt(), 8)
         var x = 0f; var y = 0f
         when (program) {
             MhProgram.HOME, MhProgram.MANUAL -> {}
-            MhProgram.SYM_SWEEP -> { x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); y = sin(w) }
-            MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = if (room) 0.62f + 0.38f * sin(w * 0.25f) else 0.85f }
-            MhProgram.CROSS -> { x = -side * q * 0.5f; y = side * sin(w) }
+            MhProgram.SYM_SWEEP -> { x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); y = wide * sin(w) }
+            MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = if (room) 0.78f + 0.4f * sin(w * 0.25f) else 0.85f }
+            MhProgram.CROSS -> { x = -side * q * 0.5f; y = side * wide * sin(w) }
             MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = if (down) 0.88f else if (room) 0.55f else 0.7f }
             MhProgram.SPIN -> {
                 // all the way round in six beats and back, a sixth of the circle on each: as fast as the motors can still mark the beat
                 val turn = w * 8f / (2f * PI.toFloat()) / 12f; x = side * full * (1f - 4f * kotlin.math.abs(turn - floor(turn) - 0.5f)); y = if (down) 0.93f else if (room) 0.6f else 0.85f + 0.15f * sin(w * 0.5f) }
-            MhProgram.EIGHT -> { x = side * q * 0.7f * sin(w * 0.5f); y = sin(w) * 0.95f }
-            MhProgram.FAN -> { x = side * q * (0.55f + 0.45f * sin(w * 0.5f)); y = 0.6f + 0.35f * sin(w * 0.25f) }
+            MhProgram.EIGHT -> { x = side * q * 0.7f * sin(w * 0.5f); y = sin(w) * 0.95f * wide }
+            MhProgram.FAN -> { x = side * q * (0.55f + 0.45f * sin(w * 0.5f)); y = if (room) 0.72f + 0.4f * sin(w * 0.25f) else 0.6f + 0.35f * sin(w * 0.25f) }
             MhProgram.NOD -> {
                 x = side * q * (0.4f + 0.6f * sin(w * 0.125f)); val e = exp(-beatPhase * 3f)
                 y = if (!room) (if ((beats / 4) % 2 == 0) 1f else -1f) * (0.3f + 0.7f * e) else if ((beats / 8) % 2 == 0) 0.25f + 0.42f * e else 1f - 0.25f * e
@@ -581,7 +582,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             MhProgram.RANDOM -> {
                 if (beat && (reactive || beatsInProgram % (if (room) 4 else 2) == 0) && i == 0) {
                     val rx = rng.nextFloat() * 2f - 1f
-                    val ry = (if (!room) 0.45f + 0.55f * rng.nextFloat() else if (rng.nextBoolean()) 0.78f + 0.2f * rng.nextFloat() else 0.2f + 0.48f * rng.nextFloat()) * (if (rng.nextBoolean()) 1f else -1f)
+                    val ry = (if (!room) 0.45f + 0.55f * rng.nextFloat() else if (rng.nextInt(3) > 0) 0.78f + 0.2f * rng.nextFloat() else 0.2f + 0.48f * rng.nextFloat()) * (if (rng.nextBoolean()) 1f else -1f)
                     for (k in 0 until count) { rnd[k][0] = rx; rnd[k][1] = if (rq.symmetric) ry else ry * (if (k % 2 == 0) 1f else -1f) }
                 }
                 x = side * q * rnd[i][0]; y = rnd[i][1]
@@ -595,7 +596,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 
     companion object {
         /** Places all around the room (direction in quarter turns, lean) for the heads that take turns. */
-        private val CHASE = arrayOf(floatArrayOf(0.6f, 0.8f), floatArrayOf(0.1f, -0.9f), floatArrayOf(-0.5f, 0.6f), floatArrayOf(0.4f, -0.5f), floatArrayOf(0.9f, 1f), floatArrayOf(0.3f, 0.35f))
+        private val CHASE = arrayOf(floatArrayOf(0.6f, 0.8f), floatArrayOf(0.1f, -0.9f), floatArrayOf(-0.5f, 0.6f), floatArrayOf(0.4f, -0.95f), floatArrayOf(0.9f, 1f), floatArrayOf(0.3f, 0.35f))
         /** A round for a room without haze, where the light is seen where it lands: ceiling, side wall, floor, across. */
         private val DEFAULT_TOUR = arrayOf(floatArrayOf(0.7f, 0.75f), floatArrayOf(0.9f, 0.1f), floatArrayOf(0.25f, -0.6f), floatArrayOf(-0.3f, 0.4f))
     }

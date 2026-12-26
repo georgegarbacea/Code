@@ -247,7 +247,7 @@ data class AppConfig(
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 7,
+    val version: Int = 8,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -298,7 +298,7 @@ fun placeHeads(c: AppConfig, floor: Boolean): AppConfig {
 enum class HeadReach(val label: String, val panDeg: Float, val tiltDeg: Float) {
     CEILING("Doar tavanul", 90f, FLOOR_TILT_SPAN),
     WALLS("Tavan și pereți", 180f, 60f),
-    ROOM("Toată camera, și podeaua", 180f, 112f);
+    ROOM("Toată camera, și podeaua", 180f, 125f);
     companion object {
         /** null = hanging from above */
         fun of(c: AppConfig): HeadReach? = c.fixtures.firstOrNull { it.onFloor && c.profile(it.profileId)?.kind == "head" }?.let { f ->
@@ -491,7 +491,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 7,
+        version = 8,
     ).let { n ->
         // up to version 5 the heads were set as if hanging, or on the floor but only for the ceiling: the settings nobody
         // changed get the wide movement
@@ -500,7 +500,9 @@ fun sanitize(c: AppConfig): AppConfig {
             !f.onFloor && f.panSpanDeg == 45f && f.tiltSpanDeg == 30f) }
         // 3.5 had two wide settings that both stopped above the floor
         val wide = heads.isNotEmpty() && heads.all { f -> f.onFloor && f.tiltCenterDeg == 135f && f.panSpanDeg == 180f && (f.tiltSpanDeg == 60f || f.tiltSpanDeg == 75f) }
-        if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
+        // 3.6 went to the floor, but so flat that the light landed metres away
+        val flat = c.version == 7 && heads.isNotEmpty() && heads.all { f -> f.onFloor && f.tiltCenterDeg == 135f && f.panSpanDeg == 180f && f.tiltSpanDeg == 112f }
+        if (flat) reachHeads(n, HeadReach.ROOM) else if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
     }
 }
 

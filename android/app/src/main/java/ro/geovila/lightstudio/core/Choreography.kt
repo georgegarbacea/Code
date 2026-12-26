@@ -264,7 +264,7 @@ class Choreographer(private val count: Int) {
             figure(kind, i, side, bb, t, raw)
             var wx = raw.x; var wy = raw.y; var wd = raw.dim; val rgb = raw.rgb
             if (e < 1f && prev != Choreo.NONE) { figure(prev, i, side, bb, t, rawB); wx = rawB.x + (wx - rawB.x) * e; wy = rawB.y + (wy - rawB.y) * e; wd = rawB.dim + (wd - rawB.dim) * e }
-            if (lim.onFloor) { val p = floorAngles(wx, wy, lim); wx = p.first; wy = p.second }
+            if (lim.onFloor) { val p = floorAngles(wx, wy, lim, floor(b / 16.0).toInt() % 2 == 1); wx = p.first; wy = p.second }
             val want = floatArrayOf(wx.coerceIn(-1f, 1f), wy.coerceIn(-1f, 1f))
             var errDeg = 0f
             for (ax in 0..1) {
@@ -292,11 +292,12 @@ class Choreographer(private val count: Int) {
          * A head standing on the floor turns around the vertical: a point of the ceiling becomes a direction (pan) and a
          * lean from straight up (tilt).  The point is kept on the wall's side of the zenith, where the pan never has to flip.
          */
-        fun floorAngles(x: Float, y: Float, lim: HeadLimits): Pair<Float, Float> {
+        fun floorAngles(x: Float, y: Float, lim: HeadLimits, down: Boolean = false): Pair<Float, Float> {
             val v = max(0.14f, 0.42f + 0.42f * y)
             val lean = sqrt(x * x + v * v).coerceAtMost(1f)
             val deg = atan2(x, v) * 180f / PI.toFloat()
-            return (deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to overTheEyes(if (lim.tiltSpan > EYES_TO) lean * 0.7f else lean, lim.tiltSpan)      // the shared figures stay above the eyes
+            return (deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to
+                overTheEyes(if (lim.tiltSpan <= EYES_TO) lean else if (down) 0.74f + 0.26f * lean else lean * 0.7f, lim.tiltSpan)      // the shared figures: in turns above the eyes and on the floor
         }
     }
 }

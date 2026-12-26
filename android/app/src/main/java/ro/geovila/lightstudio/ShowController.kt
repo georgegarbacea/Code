@@ -143,7 +143,7 @@ object ShowController {
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
             headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!,
-        ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.apply(st) ?: st else st }
+        ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { it.id != Duos.LEVELS }?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
         welcome.value = !prefs.getBoolean("welcomeSeen", false)

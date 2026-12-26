@@ -100,6 +100,8 @@ class HeadsTest {
         val v35 = reachHeads(old, HeadReach.WALLS).copy(version = 6)
         assertTrue(sanitize(v35).let { c -> HeadReach.of(c) == HeadReach.ROOM && c.fixtures.all { it.maxDimmer == 1f } && c.safety.maxHeadDimmer == 1f })
         assertEquals(HeadReach.WALLS, HeadReach.of(sanitize(v35.copy(version = 7))))
+        val v36 = reachHeads(old, HeadReach.WALLS).let { c -> c.copy(version = 7, fixtures = c.fixtures.map { it.copy(tiltSpanDeg = 112f) }) }
+        assertEquals(HeadReach.ROOM, HeadReach.of(sanitize(v36)))
         val own = old.copy(fixtures = old.fixtures.map { it.copy(tiltSpanDeg = 22f) })
         assertTrue(sanitize(own).fixtures.all { it.tiltSpanDeg == 22f && !it.onFloor })
         assertEquals(HeadReach.CEILING, HeadReach.of(sanitize(reachHeads(old, HeadReach.CEILING).copy(version = 7))))
@@ -167,7 +169,7 @@ class HeadsTest {
             }
             out.append("${look.id} lit ${lit * 100 / n}% floor ${down * 100 / n}% above ${up * 100 / n}%; ")
             assertTrue("${look.id} lit $lit", lit > n * 35 / 100)
-            if (look.id in setOf("auto", "club", "sweep", "spin", "circle", "whip", "chase", "jump", "cross", "eight")) assertTrue("${look.id} floor $down above $up", down > n / 25 && up > n / 10)
+            if (look.id in setOf("auto", "club", "sweep", "spin", "circle", "whip", "chase", "jump", "cross", "eight")) assertTrue("${look.id} floor $down above $up", down > n / 5 && up > n / 10)
         }
         println("ROOM $out")
     }
@@ -314,10 +316,10 @@ class HeadsTest {
         }
     }
 
-    /** Levels: nearly dark without bass, flashes on the bass when it is back, dark in between, in changing figures; and never a fast strobe. */
+    /** Levels: nearly dark without bass, flashes on the bass when it is back, dark in between, in changing figures; a strobe on the sixteenths, except in guest mode. */
     @Test fun levelsFlashesOnTheBassAndRestsWithoutIt() {
-        for (bpm in listOf(126f, 174f)) {
-            val cfg = installedConfig(); val e = ShowEngine(cfg); val st = Duos.byId("levels")!!.apply(ShowState(brightness = 1f)); val spb = 60f / bpm
+        for (bpm in listOf(126f, 136f, 174f)) for (fast in listOf(false, true)) {
+            val cfg = installedConfig().copy(guestMode = !fast); val e = ShowEngine(cfg); val st = Duos.byId("levels")!!.apply(ShowState(brightness = 1f)); val spb = 60f / bpm
             val top = FloatArray(4); val low = FloatArray(4) { 9f }; val headTop = FloatArray(4); val pictures = HashSet<Int>(); var worst = 0; var both = 0; var peaks = 0
             val ups = ArrayDeque<Float>(); var armed = true; var peakV = 0f
             for (part in 0..3) for (k in 0 until 60 * 30) {                               // no bass, bass, no bass, bass
@@ -329,13 +331,13 @@ class HeadsTest {
                 if (k > 360) {
                     top[part] = maxOf(top[part], v); low[part] = minOf(low[part], v); headTop[part] = maxOf(headTop[part], h)
                     if (part == 1 && ph < 0.12f) { var p = 0; for (c in 0 until 12) if (f.preview.d[f.preview.idx(c, 5)] + f.preview.d[f.preview.idx(c, 5) + 1] + f.preview.d[f.preview.idx(c, 5) + 2] > 0.3f) p = p or (1 shl c); pictures += p }
-                    if (part % 2 == 1) { if (armed && v > 0.15f) { ups.addLast(t); armed = false }; if (v < 0.06f) armed = true; while (ups.isNotEmpty() && t - ups.first() > 1f) ups.removeFirst(); worst = maxOf(worst, ups.size) }
+                    if (part % 2 == 1) { if (armed && v > 0.15f) { ups.addLast(t); armed = false }; if (v < 0.09f) armed = true; while (ups.isNotEmpty() && t - ups.first() > 1f) ups.removeFirst(); worst = maxOf(worst, ups.size) }
                 }
             }
-            println("BREATHE levels $bpm wall top ${top.toList()} low ${low.toList()} heads ${headTop.toList()} pictures ${pictures.size} flashes a second $worst")
+            println("BREATHE levels $bpm fast=$fast wall top ${top.toList()} low ${low.toList()} heads ${headTop.toList()} pictures ${pictures.size} flashes a second $worst")
             for (p in listOf(0, 2)) { assertTrue("dark ${top.toList()}", top[p] < 0.08f); assertTrue("heads ${headTop.toList()}", headTop[p] < 0.12f) }
             for (p in listOf(1, 3)) { assertTrue("bright ${top.toList()}", top[p] > 0.35f); assertTrue("dark between ${low.toList()}", low[p] < 0.03f); assertTrue("heads ${headTop.toList()}", headTop[p] > 0.9f) }
-            assertTrue("figures $pictures", pictures.size >= 6); assertTrue("$worst flashes a second", worst in 1..3)
+            assertTrue("figures $pictures", pictures.size >= 6); assertTrue("$worst flashes a second at $bpm", worst in (if (fast) 7..13 else 1..3))
         }
     }
 }

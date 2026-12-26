@@ -826,7 +826,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
         val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
-        levels.step(dt, st.duo == Duos.LEVELS && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick)
+        levels.step(dt, st.duo == Duos.LEVELS && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode)
         val flashing = levels.k > 0.5f
         val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
             val c = if (flashing) rgbInt(pal.rgb(levels.headColour)).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]

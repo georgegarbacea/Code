@@ -175,7 +175,7 @@ fun FixturesTab() {
             LabeledSlider("Pan centru", fx.panCenterDeg, 0f..prof.panRangeDeg, "${fx.panCenterDeg.toInt()}°") { v -> updFx { it.copy(panCenterDeg = v) } }
             LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..prof.tiltRangeDeg, "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
             LabeledSlider("Limită pan ±", fx.panSpanDeg, 0f..180f, "±${fx.panSpanDeg.toInt()}°") { v -> updFx { it.copy(panSpanDeg = v) } }
-            LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..125f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
+            LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..130f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
             LabeledSlider("Viteză maximă pan", fx.maxPanSpeed.toFloat(), 30f..300f, "${fx.maxPanSpeed.toInt()}°/s") { v -> updFx { it.copy(maxPanSpeed = v) } }
             LabeledSlider("Viteză maximă tilt", fx.maxTiltSpeed.toFloat(), 20f..200f, "${fx.maxTiltSpeed.toInt()}°/s") { v -> updFx { it.copy(maxTiltSpeed = v) } }
             LabeledSlider("Intensitate maximă", fx.maxDimmer, 0.05f..1f, "${(fx.maxDimmer * 100).toInt()}%") { v -> updFx { it.copy(maxDimmer = v) } }
