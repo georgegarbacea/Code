@@ -39,7 +39,8 @@ enum class Choreo(val label: String, val hint: String, val energy: Float) {
 class HeadAim(var x: Float = 0f, var y: Float = 0f, var dim: Float = 0f, var rgb: Int = -1)
 
 /** How fast a head may turn, in degrees a second: the show plans its moves inside these limits. */
-class HeadLimits(val panSpan: Float, val tiltSpan: Float, val maxPan: Float, val maxTilt: Float, val onFloor: Boolean)
+/** [guarded]: a positive lean goes to the wall behind the head, a negative one to the ceiling over the room. */
+class HeadLimits(val panSpan: Float, val tiltSpan: Float, val maxPan: Float, val maxTilt: Float, val onFloor: Boolean, val guarded: Boolean = false)
 
 /**
  * The shared choreography engine.  One clock (the beats of the song) drives both halves: [paint] shapes the light on
@@ -264,7 +265,7 @@ class Choreographer(private val count: Int) {
             figure(kind, i, side, bb, t, raw)
             var wx = raw.x; var wy = raw.y; var wd = raw.dim; val rgb = raw.rgb
             if (e < 1f && prev != Choreo.NONE) { figure(prev, i, side, bb, t, rawB); wx = rawB.x + (wx - rawB.x) * e; wy = rawB.y + (wy - rawB.y) * e; wd = rawB.dim + (wd - rawB.dim) * e }
-            if (lim.onFloor) { val p = floorAngles(wx, wy, lim, floor(b / 16.0).toInt() % 2 == 1); wx = p.first; wy = p.second }
+            if (lim.onFloor) { val p = floorAngles(wx, wy, lim, floor(b / 16.0).toInt() % 2 == 1, lim.guarded); wx = p.first; wy = p.second }
             val want = floatArrayOf(wx.coerceIn(-1f, 1f), wy.coerceIn(-1f, 1f))
             var errDeg = 0f
             for (ax in 0..1) {
@@ -292,10 +293,12 @@ class Choreographer(private val count: Int) {
          * A head standing on the floor turns around the vertical: a point of the ceiling becomes a direction (pan) and a
          * lean from straight up (tilt).  The point is kept on the wall's side of the zenith, where the pan never has to flip.
          */
-        fun floorAngles(x: Float, y: Float, lim: HeadLimits, down: Boolean = false): Pair<Float, Float> {
+        fun floorAngles(x: Float, y: Float, lim: HeadLimits, down: Boolean = false, guarded: Boolean = false): Pair<Float, Float> {
             val v = max(0.14f, 0.42f + 0.42f * y)
             val lean = sqrt(x * x + v * v).coerceAtMost(1f)
             val deg = atan2(x, v) * 180f / PI.toFloat()
+            // no floor: in turns on the wall behind the heads and, with the same picture turned over, on the ceiling
+            if (guarded && down && lim.tiltSpan <= EYES_TO) return (-deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to -(0.35f + 0.65f * lean)
             return (deg / max(1f, lim.panSpan)).coerceIn(-1f, 1f) to
                 overTheEyes(if (lim.tiltSpan <= EYES_TO) lean else if (down) 0.74f + 0.26f * lean else lean * 0.7f, lim.tiltSpan)      // the shared figures: in turns above the eyes and on the floor
         }

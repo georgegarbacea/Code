@@ -377,9 +377,11 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     /** The map of the room for every head, worked out once for every configuration. */
     private fun rooms(): List<Map<RoomPlace, SavedPos>> {
         if (mapOf !== cfg) { mapOf = cfg; mapped = roomReady(cfg); spots = cfg.fixtures.map { f -> val prof = cfg.profile(f.profileId)
-            RoomPlace.entries.mapNotNull { p -> f.spot(p)?.let { p to (if (cfg.guardDance && prof != null) it.copy(y = sparingTheDancers(f, prof, it.x, it.y)) else it) } }.toMap() } }
+            RoomPlace.entries.mapNotNull { p -> f.spot(p)?.let { p to (if (cfg.guardDance && prof != null) forTheShow(f, prof, it, !deep(f, prof)) else it) } }.toMap() } }
         return spots
     }
+    /** Does this head light the floor in front of the dancers' feet? */
+    private fun deep(fx: FixtureCfg, p: FixtureProfile) = fx.tiltSpanDeg > EYES_TO && (fx.tiltMeasured || p.simulated)
     val stageWall = StageWall(geometry)            // the panels' half of the heads' stage show
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
@@ -817,7 +819,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val look = picked ?: if (clubT > 0f) HeadFxLib.byId("show") else null
         val paired = st.duo.isNotEmpty() && st.mode == Mode.DJ       // wall and heads as one: they also fall silent together
         if (look != null) dance.release()
-        else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
+        else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor, cfg.guardDance && it.backDeg() != null) },
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
         // how strong the music is: the part of the song and its energy
         val force = max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f }, smoothstep(0.45f, 0.8f, a.energy))
@@ -853,9 +855,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
-            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor) },
+            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor, cfg.guardDance && it.backDeg() != null) },
             wall = wallLight, wallRgb = wallRgb,
-            prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { it.positions }, room = rooms(), mapped = mapped,
+            prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { f -> val prof = cfg.profile(f.profileId); if (cfg.guardDance && f.onFloor && prof != null) f.positions.map { forTheShow(f, prof, it, !deep(f, prof)) } else f.positions }, room = rooms(), mapped = mapped,
         ), sides)
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
         pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back
@@ -879,10 +881,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         cfg.fixtures.forEachIndexed { i, fx ->
             val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
             if (cfg.guardDance && fx.onFloor && prof.kind == "head" && mh.currentProgram != MhProgram.MANUAL) {
-                val (pan, tilt) = FixtureDmx.angles(fx, prof, h.px, h.py); val lean = kotlin.math.abs(tilt - fx.tiltCenterDeg); val most = frontLimit(fx, pan, tilt - fx.tiltCenterDeg)
-                // towards the dancers the beam stays on the ceiling; on its way to the floor in front it is dark
-                val floor = fx.tiltSpanDeg > EYES_TO && (fx.tiltMeasured || prof.simulated)
-                if (lean > most && (lean < EYES_TO || !floor)) { if (floor) eyeT[i] = EYE_WAIT_S + dt else h.py *= most / lean }
+                // towards the dancers the beam stays on the ceiling, in smaller figures; on its way to the floor in front it is dark
+                if (!deep(fx, prof)) h.py *= frontScale(fx, prof, h.px, h.py)
+                else if (atTheDancers(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S + dt
             }
             if (inTheEyes(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S else eyeT[i] = max(0f, eyeT[i] - dt)
             if (eyeT[i] > 0f) h.dimmer = 0f

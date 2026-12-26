@@ -558,7 +558,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 
     /** The picture of the stage show that is on now: another one every eight beats. */
     private fun picture(rq: Request): Int {
-        val order = if (program == MhProgram.ROOM) ROOM_ORDER else if (rq.mapped) MAPPED_ORDER else ORDER
+        val high = rq.limits.any { it.onFloor } && !floor(rq)           // no floor: other pictures, on the ceiling and on the wall behind
+        val order = if (program == MhProgram.ROOM) ROOM_ORDER else if (rq.mapped) (if (high) MAPPED_HIGH else MAPPED_ORDER) else if (high) ORDER_HIGH else ORDER
         return order[Math.floorMod(floor(phase / 8f).toInt(), order.size)]
     }
     private val staged: Boolean get() = program == MhProgram.SHOW || program == MhProgram.ROOM
@@ -607,8 +608,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             2 -> { x = 0.25f; y = 0.55f * sin(tau * (p - i * 1f) / 4f) }   // a wave over the ceiling, the second head follows
             3 -> { x = 0.5f; y = 0.6f * (if ((b / 2) % 2 == 0) 1f else -1f) * (if (i % 2 == 0) 1f else -1f) }      // scissors
             4 -> { x = 2f * (1f - 4f * kotlin.math.abs(p / 8f - 0.5f)); y = 0.38f }                                // a fast cone
-            5 -> { x = FLOOR[b % 4][0]; y = FLOOR[b % 4][1] }              // strikes on the floor
-            6 -> { x = 0.5f + 0.75f * sin(tau * p / 4f); y = 0.88f }       // wide over the floor
+            5 -> { val at = (if (floor(rq)) FLOOR else HIGH)[b % 4]; x = at[0]; y = at[1] }              // strikes on the floor; without it two on the wall, two on the ceiling
+            6 -> { x = 0.5f + 0.75f * sin(tau * p / 4f); y = if (floor(rq)) 0.88f else if (Math.floorMod(floor(phase / 48f).toInt(), 2) == 0) -0.95f else 0.9f }       // wide over the floor, or over the ceiling and along the wall
+            TALK -> {                                                      // the heads take turns on the beat: one strikes, the other travels in the dark
+                val at = STRIKES[Math.floorMod(b + 1 - Math.floorMod(b + i, 2), 8)]; x = at[0]; y = if ((b / 4) % 2 == 0) at[1] + 0.25f else -at[1] - 0.25f
+                gate[i] = if (Math.floorMod(b + i, 2) == 0) 1f else 0f
+            }
             else -> { x = 0.5f; y = if (b < 4) 0.45f else -0.45f }         // a star: it stands, the prism turns
         }
         aimAt[0] = (s * x).coerceIn(-2f, 2f); aimAt[1] = y; return false
@@ -640,8 +645,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             MhProgram.HOME, MhProgram.MANUAL -> {}
             MhProgram.SYM_SWEEP -> { x = side * q * (0.5f + 0.5f * sin(w * 0.25f)); y = wide * sin(w) }
             MhProgram.PARALLEL -> { x = q * 0.9f * sin(w * 0.5f); y = if (room) 0.78f + 0.4f * sin(w * 0.25f) else 0.85f }
-            MhProgram.CROSS -> { x = -side * q * 0.5f; y = side * wide * sin(w) }
-            MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = if (down) 0.88f else if (room) 0.55f else 0.7f }
+            MhProgram.CROSS -> { x = -side * q * (0.5f + 0.45f * sin(w * 0.25f)); y = side * wide * sin(w) }
+            MhProgram.CIRCLE -> { x = -side * full * cos(w * 0.5f); y = if (down) 0.88f else if (room) 0.55f else 0.72f + 0.26f * sin(w * 0.25f) }
             MhProgram.SPIN -> {
                 // all the way round in six beats and back, a sixth of the circle on each: as fast as the motors can still mark the beat
                 val turn = w * 8f / (2f * PI.toFloat()) / 12f; x = side * full * (1f - 4f * kotlin.math.abs(turn - floor(turn) - 0.5f)); y = if (down) 0.93f else if (room) 0.6f else 0.85f + 0.15f * sin(w * 0.5f) }
@@ -656,7 +661,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                 if (room && two >= 4) { x = side * q * (if (up) 0.1f else 0.9f); y = if (up) 0.95f else 0.8f }      // on the floor: from side to side
                 else y = (if (room) 0.66f else 0.9f) * (if (up) 1f else -1f)
             }
-            MhProgram.CHASE -> { val p = CHASE[Math.floorMod(turn(i), CHASE.size)]; x = side * q * p[0]; y = p[1] }
+            MhProgram.CHASE -> {
+                val p = CHASE[Math.floorMod(turn(i), CHASE.size)]; x = side * q * p[0]; y = p[1]
+                // while it is lit the light draws a stroke, it does not only stand there
+                if (Math.floorMod(floor(phase / 2f).toInt() + i, 2) == 0) { val u = phase / 2f - floor(phase / 2f); x += side * q * 0.9f * u; if (!room) y *= 1f - 0.4f * u }
+            }
             MhProgram.RANDOM -> {
                 if (beat && (reactive || beatsInProgram % (if (room) 4 else 2) == 0) && i == 0) {
                     val rx = rng.nextFloat() * 2f - 1f
@@ -667,7 +676,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             }
             MhProgram.SHOW, MhProgram.ROOM -> { if (stage(i, side, rq)) return; x = q * aimAt[0]; y = aimAt[1] }
             MhProgram.TOUR -> { val p = CHASE[Math.floorMod(floor(phase / 8f).toInt(), CHASE.size)]; x = side * q * p[0]; y = p[1] }
-            MhProgram.WALL -> { wallPoint(side, rq); val p = Choreographer.floorAngles(aimAt[0], aimAt[1], lim); aimAt[0] = p.first; aimAt[1] = p.second; return }
+            MhProgram.WALL -> { wallPoint(side, rq); val p = Choreographer.floorAngles(aimAt[0], aimAt[1], lim, lim.guarded && lim.tiltSpan <= EYES_TO && floor(phase / 16f).toInt() % 2 == 1, lim.guarded); aimAt[0] = p.first; aimAt[1] = p.second; return }
         }
         y = overTheEyes(y, lim.tiltSpan)
         aimAt[0] = x; aimAt[1] = y
@@ -679,6 +688,11 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         private val STRIKES = arrayOf(floatArrayOf(0.2f, 0.15f), floatArrayOf(0.5f, 0.6f), floatArrayOf(0.9f, 0.3f), floatArrayOf(1.1f, 0.66f),
             floatArrayOf(0.7f, 0.2f), floatArrayOf(0.3f, 0.64f), floatArrayOf(0f, 0.2f), floatArrayOf(-0.4f, 0.6f))
         private val FLOOR = arrayOf(floatArrayOf(0.1f, 0.95f), floatArrayOf(0.6f, 0.82f), floatArrayOf(1.1f, 0.95f), floatArrayOf(0.6f, 1f))
+        private val HIGH = arrayOf(floatArrayOf(0.1f, 0.7f), floatArrayOf(0.8f, 0.5f), floatArrayOf(0.8f, -0.65f), floatArrayOf(0.2f, -0.95f))
+        /** The picture in which the heads answer each other. */
+        const val TALK = 9
+        private val ORDER_HIGH = intArrayOf(0, 5, 1, TALK, 6, 4, 3, 5, 2, TALK, 7, 6)
+        private val MAPPED_HIGH = intArrayOf(0, 5, RIVER, 1, TALK, HOMEWARD, 6, 4, PLACES, 3, 5, RIVER, 7, TALK, HOMEWARD, 2, 6, PLACES)
         /** The picture of [Stage] that belongs to the climb before a drop. */
         const val CLIMB = 8
         const val RIVER = 10; const val HOMEWARD = 11; const val PLACES = 12

@@ -5,13 +5,13 @@ import kotlin.math.abs
 
 /** Places of the room every head is shown once.  The first one also tells where the dancers are not (see [frontLimit]). */
 enum class RoomPlace(val label: String, val ask: String, private val need: Boolean) {
-    BACK("Peretele din spate", "pe peretele din spatele acestui cap, cel cu televizorul", true),
-    CEILING("Tavanul din față", "în mijlocul tavanului din încăpere", true),
-    PANEL("Tavanul spre panou", "pe tavan, spre panoul din partea acestui cap", true),
-    DANCE("Podeaua de dans", "pe podea, unde se dansează (cam la 1–3 m de cap)", true),
-    FIRE("Tavanul spre șemineu", "pe tavan, spre șemineu", false),
-    TABLE("Tavanul de deasupra mesei", "pe tavan, deasupra mesei", false),
-    DOOR("Tavanul spre ușă", "pe tavan, spre ușă", false);
+    BACK("Perete spate", "pe peretele din spatele acestui cap, cel cu televizorul", true),
+    CEILING("Mijloc tavan", "în mijlocul tavanului din încăpere", true),
+    PANEL("Spre panou", "pe tavan, spre panoul din partea acestui cap", true),
+    DANCE("Podea", "pe podea, unde se dansează (cam la 1–3 m de cap)", true),
+    FIRE("Spre șemineu", "pe tavan, spre șemineu", false),
+    TABLE("Peste masă", "pe tavan, deasupra mesei", false),
+    DOOR("Spre ușă", "pe tavan, spre ușă", false);
 
     /** Needed for the figures of the room; without the floor their light ends on the wall behind the heads. */
     fun needed(floor: Boolean) = need && (floor || this != DANCE)
@@ -47,6 +47,22 @@ fun sparingTheDancers(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Fl
     if (!atTheDancers(fx, p, x, y)) return y
     val (pan, tilt) = FixtureDmx.angles(fx, p, x, y); val lean = tilt - fx.tiltCenterDeg
     return y * frontLimit(fx, pan, lean) / abs(lean)
+}
+
+/**
+ * What is left of a lean in this direction for a head that cannot reach the floor: the figures get smaller towards the
+ * dancers instead of being cut off there, so the light never sticks to the limit.
+ */
+fun frontScale(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Float {
+    if (!fx.onFloor || fx.tiltSpanDeg < 1f) return 1f
+    val (pan, tilt) = FixtureDmx.angles(fx, p, x, y)
+    return minOf(1f, frontLimit(fx, pan, tilt - fx.tiltCenterDeg) / fx.tiltSpanDeg)
+}
+
+/** A place that was shown by hand, as the shows have to ask for it so that [frontScale] leaves it where it is (or at the limit). */
+fun forTheShow(fx: FixtureCfg, p: FixtureProfile, s: SavedPos, scaled: Boolean): SavedPos {
+    val y = sparingTheDancers(fx, p, s.x, s.y)
+    return s.copy(y = if (scaled) (y / frontScale(fx, p, s.x, y)).coerceIn(-1f, 1f) else y)
 }
 
 /** Would the light of this position reach the people who dance? */

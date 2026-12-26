@@ -388,11 +388,11 @@ class ScreensTest {
         assertTrue("moved", ShowController.state.value.manual[0].x > was); assertTrue("only one is lit", ShowController.state.value.manual[1].dimmer == 0f)
         repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
         shot("32-harta-semineu", 1)
-        repeat(3) { rule.onNodeWithText("Sar peste").performScrollTo().performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("Dreapta · 0/7").performScrollTo().performClick(); rule.waitForIdle()          // the other head whenever one likes
         val twin = ShowController.config.value.fixtures[0].room.size
         assertTrue("$twin", twin == 4); assertTrue(!ro.geovila.lightstudio.core.roomReady(ShowController.config.value))
         repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
-        repeat(3) { rule.onNodeWithText("Sar peste").performScrollTo().performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("Gata").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(ro.geovila.lightstudio.core.roomReady(ShowController.config.value)); assertTrue(ShowController.state.value.mode == Mode.PARTY)
         shot("33-harta-gata", 1)
     }
@@ -425,21 +425,32 @@ class ScreensTest {
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
             androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
         rule.onNodeWithText("Fă harta camerei").performClick(); rule.waitForIdle()
+        val x0 = ShowController.state.value.manual[0].x; rule.onNodeWithText("◀").performScrollTo().performClick(); rule.waitForIdle(); val wallLeft = ShowController.state.value.manual[0].x - x0
+        rule.onNodeWithText("▶").performClick(); rule.waitForIdle()
         rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
         val left = ShowController.state.value.manual[0].x; rule.onNodeWithText("◀").performClick(); rule.waitForIdle()
-        assertTrue("left", ShowController.state.value.manual[0].x < left); val seen = arrayListOf(left, ShowController.state.value.manual[0].x)
-        repeat(3) { rule.onNodeWithText("▶").performClick(); rule.waitForIdle(); seen += ShowController.state.value.manual[0].x }; assertTrue("$seen", kotlin.math.abs(left) < 0.01f && seen[1] < left && seen[4] > left)
+        assertTrue("left", ShowController.state.value.manual[0].x != left); val seen = arrayListOf(left, ShowController.state.value.manual[0].x)
+        repeat(3) { rule.onNodeWithText("▶").performClick(); rule.waitForIdle(); seen += ShowController.state.value.manual[0].x }; assertTrue("$seen", kotlin.math.abs(left) < 0.01f && (seen[1] - left) * (seen[4] - left) < 0f)
         repeat(100) { rule.onNodeWithText("▶").performClick() }; rule.waitForIdle()          // round the edge, no dead end
-        assertTrue("edge", ShowController.state.value.manual[0].x < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
+        assertTrue("edge", ShowController.state.value.manual[0].x * (seen[4] - left) < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
         // nothing stops it: down to the end of its motors, there with a weak light, and the place can be saved
         val at = ShowController.config.value.fixtures[0].address
         assertTrue("bright", ShowController.dmxOverride!![at + 5]!! > 60)
         repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.waitForIdle()
-        val o = ShowController.dmxOverride!!; assertTrue("tilt ${o[at + 2]}", o[at + 2]!! <= 1 || o[at + 2]!! >= 254); assertTrue("weak ${o[at + 5]}", o[at + 5]!! in 20..45); assertTrue("other dark", o[ShowController.config.value.fixtures[1].address + 5] == 0)
+        val o = ShowController.dmxOverride!!; assertTrue("tilt ${o[at + 2]}", o[at + 2]!! <= 1 || o[at + 2]!! >= 254); assertTrue("weak ${o[at + 5]}", o[at + 5]!! in 60..130); assertTrue("other dark", o[ShowController.config.value.fixtures[1].address + 5] == 0)
         rule.onNodeWithText("Poți salva locul", substring = true).assertExists(); shot("38-harta-tavan", 1)
         repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
         repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()          // the door, just as low
-        repeat(6) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("Dreapta · 0/6").assertExists(); shot("39-harta-dreapta", 1)
+        // the arrow left turns the mirrored head the other way: left in the room is left for both
+        val r = ShowController.state.value.manual[1].x; rule.onNodeWithText("◀").performScrollTo().performClick(); rule.waitForIdle(); val r2 = ShowController.state.value.manual[1].x
+        assertTrue("mirrored $r $r2", r2 > r && wallLeft < 0f); assertTrue("white", ShowController.dmxOverride!![at + 13 + 7] == 6 && ShowController.dmxOverride!![at + 13 + 5]!! > 60)
+        rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
+        // one single place, chosen with a tap
+        rule.onNodeWithText("Spre ușă").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue("two", ShowController.config.value.fixtures[1].room.map { it.place }.toSet() == setOf("BACK", "DOOR"))
+        rule.onNodeWithText("Mijloc tavan").performScrollTo().performClick(); rule.waitForIdle()
+        repeat(5) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
         assertTrue("released", ShowController.dmxOverride == null)
         val c = ShowController.config.value; assertTrue(ro.geovila.lightstudio.core.roomReady(c))
         for (f in c.fixtures) assertTrue("${f.room}", f.room.size == 6)

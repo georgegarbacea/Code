@@ -497,4 +497,20 @@ class HeadsTest {
             }
         }
     }
+
+    /** At GeoVila (96 degrees, map made, dancers spared) no figure sticks to its limit, stands about or stays on one wall. */
+    @Test fun theFiguresFillTheRoomTheHeadsCanReach() {
+        val base = measureTilt(asInstalled(), SOLO, 192f); val p = base.profile(base.fixtures[0].profileId)!!
+        val cfg = base.copy(fixtures = base.fixtures.map { f -> val b = f.learnAt(RoomPlace.BACK, p, 270f, 141f); listOf(RoomPlace.CEILING, RoomPlace.PANEL).fold(b) { q, pl -> q.learnAt(pl, p, q.panCenterDeg + 20f * f.side, q.tiltCenterDeg - (if (q.invertTilt) -50f else 50f)) } })
+        assertTrue(roomReady(cfg)); val fx = cfg.fixtures[0]; val back = fx.room.first { it.place == "BACK" }.let { it.pan + (if (it.tilt > fx.tiltCenterDeg) 0f else 180f) }
+        for (look in listOf("spin", "sweep", "whip", "chase", "circle", "eight", "cross", "jump", "beat", "panels", "show")) {
+            val e = ShowEngine(cfg); val va = VirtualAudio(); var lit = 0; var stuck = 0; var still = 0; var wall = 0; var last: Pair<Float, Float>? = null
+            repeat(60 * 36) { i -> val f = e.step(1f / 60f, va.step(1f / 60f, 126f, false), ShowState(mode = Mode.PARTY, headFx = look)); val now = FixtureDmx.angles(fx, p, f.heads[0].px, f.heads[0].py); val lean = now.second - fx.tiltCenterDeg
+                if (i > 240 && f.heads[0].dimmer > 0.1f) { lit++; if (kotlin.math.abs(lean) > ro.geovila.lightstudio.core.frontLimit(fx, now.first, lean) - 0.6f) stuck++; if (kotlin.math.sin(Math.toRadians(lean.toDouble())) * kotlin.math.cos(Math.toRadians((now.first - back).toDouble())) > 0) wall++
+                    last?.let { if (kotlin.math.abs(now.first - it.first) + kotlin.math.abs(now.second - it.second) < 0.1f) still++ } }
+                last = now }
+            println("BREATHE figure $look lit $lit stuck ${100 * stuck / lit}% still ${100 * still / lit}% wall ${100 * wall / lit}%")
+            assertTrue("$look stuck", stuck < lit / 5); assertTrue("$look still", still < lit * 6 / 10); assertTrue("$look wall $wall of $lit", wall in lit / 8..lit * 9 / 10)
+        }
+    }
 }

@@ -249,6 +249,7 @@ data class AppConfig(
     val userShows: List<UserShow> = emptyList(),      // made in the Show Builder
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
+    val mapMirror: Boolean = false,      // the map: the arrows left and right as seen from the other side of the room
     val guardDance: Boolean = true,       // heads on the floor light the ceiling, the wall behind them and the floor, never the people in front
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
     val version: Int = 9,
