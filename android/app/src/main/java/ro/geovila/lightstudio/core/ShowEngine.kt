@@ -31,6 +31,7 @@ data class ShowState(
     val djProgram: MhProgram = MhProgram.SYM_SWEEP,
     val headFx: String = "auto",        // the look of the moving heads picked on the Heads page; auto = they follow the party
     val duo: String = "",               // an effect for wall and heads together (see [Duos]); empty = none
+    val before: Loudness? = null,       // what the light was set to before Levels MAX turned everything up
     val headPalette: String = "auto",   // colours of that look; auto = the colours of the wall
     val manual: List<HeadManual> = listOf(HeadManual(), HeadManual()),     // per fixture: what the hand console set
     val manualSel: Int = -1,            // the fixture the hand console works on, -1 = all of them
@@ -836,10 +837,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
         val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
-        levels.step(dt, st.duo == Duos.LEVELS && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode)
+        levels.step(dt, Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = st.duo == Duos.MAX, quickWall = cfg.ledNode.fps >= 50)
         val flashing = levels.k > 0.5f
         val wallRgb = if (own) null else IntArray(cfg.fixtures.size) { i ->
-            val c = if (flashing) rgbInt(pal.rgb(levels.headColour)).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
+            val c = if (levels.white100) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.headColour)).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
             val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
             if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
         }
@@ -874,7 +875,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
-            for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k }
+            for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
+                if (levels.stormy) h.strobe = levels.strobe[if (sides[i] < 0) 0 else 1]; if (levels.white100) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0 } }
         }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
@@ -907,7 +909,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val headsMaster = st.headsLevel * master
         cfg.fixtures.forEachIndexed { i, fx ->
             val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
-            if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, strobeOk || look?.strobe == true && cfg.safety.strobeAllowed, headsMaster, cfg.safety.maxHeadDimmer)
+            if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, levels.stormy || strobeOk || look?.strobe == true && cfg.safety.strobeAllowed, headsMaster, cfg.safety.maxHeadDimmer)
             else FixtureDmx.encodeBlackout(fx, prof, mh.heads[i], dmx)
         }
         val shown = mh.heads.mapIndexed { i, it ->

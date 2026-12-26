@@ -311,7 +311,7 @@ private fun SafetyTab() {
     Panel("Limite") {
         LabeledSlider("Luminozitate maximă LED", cfg.safety.maxLedBrightness, 0.1f..1f, "${(cfg.safety.maxLedBrightness * 100).toInt()}%") { v -> safe { it.copy(maxLedBrightness = v) } }
         LabeledSlider("Limită de putere LED", cfg.safety.powerLimitW, 40f..400f, "${cfg.safety.powerLimitW.toInt()} W") { v -> safe { it.copy(powerLimitW = v) } }
-        ToggleRow("Permite stroboscopul", "Oprit: nici benzile, nici proiectoarele nu fac flash-uri; activ: apare comutatorul, cu avertisment", cfg.safety.strobeAllowed, warn = true) { v ->
+        ToggleRow("Permite stroboscopul", "Oprit: nici benzile, nici proiectoarele nu fac flash-uri; activ: apare comutatorul, cu avertisment. Levels și Levels MAX întreabă separat, de fiecare dată", cfg.safety.strobeAllowed, warn = true) { v ->
             if (v) strobeAsk = true else { safe { it.copy(strobeAllowed = false) }; ShowController.setState { it.copy(strobe = false) } } }
         ToggleRow("Lumină fină la intensitate mică", "Stingeri și aprinderi fără trepte: pixelii vecini își împart nivelurile intermediare", cfg.safety.fineLight) { v -> safe { it.copy(fineLight = v) } }
         LabeledSlider("Intensitate maximă proiectoare", cfg.safety.maxHeadDimmer, 0.1f..1f, "${(cfg.safety.maxHeadDimmer * 100).toInt()}%") { v -> safe { it.copy(maxHeadDimmer = v) } }

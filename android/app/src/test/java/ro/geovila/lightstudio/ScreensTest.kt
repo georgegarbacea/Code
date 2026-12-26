@@ -229,6 +229,18 @@ class ScreensTest {
         shot("14b-heads", 6)
     }
 
+    /** Levels MAX warns first, every time; yes turns everything up, the next choice gives the light back. */
+    @Test fun levelsMaxAsksFirst() {
+        prepare(Mode.PARTY, admin = false); ShowController.setState { it.copy(brightness = 0.5f, headsLevel = 0.6f) }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column(Modifier.padding(14.dp)) { ro.geovila.lightstudio.ui.DuoCards(grid = true) } } } }
+        shot("14c-duo", 1); rule.onNodeWithText("🌩 Levels MAX").performClick(); rule.waitForIdle()
+        assertTrue(ShowController.state.value.duo == ""); rule.onNodeWithText("de până la 25 de ori pe secundă", substring = true).assertExists()
+        rule.onNodeWithText("Pornesc").performClick(); rule.waitForIdle()
+        ShowController.state.value.let { assertTrue("$it", it.duo == "levelsmax" && it.brightness == 1f && it.headsLevel == 1f) }
+        rule.onNodeWithText("🕺 Disco").performClick(); rule.waitForIdle()
+        ShowController.state.value.let { assertTrue("$it", it.duo == "disco" && it.brightness == 0.5f && it.headsLevel == 0.6f) }
+    }
+
     @Test fun partyStudioDisco() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }

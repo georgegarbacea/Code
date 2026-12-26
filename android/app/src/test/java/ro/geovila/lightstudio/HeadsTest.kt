@@ -217,7 +217,7 @@ class HeadsTest {
                 if (i > 300) { n++; if (f.heads.any { it.dimmer > 0.05f }) heads++; if (f.preview.d.any { it > 0.1f }) wall++; lo = minOf(lo, f.heads[0].py); hi = maxOf(hi, f.heads[0].py) }
             }
             out.append("${d.id} heads ${heads * 100 / n}% wall ${wall * 100 / n}% lean $lo..$hi; ")
-            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > (if (d.id == Duos.LEVELS) n / 4 else n / 2))       // Levels is dark between its flashes
+            assertTrue("${d.id} heads $heads of $n", heads > n * 35 / 100); assertTrue("${d.id} wall $wall of $n", wall > (if (d.id == Duos.MAX) n / 5 else if (d.id == Duos.LEVELS) n / 4 else n / 2))       // Levels is dark between its flashes, those of the other one are shorter still
             // no music: both calm down
             var f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st)
             repeat(600) { f = e.step(1f / 60f, AudioFeatures(silent = true, silenceS = 9f), st) }
@@ -353,6 +353,39 @@ class HeadsTest {
             for (p in listOf(1, 3)) { assertTrue("bright ${top.toList()}", top[p] > 0.35f); assertTrue("dark between ${low.toList()}", low[p] < 0.03f); assertTrue("heads ${headTop.toList()}", headTop[p] > 0.9f) }
             assertTrue("figures $pictures", pictures.size >= 6); assertTrue("$worst flashes a second at $bpm", worst in (if (fast) 7..13 else 1..3))
         }
+    }
+
+    /** Levels MAX: full white from the strobe inside the heads, a faster wall, dark places in the bar – and nothing of it for guests or without music. */
+    @Test fun levelsMaxIsFullAndFast() {
+        for (bpm in listOf(126f, 136f, 174f)) for (guest in listOf(false, true)) {
+            val cfg = installedConfig().copy(guestMode = guest).let { it.copy(ledNode = it.ledNode.copy(fps = 60)) }; val e = ShowEngine(cfg); val st = Duos.byId("levelsmax")!!.apply(ShowState(brightness = 0.4f, headsLevel = 0.5f)); val spb = 60f / bpm
+            var strobe = 0; var lit = 0; var full = 0; var dark = 0; var n = 0; var worst = 0; var coloured = 0; var quietStrobe = 0; var quietLight = 0f; val ups = ArrayDeque<Float>(); var armed = true; var gate = 0; var was = false; val apart = HashSet<Int>()
+            for (part in 0..2) for (k in 0 until 60 * 30) {                               // bass, silence, bass
+                val i = part * 1800 + k; val t = i / 60f; val beats = t / spb; val b = beats.toInt(); val ph = beats - b; val hit = kotlin.math.exp(-ph * 5f)
+                val a = if (part == 1) AudioFeatures(t = t, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = (30f / spb).toInt(), energy = 0f, energyLong = 0.4f, silent = true, silenceS = k / 60f)
+                    else AudioFeatures(t = t, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = bpm, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = if (part == 0) b else b - (30f / spb).toInt(), energy = 0.85f, energyLong = 0.6f, silent = false)
+                val f = e.step(1f / 60f, a, st); if (k < 360) continue
+                val dim = listOf(0, 13).map { f.dmx[it + 5].toInt() and 255 }; val sh = listOf(0, 13).map { f.dmx[it + 6].toInt() and 255 }; val v = f.preview.d.average().toFloat()
+                if (part == 1) { if (sh.any { it > 0 }) quietStrobe++; quietLight = maxOf(quietLight, dim.max() / 255f, v); continue }
+                n++; if (dim.max() > 0) { lit++; if (dim.max() == 255) full++; if (sh.max() > 150) strobe++ } else dark++
+                if ((dim[0] > 0) != (dim[1] > 0)) apart += if (dim[0] > 0) 0 else 1
+                for (h in 0..1) if (dim[h] > 0 && (f.dmx[h * 13 + 7].toInt() and 255) != 6) coloured++
+                if (dim.max() > 0 && !was) gate++; was = dim.max() > 0
+                if (armed && v > 0.12f) { ups.addLast(t); armed = false }; if (v < 0.05f) armed = true; while (ups.isNotEmpty() && t - ups.first() > 1f) ups.removeFirst(); worst = maxOf(worst, ups.size)
+            }
+            println("BREATHE max $bpm guest=$guest lit ${100 * lit / n}% full ${100 * full / maxOf(1, lit)}% strobe ${100 * strobe / maxOf(1, lit)}% dark ${100 * dark / n}% gates $gate wall $worst/s coloured $coloured quiet $quietStrobe $quietLight apart $apart")
+            assertEquals("no strobe without music", 0, quietStrobe); assertTrue("dark without music $quietLight", quietLight < 0.05f)
+            if (guest) { assertEquals(0, strobe); assertTrue("$worst for guests", worst in 1..3) }
+            else { assertTrue("strobe $strobe of $lit", strobe > lit * 6 / 10); assertTrue("full $full of $lit", full > lit * 95 / 100); assertTrue("dark $dark of $n", dark in n / 12..n / 2); assertEquals(0, coloured); assertEquals(setOf(0, 1), apart); assertTrue("$worst flashes a second", worst in 11..19) }
+        }
+    }
+
+    /** It turns the light all the way up, and gives it back when it ends – unless it was moved by hand. */
+    @Test fun levelsMaxGivesTheLightBack() {
+        val was = ShowState(brightness = 0.4f, headsLevel = 0.5f, master = 0.8f); val on = Duos.byId("levelsmax")!!.apply(was).after(was)
+        assertEquals(listOf(1f, 1f, 1f), listOf(on.brightness, on.headsLevel, on.master)); assertEquals(on, Duos.byId("levelsmax")!!.apply(on).after(on))
+        for (n in listOf(on.copy(mode = Mode.CHALET), Duos.byId("bass")!!.apply(on))) n.after(on).let { assertEquals(listOf(0.4f, 0.5f, 0.8f), listOf(it.brightness, it.headsLevel, it.master)); assertEquals(null, it.before) }
+        val moved = on.copy(headsLevel = 0.7f).after(on); assertEquals("levelsmax", moved.duo); moved.copy(mode = Mode.PARTY).after(moved).let { assertEquals(0.7f, it.headsLevel); assertEquals(0.4f, it.brightness) }
     }
 
     /** The stage show: more way than the club look, strikes that stand still before the next beat, lit on the way, and on the floor. */

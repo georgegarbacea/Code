@@ -143,7 +143,7 @@ object ShowController {
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
             headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!,
-        ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { it.id != Duos.LEVELS }?.apply(st) ?: st else st }
+        ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { !Duos.flashes(it.id) }?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
@@ -168,7 +168,7 @@ object ShowController {
         val s = block(state.value).after(state.value)
         state.value = s
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
-            .putString("mode", s.mode.name).putFloat("brightness", s.brightness).putFloat("heads", s.headsLevel).putFloat("master", s.master)
+            .putString("mode", s.mode.name).putFloat("brightness", s.before?.brightness ?: s.brightness).putFloat("heads", s.before?.heads ?: s.headsLevel).putFloat("master", s.before?.master ?: s.master)
             .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
@@ -782,7 +782,8 @@ object ShowController {
                     }
                 }
                 val dmx = fr.dmxOut
-                val dmxInt = 1f / cfg.dmxNode.fps; dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
+                val dmxInt = 1f / (if (st.duo == Duos.MAX) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
+                dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
                 if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {
                     dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)
                     dmxOverride?.let { o -> for ((ch, v) in o) if (ch in 1..512) dmx[ch - 1] = v.toByte() }

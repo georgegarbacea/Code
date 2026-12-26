@@ -4,17 +4,26 @@ package ro.geovila.lightstudio.core
  * Effects for the LED wall and the moving heads together, in one tap: a picture on the wall and what the heads do with it.
  * Either the heads run a look of their own on the same beats, or both halves dance one shared figure ([choreo]).
  */
+/** The three levels of light as the user had them before a pair turned them up. */
+data class Loudness(val brightness: Float, val heads: Float, val master: Float)
+
 class Duo(val id: String, val name: String, val hint: String, val effect: String, val palette: String, val look: String = "auto", val choreo: Choreo = Choreo.NONE) {
     fun apply(st: ShowState) = st.copy(mode = Mode.DJ, djEffect = effect, djPalette = palette, headFx = look, headPalette = "auto", headsEnabled = true,
         choreo = if (choreo == Choreo.NONE) "auto" else choreo.name, duo = id, blackout = false)
+        .let { if (id != Duos.MAX || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master)) }
 }
 
 object Duos {
     /** The one that is a show of its own (see [LevelsShow]). */
     const val LEVELS = "levels"
+    /** The same without restraint: the strobe inside the heads and everything at full light. */
+    const val MAX = "levelsmax"
+    /** Fast flashes: asked about every time, and never started again by themselves. */
+    fun flashes(id: String) = id == LEVELS || id == MAX
 
     val ALL = listOf(
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
+        Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, cu stroboscopul lor", "club_flash", "festival", look = "show"),
         Duo("stage", "🎬 Show de scenă", "Fiecare lovitură a capetelor se vede și pe panouri", "rainbow_waves", "club", look = "show"),
         Duo("room", "🗺 Din perete prin cameră", "Lumina iese din panouri, trece pe tavan și prin cameră, apoi se întoarce", "rainbow_waves", "electric", look = "room"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),
@@ -35,6 +44,12 @@ object Duos {
 
 /** Choosing another mode, effect, look or figure ends the pair: what it had brought along goes back to automatic. */
 fun ShowState.after(old: ShowState): ShowState {
+    val n = ended(old); val b = n.before ?: return n
+    // Levels MAX is over: the light goes back to where it was, except what was moved by hand meanwhile
+    return if (n.duo == Duos.MAX) n else n.copy(before = null, brightness = if (n.brightness == 1f) b.brightness else n.brightness, headsLevel = if (n.headsLevel == 1f) b.heads else n.headsLevel, master = if (n.master == 1f) b.master else n.master)
+}
+
+private fun ShowState.ended(old: ShowState): ShowState {
     if (duo.isEmpty() || duo != old.duo) return this
     if (mode == old.mode && partyStyle == old.partyStyle && loungeScene == old.loungeScene && djEffect == old.djEffect && headFx == old.headFx && choreo == old.choreo) return this
     return copy(duo = "", headFx = if (headFx == old.headFx) "auto" else headFx, choreo = if (choreo == old.choreo) "auto" else choreo)

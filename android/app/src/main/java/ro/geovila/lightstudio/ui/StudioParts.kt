@@ -202,12 +202,12 @@ fun DuoCards(grid: Boolean = false) {
     var ask by remember { mutableStateOf<ro.geovila.lightstudio.core.Duo?>(null) }
     @Composable fun card(d: ro.geovila.lightstudio.core.Duo, m: Modifier) =
         MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) {
-            if (d.id == ro.geovila.lightstudio.core.Duos.LEVELS && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
+            if (ro.geovila.lightstudio.core.Duos.flashes(d.id) && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
         }
     ask?.let { d ->
         AlertDialog(onDismissRequest = { ask = null }, containerColor = C.surface,
             title = { Text("⚠ Stroboscop rapid", color = C.warn) },
-            text = { Text("Levels aprinde și stinge luminile de circa 10 ori pe secundă. Nu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize.\n\nPornește-l doar dacă toți cei din cameră știu și sunt de acord.", color = C.text) },
+            text = { Text((if (d.id == ro.geovila.lightstudio.core.Duos.MAX) "Levels MAX aprinde și stinge luminile de până la ${ro.geovila.lightstudio.core.LevelsShow.HEAD_HZ} de ori pe secundă, alb, la intensitate maximă. E intervalul cel mai periculos pentru epilepsie." else "Levels aprinde și stinge luminile de circa 10 ori pe secundă.") + " Nu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize.\n\nPornește-l doar dacă toți cei din cameră știu și sunt de acord.", color = C.text) },
             confirmButton = { TextButton({ ShowController.setState { d.apply(it) }; ask = null }) { Text("Pornesc", color = C.warn) } },
             dismissButton = { TextButton({ ask = null }) { Text("Nu") } })
     }
