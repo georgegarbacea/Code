@@ -566,9 +566,13 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 
     /** The place both heads strike now: a new one every two beats, only places that every head knows. */
     private fun place(rq: Request): RoomPlace {
-        val known = TRIP.filter { p -> p.need || p == RoomPlace.FIRE && !rq.mapped || rq.room.isNotEmpty() && rq.room.all { p in it } }
+        val floor = floor(rq)
+        val known = TRIP.map { if (it == RoomPlace.DANCE && !floor) RoomPlace.SIDE else it }.filter { p -> p.needed(floor) || p == RoomPlace.FIRE && !rq.mapped || rq.room.isNotEmpty() && rq.room.all { p in it } }
         return known[Math.floorMod(floor(phase / 2f).toInt(), known.size)]
     }
+    private fun floor(rq: Request) = rq.limits.any { it.tiltSpan > EYES_TO }
+    /** Where the light ends its way: on the floor, or high on the wall beside the head if that cannot reach the floor. */
+    private fun landing(rq: Request) = if (floor(rq)) RoomPlace.DANCE else RoomPlace.SIDE
     private fun goTo(i: Int, side: Float, p: RoomPlace, rq: Request) {
         val lim = rq.limits.getOrNull(i)
         val s = rq.room.getOrNull(i)?.get(p) ?: p.guess(side, lim?.panSpan ?: 90f, lim?.tiltSpan ?: 40f)
@@ -578,8 +582,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     /** The figures of the room (see [RoomPlace]): the light leaves the wall, crosses the ceiling, lands on the floor – and goes home. */
     private fun roomPicture(i: Int, side: Float, pic: Int, p: Float, rq: Request) {
         when (pic) {
-            RIVER -> { goTo(i, side, if (p < 2f || p >= 7.4f) RoomPlace.PANEL else if (p < 3.5f) RoomPlace.CEILING else RoomPlace.DANCE, rq); gate[i] = if (p >= 1f && p < 7.4f) 1f else 0f }
-            HOMEWARD -> { goTo(i, side, if (p < 2.5f) RoomPlace.DANCE else if (p < 4.2f) RoomPlace.CEILING else RoomPlace.PANEL, rq); gate[i] = if (p < 6.4f) 1f else 0f }
+            RIVER -> { goTo(i, side, if (p < 2f || p >= 7.4f) RoomPlace.PANEL else if (p < 3.5f) RoomPlace.CEILING else landing(rq), rq); gate[i] = if (p >= 1f && p < 7.4f) 1f else 0f }
+            HOMEWARD -> { goTo(i, side, if (p < 2.5f) landing(rq) else if (p < 4.2f) RoomPlace.CEILING else RoomPlace.PANEL, rq); gate[i] = if (p < 6.4f) 1f else 0f }
             else -> goTo(i, side, place(rq), rq)
         }
     }
@@ -692,9 +696,9 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 const val EYES_FROM = 64f
 const val EYES_TO = 96f
 
-/** No light from a head on the floor that is turned to where the eyes are. */
+/** No light from a head on the floor that is turned to where the eyes are – nor anywhere below, while its real angles are not known. */
 fun inTheEyes(fx: FixtureCfg, p: FixtureProfile, px: Float, py: Float): Boolean =
-    fx.onFloor && kotlin.math.abs(FixtureDmx.angles(fx, p, px, py).second - fx.tiltCenterDeg).let { it > EYES_FROM && it < EYES_TO }
+    fx.onFloor && kotlin.math.abs(FixtureDmx.angles(fx, p, px, py).second - fx.tiltCenterDeg).let { it > EYES_FROM && (it < EYES_TO || !fx.tiltMeasured && !p.simulated) }
 
 /**
  * A lean of -1..1 for a head whose limit [span] reaches the floor: up to 0.7 it stays above the eyes, beyond that it is

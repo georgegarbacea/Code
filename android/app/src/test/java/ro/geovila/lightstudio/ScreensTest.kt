@@ -376,7 +376,7 @@ class ScreensTest {
     /** The map of the room, tapped through for both heads as the owner would do it. */
     @Test fun roomMap() {
         prepare(Mode.PARTY, admin = true)
-        ShowController.editConfig { ro.geovila.lightstudio.core.reachHeads(it, ro.geovila.lightstudio.core.HeadReach.ROOM) }
+        ShowController.editConfig { ro.geovila.lightstudio.core.measureTilt(ro.geovila.lightstudio.core.placeHeads(it, true), ro.geovila.lightstudio.core.SOLORAY_ID, 270f) }
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
             androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
         shot("30-harta-start", 1)
@@ -394,5 +394,26 @@ class ScreensTest {
         repeat(3) { rule.onNodeWithText("Sar peste").performScrollTo().performClick(); rule.waitForIdle() }
         assertTrue(ro.geovila.lightstudio.core.roomReady(ShowController.config.value)); assertTrue(ShowController.state.value.mode == Mode.PARTY)
         shot("33-harta-gata", 1)
+    }
+
+    /** The tilt measured on a head that lies flat only at the end of its way: no floor, and the map asks for the wall instead. */
+    @Test fun tiltMeasure() {
+        prepare(Mode.PARTY, admin = true)
+        ShowController.editConfig { ro.geovila.lightstudio.core.sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = it.dmxNode, autoStart = false)) }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.TiltWizard(preview = true); ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
+        shot("34-inclinare-start", 1); rule.onNodeWithText("Fă harta camerei").assertDoesNotExist()
+        rule.onNodeWithText("Măsoară înclinarea").performClick(); rule.waitForIdle()
+        assertTrue("dark", ShowController.dmxOverride!![6] == 0 && ShowController.dmxOverride!![19] == 0)
+        // too early is found out: a little lower is not below the horizon yet
+        rule.onNodeWithText("✓  E culcat acum").performClick(); rule.waitForIdle(); shot("36-inclinare-verificare", 1)
+        rule.onNodeWithText("Nu, mai măsor o dată").performClick(); rule.waitForIdle()
+        repeat(17) { rule.onNodeWithText("▼ Mai jos").performClick(); rule.waitForIdle() }
+        assertTrue("${ShowController.dmxOverride}", ShowController.dmxOverride!![3] == 255)
+        shot("35-inclinare", 1)
+        rule.onNodeWithText("✓  E culcat acum").performClick(); rule.waitForIdle()
+        val c = ShowController.config.value
+        assertTrue(ShowController.dmxOverride == null); assertTrue("${c.fixtures}", c.fixtures.all { it.tiltMeasured && it.tiltSpanDeg == 60f && it.tiltCenterDeg == 90f })
+        rule.onNodeWithText("Fă harta camerei").assertExists(); shot("37-inclinare-gata", 1)
     }
 }

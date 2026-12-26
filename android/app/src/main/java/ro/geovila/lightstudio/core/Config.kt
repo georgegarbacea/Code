@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio.core
 
+import kotlin.math.min
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -208,6 +209,7 @@ data class FixtureCfg(
     val onFloor: Boolean = false,       // standing on the floor, beam up, instead of hanging from above
     val maxPanSpeed: Float = 150f,      // degrees a second the choreographies may ask for: the show plans its moves inside this
     val maxTiltSpeed: Float = 100f,
+    val tiltMeasured: Boolean = false,        // the real range of the tilt was measured on the fixture itself: only then may it go below the eyes
     val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
 )
 
@@ -248,7 +250,7 @@ data class AppConfig(
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 8,
+    val version: Int = 9,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -307,13 +309,34 @@ enum class HeadReach(val label: String, val panDeg: Float, val tiltDeg: Float) {
     }
 }
 
+/** Lower than this a head has to reach for the floor to make sense: past the height of the eyes, with some way to go. */
+private const val FLOOR_FROM = EYES_TO + 9f
+
+/**
+ * May the heads go to the floor?  Only when the range of their tilt was measured and is wide enough.  The manual of the
+ * SOLORAY says 270 degrees, the ones at GeoVila seem to turn about 180: what was taken for the floor was the height of the eyes.
+ */
+fun floorReachable(c: AppConfig): Boolean {
+    val heads = c.fixtures.filter { c.profile(it.profileId)?.kind == "head" }
+    return heads.isNotEmpty() && heads.all { f -> val p = c.profile(f.profileId)!!; p.simulated || f.tiltMeasured && p.tiltRangeDeg / 2f >= FLOOR_FROM }
+}
+
+/** The tilt of every fixture with this profile really turns [rangeDeg]; places already learned keep pointing where they did. */
+fun measureTilt(c: AppConfig, profileId: String, rangeDeg: Float): AppConfig {
+    val p = c.profile(profileId) ?: return c; val k = rangeDeg / p.tiltRangeDeg
+    val n = c.copy(fixtureProfiles = c.fixtureProfiles.map { if (it.id == profileId) it.copy(tiltRangeDeg = rangeDeg) else it },
+        fixtures = c.fixtures.map { f -> if (f.profileId != profileId) f else f.copy(tiltCenterDeg = f.tiltCenterDeg * k, tiltSpanDeg = f.tiltSpanDeg * k, tiltMeasured = true, room = f.room.map { it.copy(tilt = it.tilt * k) }) })
+    return if (n.fixtures.any { it.onFloor }) reachHeads(n, if (floorReachable(n)) HeadReach.ROOM else HeadReach.WALLS) else n
+}
+
 /** Every head stands on the floor and goes as far as [r]; saved places and protected zones keep pointing where they did. */
-fun reachHeads(c: AppConfig, r: HeadReach): AppConfig {
+fun reachHeads(c: AppConfig, want: HeadReach): AppConfig {
+    val r = if (want == HeadReach.ROOM && !floorReachable(c)) HeadReach.WALLS else want
     val base = if (c.fixtures.any { !it.onFloor && c.profile(it.profileId)?.kind == "head" }) placeHeads(c, true) else c
     return base.copy(fixtures = base.fixtures.map { f ->
         if (base.profile(f.profileId)?.kind != "head") return@map f
-        val kx = f.panSpanDeg / r.panDeg; val ky = f.tiltSpanDeg / r.tiltDeg
-        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = r.tiltDeg, maxPanSpeed = 220f, maxTiltSpeed = 180f,
+        val kx = f.panSpanDeg / r.panDeg; val tilt = min(r.tiltDeg, base.profile(f.profileId)!!.tiltRangeDeg / 2f); val ky = f.tiltSpanDeg / tilt
+        f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = tilt, maxPanSpeed = 220f, maxTiltSpeed = 180f,
             positions = f.positions.map { it.copy(x = (it.x * kx).coerceIn(-1f, 1f), y = (it.y * ky).coerceIn(-1f, 1f)) },
             avoid = f.avoid?.let { z -> z.copy(x0 = z.x0 * kx, y0 = z.y0 * ky, x1 = z.x1 * kx, y1 = z.y1 * ky) })
     })
@@ -492,7 +515,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 8,
+        version = 9,
     ).let { n ->
         // up to version 5 the heads were set as if hanging, or on the floor but only for the ceiling: the settings nobody
         // changed get the wide movement
@@ -503,7 +526,10 @@ fun sanitize(c: AppConfig): AppConfig {
         val wide = heads.isNotEmpty() && heads.all { f -> f.onFloor && f.tiltCenterDeg == 135f && f.panSpanDeg == 180f && (f.tiltSpanDeg == 60f || f.tiltSpanDeg == 75f) }
         // 3.6 went to the floor, but so flat that the light landed metres away
         val flat = c.version == 7 && heads.isNotEmpty() && heads.all { f -> f.onFloor && f.tiltCenterDeg == 135f && f.panSpanDeg == 180f && f.tiltSpanDeg == 112f }
-        if (flat) reachHeads(n, HeadReach.ROOM) else if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
+        val moved = if (flat) reachHeads(n, HeadReach.ROOM) else if (c.version >= 7) n else fullLight(if (c.version < 6 && untouched || wide) reachHeads(n, HeadReach.ROOM) else n)
+        // nobody goes below the height of the eyes on the word of a manual
+        val low = moved.fixtures.any { f -> f.onFloor && moved.profile(f.profileId)?.kind == "head" && f.tiltSpanDeg > EYES_FROM }
+        if (low && !floorReachable(moved)) reachHeads(moved, HeadReach.WALLS) else moved
     }
 }
 

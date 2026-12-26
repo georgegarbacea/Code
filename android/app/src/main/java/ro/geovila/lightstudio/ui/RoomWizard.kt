@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.Duos
+import ro.geovila.lightstudio.core.EYES_TO
 import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.MhProgram
@@ -43,7 +44,11 @@ fun RoomWizard(preview: Boolean = false) {
     val live = status.live || preview               // preview: without lights, for the tests
     val heads = cfg.fixtures.indices.filter { cfg.fixtures[it].enabled && cfg.profile(cfg.fixtures[it].profileId)?.kind == "head" }
     if (heads.isEmpty()) return
-    val steps = heads.flatMap { h -> RoomPlace.entries.map { h to it } }
+    // first of all the real angles of the heads (see [TiltWizard]): they decide which places there are
+    if (heads.any { cfg.fixtures[it].onFloor && !cfg.fixtures[it].tiltMeasured && cfg.profile(cfg.fixtures[it].profileId)?.simulated != true }) return
+    val floor = heads.all { cfg.fixtures[it].tiltSpanDeg > EYES_TO }
+    val places = RoomPlace.entries.filter { it != (if (floor) RoomPlace.SIDE else RoomPlace.DANCE) }
+    val steps = heads.flatMap { h -> places.map { h to it } }
     var step by remember { mutableIntStateOf(-1) }                       // -1 = closed
     var before by remember { mutableStateOf<ShowState?>(null) }
     var x by remember { mutableFloatStateOf(0f) }; var y by remember { mutableFloatStateOf(0f) }
@@ -57,14 +62,14 @@ fun RoomWizard(preview: Boolean = false) {
             when {
                 done && ready -> Hint("Gata, harta e salvată. Panourile și capetele își trimit acum lumina una alteia, și în AI Director.")
                 ready -> Hint("Harta e făcută. Dacă muți capetele sau le întorci, fă-o din nou.")
-                else -> Hint("Îi arăți fiecărui cap câteva locuri din cameră. Apoi lumina poate ieși din panouri, trece pe tavan și cădea pe podea. Durează câteva minute.")
+                else -> Hint("Îi arăți fiecărui cap câteva locuri din cameră. Apoi lumina poate ieși din panouri, trece pe tavan și prin cameră, și se întoarce. Durează câteva minute.")
             }
-            if (reach != HeadReach.ROOM) Hint("Alege întâi, mai jos, «Toată camera, și podeaua».", warn = true)
+            if (reach == null || reach == HeadReach.CEILING) Hint("Alege întâi, mai jos, cât de departe se mișcă: pereții sau toată camera.", warn = true)
             else if (!live) Hint("Apasă întâi Start.")
             else if (!cfg.dmxNode.enabled) Hint("Pornește întâi convertorul DMX din Setări.", warn = true)
-            if (ready) BigButton("▶  Încearcă: din perete pe podea", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.setState { Duos.byId("room")!!.apply(it) } }
+            if (ready) BigButton("▶  Încearcă: din perete prin cameră", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.setState { Duos.byId("room")!!.apply(it) } }
             BigButton(if (ready) "Fă harta din nou" else "Fă harta camerei", Modifier.fillMaxWidth(), color = if (ready) C.surface2 else C.violet, height = 48.dp,
-                enabled = live && cfg.dmxNode.enabled && reach == HeadReach.ROOM) { before = ShowController.state.value; done = false; step = 0 }
+                enabled = live && cfg.dmxNode.enabled && reach != null && reach != HeadReach.CEILING) { before = ShowController.state.value; done = false; step = 0 }
         }
         return
     }
@@ -86,9 +91,9 @@ fun RoomWizard(preview: Boolean = false) {
     }
     fun next() { if (step + 1 < steps.size) step++ else { done = true; close() } }
     val dark = inTheEyes(fx, prof, x, y)
-    Panel("${fx.name} · ${step % RoomPlace.entries.size + 1} din ${RoomPlace.entries.size}") {
+    Panel("${fx.name} · ${step % places.size + 1} din ${places.size}") {
         Text("Du lumina ${place.ask}.", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        XyPad(x, 1f - 2f * y, "SUS = TAVAN  ·  JOS = PODEA") { px, py -> point(px, (1f - py) / 2f) }
+        XyPad(x, 1f - 2f * y, if (floor) "SUS = TAVAN  ·  JOS = PODEA" else "SUS = TAVAN  ·  JOS = PERETE") { px, py -> point(px, (1f - py) / 2f) }
         if (dark) Hint("Aici lumina e stinsă, fiindcă ar bate în ochi. Mută punctul mai sus sau mai jos.", warn = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val dx = 2f / fx.panSpanDeg; val dy = 2f / fx.tiltSpanDeg
@@ -101,7 +106,7 @@ fun RoomWizard(preview: Boolean = false) {
             ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learn(place, prof, x, y) else f }) }
             next()
         }
-        if (!place.need) BigButton("Sar peste", Modifier.fillMaxWidth(), height = 44.dp) { next() }
+        if (!place.needed(floor)) BigButton("Sar peste", Modifier.fillMaxWidth(), height = 44.dp) { next() }
         BigButton("Oprește", Modifier.fillMaxWidth(), height = 44.dp) { close() }
         Hint("Stai la o parte de aparat: capul se mișcă imediat.")
     }

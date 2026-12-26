@@ -96,7 +96,7 @@ fun FixturesTab() {
         ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
         val floor = cfg.fixtures.any { it.onFloor }
         ChipGroup(listOf(false to "⬇ Agățate sus", true to "⬆ Așezate pe podea"), floor) { v -> stopRaw(); ShowController.editConfig { if (v) reachHeads(it, HeadReach.ROOM) else placeHeads(it, false) }
-            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${HeadReach.ROOM.tiltDeg.toInt()}°. Cât de departe merg se alege pe pagina Heads." else "Gata: setările pentru aparatele agățate sus." }
+            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${ShowController.config.value.fixtures.maxOf { it.tiltSpanDeg }.toInt()}°. Cât de departe merg se alege pe pagina Heads." else "Gata: setările pentru aparatele agățate sus." }
         Hint(if (floor) "Pe podea: fasciculul pornește spre tavan și se înclină cel mult ${fx.tiltSpanDeg.toInt()}° în orice parte (se alege pe pagina Heads). Pune-le la 20–30 cm de perete. Pozițiile salvate au fost șterse – salvează-le din nou, dacă vrei." else "Agățate sus, cu capul în jos: fasciculul pornește spre podea.")
         if (placeMsg.isNotEmpty()) Hint(placeMsg)
     }

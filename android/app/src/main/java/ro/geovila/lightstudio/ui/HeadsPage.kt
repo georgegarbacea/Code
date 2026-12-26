@@ -30,6 +30,7 @@ import ro.geovila.lightstudio.core.HeadFxLib
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.SOLORAY_COLOR_PREFIX
+import ro.geovila.lightstudio.core.floorReachable
 import ro.geovila.lightstudio.core.reachHeads
 import ro.geovila.lightstudio.core.roomReady
 
@@ -75,6 +76,7 @@ fun HeadsScreen() {
         if (status.live && !st.noMusic && !look.auto && look.program != ro.geovila.lightstudio.core.MhProgram.HOME && ShowController.frame.collectAsState().value.silent)
             Hint("Nu aud muzică, de aceea capetele sunt stinse. Pornește muzica și intră pe ritm.", warn = true)
         WheelWizard()
+        TiltWizard()
         RoomWizard()
 
         Panel {
@@ -85,13 +87,16 @@ fun HeadsScreen() {
         Panel("Panouri + Heads împreună") { DuoCards(grid = true) }
         Panel("Cât de departe se mișcă") {
             val reach = HeadReach.of(cfg)
-            ChipGroup(HeadReach.entries.map { it to it.label }, reach) { r -> ShowController.editConfig { reachHeads(it, r) } }
+            val floorOk = floorReachable(cfg)
+            ChipGroup(HeadReach.entries.filter { it != HeadReach.ROOM || floorOk }.map { it to it.label }, reach) { r -> ShowController.editConfig { reachHeads(it, r) } }
             Hint(when (reach) {
                 HeadReach.ROOM -> "Tavan, pereți și podea. Când trece prin dreptul ochilor, lumina se stinge o clipă și se reaprinde pe podea."
                 HeadReach.WALLS -> "Se rotesc complet și trec de la un perete la altul, pe deasupra capetelor."
                 HeadReach.CEILING -> "Mișcare mică, doar pe tavan."
                 null -> "Acum sunt setate ca agățate sus. Dacă stau pe podea, alege una dintre variante."
             })
+            if (!floorOk) Hint(if (cfg.fixtures.any { it.tiltMeasured }) "Podeaua nu e în listă: din locul de pe podea, aparatele acestea nu se apleacă destul sub orizontală."
+                else "Podeaua apare aici după ce măsori înclinarea, mai sus.")
         }
         Panel("Doar heads") {
             ButtonGrid(looks.map { it.id to it.label }, look.id) { v -> ShowController.setState { it.copy(headFx = v, headsEnabled = true) } }

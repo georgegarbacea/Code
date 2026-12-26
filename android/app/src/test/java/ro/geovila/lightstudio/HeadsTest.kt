@@ -31,7 +31,10 @@ import ro.geovila.lightstudio.core.placeHeads
 import ro.geovila.lightstudio.core.reachHeads
 import ro.geovila.lightstudio.core.EYES_FROM
 import ro.geovila.lightstudio.core.EYES_TO
-import ro.geovila.lightstudio.core.installedConfig
+import ro.geovila.lightstudio.core.installedConfig as asInstalled
+import ro.geovila.lightstudio.core.SOLORAY_ID as SOLO
+import ro.geovila.lightstudio.core.floorReachable
+import ro.geovila.lightstudio.core.measureTilt
 import ro.geovila.lightstudio.core.Duos
 import ro.geovila.lightstudio.core.Effects
 import ro.geovila.lightstudio.core.Palette
@@ -78,7 +81,10 @@ class HeadsTest {
         }
     }
 
-    private fun floor(r: HeadReach) = reachHeads(AppConfig(), r)
+    /** Heads whose tilt was measured and is as wide as the manual says: they may go to the floor. */
+    private fun measured(c: AppConfig = AppConfig()) = measureTilt(c, SOLO, 270f)
+    private fun installedConfig() = measured(asInstalled())
+    private fun floor(r: HeadReach) = reachHeads(measured(), r)
 
     @Test fun onTheFloorTheHeadsCrossTheWholeRoomInsideTheirLimits() {
         for (r in HeadReach.entries) for (look in HeadFxLib.list.filter { !it.auto }) {
@@ -101,13 +107,13 @@ class HeadsTest {
 
     @Test fun untouchedHeadsGetTheWideMovementOnceAndChangedOnesStay() {
         val old = AppConfig(version = 5)
-        assertTrue(sanitize(old).fixtures.all { it.onFloor && it.tiltSpanDeg == HeadReach.ROOM.tiltDeg })
-        assertTrue(sanitize(placeHeads(old, true)).fixtures.all { it.tiltSpanDeg == HeadReach.ROOM.tiltDeg })
+        assertTrue(sanitize(old).fixtures.all { it.onFloor && it.tiltSpanDeg == HeadReach.WALLS.tiltDeg })          // the floor only after the tilt was measured
+        assertTrue(sanitize(placeHeads(old, true)).fixtures.all { it.tiltSpanDeg == HeadReach.WALLS.tiltDeg })
         val v35 = reachHeads(old, HeadReach.WALLS).copy(version = 6)
-        assertTrue(sanitize(v35).let { c -> HeadReach.of(c) == HeadReach.ROOM && c.fixtures.all { it.maxDimmer == 1f } && c.safety.maxHeadDimmer == 1f })
+        assertTrue(sanitize(v35).let { c -> HeadReach.of(c) == HeadReach.WALLS && c.fixtures.all { it.maxDimmer == 1f } && c.safety.maxHeadDimmer == 1f })
         assertEquals(HeadReach.WALLS, HeadReach.of(sanitize(v35.copy(version = 7))))
         val v36 = reachHeads(old, HeadReach.WALLS).let { c -> c.copy(version = 7, fixtures = c.fixtures.map { it.copy(tiltSpanDeg = 112f) }) }
-        assertEquals(HeadReach.ROOM, HeadReach.of(sanitize(v36)))
+        assertEquals(HeadReach.WALLS, HeadReach.of(sanitize(v36)))
         val own = old.copy(fixtures = old.fixtures.map { it.copy(tiltSpanDeg = 22f) })
         assertTrue(sanitize(own).fixtures.all { it.tiltSpanDeg == 22f && !it.onFloor })
         assertEquals(HeadReach.CEILING, HeadReach.of(sanitize(reachHeads(old, HeadReach.CEILING).copy(version = 7))))
@@ -436,5 +442,28 @@ class HeadsTest {
         play(cfg, ShowState(mode = Mode.PARTY, headFx = "show")) { _, _, _, e -> e.mh.stage?.let { with += it.picture } }
         play(plain, ShowState(mode = Mode.PARTY, headFx = "show")) { _, _, _, e -> e.mh.stage?.let { without += it.picture } }
         assertTrue("$with", with.containsAll(listOf(MovingHeadShow.RIVER, MovingHeadShow.HOMEWARD, MovingHeadShow.PLACES))); assertTrue("$without", without.none { it >= MovingHeadShow.RIVER })
+    }
+
+    /** The heads at GeoVila turn about 180 degrees where the manual says 270: nothing may be lit at the height of the eyes, before the measurement and after it. */
+    @Test fun aNarrowerTiltThanTheManualSaysNeverShinesIntoTheEyes() {
+        val had = asInstalled().let { c -> c.copy(version = 8, fixtures = c.fixtures.map { it.copy(tiltSpanDeg = 125f, room = listOf(RoomPlace.CEILING to 150f, RoomPlace.PANEL to 200f, RoomPlace.DANCE to 250f).map { (p, t) -> ro.geovila.lightstudio.core.RoomSpot(p.name, 270f, t) }) }) }
+        val updated = sanitize(had); assertEquals(HeadReach.WALLS, HeadReach.of(updated)); assertTrue(!floorReachable(updated))
+        val narrow = measureTilt(updated, SOLO, 180f); assertEquals(HeadReach.WALLS, HeadReach.of(narrow)); assertTrue(narrow.fixtures.all { it.tiltMeasured && it.tiltCenterDeg == 90f && it.tiltSpanDeg == 60f })
+        assertEquals(HeadReach.WALLS, HeadReach.of(reachHeads(narrow, HeadReach.ROOM))); assertEquals(HeadReach.ROOM, HeadReach.of(measureTilt(updated, SOLO, 270f)))
+        // what was learned keeps its real direction: 150 of 270 is 100 of 180; the "floor" was the height of the eyes and is forgotten
+        assertEquals(100f, narrow.fixtures[0].room.first { it.place == "CEILING" }.tilt, 0.01f); assertTrue(narrow.fixtures[0].spot(RoomPlace.CEILING) != null)
+        assertEquals(null, narrow.fixtures[0].spot(RoomPlace.DANCE)); assertTrue(!roomReady(narrow))
+        val mapped = narrow.copy(fixtures = narrow.fixtures.map { it.learn(RoomPlace.SIDE, narrow.profile(it.profileId)!!, it.side * 0.5f, 0.9f).learn(RoomPlace.PANEL, narrow.profile(it.profileId)!!, 0f, 0.8f) }); assertTrue(roomReady(mapped))
+        val forced = updated.copy(fixtures = updated.fixtures.map { it.copy(tiltSpanDeg = 125f) })          // even with the limit pulled up by hand
+        for ((name, c) in listOf("had" to forced, "updated" to updated, "narrow" to narrow, "mapped" to mapped)) for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), Duos.byId("room")!!.apply(ShowState()), Duos.byId("levels")!!.apply(ShowState()), ShowState(headFx = "spin"), ShowState(headFx = "show"))) {
+            val e = ShowEngine(c); val va = VirtualAudio(); var lit = 0; var top = 0f; val fx = c.fixtures[0]; val at = fx.address - 1
+            repeat(60 * 40) {
+                val f = e.step(1f / 60f, va.step(1f / 60f, 126f, false), st)
+                val real = kotlin.math.abs(((f.dmx[at + 2].toInt() and 255) * 256 + (f.dmx[at + 3].toInt() and 255)) / 65535f - 0.5f) * 180f          // what such a head really does
+                if ((f.dmx[at + 5].toInt() and 255) > 3) { lit++; top = maxOf(top, real) }
+            }
+            println("BREATHE eyes $name ${st.duo}${st.headFx}${st.partyStyle} lit $lit highest lean $top")
+            assertTrue("$name $top", top <= EYES_FROM + 0.1f); assertTrue("$name ${st.duo} ${st.headFx} lit $lit", lit > (if (name == "had") 60 else 300))
+        }
     }
 }

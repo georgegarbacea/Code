@@ -47,7 +47,7 @@ class StageWall(private val g: Geometry) {
             MovingHeadShow.RIVER -> if (s.pos < 2.2f) gauss(out - s.pos / 1.2f, 0.3f) else if (s.pos < 7.2f) 0.12f else 1f - out      // the light runs outwards and leaves the wall; the heads take it over
             MovingHeadShow.HOMEWARD -> if (s.pos < 5f) 0.12f else if (s.pos < 6.8f) gauss(out - (1f - (s.pos - 5f) / 1.8f), 0.32f) else 1f                      // the heads bring it back, it gathers at the fireplace
             MovingHeadShow.PLACES -> when (s.place) {                       // the part of the wall that is nearest to where the heads strike
-                RoomPlace.PANEL -> smoothstep(0.3f, 0.65f, out); RoomPlace.FIRE -> 1f - smoothstep(0.3f, 0.65f, out)
+                RoomPlace.PANEL, RoomPlace.SIDE -> smoothstep(0.3f, 0.65f, out); RoomPlace.FIRE -> 1f - smoothstep(0.3f, 0.65f, out)
                 RoomPlace.DANCE -> 1f - smoothstep(0.25f, 0.6f, y); RoomPlace.DOOR -> smoothstep(0.3f, 0.65f, out) * smoothstep(0.3f, 0.6f, y)
                 else -> smoothstep(0.4f, 0.75f, y)
             }
