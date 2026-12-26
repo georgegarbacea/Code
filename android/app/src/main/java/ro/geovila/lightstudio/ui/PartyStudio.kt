@@ -156,6 +156,7 @@ fun PartyStudioScreen(onFun: () -> Unit = {}) {
                     SectionTitle("Atmosferă")
                     MoodGrid()
                     if (cfg.fixtures.isNotEmpty()) { SectionTitle("Panouri + Heads împreună"); DuoCards() }
+                    SectionTitle("🎓 Învață piesa"); LearnSongCard()
                     SectionTitle("Carpathian Collection")
                     CarpathianRow()
                     SectionTitle("Moduri clasice")

@@ -158,32 +158,36 @@ data class SongMemory(val name: String, val print: List<Int>, val effect: String
  * bits: does the step from one band to the next grow or shrink against the moment before?  That pattern survives volume,
  * room and equaliser; eight seconds of it are looked for in the remembered songs.
  */
-class SongPrinter {
+class SongPrinter(longest: Int = LONGEST, private val keep: Boolean = false) {
     private val slow = FloatArray(NUM_BANDS); private val before = Array(3) { FloatArray(NUM_BANDS) }; private var n = 0
     private var acc = 0f; private var first = true
-    private val buf = IntArray(LONGEST); private var size = 0
+    private val buf = IntArray(longest); private var size = 0
     val seconds: Float get() = size / RATE
+    /** Steps since the beginning, also those that have fallen out. */
+    var total = 0L; private set
 
     @Synchronized fun reset() { size = 0; n = 0; acc = 0f; first = true }
     @Synchronized fun all(): List<Int> = buf.take(size)
     @Synchronized fun last(k: Int): IntArray? = if (size < k) null else buf.copyOfRange(size - k, size)
 
-    /** Called with every engine frame; silence between two songs starts a new print. */
-    @Synchronized fun feed(a: AudioFeatures, dt: Float) {
-        if (a.silent) { if (a.silenceS > 1.5f && size > 0) { size = 0; n = 0; first = true }; return }
+    /** Called with every engine frame; silence between two songs starts a new print (unless it is to be kept).  True = one more step. */
+    @Synchronized fun feed(a: AudioFeatures, dt: Float): Boolean {
+        if (a.silent && !keep) { if (a.silenceS > 1.5f && size > 0) { size = 0; n = 0; first = true }; return false }
         val k = if (first) 1f else min(1f, dt / 0.12f); first = false
         for (i in 0 until NUM_BANDS) slow[i] += (a.bands[i] - slow[i]) * k
         acc += dt
-        if (acc < 1f / RATE) return
+        if (acc < 1f / RATE) return false
         acc -= 1f / RATE; if (acc > 1f / RATE) acc = 0f
         val old = before[n % 3]                              // three steps ago
-        if (n >= 3) {
+        val more = n >= 3
+        if (more) {
             var w = 0
             for (i in 0 until NUM_BANDS - 1) if ((slow[i] - slow[i + 1]) - (old[i] - old[i + 1]) > 0f) w = w or (1 shl i)
             if (size == buf.size) { System.arraycopy(buf, 1, buf, 0, size - 1); size-- }
-            buf[size++] = w
+            buf[size++] = w; total++
         }
         slow.copyInto(old); n++
+        return more
     }
 
     companion object {
@@ -198,6 +202,9 @@ class SongPrinter {
                 if (i == q) best = min(best, d / (31f * q)) }
             return best
         }
+        /** The same at one place; what lies outside the song does not fit at all. */
+        fun at(q: IntArray, song: List<Int>, o: Int): Float { if (q.isEmpty()) return 1f; var d = 0; for (i in q.indices) d += song.getOrNull(o + i)?.let { Integer.bitCount(q[i] xor it) } ?: 16; return d / (31f * q.size) }
+        fun at(q: IntArray, song: IntArray, o: Int, most: Float): Float { var d = 0; val limit = (most * 31f * q.size).toInt(); for (i in q.indices) { d += Integer.bitCount(q[i] xor song[o + i]); if (d > limit) return 1f }; return d / (31f * q.size) }
         fun find(query: IntArray, songs: List<SongMemory>): SongMemory? = songs.map { it to distance(query, it.print) }.minByOrNull { it.second }?.takeIf { it.second < MATCH }?.first
     }
 }

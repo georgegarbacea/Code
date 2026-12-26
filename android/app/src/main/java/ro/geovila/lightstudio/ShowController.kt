@@ -49,7 +49,10 @@ import ro.geovila.lightstudio.core.QuickFx
 import ro.geovila.lightstudio.core.MaxClock
 import ro.geovila.lightstudio.core.SleepTimer
 import ro.geovila.lightstudio.core.afterMax
+import ro.geovila.lightstudio.core.LearnedSong
+import ro.geovila.lightstudio.core.SongGuide
 import ro.geovila.lightstudio.core.SongMemory
+import ro.geovila.lightstudio.core.SongPart
 import ro.geovila.lightstudio.core.SongPrinter
 import ro.geovila.lightstudio.core.UserShow
 import ro.geovila.lightstudio.core.clean
@@ -75,6 +78,7 @@ class UiFrame(
     val beatPhase: Float = 0f, val dmx: ByteArray = ByteArray(0),      // the DMX universe the show generated (for the monitor)
     val moment: MusicMoment = MusicMoment(), val choreo: Choreo = Choreo.NONE, val stage: String = "", val effectId: String = "", val paletteId: String = "",
     val quick: QuickFx? = null, val play: PlayInfo? = null,
+    val song: String = "", val songPart: SongPart? = null, val songAt: Float = 0f, val toDrop: Float = -1f,      // a learned song that is playing, seconds
 )
 
 data class LinkStatus(
@@ -148,6 +152,8 @@ object ShowController {
         ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { !Duos.flashes(it.id) }?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
+        learned.value = try { learnedFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(LearnedSong.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
+        guide.songs = learned.value
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
         recallAdmin()
         initialised = true
@@ -527,6 +533,51 @@ object ShowController {
         writeSongs((songs.filter { it.name != m.name } + m).takeLast(MAX_SONGS)); songNow.value = m; printing = m.name
         return true
     }
+    // ---- „Învață piesa”: songs listened to once from the beginning to the end; the show then knows what comes next
+    private val guide = SongGuide()
+    val learned = MutableStateFlow<List<LearnedSong>>(emptyList())
+    /** Seconds heard of the song being learned; 0 = waiting for the music, -1 = none. */
+    val learning = MutableStateFlow(-1f)
+    /** What came out of the last lesson, for the screen. */
+    val lesson = MutableStateFlow("")
+    private var guideT = 0
+    private fun learnedFile() = File(app.filesDir, "learned_songs.json")
+    private val learnedPen = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "songs").also { it.isDaemon = true } }
+    @Synchronized private fun writeLearned(f: (List<LearnedSong>) -> List<LearnedSong>) {
+        val l = f(learned.value).takeLast(LearnedSong.MAX); learned.value = l; guide.songs = l
+        learnedPen.execute { try { val t = File(app.filesDir, "learned_songs.tmp"); t.writeText(ConfigJson.encodeToString(ListSerializer(LearnedSong.serializer()), l)); if (!t.renameTo(learnedFile())) { learnedFile().writeText(t.readText()); t.delete() } } catch (_: Exception) {} }
+    }
+    fun nextSongName(): String = "Piesa ${(learned.value.mapNotNull { it.name.removePrefix("Piesa ").toIntOrNull() }.maxOrNull() ?: 0) + 1}"
+    fun learnSong(name: String) {
+        if (!live) return
+        // it can only be heard where the music is listened to
+        setState { st -> if (st.needsMusic) st else st.copy(mode = Mode.PARTY, partyStyle = Moods.DIRECTOR, noMusic = false, blackout = false) }
+        lesson.value = ""; guide.learn(name.trim().take(40).ifEmpty { nextSongName() }); learning.value = 0f
+    }
+    fun cancelLesson() { guide.cancel(); learning.value = -1f }
+    /** „Gata” – or by itself when the song has ended. */
+    fun finishLesson() { learning.value = -1f; Thread({ endLesson() }, "lesson").start() }
+    private fun endLesson() {
+        val s = guide.finish(); learning.value = -1f
+        if (s == null) { lesson.value = "Prea puțin: am nevoie de piesa întreagă, cel puțin ${SongGuide.LEAST_S.toInt()} de secunde."; return }
+        writeLearned { l -> l.filter { it.name != s.name } + s.copy(storm = l.firstOrNull { it.name == s.name }?.storm == true) }
+        lesson.value = if (s.drops.isEmpty()) "Am învățat „${s.name}”, dar nu am găsit dropul. Pune piesa din nou și apasă „Aici e dropul”." else "Am învățat „${s.name}”: ${if (s.drops.size == 1) "un drop" else "${s.drops.size} dropuri"}, la ${s.drops.joinToString(", ") { songClock(it) }}."
+    }
+    /** „Aici e dropul”. */
+    fun dropHere() {
+        val s = guide.dropHere()
+        if (s != null) { writeLearned { l -> l.map { if (it.name == s.name) s else it } }; lesson.value = "Dropul din „${s.name}” e pus." } else if (guide.learning > 0f) lesson.value = "Am notat dropul."
+    }
+    fun removeDrop(name: String, t: Float) = writeLearned { l -> l.map { if (it.name == name) it.withoutDrop(t) else it } }
+    fun allowStorm(name: String, on: Boolean) = writeLearned { l -> l.map { if (it.name == name) it.copy(storm = on) else it } }
+    fun forgetLearned(name: String) = writeLearned { l -> l.filter { it.name != name } }
+    fun songClock(t: Float) = "${t.toInt() / 60}:${(t.toInt() % 60).toString().padStart(2, '0')}"
+    private fun guideTick(silent: Boolean) {
+        if (!live) { if (guide.learning >= 0f) { cancelLesson(); lesson.value = "Lecția s-a oprit odată cu spectacolul." }; return }
+        learning.value = guide.learning
+        if (guide.ended()) endLesson() else if (!silent && ++guideT % 2 == 0 && guide.now == null) guide.search()
+    }
+
     fun forgetSongs() { writeSongs(emptyList()); songNow.value = null; printing = null }
 
     /** Every few seconds: is this a song we know?  Then the AI Director opens with the look that was liked. */
@@ -717,7 +768,7 @@ object ShowController {
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
-                sleepTick(); maxTick(); songTick(lastSilent)
+                sleepTick(); maxTick(); songTick(lastSilent); guideTick(lastSilent)
                 // the Wi-Fi was gone: when it is back the light rises softly instead of jumping into the middle of the show
                 val wifi = l?.wifiConnected ?: false
                 if (live && wifi && wifiLost) engine.softStart()
@@ -769,7 +820,8 @@ object ShowController {
             if (!useDemo && demoAn.features.t > 0f) demoAn = AudioAnalyzer(44100, 512).also { it.adaptive = false }
             // before START the screen is only a preview: music modes are shown on the inner tempo
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
-            val fr = synchronized(lock) { safeStep(dt, mic, stEff) }
+            val song = if (live && !stEff.noMusic) guide.step(mic, dt) else null
+            val fr = synchronized(lock) { engine.song = song; safeStep(dt, mic, stEff) }
             val a = fr.audio
             playTick(fr.play, mic)
             recorder?.let { r -> r.frame(dt, mic, fr, st, ledFps, link?.sendErrors?.toInt() ?: 0); recordLeft.value = if (r.done) 0 else kotlin.math.ceil(r.left).toInt(); if (r.done) endRecording() }
@@ -792,7 +844,7 @@ object ShowController {
                     }
                 }
                 val dmx = fr.dmxOut
-                val dmxInt = 1f / (if (Duos.storms(st.duo)) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
+                val dmxInt = 1f / (if (fr.storm || Duos.storms(st.duo)) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
                 dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
                 if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {
                     dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)
@@ -814,6 +866,7 @@ object ShowController {
                 program = fr.program.label, bpm = a.bpm, level = a.level, bass = a.bass, mid = a.mid, high = a.high, bands = a.bands,
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
                 beatPhase = a.beatPhase, dmx = fr.dmx, moment = fr.moment, choreo = fr.choreo, stage = fr.stage, effectId = fr.effectId, paletteId = fr.paletteId, quick = fr.quick, play = fr.play,
+                song = song?.song?.name ?: "", songPart = song?.part, songAt = song?.t ?: 0f, toDrop = song?.toDrop ?: -1f,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {

@@ -59,6 +59,10 @@ class LevelsShow(private val g: Geometry) {
     private fun fire(col: Int) { env[col] = 1f }
     private fun left(col: Int) = col < NUM_PROFILES / 2
 
+    /** The drop of a song that is known by heart: the first blow, white, in this very frame – the dark before it was used to get ready. */
+    fun strike(phase: Float) { k = 1f; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f }
+    private var early = false
+
     fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true) {
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; return }
         if (on) { stormy = storm && fast; inColour = stormy && coloured }
@@ -80,7 +84,8 @@ class LevelsShow(private val g: Geometry) {
         val back = lowFor > 3f && (stage == Stage.PEAK || stage == Stage.GROOVE)
         lowFor = if (stage == Stage.LOW || stage == Stage.CLIMB) lowFor + dt else 0f
         if (back) { beats = 0; n = 0; figure = Figure.ALL; white = 1f }
-        if (beat) {
+        if (beat && early) early = false          // the beat of the blow itself
+        else if (beat) {
             beats++
             if (beats % 8 == 0) { figure = nextFigure(beats); n = 0; if (stage == Stage.PEAK && (!inColour || whiteBars())) white = 0.8f }
             if (beats % (if (inColour) 8 else 4) == 0) hue = (hue + 0.29f) % 1f

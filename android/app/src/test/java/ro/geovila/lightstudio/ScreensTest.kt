@@ -244,6 +244,22 @@ class ScreensTest {
         ShowController.state.value.let { assertTrue("$it", it.duo == "disco" && it.brightness == 0.5f && it.headsLevel == 0.6f) }
     }
 
+    @Test fun aLearnedSongAsksBeforeItFlashes() {
+        prepare(Mode.PARTY, admin = false)
+        val song = ro.geovila.lightstudio.core.LearnedSong("Sandstorm", List(2000) { it }, 136f, beats = List(400) { it * 60f / 136f }).withDrop(60f).withDrop(130f)
+        ShowController.learned.value = listOf(song); ShowController.learning.value = 73f
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column(Modifier.padding(14.dp)) { ro.geovila.lightstudio.ui.LearnSongCard() } } } }
+        rule.onNodeWithText("Aici e dropul").assertExists(); shot("14d-learn", 1)
+        ShowController.learning.value = -1f; rule.mainClock.advanceTimeBy(200); rule.onNodeWithText("O piesă învățată").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("${ShowController.songClock(song.drops[0])} ✕").assertExists(); shot("14e-learned", 1)
+        rule.onNodeWithText("Levels Color la drop").performClick(); rule.waitForIdle()
+        if (rule.onAllNodesWithText("Permit").fetchSemanticsNodes().isEmpty()) { rule.onNode(androidx.compose.ui.test.isToggleable()).performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("epilepsie", substring = true).assertExists(); assertTrue(!ShowController.learned.value[0].storm)
+        rule.onNodeWithText("Permit").performClick(); rule.waitForIdle(); assertTrue(ShowController.learned.value[0].storm)
+        rule.onNodeWithText("${ShowController.songClock(song.drops[1])} ✕").performClick(); rule.waitForIdle(); assertTrue(ShowController.learned.value[0].drops.size == 1)
+        rule.onNodeWithText("Uită piesa").performClick(); rule.waitForIdle(); rule.onNodeWithText("Uită").performClick(); rule.waitForIdle(); assertTrue(ShowController.learned.value.isEmpty())
+    }
+
     @Test fun partyStudioDisco() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }

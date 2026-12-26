@@ -357,6 +357,7 @@ class EngineFrame(
     val effectId: String = "", val paletteId: String = "",
     val quick: QuickFx? = null,                      // the quick effect playing now
     val play: PlayInfo? = null,                      // the message or the game on the wall
+    val storm: Boolean = false,                      // the fast flashes of Levels are on: the heads need every frame DMX can carry
 )
 
 /**
@@ -373,6 +374,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
+    /** Where a learned song is now, set before every [step]; null = the show listens as always. */
+    var song: SongCue? = null
+    private var hush = 1f; private var rise = 1f
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private var mapOf: AppConfig? = null; private var spots: List<Map<RoomPlace, SavedPos>> = emptyList(); private var mapped = false
     /** The map of the room for every head, worked out once for every configuration. */
@@ -590,10 +594,15 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val a = shaper.shape(heard, (st.reactivity * (mood?.reactivity ?: 1f)).coerceIn(0f, 1f), dt)
         // the music and the inner tempo count their beats separately: going from one to the other is not a beat, nor a drop
         val inner = heard !== audio; if (inner != onInner) { onInner = inner; lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount }
-        val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick; val drop = a.dropCount != lastDrop
+        val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick
+        // in a song that is known by heart its map says where the drops are
+        val map = song?.takeIf { !inner && (st.mode == Mode.PARTY || st.mode == Mode.DJ) }
+        val drop = if (map != null && (map.song.drops.isNotEmpty() || map.part != null)) map.dropNow else a.dropCount != lastDrop
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
-        val moment = analyst.update(heard, drop, dt)
+        val moment = analyst.update(heard, drop, dt).let { m -> if (map?.part == null) m else {
+            val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(60f, 200f); val beats = map.toDrop * a.bpm.coerceIn(60f, 200f) / 60f
+            MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue
@@ -648,6 +657,19 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             }
             Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
         }
+        // a drop that is known: a second of darkness, then the blow – in the lively party modes only
+        val lively0 = map != null && st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft) && wall.now == null && fx.now == null && !newYear && !st.blackout
+        val inDark = lively0 && map!!.toDrop in 0f..HUSH_S && !a.silent
+        val storm = lively0 && map!!.song.storm && (inDark || map.sinceDrop >= 0f && map.part == SongPart.DROP && !a.silent)
+        if (lively0 && map!!.dropNow && storm) levels.strike(a.beatPhase)
+        hush = if (inDark) max(0f, hush - dt / 0.12f) else if (hush < 1f && map?.dropNow != true) min(1f, hush + dt / 0.1f) else 1f
+        // the climb to it starts low and grows, for the wall and for the heads
+        val climb = if (lively0 && map!!.part == SongPart.BUILD && map.toDrop >= 0f && !a.silent) (1f - map.toDrop / (16f * 60f / a.bpm.coerceIn(60f, 200f))).coerceIn(0f, 1f) else -1f
+        rise = if (map?.dropNow == true) 1f else { val want = if (climb < 0f) 1f else 0.4f + 0.6f * climb; rise + (want - rise) * min(1f, dt * 2f) }
+        if (storm) bright = 1f
+        // a break that is known: the northern lights on the wall and a slow, wide fan of the heads
+        val rest = lively0 && map!!.part == SongPart.BREAK && !a.silent
+        if (rest) { effId = "aurora_curtains"; if (st.partyPalette == "auto") palName = "aurora" }
         // New Year's Eve: whatever is running, the last seconds before midnight count down on the wall, then fireworks
         newYearCheck += dt
         if (newYearCheck >= 0.25f) { newYearCheck = 0f; newYear = NewYear.active(WallClock.now()) }
@@ -742,7 +764,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         else glowK += (0f - glowK) * min(1f, dt * 1.2f)
         if (glowK > 0.01f && info.category != "winamp" && info.id !in BARS) glow(glowK, moment, a, dt)
         val breathless = mood != null && !mute && ai.cue.hold || fx.holding || wall.holding
-        val pace = (if (fx.now != null) 1f else if (led) cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f)
+        val pace = (if (fx.now != null) 1f else if (led) cue.pace else if (scene != null) (if (scene.calm) 0.25f else 0.5f) else 1f) * (if (st.headsSpeed < 0.25f) 0.5f else 1f) * (if (climb > 0f) 1f + 0.6f * climb else 1f)
         dance.set(figure)
         if (fx.hit && figure == Choreo.EXPANSION) dance.restart(figure, a)
         dance.tick(a, dt * (1f - still), pace, breathless)
@@ -805,6 +827,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val target = if (st.blackout) 0f else lift * master
         level += (target - level) * min(1f, dt * (if (st.blackout || fx.now != null || wall.now != null) 6f else 3f))
         if (st.blackout && level < 0.01f) level = 0f
+        if (storm && hush == 0f) level = target          // nobody sees it: the blow comes at full strength
 
         // ---- moving heads (same audio features, same palette)
         val anyProfile = cfg.fixtures.firstNotNullOfOrNull { fx -> cfg.profile(fx.profileId)?.takeIf { it.kind == "head" } }
@@ -817,7 +840,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             cfg.fixtures.any { it.onFloor } && (mood.stages.firstOrNull { it.name == cue.stage } ?: mood.stages[0]).heads >= 0.7f
         if (lively && (moment.part == SongPart.CHORUS || moment.part == SongPart.DROP || moment.part == SongPart.BUILD)) clubT = 6f
         else clubT = if (lively) max(0f, clubT - dt) else 0f
-        val look = picked ?: if (clubT > 0f) HeadFxLib.byId("show") else null
+        val look = picked ?: if (rest) HeadFxLib.byId("fan") else if (clubT > 0f) HeadFxLib.byId("show") else null
         val paired = st.duo.isNotEmpty() && st.mode == Mode.DJ       // wall and heads as one: they also fall silent together
         if (look != null) dance.release()
         else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor, cfg.guardDance && it.backDeg() != null) },
@@ -837,7 +860,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
         val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
-        levels.step(dt, Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = Duos.storms(st.duo), coloured = st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50)
+        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = storm || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50)
         val flashing = levels.k > 0.5f
         val wallRgb = if (own && !levels.storming) null else IntArray(cfg.fixtures.size) { i ->
             val c = if (levels.storming && levels.whiteHeads) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))).let { FixtureDmx.fullBright(it) } else wallLight.rgb[if (sides[i] < 0) 0 else 1]
@@ -883,6 +906,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (flashing) h.ring = if (v > 0.25f) (if (levels.storming) (if (filter) FixtureDmx.fullBright(h.rgb) else FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))))) else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
             }
         }
+        if (hush < 0.5f) for (h in mh.heads) h.ring = 0          // the ring knows no half light: in the dark before a drop it is out
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
         cfg.fixtures.forEachIndexed { i, fx ->
@@ -904,14 +928,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             universes = mapper.test(tp)
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
-            universes = mapper.map(mix, level)
+            universes = mapper.map(mix, level * hush * rise)
             preview = Frame(mix.rows)
-            val k = level * cfg.safety.maxLedBrightness * mapper.lastScale
+            val k = level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale
             for (i in mix.d.indices) preview.d[i] = mix.d[i] * k
         }
         val dmx = ByteArray(512)
         val headsOn = st.headsEnabled && !st.blackout && tp == null
-        val headsMaster = st.headsLevel * master
+        val headsMaster = (if (storm) 1f else st.headsLevel) * master * hush * rise
         cfg.fixtures.forEachIndexed { i, fx ->
             val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
             if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, levels.stormy || strobeOk || look?.strobe == true && cfg.safety.strobeAllowed, headsMaster, cfg.safety.maxHeadDimmer)
@@ -922,7 +946,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             it.copy(dimmer = if (lit) it.dimmer * headsMaster else 0f, ring = if (headsOn) it.ring else 0)
         }
         return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
-            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now, wall.info)
+            mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now, wall.info, levels.storming)
     }
 
     /** The universe as it is transmitted: nothing while the node is off, and never the channels of a simulated fixture. */
@@ -1010,6 +1034,8 @@ class Calibration(private val base: AppConfig) {
 
 /** How long a head stays dark after it has left the height of the eyes. */
 const val EYE_WAIT_S = 0.3f
+/** The dark before a drop that is known. */
+const val HUSH_S = 1f
 
 /** What is left of the wall when a music mode hears nothing: nearly dark. */
 const val SILENT_GLOW = 0.04f

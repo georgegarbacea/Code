@@ -96,6 +96,7 @@ fun NowCard(line: String, dot: Color, frameOf: () -> UiFrame) {
     val now by remember { derivedStateOf { NowText.of(frameOf()) } }
     val st by ShowController.state.collectAsState()
     val song by ShowController.songNow.collectAsState()
+    val known by remember { derivedStateOf { val f = frameOf(); if (f.song.isEmpty()) "" else "🎓 ${f.song}" + (if (f.toDrop in 0f..30f) " · drop în ${kotlin.math.ceil(f.toDrop).toInt()} s" else if (f.songPart == ro.geovila.lightstudio.core.SongPart.DROP) " · DROP" else " · ${ShowController.songClock(f.songAt)}") } }
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, LINE, shape).padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +114,7 @@ fun NowCard(line: String, dot: Color, frameOf: () -> UiFrame) {
         EnergyView(frameOf)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(dot)); Spacer(Modifier.width(7.dp))
-            Text(if (song != null) "Recunosc: ${song!!.name} · coregrafia preferată" else if (now.limited) "$line · anti-flash" else line, color = C.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (known.isNotEmpty() && !st.blackout) known else if (song != null) "Recunosc: ${song!!.name} · coregrafia preferată" else if (now.limited) "$line · anti-flash" else line, color = C.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -382,6 +383,54 @@ fun ChoreoPicker() {
     val st by ShowController.state.collectAsState()
     ChipGroup(listOf("auto" to "Automat") + Choreo.FIGURES.map { it.name to it.label } + ("off" to "Fără"), st.choreo) { v -> ShowController.setState { it.copy(choreo = v) } }
     Text(when (st.choreo) { "auto" -> "Modurile inteligente aleg coregrafia; stilurile clasice își păstrează mișcările."; "off" -> "Peretele și proiectoarele merg separat, ca înainte."; else -> (Choreo.byId(st.choreo)?.hint ?: "") + "." }, color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+}
+
+/** „Învață piesa”: one listening from beginning to end, then the lights know the drops before they come. */
+@Composable
+fun LearnSongCard() {
+    val status by ShowController.status.collectAsState(); val songs by ShowController.learned.collectAsState()
+    val sec by ShowController.learning.collectAsState(); val said by ShowController.lesson.collectAsState(); val frameS = ShowController.frame.collectAsState()
+    val playing by remember { derivedStateOf { frameS.value.song } }
+    var name by remember { mutableStateOf("") }; var list by rememberSaveable { mutableStateOf(false) }
+    var warn by remember { mutableStateOf<String?>(null) }; var forget by remember { mutableStateOf<String?>(null) }
+    Panel {
+        when {
+            sec >= 0f -> {
+                Text(if (sec == 0f) "Pornește piesa acum, de la început" else "Ascult… ${ShowController.songClock(sec)}", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Hint("Las-o să cânte până la capăt; mă opresc singur când se termină. Dacă știi dropul, apasă butonul exact când vine.")
+                if (sec > 0f) BigButton("Aici e dropul", Modifier.fillMaxWidth(), color = C.violet, height = 56.dp) { ShowController.dropHere() }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlatButton("Renunț", Modifier.weight(1f)) { ShowController.cancelLesson() }
+                    if (sec > 0f) FlatButton("Gata, s-a terminat", Modifier.weight(1f)) { ShowController.finishLesson() }
+                }
+            }
+            playing.isNotEmpty() -> {
+                Text("Știu piesa: $playing", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Hint("Dacă dropul nu cade bine, apasă exact când vine: îl mut acolo.")
+                BigButton("Aici e dropul", Modifier.fillMaxWidth(), color = C.violet, height = 56.dp) { ShowController.dropHere() }
+            }
+            !status.live -> Hint("Apasă Start, apoi pot învăța o piesă: o ascult o dată, de la început la sfârșit, și data viitoare știu dinainte când vine dropul.")
+            else -> {
+                Hint("Ascult piesa o dată, de la început la sfârșit. Data viitoare o recunosc singur, după vreo 10 secunde, și știu dinainte când vine dropul. Păstrez doar harta ei, pe acest telefon; sunetul nu se înregistrează.")
+                TextInput("Numele piesei", name, Modifier.fillMaxWidth()) { name = it }
+                BigButton("🎓 Învață piesa", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.learnSong(name); name = "" }
+            }
+        }
+        if (said.isNotEmpty()) Text(said, color = C.text, fontSize = 13.sp, lineHeight = 17.sp)
+        if (songs.isNotEmpty()) FlatButton(if (list) "Ascunde piesele" else if (songs.size == 1) "O piesă învățată" else "${songs.size} piese învățate", Modifier.fillMaxWidth()) { list = !list }
+        if (list) for (s in songs.asReversed()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.surface2).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${s.name} · ${ShowController.songClock(s.seconds)}${if (s.bpm > 0f) " · ${s.bpm.toInt()} BPM" else ""}", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (s.drops.isEmpty()) Hint("Fără drop. Pune piesa și apasă „Aici e dropul”.")
+            else for (row in s.drops.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (d in row) FlatButton("${ShowController.songClock(d)} ✕") { ShowController.removeDrop(s.name, d) } }
+            ToggleRow("Levels Color la drop", "Stroboscop rapid, pornește singur", s.storm, warn = s.storm) { v -> if (v) warn = s.name else ShowController.allowStorm(s.name, false) }
+            FlatButton("Uită piesa", Modifier.fillMaxWidth()) { forget = s.name }
+        }
+    }
+    warn?.let { n -> AlertDialog({ warn = null }, containerColor = C.surface, title = { Text("⚠ Stroboscop rapid", color = C.warn) },
+        text = { Text("La dropul din „$n” luminile se vor aprinde și stinge de până la ${ro.geovila.lightstudio.core.LevelsShow.STORM_A_SECOND.toInt()} ori pe secundă, la intensitate maximă, vreo 8 măsuri. Pornesc singure, fără să mai întreb, de fiecare dată când se aude piesa în modul Party. Poate declanșa crize la persoanele cu epilepsie fotosensibilă: anunță-i pe toți înainte. În modul pentru oaspeți rămâne lent.", color = C.text) },
+        confirmButton = { TextButton({ ShowController.allowStorm(n, true); warn = null }) { Text("Permit", color = C.warn) } }, dismissButton = { TextButton({ warn = null }) { Text("Nu", color = C.muted) } }) }
+    forget?.let { n -> AlertDialog({ forget = null }, containerColor = C.surface, title = { Text("Uit piesa „$n”?") },
+        confirmButton = { TextButton({ ShowController.forgetLearned(n); forget = null }) { Text("Uită", color = C.danger) } }, dismissButton = { TextButton({ forget = null }) { Text("Nu", color = C.muted) } }) }
 }
 
 @Composable
