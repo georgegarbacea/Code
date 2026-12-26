@@ -22,6 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 import ro.geovila.lightstudio.core.FireLink
 import ro.geovila.lightstudio.core.FireState
 import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.sanitize
 import ro.geovila.lightstudio.core.spot
 import ro.geovila.lightstudio.ui.C
 import ro.geovila.lightstudio.ui.AppRoot
@@ -374,88 +375,73 @@ class ScreensTest {
         ShowController.setTest(null)
     }
 
-    /** The map of the room, tapped through for both heads as the owner would do it. */
-    @Test fun roomMap() {
+    /** The set-up of the heads on a page of its own. */
+    private fun headSetup(range: Float?) {
         prepare(Mode.PARTY, admin = true)
-        ShowController.editConfig { ro.geovila.lightstudio.core.measureTilt(ro.geovila.lightstudio.core.placeHeads(it, true), ro.geovila.lightstudio.core.SOLORAY_ID, 270f) }
+        ShowController.editConfig { c -> val on = sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = c.dmxNode, autoStart = false)); if (range == null) on else ro.geovila.lightstudio.core.measureTilt(on, ro.geovila.lightstudio.core.SOLORAY_ID, range) }
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
-        shot("30-harta-start", 1)
-        rule.onNodeWithText("Fă harta camerei").performClick(); rule.waitForIdle()
-        shot("31-harta-spate", 1)
-        val was = ShowController.state.value.manual[0].x
-        rule.onNodeWithText("▶").performClick(); rule.waitForIdle()
-        assertTrue("moved", ShowController.state.value.manual[0].x > was); assertTrue("only one is lit", ShowController.state.value.manual[1].dimmer == 0f)
-        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
-        shot("32-harta-semineu", 1)
-        rule.onNodeWithText("Dreapta · 0/7").performScrollTo().performClick(); rule.waitForIdle()          // the other head whenever one likes
-        val twin = ShowController.config.value.fixtures[0].room.size
-        assertTrue("$twin", twin == 4); assertTrue(!ro.geovila.lightstudio.core.roomReady(ShowController.config.value))
-        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
-        rule.onNodeWithText("Gata").performScrollTo().performClick(); rule.waitForIdle()
-        assertTrue(ro.geovila.lightstudio.core.roomReady(ShowController.config.value)); assertTrue(ShowController.state.value.mode == Mode.PARTY)
-        shot("33-harta-gata", 1)
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.HeadSetup(preview = true) } } } }
     }
+    private fun tap(text: String) { rule.onNodeWithText(text).performScrollTo().performClick(); rule.waitForIdle() }
+    private fun out(ch: Int) = ShowController.dmxOverride!![ch]!!          // 1..13 the left head, 14..26 the right one
+    private fun white(head: Int) = assertTrue("head $head ${ShowController.dmxOverride}", out(head * 13 + 6) > 100 && out(head * 13 + 7) == 0 && out(head * 13 + 8) == 6 && out(head * 13 + 9) == 5 && out((1 - head) * 13 + 6) == 0)
 
-    /** The tilt measured on a head that lies flat only at the end of its way: no floor, and the map asks for the wall instead. */
-    @Test fun tiltMeasure() {
-        prepare(Mode.PARTY, admin = true)
-        ShowController.editConfig { ro.geovila.lightstudio.core.sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = it.dmxNode, autoStart = false)) }
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.TiltWizard(preview = true); ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
-        shot("34-inclinare-start", 1); rule.onNodeWithText("Fă harta camerei").assertDoesNotExist()
-        rule.onNodeWithText("Măsoară înclinarea").performClick(); rule.waitForIdle()
-        assertTrue("dark", ShowController.dmxOverride!![6] == 0 && ShowController.dmxOverride!![19] == 0)
+    /** Left and right are set up one by one, lit white all the way; whatever is wrong with the lamp is found by looking. */
+    @Test fun headSetupLampAndTilt() {
+        headSetup(null); shot("30-setare-start", 1)
+        tap("Dreapta: lumină"); white(1); shot("31-setare-lumina", 1)
+        tap("Stânga"); white(0); tap("Dreapta"); white(1)
+        // another colour, no light: other values are tried until the owner sees white, and those are kept
+        tap("E altă culoare"); assertTrue(out(21) == 0); tap("E altă culoare"); assertTrue(out(21) == 3); tap("Nu luminează"); rule.onNodeWithText("Repornește capul").assertExists(); assertTrue("no flashing", out(20) == 0); shot("32-setare-lumina-altfel", 1)
+        tap("✓  Da, e alb")
+        var c = ShowController.config.value; assertTrue(c.fixtures[1].lampOk && !c.fixtures[0].lampOk); val p = c.profile(c.fixtures[1].profileId)!!; assertTrue(p.colors[0].dmx == 3)
+        ShowController.editConfig { k -> k.copy(fixtureProfiles = k.fixtureProfiles.map { if (it.id == p.id) it.copy(colors = it.colors.mapIndexed { i, s -> if (i == 0) s.copy(dmx = 6) else s }) else it }) }
+        rule.waitForIdle(); tap("▲ Mai sus"); assertTrue("lit ${ShowController.dmxOverride}", out(19) > 100 && out(21) == 6 && out(6) == 0); shot("33-setare-inclinare", 1)
         // too early is found out: a little lower is not below the horizon yet
-        rule.onNodeWithText("✓  E culcat acum").performClick(); rule.waitForIdle(); shot("36-inclinare-verificare", 1)
-        rule.onNodeWithText("Nu, mai măsor o dată").performClick(); rule.waitForIdle()
-        repeat(17) { rule.onNodeWithText("▼ Mai jos").performClick(); rule.waitForIdle() }
-        assertTrue("${ShowController.dmxOverride}", ShowController.dmxOverride!![3] == 255)
-        shot("35-inclinare", 1)
-        rule.onNodeWithText("✓  E culcat acum").performClick(); rule.waitForIdle()
-        val c = ShowController.config.value
-        assertTrue(ShowController.dmxOverride == null); assertTrue("${c.fixtures}", c.fixtures.all { it.tiltMeasured && it.tiltSpanDeg == 60f && it.tiltCenterDeg == 90f })
-        rule.onNodeWithText("Fă harta camerei").assertExists(); shot("37-inclinare-gata", 1)
+        tap("✓  E culcat acum"); shot("34-setare-verificare", 1); tap("Nu, mai măsor o dată")
+        repeat(48) { rule.onNodeWithText("▼ Mai jos").performClick() }; rule.waitForIdle(); assertTrue("${ShowController.dmxOverride}", out(16) == 255)
+        tap("✓  E culcat acum")
+        c = ShowController.config.value; assertTrue("${c.fixtures}", c.fixtures[1].tiltMeasured && c.fixtures[1].tiltRangeDeg == 180f && !c.fixtures[0].tiltMeasured)
+        // the other head has a value of its own
+        tap("Stânga"); tap("✓  Da, e alb"); repeat(40) { rule.onNodeWithText("▼ Mai jos").performClick() }; rule.waitForIdle(); tap("✓  E culcat acum")
+        c = ShowController.config.value; assertTrue("${c.fixtures}", c.fixtures[0].tiltMeasured && c.fixtures[0].tiltRangeDeg in 185f..200f && c.fixtures[1].tiltRangeDeg == 180f && c.fixtures.all { it.tiltSpanDeg == 60f })
+        tap("Gata"); assertTrue(ShowController.dmxOverride == null && ShowController.state.value.mode == Mode.PARTY); shot("35-setare-gata", 1)
+        // the wrong head lit up: they change sides, everything measured stays with the device
+        tap("Stânga: locuri"); tap("1 Lumină ✓"); tap("S-a aprins celălalt"); c = ShowController.config.value
+        assertTrue("${c.fixtures}", c.fixtures[0].side == 1 && c.fixtures[1].side == -1 && c.fixtures[1].tiltRangeDeg == 180f && c.fixtures[1].address == 14 && c.fixtures[1].name.contains("stânga"))
     }
 
-    /** As at GeoVila, 96 degrees to each side: every place can be confirmed wherever the finger goes, and none of them shines at the dancers. */
-    @Test fun roomMapWithTheDancersSpared() {
-        prepare(Mode.PARTY, admin = true)
-        ShowController.editConfig { ro.geovila.lightstudio.core.measureTilt(ro.geovila.lightstudio.core.placeHeads(it, true), ro.geovila.lightstudio.core.SOLORAY_ID, 192f).copy(guardDance = true) }
-        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { ro.geovila.lightstudio.ui.RoomWizard(preview = true) } } } }
-        rule.onNodeWithText("Fă harta camerei").performClick(); rule.waitForIdle()
-        val x0 = ShowController.state.value.manual[0].x; rule.onNodeWithText("◀").performScrollTo().performClick(); rule.waitForIdle(); val wallLeft = ShowController.state.value.manual[0].x - x0
-        rule.onNodeWithText("▶").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
-        val left = ShowController.state.value.manual[0].x; rule.onNodeWithText("◀").performClick(); rule.waitForIdle()
-        assertTrue("left", ShowController.state.value.manual[0].x != left); val seen = arrayListOf(left, ShowController.state.value.manual[0].x)
-        repeat(3) { rule.onNodeWithText("▶").performClick(); rule.waitForIdle(); seen += ShowController.state.value.manual[0].x }; assertTrue("$seen", kotlin.math.abs(left) < 0.01f && (seen[1] - left) * (seen[4] - left) < 0f)
-        repeat(100) { rule.onNodeWithText("▶").performClick() }; rule.waitForIdle()          // round the edge, no dead end
-        assertTrue("edge", ShowController.state.value.manual[0].x * (seen[4] - left) < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
-        // nothing stops it: down to the end of its motors, there with a weak light, and the place can be saved
-        val at = ShowController.config.value.fixtures[0].address
-        assertTrue("bright", ShowController.dmxOverride!![at + 5]!! > 60)
-        repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.waitForIdle()
-        val o = ShowController.dmxOverride!!; assertTrue("tilt ${o[at + 2]}", o[at + 2]!! <= 1 || o[at + 2]!! >= 254); assertTrue("weak ${o[at + 5]}", o[at + 5]!! in 60..130); assertTrue("other dark", o[ShowController.config.value.fixtures[1].address + 5] == 0)
-        rule.onNodeWithText("Poți salva locul", substring = true).assertExists(); shot("38-harta-tavan", 1)
-        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
-        repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()          // the door, just as low
-        rule.onNodeWithText("Dreapta · 0/6").assertExists(); shot("39-harta-dreapta", 1)
+    /** As at GeoVila, 96 degrees to each side: every place can be confirmed wherever the finger goes, for one head at a time and in any order. */
+    @Test fun headSetupPlaces() {
+        headSetup(192f); ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { it.copy(lampOk = true) }) }; rule.waitForIdle()
+        tap("Stânga: locuri"); white(0); shot("36-setare-locuri", 1)
+        fun x(i: Int) = ShowController.state.value.manual[i].x
+        val x0 = x(0); tap("◀"); val wallLeft = x(0) - x0; tap("▶"); tap("✓  E bine aici")
+        val mid = x(0); tap("◀"); val l = x(0); repeat(3) { tap("▶") }; val r = x(0); assertTrue("$mid $l $r", kotlin.math.abs(mid) < 0.01f && (l - mid) * (r - mid) < 0f)
+        repeat(100) { rule.onNodeWithText("▶").performClick() }; rule.waitForIdle(); assertTrue("round the edge", x(0) * (r - mid) < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
+        // nothing stops it: down to the end of its motors, there with half the light, and the place can be saved
+        assertTrue("bright", out(6) == 255); repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.waitForIdle()
+        assertTrue("tilt ${out(3)}", out(3) <= 1 || out(3) >= 254); assertTrue("half ${out(6)}", out(6) in 110..135); rule.onNodeWithText("Poți salva locul", substring = true).assertExists(); shot("37-setare-tavan", 1)
+        val was = x(0); tap("Lumină slabă"); assertTrue("weaker, not moved", out(6) in 25..40 && x(0) == was); tap("Tare")
+        repeat(4) { tap("✓  E bine aici") }
+        repeat(60) { rule.onNodeWithText("▼").performClick() }; tap("✓  E bine aici")          // the door, just as low; then the other head
+        white(1); shot("38-setare-dreapta", 1)
         // the arrow left turns the mirrored head the other way: left in the room is left for both
-        val r = ShowController.state.value.manual[1].x; rule.onNodeWithText("◀").performScrollTo().performClick(); rule.waitForIdle(); val r2 = ShowController.state.value.manual[1].x
-        assertTrue("mirrored $r $r2", r2 > r && wallLeft < 0f); assertTrue("white", ShowController.dmxOverride!![at + 13 + 7] == 6 && ShowController.dmxOverride!![at + 13 + 5]!! > 60)
-        rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
-        // one single place, chosen with a tap
-        rule.onNodeWithText("Spre ușă").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()
+        val r1 = x(1); tap("◀"); assertTrue("mirrored", x(1) > r1 && wallLeft < 0f); tap("✓  E bine aici")
+        tap("Spre ușă"); tap("✓  E bine aici")          // one single place, chosen with a tap; then what is still missing
         assertTrue("two", ShowController.config.value.fixtures[1].room.map { it.place }.toSet() == setOf("BACK", "DOOR"))
-        rule.onNodeWithText("Mijloc tavan").performScrollTo().performClick(); rule.waitForIdle()
-        repeat(5) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
-        assertTrue("released", ShowController.dmxOverride == null)
-        val c = ShowController.config.value; assertTrue(ro.geovila.lightstudio.core.roomReady(c))
-        for (f in c.fixtures) assertTrue("${f.room}", f.room.size == 6)
+        repeat(5) { tap("✓  E bine aici") }
+        assertTrue("released", ShowController.dmxOverride == null); shot("39-setare-totul", 1)
+        val c = ShowController.config.value; assertTrue(ro.geovila.lightstudio.core.roomReady(c)); for (f in c.fixtures) assertTrue("${f.room}", f.room.size == 6)
         val door = c.fixtures[0].room.first { it.place == "DOOR" }; assertTrue("$door", kotlin.math.abs(door.tilt - 96f) > 95f)
         // the shows go in that direction, but stay above the eyes
         for (f in c.fixtures) for (pl in ro.geovila.lightstudio.core.RoomPlace.entries) f.spot(pl)?.let { s -> assertTrue("$pl $s", kotlin.math.abs(s.y) * f.tiltSpanDeg <= 62f) }
     }
+
+    /** On the real page the set-up takes the whole place, and gives it back. */
+    @Test fun headSetupOnItsPage() {
+        headsForSetup(); rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.HeadsScreen() } } }
+        rule.onNodeWithText("🎛 SETAREA CAPETELOR").assertExists(); rule.onNodeWithText("DOAR HEADS").assertExists(); shot("40-heads-pagina", 1)
+    }
+    private fun headsForSetup() { prepare(Mode.PARTY, admin = true); ShowController.editConfig { c -> sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = c.dmxNode, autoStart = false)) } }
 }

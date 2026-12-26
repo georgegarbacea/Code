@@ -210,6 +210,8 @@ data class FixtureCfg(
     val maxPanSpeed: Float = 150f,      // degrees a second the choreographies may ask for: the show plans its moves inside this
     val maxTiltSpeed: Float = 100f,
     val tiltMeasured: Boolean = false,        // the real range of the tilt was measured on the fixture itself: only then may it go below the eyes
+    val tiltRangeDeg: Float = 0f,             // the whole tilt of this very head as measured; 0 = what its profile says
+    val lampOk: Boolean = false,              // the owner has seen this head shine white in the set-up
     val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
 )
 
@@ -292,7 +294,7 @@ fun placeHeads(c: AppConfig, floor: Boolean): AppConfig {
     return c.copy(fixtures = c.fixtures.mapIndexed { i, f ->
         val p = c.profile(f.profileId)
         if (p == null || p.kind != "head") f
-        else if (floor) f.copy(onFloor = true, invertTilt = false, tiltCenterDeg = p.tiltRangeDeg / 2f, tiltSpanDeg = FLOOR_TILT_SPAN,
+        else if (floor) f.copy(onFloor = true, invertTilt = false, tiltCenterDeg = f.tiltRange(p) / 2f, tiltSpanDeg = FLOOR_TILT_SPAN,
             panSpanDeg = 90f, positions = emptyList(), room = emptyList())
         else { val d = def.getOrNull(i) ?: def[0]
             f.copy(onFloor = false, invertTilt = d.invertTilt, tiltCenterDeg = d.tiltCenterDeg, tiltSpanDeg = d.tiltSpanDeg, panSpanDeg = d.panSpanDeg, room = emptyList()) }
@@ -320,14 +322,32 @@ private const val FLOOR_FROM = EYES_TO + 9f
  */
 fun floorReachable(c: AppConfig): Boolean {
     val heads = c.fixtures.filter { c.profile(it.profileId)?.kind == "head" }
-    return heads.isNotEmpty() && heads.all { f -> val p = c.profile(f.profileId)!!; p.simulated || f.tiltMeasured && p.tiltRangeDeg / 2f >= FLOOR_FROM }
+    return heads.isNotEmpty() && heads.all { f -> val p = c.profile(f.profileId)!!; p.simulated || f.tiltMeasured && f.tiltRange(p) / 2f >= FLOOR_FROM }
+}
+
+/** How far the tilt of this head turns from end to end: as measured on it, else as its profile says. */
+fun FixtureCfg.tiltRange(p: FixtureProfile): Float = if (tiltRangeDeg > 0f) tiltRangeDeg else p.tiltRangeDeg
+
+/** The tilt of head [index] alone really turns [rangeDeg]; places already learned keep pointing where they did. */
+fun measureHead(c: AppConfig, index: Int, rangeDeg: Float): AppConfig {
+    val f = c.fixtures.getOrNull(index) ?: return c; val p = c.profile(f.profileId) ?: return c; val k = rangeDeg / f.tiltRange(p)
+    val n = c.copy(fixtures = c.fixtures.mapIndexed { i, o -> if (i != index) o else o.copy(tiltRangeDeg = rangeDeg, tiltCenterDeg = o.tiltCenterDeg * k, tiltSpanDeg = o.tiltSpanDeg * k, tiltMeasured = true, room = o.room.map { it.copy(tilt = it.tilt * k) }) })
+    return if (n.fixtures.any { it.onFloor }) reachHeads(n, if (floorReachable(n)) HeadReach.ROOM else HeadReach.WALLS) else n
+}
+
+/** What the app took for the left head stands on the right: the two change their names and sides, everything measured stays with the head. */
+fun swapHeads(c: AppConfig, a: Int, b: Int): AppConfig {
+    val x = c.fixtures.getOrNull(a) ?: return c; val y = c.fixtures.getOrNull(b) ?: return c
+    fun FixtureCfg.takes(o: FixtureCfg) = copy(name = o.name, side = o.side, invertPan = o.invertPan, positions = if (invertPan == o.invertPan) positions else positions.map { it.copy(x = -it.x) },
+        avoid = if (invertPan == o.invertPan) avoid else avoid?.let { it.copy(x0 = -it.x1, x1 = -it.x0) })
+    return c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == a) x.takes(y) else if (i == b) y.takes(x) else f })
 }
 
 /** The tilt of every fixture with this profile really turns [rangeDeg]; places already learned keep pointing where they did. */
 fun measureTilt(c: AppConfig, profileId: String, rangeDeg: Float): AppConfig {
     val p = c.profile(profileId) ?: return c; val k = rangeDeg / p.tiltRangeDeg
     val n = c.copy(fixtureProfiles = c.fixtureProfiles.map { if (it.id == profileId) it.copy(tiltRangeDeg = rangeDeg) else it },
-        fixtures = c.fixtures.map { f -> if (f.profileId != profileId) f else f.copy(tiltCenterDeg = f.tiltCenterDeg * k, tiltSpanDeg = f.tiltSpanDeg * k, tiltMeasured = true, room = f.room.map { it.copy(tilt = it.tilt * k) }) })
+        fixtures = c.fixtures.map { f -> if (f.profileId != profileId) f else f.copy(tiltRangeDeg = 0f, tiltCenterDeg = f.tiltCenterDeg * k, tiltSpanDeg = f.tiltSpanDeg * k, tiltMeasured = true, room = f.room.map { it.copy(tilt = it.tilt * k) }) })
     return if (n.fixtures.any { it.onFloor }) reachHeads(n, if (floorReachable(n)) HeadReach.ROOM else HeadReach.WALLS) else n
 }
 
@@ -337,7 +357,7 @@ fun reachHeads(c: AppConfig, want: HeadReach): AppConfig {
     val base = if (c.fixtures.any { !it.onFloor && c.profile(it.profileId)?.kind == "head" }) placeHeads(c, true) else c
     return base.copy(fixtures = base.fixtures.map { f ->
         if (base.profile(f.profileId)?.kind != "head") return@map f
-        val kx = f.panSpanDeg / r.panDeg; val tilt = min(r.tiltDeg, base.profile(f.profileId)!!.tiltRangeDeg / 2f); val ky = f.tiltSpanDeg / tilt
+        val kx = f.panSpanDeg / r.panDeg; val tilt = min(r.tiltDeg, f.tiltRange(base.profile(f.profileId)!!) / 2f); val ky = f.tiltSpanDeg / tilt
         f.copy(panSpanDeg = r.panDeg, tiltSpanDeg = tilt, maxPanSpeed = 220f, maxTiltSpeed = 180f,
             positions = f.positions.map { it.copy(x = (it.x * kx).coerceIn(-1f, 1f), y = (it.y * ky).coerceIn(-1f, 1f)) },
             avoid = f.avoid?.let { z -> z.copy(x0 = z.x0 * kx, y0 = z.y0 * ky, x1 = z.x1 * kx, y1 = z.y1 * ky) })
@@ -493,6 +513,7 @@ fun sanitize(c: AppConfig): AppConfig {
         it.copy(
             address = it.address.coerceIn(1, 512), panSpanDeg = it.panSpanDeg.coerceIn(0f, 270f),
             tiltSpanDeg = it.tiltSpanDeg.coerceIn(0f, 135f), maxDimmer = it.maxDimmer.coerceIn(0f, 1f),
+            tiltRangeDeg = if (it.tiltRangeDeg.isFinite() && it.tiltRangeDeg in 90f..360f) it.tiltRangeDeg else 0f,
             focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8), room = it.room.filter { r -> r.pan.isFinite() && r.tilt.isFinite() }.distinctBy { r -> r.place }.take(16),
             maxPanSpeed = it.maxPanSpeed.coerceIn(20f, 400f), maxTiltSpeed = it.maxTiltSpeed.coerceIn(20f, 300f),
         )

@@ -38,6 +38,7 @@ import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.FixtureCfg
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.reachHeads
+import ro.geovila.lightstudio.core.tiltRange
 import ro.geovila.lightstudio.core.placeHeads
 import ro.geovila.lightstudio.core.FixtureProfile
 import ro.geovila.lightstudio.core.FixtureRoles
@@ -173,7 +174,7 @@ fun FixturesTab() {
                 BigButton("Arată limitele", Modifier.weight(1f), height = 46.dp) { aim(MhProgram.CIRCLE) }
             }
             LabeledSlider("Pan centru", fx.panCenterDeg, 0f..prof.panRangeDeg, "${fx.panCenterDeg.toInt()}°") { v -> updFx { it.copy(panCenterDeg = v) } }
-            LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..prof.tiltRangeDeg, "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
+            LabeledSlider("Tilt centru", fx.tiltCenterDeg, 0f..fx.tiltRange(prof), "${fx.tiltCenterDeg.toInt()}°") { v -> updFx { it.copy(tiltCenterDeg = v) } }
             LabeledSlider("Limită pan ±", fx.panSpanDeg, 0f..180f, "±${fx.panSpanDeg.toInt()}°") { v -> updFx { it.copy(panSpanDeg = v) } }
             LabeledSlider("Limită tilt ±", fx.tiltSpanDeg, 0f..130f, "±${fx.tiltSpanDeg.toInt()}°") { v -> updFx { it.copy(tiltSpanDeg = v) } }
             LabeledSlider("Viteză maximă pan", fx.maxPanSpeed.toFloat(), 30f..300f, "${fx.maxPanSpeed.toInt()}°/s") { v -> updFx { it.copy(maxPanSpeed = v) } }

@@ -96,7 +96,7 @@ fun FixtureCfg.learn(place: RoomPlace, p: FixtureProfile, x: Float, y: Float): F
 }
 
 /** The same head with everything its motors can do, for showing it the places: no limits, no protected zones, no eyes. */
-fun FixtureCfg.unbound(p: FixtureProfile): FixtureCfg = copy(onFloor = false, avoid = null, panSpanDeg = 180f, tiltCenterDeg = p.tiltRangeDeg / 2f, tiltSpanDeg = p.tiltRangeDeg / 2f,
+fun FixtureCfg.unbound(p: FixtureProfile): FixtureCfg = copy(onFloor = false, avoid = null, panSpanDeg = 180f, tiltCenterDeg = tiltRange(p) / 2f, tiltSpanDeg = tiltRange(p) / 2f,
     panCenterDeg = if (p.panRangeDeg < 360f || panCenterDeg in 180f..p.panRangeDeg - 180f) panCenterDeg else p.panRangeDeg / 2f)
 
 /** Remember that [place] is at these angles of the motors. */

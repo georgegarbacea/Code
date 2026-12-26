@@ -123,7 +123,7 @@ object FixtureDmx {
         val x = px.coerceIn(-1f, 1f) * (if (fx.invertPan) -1f else 1f)
         val y = py.coerceIn(-1f, 1f) * (if (fx.invertTilt) -1f else 1f)
         val pan = (fx.panCenterDeg + x * fx.panSpanDeg).coerceIn(0f, p.panRangeDeg)
-        val tilt = (fx.tiltCenterDeg + y * fx.tiltSpanDeg).coerceIn(0f, p.tiltRangeDeg)
+        val tilt = (fx.tiltCenterDeg + y * fx.tiltSpanDeg).coerceIn(0f, fx.tiltRange(p))
         return pan to tilt
     }
 
@@ -143,7 +143,7 @@ object FixtureDmx {
         if (p.pan > 0 || p.tilt > 0) {
             val (pan, tilt) = angles(fx, p, s.px, s.py)
             val p16 = (pan / p.panRangeDeg * 65535f).roundToInt().coerceIn(0, 65535)
-            val t16 = (tilt / p.tiltRangeDeg * 65535f).roundToInt().coerceIn(0, 65535)
+            val t16 = (tilt / fx.tiltRange(p) * 65535f).roundToInt().coerceIn(0, 65535)
             put(dmx, fx, p.pan, p16 shr 8); put(dmx, fx, p.panFine, p16 and 255)
             put(dmx, fx, p.tilt, t16 shr 8); put(dmx, fx, p.tiltFine, t16 and 255)
             put(dmx, fx, p.speed, (p.speedSlowest + (p.speedFastest - p.speedSlowest) * s.speed.coerceIn(0f, 1f)).roundToInt())

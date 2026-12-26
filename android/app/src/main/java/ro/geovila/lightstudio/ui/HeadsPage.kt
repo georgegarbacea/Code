@@ -52,6 +52,7 @@ fun HeadsScreen() {
     val looks = HeadFxLib.list.filter { (!it.strobe || cfg.safety.strobeAllowed) && (it.id != "room" || roomReady(cfg)) }
     val sim = cfg.fixtures.isNotEmpty() && cfg.fixtures.all { cfg.profile(it.profileId)?.simulated == true }
 
+    var setup by remember { mutableStateOf(false) }                      // the set-up is open: nothing else on the page
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Heads", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -66,7 +67,7 @@ fun HeadsScreen() {
             else -> C.warn to "Convertorul DMX nu mai răspunde"
         }
         StatusDot(line, dot)
-        RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = 150.dp, floor = cfg.fixtures.map { it.onFloor }, pans = cfg.fixtures.map { it.panSpanDeg })
+        if (!setup) RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = 150.dp, floor = cfg.fixtures.map { it.onFloor }, pans = cfg.fixtures.map { it.panSpanDeg })
 
         if (!status.live) BigButton(if (other != null) "Preia luminile" else "Start", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { starter.start() }
         else if (st.blackout) BigButton("Aprinde luminile", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.blackout(false) }
@@ -76,9 +77,9 @@ fun HeadsScreen() {
             Hint("În modul Relax capetele stau stinse. Alege mai jos un efect, de exemplu 🕺 Club, sau pornește petrecerea.", warn = true)
         if (status.live && !st.noMusic && !look.auto && look.program != ro.geovila.lightstudio.core.MhProgram.HOME && ShowController.frame.collectAsState().value.silent)
             Hint("Nu aud muzică, de aceea capetele sunt stinse. Pornește muzica și intră pe ritm.", warn = true)
-        WheelWizard()
-        TiltWizard()
-        RoomWizard()
+        if (!setup) WheelWizard()
+        HeadSetup { setup = it }
+        if (setup) return@Column
 
         Panel {
             ToggleRow("Heads pornite", "Oprit = doar peretele LED", st.headsEnabled) { v -> ShowController.setState { it.copy(headsEnabled = v) } }
@@ -100,9 +101,9 @@ fun HeadsScreen() {
                 null -> "Acum sunt setate ca agățate sus. Dacă stau pe podea, alege una dintre variante."
             })
             if (floorAsked && !floorOk) Hint(if (cfg.fixtures.any { it.tiltMeasured }) "Aparatele tale nu se apleacă destul ca să bată pe podea din locul în care stau. Ca să ajungă acolo, trebuie agățate sus, cu capul în jos."
-                else "Pentru podea, măsoară întâi înclinarea, mai sus: durează un minut.", warn = true)
+                else "Pentru podea, măsoară întâi înclinarea la «Setarea capetelor», mai sus.", warn = true)
             ToggleRow("Nu lumina spre cei care dansează", "Doar tavanul, peretele din spatele aparatelor și podeaua", cfg.guardDance) { v -> ShowController.editConfig { it.copy(guardDance = v) } }
-            if (cfg.guardDance && reach != null && cfg.fixtures.any { it.onFloor && it.backDeg() == null }) Hint("Până faci harta camerei nu știu unde e peretele din spate, așa că lumina rămâne aproape de tavan.")
+            if (cfg.guardDance && reach != null && cfg.fixtures.any { it.onFloor && it.backDeg() == null }) Hint("Până arăți locurile la «Setarea capetelor» nu știu unde e peretele din spate, așa că lumina rămâne aproape de tavan.")
         }
         Panel("Doar heads") {
             ButtonGrid(looks.map { it.id to it.label }, look.id) { v -> ShowController.setState { it.copy(headFx = v, headsEnabled = true) } }
