@@ -16,9 +16,9 @@ import kotlin.math.sin
  * trance: about ten flashes a second, never more than [MOST_A_SECOND].  Such light can trigger seizures: the app warns
  * before it starts.  Without fast there are at most two or three flashes a second.
  *
- * With storm on as well ("Levels MAX") nothing is held back: the heads stand at full white and flash with the strobe of
- * their own electronics, up to [HEAD_HZ] a second, which no stream of DMX frames can do; the wall flashes up to
- * [STORM_A_SECOND] times.  The rhythm of the bar opens and closes this light, so that it stays music and has dark places.
+ * With storm on as well ("Levels MAX") nothing is held back: the wall flashes up to [STORM_A_SECOND] times a second and the
+ * heads at full white on every sixteenth, from fully lit to fully dark.  Their own strobe is not used: the manual promises
+ * 25 a second, but the film from GeoVila shows about three, off the music, and heads that are dark most of the time.
  */
 class LevelsShow(private val g: Geometry) {
     enum class Stage { LOW, CLIMB, GROOVE, PEAK }
@@ -32,10 +32,11 @@ class LevelsShow(private val g: Geometry) {
     val head = FloatArray(2)
     /** The colour the heads wear now: one for a whole bar, a wheel is a motor. */
     var headColour = 0f; private set
-    /** The strobe inside each head, 0 = steady light, else 0..1 of what it can do; only with storm. */
-    val strobe = FloatArray(2)
     /** The heads are to be plain white now, without a pattern in the beam: every filter costs light. */
-    val white100: Boolean get() = stormy && k > 0.5f && stage != Stage.LOW
+    val white100: Boolean get() = stormy && k > 0.5f
+    /** False while the wheels are still on their way to white. */
+    val whiteThere: Boolean get() = whiteFor > 0.2f
+    private var whiteFor = 0f
     var stormy = false; private set
     /** The rhythm of this bar, one bit for every sixteenth. */
     private var bar = 0; private var lastTick = -1; private var div = 1; private var accent = 1f
@@ -53,8 +54,9 @@ class LevelsShow(private val g: Geometry) {
     private fun left(col: Int) = col < NUM_PROFILES / 2
 
     fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, quickWall: Boolean = true) {
-        k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; strobe.fill(0f); return }
+        k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; return }
         if (on) stormy = storm && fast
+        whiteFor = if (white100) whiteFor + dt else 0f
         t += dt; since += dt; bassAge += dt
         if (kick) bassAge = 0f
         val climbing = m.part == SongPart.BUILD || a.buildup > 0.5f
@@ -62,7 +64,8 @@ class LevelsShow(private val g: Geometry) {
         stage = when {
             a.silent -> Stage.LOW
             !climbing && (m.part == SongPart.BREAK || m.part == SongPart.INTRO || a.breakdown) && a.energy < 0.4f -> Stage.LOW
-            bassAge > 2.2f -> if (climbing) Stage.CLIMB else Stage.LOW
+            // the storm goes on over loud music in which the bass cannot be heard for a while: the beat carries it
+            bassAge > 2.2f && !(stormy && a.energy > 0.42f && a.bpm > 0f) -> if (climbing) Stage.CLIMB else Stage.LOW
             climbing && m.part != SongPart.DROP -> Stage.CLIMB
             m.part == SongPart.CHORUS || m.part == SongPart.DROP || a.energy > (if (stormy) 0.55f else 0.7f) -> Stage.PEAK
             else -> Stage.GROOVE
@@ -91,7 +94,7 @@ class LevelsShow(private val g: Geometry) {
             val mask = mask()
             if (ticked && since > 0.8f / most && mask shr (15 - sixteenth) and 1 == 1) { since = 0f; hits++; accent = if (tick == 0) 1f else 0.85f; launch() }
         } else accent = 1f
-        val hit = !strobing && (kick || beat && stage == Stage.CLIMB || beat && stage == Stage.PEAK && since > 0.42f) && since > MIN_GAP_S && !a.silent
+        val hit = !strobing && (kick || beat && stage == Stage.CLIMB || beat && (stage == Stage.PEAK || stormy && bassAge > 0.6f) && since > 0.42f) && since > MIN_GAP_S && !a.silent
         val gap = stage == Stage.PEAK && beats % 16 == 15                // one beat of darkness before the next figure
         if (hit && stage != Stage.LOW && !gap) { since = 0f; hits++; launch() }
         // a strobe is square: full for two pictures of the wall, then out at once; a single flash dies away
@@ -112,21 +115,23 @@ class LevelsShow(private val g: Geometry) {
                 Stage.PEAK -> min(1f, headEnv[s] * 1.25f)
             }
             if (stormy && stage != Stage.LOW) { storm(s, strobing, a, bpm); continue }
-            strobe[s] = 0f
             head[s] += (want - head[s]) * min(1f, dt * (if (want > head[s] && stage != Stage.LOW) 60f else if (stage == Stage.LOW) 2f else if (div > 1) 60f else 25f))
         }
     }
 
     private fun mask() = if (stage == Stage.CLIMB) (if (climb > 0.75f) ROLL else EIGHTHS) else if (stormy) STORM[(beats / 4) % STORM.size] else BARS[(beats / 4) % BARS.size]
 
-    /** Head [s] in the storm: full or dark, nothing between; the bar opens the light, the head itself chops it up. */
+    /** Head [s] in the storm: full or dark, nothing between, on the same sixteenths as the wall. */
     private fun storm(s: Int, strobing: Boolean, a: AudioFeatures, bpm: Float) {
-        val beat4 = beats % 4; val q = (a.beatPhase.coerceIn(0f, 0.999f) * 4f).toInt()
-        if (!strobing) {                    // the verse and the first half of a climb: one short burst on every stroke of the bass
-            val lit = !a.silent && since < min(0.22f, 30f / bpm) && hits > 0
-            head[s] = if (!lit) 0f else if (stage == Stage.CLIMB) 0.4f + 0.6f * climb else 1f; strobe[s] = if (lit) 0.65f else 0f
+        val beat4 = beats % 4; val phase = a.beatPhase.coerceIn(0f, 0.999f)
+        if (!strobing) {                    // the verse and the first half of a climb: two short blows on every stroke of the bass
+            val lit = !a.silent && hits > 0 && (since < 0.065f || since in 0.125f..0.19f)
+            head[s] = if (!lit) 0f else if (stage == Stage.CLIMB) 0.4f + 0.6f * climb else 1f
             return
         }
+        // DMX carries 40 pictures a second: a flash needs two of them, and so does the darkness after it
+        val per = if (bpm / 60f * 4f <= MOST_A_SECOND) 4 else 2
+        val slot = (phase * per).toInt(); val into = (phase * per - slot) * 60f / bpm / per; val q = slot * 4 / per
         val open = mask() shr (15 - (beat4 * 4 + q)) and 1 == 1
         val mine = stage == Stage.CLIMB || when (figure) {
             Figure.SIDES -> beats % 2 == s                              // one beat left, one beat right
@@ -134,10 +139,10 @@ class LevelsShow(private val g: Geometry) {
             Figure.ANSWER -> beat4 != 1                                 // the wall alone for one beat
             else -> true
         }
-        // the first beat of the bar is a blow: a sixteenth of steady light before the strobe begins
-        val blow = stage == Stage.PEAK && beat4 == 0 && q == 0
-        head[s] = if (open && mine) (if (stage == Stage.CLIMB) 0.5f + 0.5f * climb else 1f) else 0f
-        strobe[s] = if (!open || !mine || blow) 0f else if (stage == Stage.CLIMB) (if (climb > 0.75f) 1f else 0.5f) else if (mask() == ROLL) 1f else 0.75f
+        // the first beat of the bar is a blow: an eighth of steady light before the flashes begin
+        val blow = stage == Stage.PEAK && beat4 == 0 && phase < 0.5f
+        val lit = open && mine && (blow || into < max(0.052f, 0.55f * 60f / bpm / per))
+        head[s] = if (!lit) 0f else if (stage == Stage.CLIMB) 0.5f + 0.5f * climb else 1f
     }
 
     private fun launch() {
@@ -184,8 +189,6 @@ class LevelsShow(private val g: Geometry) {
         const val MIN_GAP_S = 0.4f
         const val MOST_A_SECOND = 12f
         const val STORM_A_SECOND = 18f
-        /** The strobe of a SOLORAY at its fastest, as its manual gives it. */
-        const val HEAD_HZ = 25
         private const val EIGHTHS = 0b1010101010101010
         private const val ROLL = 0b1111111111111111
         /** Eight bars: rhythms with holes in them, a full roll, and a dark beat before it starts again. */

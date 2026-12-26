@@ -56,7 +56,7 @@ class HeadsShowTest {
     private fun installedConfig() = measured(asInstalled())
     private fun floor(r: HeadReach) = reachHeads(measured(), r)
 
-    /** Levels MAX: full white from the strobe inside the heads, a faster wall, dark places in the bar – and nothing of it for guests or without music. */
+    /** Levels MAX: full white on every sixteenth, a faster wall, dark places in the bar – and nothing of it for guests or without music. */
     @Test fun levelsMaxIsFullAndFast() {
         for (bpm in listOf(126f, 136f, 174f)) for (guest in listOf(false, true)) {
             val cfg = installedConfig().copy(guestMode = guest).let { it.copy(ledNode = it.ledNode.copy(fps = 60)) }; val e = ShowEngine(cfg); val st = Duos.byId("levelsmax")!!.apply(ShowState(brightness = 0.4f, headsLevel = 0.5f)); val spb = 60f / bpm
@@ -68,16 +68,16 @@ class HeadsShowTest {
                 val f = e.step(1f / 60f, a, st); if (k < 360) continue
                 val dim = listOf(0, 13).map { f.dmx[it + 5].toInt() and 255 }; val sh = listOf(0, 13).map { f.dmx[it + 6].toInt() and 255 }; val v = f.preview.d.average().toFloat()
                 if (part == 1) { if (sh.any { it > 0 }) quietStrobe++; quietLight = maxOf(quietLight, dim.max() / 255f, v); continue }
-                n++; if (dim.max() > 0) { lit++; if (dim.max() == 255) full++; if (sh.max() > 150) strobe++ } else dark++
+                n++; if (dim.max() > 0) { lit++; if (dim.max() == 255) full++; if (sh.max() > 0) strobe++ } else dark++
                 if ((dim[0] > 0) != (dim[1] > 0)) apart += if (dim[0] > 0) 0 else 1
                 for (h in 0..1) if (dim[h] > 0 && (f.dmx[h * 13 + 7].toInt() and 255) != 6) coloured++
                 if (dim.max() > 0 && !was) gate++; was = dim.max() > 0
                 if (armed && v > 0.12f) { ups.addLast(t); armed = false }; if (v < 0.05f) armed = true; while (ups.isNotEmpty() && t - ups.first() > 1f) ups.removeFirst(); worst = maxOf(worst, ups.size)
             }
-            println("BREATHE max $bpm guest=$guest lit ${100 * lit / n}% full ${100 * full / maxOf(1, lit)}% strobe ${100 * strobe / maxOf(1, lit)}% dark ${100 * dark / n}% gates $gate wall $worst/s coloured $coloured quiet $quietStrobe $quietLight apart $apart")
+            val persec = gate / (n / 60f); println("BREATHE max $bpm guest=$guest heads $persec/s lit ${100 * lit / n}% full ${100 * full / maxOf(1, lit)}% strobe ${100 * strobe / maxOf(1, lit)}% dark ${100 * dark / n}% gates $gate wall $worst/s coloured $coloured quiet $quietStrobe $quietLight apart $apart")
             assertEquals("no strobe without music", 0, quietStrobe); assertTrue("dark without music $quietLight", quietLight < 0.05f)
-            if (guest) { assertEquals(0, strobe); assertTrue("$worst for guests", worst in 1..3) }
-            else { assertTrue("strobe $strobe of $lit", strobe > lit * 6 / 10); assertTrue("full $full of $lit", full > lit * 95 / 100); assertTrue("dark $dark of $n", dark in n / 12..n / 2); assertEquals(0, coloured); assertEquals(setOf(0, 1), apart); assertTrue("$worst flashes a second", worst in 11..19) }
+            assertEquals("the strobe of the heads is too slow", 0, strobe); if (guest) { assertTrue("$persec for guests", persec < 3f); assertTrue("$worst for guests", worst in 1..3) }
+            else { assertTrue("heads $persec/s", persec in 4f..12f); assertTrue("full $full of $lit", full > lit * 95 / 100); assertTrue("dark $dark of $n", dark in n / 4..n * 7 / 10); assertEquals(0, coloured); assertEquals(setOf(0, 1), apart); assertTrue("$worst flashes a second", worst in 11..19) }
         }
     }
 

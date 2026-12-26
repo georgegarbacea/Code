@@ -234,7 +234,7 @@ class ScreensTest {
         prepare(Mode.PARTY, admin = false); ShowController.setState { it.copy(brightness = 0.5f, headsLevel = 0.6f) }
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column(Modifier.padding(14.dp)) { ro.geovila.lightstudio.ui.DuoCards(grid = true) } } } }
         shot("14c-duo", 1); rule.onNodeWithText("🌩 Levels MAX").performClick(); rule.waitForIdle()
-        assertTrue(ShowController.state.value.duo == ""); rule.onNodeWithText("de până la 25 de ori pe secundă", substring = true).assertExists()
+        assertTrue(ShowController.state.value.duo == ""); rule.onNodeWithText("de până la 18 ori pe secundă", substring = true).assertExists()
         rule.onNodeWithText("Pornesc").performClick(); rule.waitForIdle()
         ShowController.state.value.let { assertTrue("$it", it.duo == "levelsmax" && it.brightness == 1f && it.headsLevel == 1f) }
         rule.onNodeWithText("🕺 Disco").performClick(); rule.waitForIdle()

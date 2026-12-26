@@ -16,14 +16,14 @@ class Duo(val id: String, val name: String, val hint: String, val effect: String
 object Duos {
     /** The one that is a show of its own (see [LevelsShow]). */
     const val LEVELS = "levels"
-    /** The same without restraint: the strobe inside the heads and everything at full light. */
+    /** The same without restraint: white heads and everything at full light. */
     const val MAX = "levelsmax"
     /** Fast flashes: asked about every time, and never started again by themselves. */
     fun flashes(id: String) = id == LEVELS || id == MAX
 
     val ALL = listOf(
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
-        Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, cu stroboscopul lor", "club_flash", "festival", look = "show"),
+        Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),
         Duo("stage", "🎬 Show de scenă", "Fiecare lovitură a capetelor se vede și pe panouri", "rainbow_waves", "club", look = "show"),
         Duo("room", "🗺 Din perete prin cameră", "Lumina iese din panouri, trece pe tavan și prin cameră, apoi se întoarce", "rainbow_waves", "electric", look = "room"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),

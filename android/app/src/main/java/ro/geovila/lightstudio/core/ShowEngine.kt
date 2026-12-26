@@ -875,8 +875,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
-            for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
-                if (levels.stormy) h.strobe = levels.strobe[if (sides[i] < 0) 0 else 1]; if (flashing) h.ring = if (v > 0.25f && !mh.turning) (if (levels.white100) 0xFFFFFF else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
+            for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.white100) !levels.whiteThere else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
+                if (levels.stormy) h.strobe = 0f; if (flashing) h.ring = if (v > 0.25f) (if (levels.white100) 0xFFFFFF else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
                 if (levels.white100) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0 } }
         }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
