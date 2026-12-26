@@ -3,6 +3,7 @@ package ro.geovila.lightstudio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.geovila.lightstudio.core.NUM_PROFILES
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.AudioFeatures
 import ro.geovila.lightstudio.core.DMX_NODE_IP
@@ -360,5 +361,32 @@ class HeadsTest {
             println("BREATHE stage $look ${way[look]} deg/s lit ${lit * 100 / n}% floor ${down * 100 / n}% strikes $stands of $beatsN places ${places.size} fastest $fast")
             if (look == "show") { assertTrue("$stands of $beatsN", stands > beatsN / 5); assertTrue("lit $lit of $n", lit > n * 6 / 10); assertTrue("floor $down", down > n / 4); assertTrue("$places", places.size >= 20); assertTrue("$fast", fast <= 221f) }
         }
+    }
+
+    /** The wall plays the partner of every picture of the stage show, on the same beats, without cuts and without losing its light. */
+    @Test fun theWallPlaysTheStageShowWithTheHeads() {
+        val cfg = installedConfig(); val e = ShowEngine(cfg); val g = Geometry(e.stageWall.gain.size / NUM_PROFILES); val rows = g.y.size
+        val st = Duos.byId("stage")!!.apply(ShowState()); val seen = HashSet<Int>(); var last: FloatArray? = null; var jump = 0f; var mean = 0.0; var n = 0
+        val floorY = ArrayList<Float>(); val wings = Array(2) { ArrayList<Float>() }; val tops = HashMap<Int, Float>(); val changes = HashMap<Int, Float>(); var most = 0f; var rises = 0; var before = 0f; var flash = 0
+        repeat(60 * 120) { i ->
+            val b = i / 30; val ph = (i % 30) / 30f; val hit = kotlin.math.exp(-ph * 5f)
+            val f = e.step(1f / 60f, AudioFeatures(t = i / 60f, level = 0.8f, bass = 0.4f + 0.5f * hit, sub = hit, mid = 0.5f, high = 0.4f, onset = hit, bpm = 120f, bpmConfidence = 0.9f, beatPhase = ph, beatCount = b, kickCount = b, energy = 0.85f, energyLong = 0.7f, silent = false), st)
+            val s = e.mh.stage
+            if (i > 900 && s != null) {
+                val w = e.stageWall.gain; seen += s.picture; n++; mean += w.average(); most = maxOf(most, e.stageWall.k)
+                var sum = 0f; var y = 0f; var out = 0f
+                for (c in 0 until NUM_PROFILES) for (r in 0 until rows) { val v = w[c * rows + r]; sum += v; y += v * g.y[r]; out += v * g.dist[c] }
+                if (s.picture == 5 && s.pos > 1f && ph > 0.7f) floorY += y / sum
+                if (s.picture == 1 && s.pos > 1f && ph > 0.7f) wings[s.beat % 2] += out / sum
+                tops.merge(s.picture, w.max() - w.min(), ::maxOf)
+                last?.let { l -> var d = 0f; for (k in l.indices) d += kotlin.math.abs(w[k] - l[k]); changes.merge(s.picture, d / l.size, ::maxOf); jump = maxOf(jump, d / l.size) }
+                last = w.copyOf()
+            }
+            assertTrue(f.preview.d.all { it in 0f..1f })
+        }
+        println("BREATHE stagewall pictures $seen k $most mean ${mean / n} jump $jump floor ${floorY.average()} wings ${wings[0].average()} ${wings[1].average()} contrast $tops")
+        assertTrue("$seen", seen.containsAll((0..7).toList())); assertTrue("k $most", most > 0.7f)
+        assertTrue("floor", floorY.average() < 0.42); assertTrue("wings", wings[0].average() > wings[1].average() + 0.15)
+        assertTrue("jump $jump", jump < 0.25f); assertTrue("mean ${mean / n}", mean / n > 0.5); assertTrue("$tops", tops.values.all { it > 0.5f })
     }
 }

@@ -447,6 +447,10 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val w = 2f * PI.toFloat() * (phase + push * rate / (2f * PI.toFloat()) * sin(2f * PI.toFloat() * a.beatPhase)) / 8f          // one cycle = 8 beats
         val stop = floor(phase / 8f).toInt()            // the tour moves on once a cycle
         val pulse = exp(-a.beatPhase * 3f)
+        stage = if (program != MhProgram.SHOW || a.silent) null else shown.also {
+            it.beat = Math.floorMod(floor(phase).toInt(), 8); it.pos = (phase % 8f + 8f) % 8f; it.tension = rq.tension.coerceIn(0f, 1f)
+            it.picture = if (rq.part == SongPart.BUILD) CLIMB else picture(); it.out = min(1f, kotlin.math.abs(STRIKES[it.beat][0]) / 1.1f)
+        }
         for (i in 0 until count) {
             val side = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat()
             val m = if (dj) rq.manual.getOrNull(i) else null
@@ -504,8 +508,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
             val follow = rq.wall != null && m == null && rq.mode == Mode.PARTY && !reactive && !a.silent && (rq.look != null || lim?.onFloor == true) && rq.look?.program != MhProgram.HOME
             if (follow) {
                 val p = rq.wall!!.pulse[if (side < 0) 0 else 1]
-                // in the stage show the beam stays lit on its way: the movement is what one sees
-                val sustain = if (program == MhProgram.SHOW) 0.45f else 0f
+                // in the stage show the beam is lit while it strikes, for the movement is what one sees, and out before the next beat
+                val sustain = if (program == MhProgram.SHOW) 0.6f * (1f - smoothstep(0.42f, 0.62f, a.beatPhase)) else 0f
                 want *= if (rq.deep) maxOf(sustain, min(1f, hit * 1.25f) * (0.75f + 0.25f * p), 0.2f * p * p) * (0.08f + 0.92f * rq.drive.coerceIn(0f, 1f).pow(1.2f))       // every beat a hit as strong as the wall is, then down to nothing; weak music, weak light
                     else 0.08f + 0.92f * maxOf(p * (0.6f + 0.4f * p), 0.55f * kickEnv, min(1f, flash)).coerceIn(0f, 1f)
             }
@@ -541,6 +545,12 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
 
     /** How many places head [i] has been to in the figure where the heads take turns: it moves while it is dark. */
     private fun turn(i: Int) = Math.floorDiv(floor(phase / 2f).toInt() + i + 1, 2)
+
+    /** What the heads play in the stage show, for the wall's half of it (see [StageWall]). */
+    class Stage { var picture = 0; var beat = 0; var pos = 0f; var out = 0f; var tension = 0f }
+    private val shown = Stage()
+    /** The picture of the stage show that is on, null while the heads do something else. */
+    var stage: Stage? = null; private set
 
     /** The picture of the stage show that is on now: another one every eight beats. */
     private fun picture() = ORDER[Math.floorMod(floor(phase / 8f).toInt(), ORDER.size)]
@@ -634,6 +644,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         private val STRIKES = arrayOf(floatArrayOf(0.2f, 0.15f), floatArrayOf(0.5f, 0.6f), floatArrayOf(0.9f, 0.3f), floatArrayOf(1.1f, 0.66f),
             floatArrayOf(0.7f, 0.2f), floatArrayOf(0.3f, 0.64f), floatArrayOf(0f, 0.2f), floatArrayOf(-0.4f, 0.6f))
         private val FLOOR = arrayOf(floatArrayOf(0.1f, 0.95f), floatArrayOf(0.6f, 0.82f), floatArrayOf(1.1f, 0.95f), floatArrayOf(0.6f, 1f))
+        /** The picture of [Stage] that belongs to the climb before a drop. */
+        const val CLIMB = 8
         /** Every other picture is on the floor. */
         private val ORDER = intArrayOf(0, 5, 1, 6, 4, 5, 3, 6, 7, 5, 2, 6)
         /** A round for a room without haze, where the light is seen where it lands: ceiling, side wall, floor, across. */

@@ -367,12 +367,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     var geometry = Geometry(cfg.rows); private set
     var mapper = Mapper(cfg); private set
     private val director = PartyDirector(seed - 12)
-    private var mh = MovingHeadShow(cfg.fixtures.size)
+    var mh = MovingHeadShow(cfg.fixtures.size); private set
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
     private var clubT = 0f                         // the heads stay in the club figures at least this long
+    val stageWall = StageWall(geometry)            // the panels' half of the heads' stage show
     private val wallLight = WallLight()            // what the wall shows, for the colours of the heads
     private var ctx = Ctx(geometry)
     /**
@@ -859,6 +860,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // weak music leaves the wall in the dark, strong music brings it up
         dusk += ((if (club) 0.75f * (1f - driveK) else 0f) - dusk) * min(1f, dt * 2.5f)
         if (pumpK > 0.01f || dusk > 0.005f) { val g = (1f - pumpK + 1.9f * pumpK * pumpEnv) * (1f - dusk); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
+        // the pictures of the stage show go over the panels too, on the same beats
+        val together = (club || picked != null && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !newYear && !a.silent && !breathless && pumpWait <= 0f) && levels.k <= 0f && fx.now == null
+        stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val v = if (mh.turning) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k }
