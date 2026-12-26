@@ -21,6 +21,8 @@ import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.MovingHeadShow
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.learn
+import ro.geovila.lightstudio.core.learnAt
+import ro.geovila.lightstudio.core.unbound
 import ro.geovila.lightstudio.core.roomReady
 import ro.geovila.lightstudio.core.spot
 import ro.geovila.lightstudio.core.SOLORAY_ID
@@ -473,12 +475,15 @@ class HeadsTest {
         for (range in listOf(180f, 270f)) for ((bx, by) in listOf(0.1f to 0.7f, 0.6f to 0.7f, -0.8f to -0.6f)) {
             val base = measureTilt(asInstalled(), SOLO, range); val p = base.profile(base.fixtures[0].profileId)!!; val y = by * 60f / base.fixtures[0].tiltSpanDeg
             val shown = base.fixtures.map { FixtureDmx.angles(it, p, it.side * bx, y) }
-            val cfg = base.copy(fixtures = base.fixtures.map { it.learn(RoomPlace.BACK, p, it.side * bx, y) })
+            // the other places shown as low as the motors go, all of them at the height of the eyes
+            val cfg = base.copy(fixtures = base.fixtures.map { f -> val b = f.learn(RoomPlace.BACK, p, f.side * bx, y); val free = b.unbound(p); val far = 80f / free.tiltSpanDeg
+                listOf(RoomPlace.CEILING to 0f, RoomPlace.PANEL to 0.3f, RoomPlace.TABLE to -0.4f, RoomPlace.DOOR to 0.7f).fold(b) { q, (pl, x) -> FixtureDmx.angles(free, p, x * f.side, -far).let { (pan, tilt) -> q.learnAt(pl, p, pan, tilt) } } })
+            if (range == 180f) assertTrue(roomReady(cfg))
             cfg.fixtures.forEachIndexed { i, f -> val s = f.spot(RoomPlace.BACK)!!; assertEquals(0f, s.x, 0.01f); assertTrue(s.y > 0f); assertTrue(f.panCenterDeg in 179.9f..360.1f)
                 val (pan, tilt) = FixtureDmx.angles(f, p, s.x, s.y); val d = kotlin.math.abs(pan - shown[i].first) % 360f
                 assertTrue("$pan $tilt ${shown[i]}", (d < 0.1f || d > 359.9f) && kotlin.math.abs(tilt - shown[i].second) < 0.1f || kotlin.math.abs(d - 180f) < 0.1f) }
             val back = Math.toRadians((shown[0].first + (if (shown[0].second < range / 2f) 180f else 0f)).toDouble())
-            for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(headFx = "show"), ShowState(headFx = "spin"), ShowState(headFx = "sweep"), Duos.byId("wave")!!.apply(ShowState()))) {
+            for (st in listOf(ShowState(mode = Mode.PARTY, partyStyle = "ai"), ShowState(headFx = "show"), ShowState(headFx = "spin"), ShowState(headFx = "sweep"), Duos.byId("wave")!!.apply(ShowState()), Duos.byId("room")!!.apply(ShowState()))) {
                 val e = ShowEngine(cfg); val va = VirtualAudio(); var lit = 0; var wall = 0; var ceiling = 0; var floor = 0; var worst = 0f; var n = 0
                 repeat(60 * 40) { i ->
                     val f = e.step(1f / 60f, va.step(1f / 60f, 126f, false), st); val at = cfg.fixtures[0].address - 1; val b = { c: Int -> f.dmx[at + c].toInt() and 255 }

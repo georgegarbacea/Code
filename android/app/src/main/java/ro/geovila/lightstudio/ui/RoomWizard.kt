@@ -20,18 +20,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.Duos
+import ro.geovila.lightstudio.core.EYES_FROM
 import ro.geovila.lightstudio.core.EYES_TO
+import ro.geovila.lightstudio.core.FixtureDmx
 import ro.geovila.lightstudio.core.HeadManual
 import ro.geovila.lightstudio.core.HeadReach
+import ro.geovila.lightstudio.core.HeadState
 import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.ShowState
-import ro.geovila.lightstudio.core.sparingTheDancers
-import ro.geovila.lightstudio.core.inTheEyes
-import ro.geovila.lightstudio.core.learn
+import ro.geovila.lightstudio.core.frontLimit
+import ro.geovila.lightstudio.core.learnAt
 import ro.geovila.lightstudio.core.roomReady
 import ro.geovila.lightstudio.core.spot
+import ro.geovila.lightstudio.core.unbound
 import kotlin.math.abs
 
 /**
@@ -54,8 +57,10 @@ fun RoomWizard(preview: Boolean = false) {
     var before by remember { mutableStateOf<ShowState?>(null) }
     var x by remember { mutableFloatStateOf(0f) }; var y by remember { mutableFloatStateOf(0f) }
     var done by remember { mutableStateOf(false) }
-    fun close() { step = -1; before?.let { b -> ShowController.setState { b } }; before = null }
+    fun close() { step = -1; ShowController.dmxOverride = null; before?.let { b -> ShowController.setState { b } }; before = null }
     DisposableEffect(Unit) { onDispose { if (step >= 0) close() } }
+    val show by ShowController.state.collectAsState()
+    LaunchedEffect(show.blackout) { if (show.blackout && step >= 0) { step = -1; before = null; ShowController.dmxOverride = null } }        // the blackout button wins
 
     val ready = roomReady(cfg); val reach = HeadReach.of(cfg)
     if (step !in steps.indices) {
@@ -79,39 +84,50 @@ fun RoomWizard(preview: Boolean = false) {
     val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
     // the wall behind lies on one side of straight up, all the other places on the other side: both in the middle of the pad
     val way = if (place == RoomPlace.BACK) 1f else -1f
-    var held by remember { mutableStateOf(false) }                      // the finger wanted to go on towards the dancers
-    /** Only this head is lit, white and without a pattern; [ny] = how far it leans, 0..1. */
+    // Here nothing stops the head: it goes wherever its motors go, whatever the limits of the shows are (they still hold there).
+    val free = fx.unbound(prof)
+    fun low(nx: Float, ny: Float): Boolean {
+        val (pan, tilt) = FixtureDmx.angles(free, prof, nx, ny * way); val lean = abs(tilt - free.tiltCenterDeg)
+        val most = if (cfg.guardDance && place != RoomPlace.BACK) minOf(EYES_FROM, frontLimit(fx, pan, tilt - free.tiltCenterDeg)) else EYES_FROM
+        return fx.onFloor && lean > most + 0.5f && (lean < EYES_TO || !floor)
+    }
+    /** Only this head is lit, white and without a pattern; [ny] = how far it leans, 0..1. Where faces can be the light is weak. */
     fun point(nx: Float, ny: Float) {
         // all the way round: past the edge of the pad it goes on at the other one
-        x = (if (fx.panSpanDeg >= 180f && nx > 1f) nx - 2f else if (fx.panSpanDeg >= 180f && nx < -1f) nx + 2f else nx).coerceIn(-1f, 1f); y = ny.coerceIn(0f, 1f)
-        val most = if (cfg.guardDance && place != RoomPlace.BACK) abs(sparingTheDancers(fx, prof, x, y * way)) else y
-        held = most < y - 0.001f; y = most
+        x = (if (nx > 1f) nx - 2f else if (nx < -1f) nx + 2f else nx).coerceIn(-1f, 1f); y = ny.coerceIn(0f, 1f)
         ShowController.setState { s -> s.copy(mode = Mode.DJ, djProgram = MhProgram.MANUAL, headFx = "auto", choreo = "auto", duo = "", manualSel = h, blackout = false, headsEnabled = true,
             manual = List(cfg.fixtures.size) { i -> val m = s.manual.getOrNull(i) ?: HeadManual()
                 if (i == h) m.copy(x = x, y = y * way, dimmer = 1f, speed = 1f, color = 0xFFFFFF, gobo = 0, prism = 0) else m.copy(dimmer = 0f) }) }
+        val st = ShowController.state.value; val level = (st.headsLevel * st.master).coerceIn(0.15f, 1f)
+        val u = ByteArray(512)
+        FixtureDmx.encode(free, prof, HeadState().apply { px = x; py = y * way; dimmer = if (low(x, y)) minOf(1f, 0.15f / level) else 1f; speed = 1f; rgb = 0xFFFFFF }, u, false, level, cfg.safety.maxHeadDimmer)
+        val m = hashMapOf<Int, Int>()
+        for (c in fx.address until fx.address + prof.channels) if (c in 1..512) m[c] = u[c - 1].toInt() and 255
+        for ((i, f) in cfg.fixtures.withIndex()) if (i != h) cfg.profile(f.profileId)?.let { q -> if (q.dimmer > 0) m[f.address + q.dimmer - 1] = 0 }
+        ShowController.dmxOverride = m
     }
     LaunchedEffect(step) {
         // where it was shown before; else the mirror image of what the other head has learned; else a guess
-        val twin = cfg.fixtures.withIndex().firstOrNull { (i, f) -> i != h && f.side != fx.side && f.spot(place) != null }?.value?.spot(place)
-        val p = fx.spot(place) ?: twin?.copy(x = -twin.x) ?: place.guess(fx.side.toFloat(), fx.panSpanDeg, fx.tiltSpanDeg)
-        if (p.y * way >= 0f) point(p.x, abs(p.y)) else point(if (p.x > 0f) p.x - 180f / fx.panSpanDeg else p.x + 180f / fx.panSpanDeg, abs(p.y))
+        val twin = cfg.fixtures.withIndex().firstOrNull { (i, f) -> i != h && f.side != fx.side && f.room.any { it.place == place.name } }?.value?.let { f -> cfg.profile(f.profileId)?.let { f.unbound(it).spot(place) } }
+        val p = free.spot(place) ?: twin?.copy(x = -twin.x) ?: place.guess(fx.side.toFloat(), free.panSpanDeg, free.tiltSpanDeg)
+        if (p.y * way >= 0f) point(p.x, abs(p.y)) else point(if (p.x > 0f) p.x - 1f else p.x + 1f, abs(p.y))
     }
     fun next() { if (step + 1 < steps.size) step++ else { done = true; close() } }
-    val dark = inTheEyes(fx, prof, x, y * way)
     Panel("${fx.name} · ${step % places.size + 1} din ${places.size}") {
         Text("Du lumina ${place.ask}.", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         XyPad(x, 1f - 2f * y, if (floor) "SUS = TAVAN  ·  JOS = PODEA" else "SUS = TAVAN  ·  JOS = PERETE") { px, py -> point(px, (1f - py) / 2f) }
-        if (held) Hint("Mai departe nu merge: lumina ar bate în ochii celor care dansează. E bine și aici.")
-        if (dark) Hint("Aici lumina e stinsă, fiindcă ar bate în ochi. Mută punctul mai sus sau mai jos.", warn = true)
+        if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e mai slabă acum. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
+        else if (place == RoomPlace.BACK && y * free.tiltSpanDeg < 15f) Hint("Apleacă-l până când lumina e pe perete, nu pe tavan: așa aflu unde e peretele.", warn = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val dx = 2f / fx.panSpanDeg; val dy = 2f / fx.tiltSpanDeg
+            val dx = 2f / free.panSpanDeg; val dy = 2f / free.tiltSpanDeg
             BigButton("◀", Modifier.weight(1f), height = 44.dp) { point(x - dx, y) }
             BigButton("▲", Modifier.weight(1f), height = 44.dp) { point(x, y - dy) }
             BigButton("▼", Modifier.weight(1f), height = 44.dp) { point(x, y + dy) }
             BigButton("▶", Modifier.weight(1f), height = 44.dp) { point(x + dx, y) }
         }
-        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp, enabled = !dark) {
-            ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learn(place, prof, x, y * way) else f }) }
+        BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp) {
+            val (pan, tilt) = FixtureDmx.angles(free, prof, x, y * way)
+            ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learnAt(place, prof, pan, tilt) else f }) }
             next()
         }
         if (!place.needed(floor)) BigButton("Sar peste", Modifier.fillMaxWidth(), height = 44.dp) { next() }

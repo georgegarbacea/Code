@@ -431,14 +431,20 @@ class ScreensTest {
         repeat(3) { rule.onNodeWithText("▶").performClick(); rule.waitForIdle(); seen += ShowController.state.value.manual[0].x }; assertTrue("$seen", kotlin.math.abs(left) < 0.01f && seen[1] < left && seen[4] > left)
         repeat(100) { rule.onNodeWithText("▶").performClick() }; rule.waitForIdle()          // round the edge, no dead end
         assertTrue("edge", ShowController.state.value.manual[0].x < 0f); repeat(100) { rule.onNodeWithText("◀").performClick() }; rule.waitForIdle()
-        repeat(30) { rule.onNodeWithText("▼").performClick(); rule.waitForIdle() }          // as far into the room as it goes
-        rule.onNodeWithText("Mai departe nu merge", substring = true).assertExists(); shot("38-harta-tavan", 1)
-        repeat(5) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        // nothing stops it: down to the end of its motors, there with a weak light, and the place can be saved
+        val at = ShowController.config.value.fixtures[0].address
+        assertTrue("bright", ShowController.dmxOverride!![at + 5]!! > 60)
+        repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.waitForIdle()
+        val o = ShowController.dmxOverride!!; assertTrue("tilt ${o[at + 2]}", o[at + 2]!! <= 1 || o[at + 2]!! >= 254); assertTrue("weak ${o[at + 5]}", o[at + 5]!! in 20..45); assertTrue("other dark", o[ShowController.config.value.fixtures[1].address + 5] == 0)
+        rule.onNodeWithText("Poți salva locul", substring = true).assertExists(); shot("38-harta-tavan", 1)
+        repeat(4) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        repeat(60) { rule.onNodeWithText("▼").performClick() }; rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle()          // the door, just as low
         repeat(6) { rule.onNodeWithText("✓  E bine aici").performScrollTo().performClick(); rule.waitForIdle() }
+        assertTrue("released", ShowController.dmxOverride == null)
         val c = ShowController.config.value; assertTrue(ro.geovila.lightstudio.core.roomReady(c))
-        for (f in c.fixtures) { val p = c.profile(f.profileId)!!; assertTrue("${f.room}", f.room.size == 6)
-            for (pl in ro.geovila.lightstudio.core.RoomPlace.entries) f.spot(pl)?.let { s -> assertTrue("$pl $s", !ro.geovila.lightstudio.core.atTheDancers(f, p, s.x, s.y)) } }
-        val s = c.fixtures[0].spot(ro.geovila.lightstudio.core.RoomPlace.CEILING)!!
-        assertTrue("$s", kotlin.math.abs(kotlin.math.abs(s.y) * c.fixtures[0].tiltSpanDeg - 35f) < 0.6f)
+        for (f in c.fixtures) assertTrue("${f.room}", f.room.size == 6)
+        val door = c.fixtures[0].room.first { it.place == "DOOR" }; assertTrue("$door", kotlin.math.abs(door.tilt - 96f) > 95f)
+        // the shows go in that direction, but stay above the eyes
+        for (f in c.fixtures) for (pl in ro.geovila.lightstudio.core.RoomPlace.entries) f.spot(pl)?.let { s -> assertTrue("$pl $s", kotlin.math.abs(s.y) * f.tiltSpanDeg <= 62f) }
     }
 }

@@ -376,7 +376,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var mapOf: AppConfig? = null; private var spots: List<Map<RoomPlace, SavedPos>> = emptyList(); private var mapped = false
     /** The map of the room for every head, worked out once for every configuration. */
     private fun rooms(): List<Map<RoomPlace, SavedPos>> {
-        if (mapOf !== cfg) { mapOf = cfg; mapped = roomReady(cfg); spots = cfg.fixtures.map { f -> RoomPlace.entries.mapNotNull { p -> f.spot(p)?.let { p to it } }.toMap() } }
+        if (mapOf !== cfg) { mapOf = cfg; mapped = roomReady(cfg); spots = cfg.fixtures.map { f -> val prof = cfg.profile(f.profileId)
+            RoomPlace.entries.mapNotNull { p -> f.spot(p)?.let { p to (if (cfg.guardDance && prof != null) it.copy(y = sparingTheDancers(f, prof, it.x, it.y)) else it) } }.toMap() } }
         return spots
     }
     val stageWall = StageWall(geometry)            // the panels' half of the heads' stage show

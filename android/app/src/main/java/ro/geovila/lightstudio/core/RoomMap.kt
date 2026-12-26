@@ -6,7 +6,7 @@ import kotlin.math.abs
 /** Places of the room every head is shown once.  The first one also tells where the dancers are not (see [frontLimit]). */
 enum class RoomPlace(val label: String, val ask: String, private val need: Boolean) {
     BACK("Peretele din spate", "pe peretele din spatele acestui cap, cel cu televizorul", true),
-    CEILING("Tavanul din față", "pe tavan, cât te lasă aplicația spre mijlocul camerei", true),
+    CEILING("Tavanul din față", "în mijlocul tavanului din încăpere", true),
     PANEL("Tavanul spre panou", "pe tavan, spre panoul din partea acestui cap", true),
     DANCE("Podeaua de dans", "pe podea, unde se dansează (cam la 1–3 m de cap)", true),
     FIRE("Tavanul spre șemineu", "pe tavan, spre șemineu", false),
@@ -59,19 +59,32 @@ fun atTheDancers(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Boolean
 @Serializable
 data class RoomSpot(val place: String, val pan: Float, val tilt: Float)
 
-/** Where the head has to be turned to for [place]; null = not shown yet, outside the limits chosen since, or at the height of the eyes. */
+/**
+ * Where the head has to be turned to for [place]; null = not shown yet or outside the limits chosen since.  A place shown at
+ * the height of the eyes, or lower than the head may go, keeps its direction and is lit from above that height.
+ */
 fun FixtureCfg.spot(place: RoomPlace): SavedPos? {
     val s = room.firstOrNull { it.place == place.name } ?: return null
     if (panSpanDeg < 1f || tiltSpanDeg < 1f) return null
     val x = (s.pan - panCenterDeg) / panSpanDeg * (if (invertPan) -1f else 1f)
     val y = (s.tilt - tiltCenterDeg) / tiltSpanDeg * (if (invertTilt) -1f else 1f)
-    val lean = abs(s.tilt - tiltCenterDeg)
-    return if (abs(x) > 1.001f || abs(y) > 1.001f || onFloor && lean > EYES_FROM && lean < EYES_TO) null else SavedPos(place.name, x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
+    val lean = abs(s.tilt - tiltCenterDeg); val high = onFloor && (abs(y) > 1.001f || lean > EYES_FROM && lean < EYES_TO)
+    if (abs(x) > 1.001f || !onFloor && abs(y) > 1.001f || high && place == RoomPlace.DANCE) return null
+    return SavedPos(place.name, x.coerceIn(-1f, 1f), if (high) minOf(1f, (EYES_FROM - 2f) / tiltSpanDeg) * (if (y < 0f) -1f else 1f) else y.coerceIn(-1f, 1f))
 }
 
 /** Remember that [place] is where the head points now. */
 fun FixtureCfg.learn(place: RoomPlace, p: FixtureProfile, x: Float, y: Float): FixtureCfg {
     val (pan, tilt) = FixtureDmx.angles(this, p, x, y)
+    return learnAt(place, p, pan, tilt)
+}
+
+/** The same head with everything its motors can do, for showing it the places: no limits, no protected zones, no eyes. */
+fun FixtureCfg.unbound(p: FixtureProfile): FixtureCfg = copy(onFloor = false, avoid = null, panSpanDeg = 180f, tiltCenterDeg = p.tiltRangeDeg / 2f, tiltSpanDeg = p.tiltRangeDeg / 2f,
+    panCenterDeg = if (p.panRangeDeg < 360f || panCenterDeg in 180f..p.panRangeDeg - 180f) panCenterDeg else p.panRangeDeg / 2f)
+
+/** Remember that [place] is at these angles of the motors. */
+fun FixtureCfg.learnAt(place: RoomPlace, p: FixtureProfile, pan: Float, tilt: Float): FixtureCfg {
     val n = copy(room = room.filter { it.place != place.name } + RoomSpot(place.name, pan, tilt))
     return if (place == RoomPlace.BACK && onFloor) n.faceBack(p) else n
 }
