@@ -4,13 +4,13 @@ package ro.geovila.lightstudio.core
  * Effects for the LED wall and the moving heads together, in one tap: a picture on the wall and what the heads do with it.
  * Either the heads run a look of their own on the same beats, or both halves dance one shared figure ([choreo]).
  */
-/** The three levels of light as the user had them before a pair turned them up. */
-data class Loudness(val brightness: Float, val heads: Float, val master: Float)
+/** The three levels of light as the user had them before a pair turned them up, and what was on then. */
+data class Loudness(val brightness: Float, val heads: Float, val master: Float, val back: ShowState? = null)
 
 class Duo(val id: String, val name: String, val hint: String, val effect: String, val palette: String, val look: String = "auto", val choreo: Choreo = Choreo.NONE) {
     fun apply(st: ShowState) = st.copy(mode = Mode.DJ, djEffect = effect, djPalette = palette, headFx = look, headPalette = "auto", headsEnabled = true,
         choreo = if (choreo == Choreo.NONE) "auto" else choreo.name, duo = id, blackout = false)
-        .let { if (id != Duos.MAX || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master)) }
+        .let { if (id != Duos.MAX || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master, st)) }
 }
 
 object Duos {
@@ -47,6 +47,27 @@ fun ShowState.after(old: ShowState): ShowState {
     val n = ended(old); val b = n.before ?: return n
     // Levels MAX is over: the light goes back to where it was, except what was moved by hand meanwhile
     return if (n.duo == Duos.MAX) n else n.copy(before = null, brightness = if (n.brightness == 1f) b.brightness else n.brightness, headsLevel = if (n.headsLevel == 1f) b.heads else n.headsLevel, master = if (n.master == 1f) b.master else n.master)
+}
+
+/** Levels MAX has run its time: on with what was there before it, everything else as it is now. */
+fun ShowState.afterMax(): ShowState {
+    val b = before?.back
+    return if (duo != Duos.MAX) this else if (b == null) copy(duo = "", headFx = "auto", choreo = "auto")
+        else copy(mode = b.mode, djEffect = b.djEffect, djPalette = b.djPalette, headFx = b.headFx, headPalette = b.headPalette, choreo = b.choreo, duo = b.duo, headsEnabled = b.headsEnabled)
+}
+
+/** Watches how long Levels MAX has been running.  Time is a clock's, in milliseconds. */
+class MaxClock {
+    private var since = -1L
+    /** True once, when it is over: the time is up, or the show was stopped (it never starts again by itself). */
+    fun over(now: Long, on: Boolean, live: Boolean, minutes: Int): Boolean {
+        if (!on) { since = -1L; return false }
+        if (since < 0L) { if (live) since = now; return false }
+        if (live && now - since < minutes * 60_000L) return false
+        since = -1L; return true
+    }
+    /** Whole minutes left, rounded up; 0 = it is not running. */
+    fun left(now: Long, minutes: Int): Int = if (since < 0L) 0 else ((minutes * 60_000L - (now - since) + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
 }
 
 private fun ShowState.ended(old: ShowState): ShowState {

@@ -46,7 +46,9 @@ import ro.geovila.lightstudio.core.Moods
 import ro.geovila.lightstudio.core.MusicMoment
 import ro.geovila.lightstudio.core.PlayInfo
 import ro.geovila.lightstudio.core.QuickFx
+import ro.geovila.lightstudio.core.MaxClock
 import ro.geovila.lightstudio.core.SleepTimer
+import ro.geovila.lightstudio.core.afterMax
 import ro.geovila.lightstudio.core.SongMemory
 import ro.geovila.lightstudio.core.SongPrinter
 import ro.geovila.lightstudio.core.UserShow
@@ -489,6 +491,14 @@ object ShowController {
     /** Counting down to the dark; null = off. */
     val sleep = MutableStateFlow<SleepTimer?>(null)
     fun sleepIn(minutes: Int) { sleep.value = if (minutes > 0) SleepTimer(System.currentTimeMillis(), minutes) else null; if (minutes <= 0) engine.dim = 1f }
+    private val maxClock = MaxClock()
+    /** Minutes until Levels MAX ends by itself, 0 = it is not running. */
+    val maxLeft = MutableStateFlow(0)
+    private fun maxTick() {
+        val now = android.os.SystemClock.elapsedRealtime(); val minutes = config.value.safety.maxMinutes
+        if (maxClock.over(now, state.value.duo == Duos.MAX, live, minutes)) Handler(Looper.getMainLooper()).post { setState { it.afterMax() } }
+        maxLeft.value = maxClock.left(now, minutes)
+    }
     private fun sleepTick() {
         val s = sleep.value ?: run { engine.dim = 1f; return }
         val now = System.currentTimeMillis()
@@ -707,7 +717,7 @@ object ShowController {
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
-                sleepTick(); songTick(lastSilent)
+                sleepTick(); maxTick(); songTick(lastSilent)
                 // the Wi-Fi was gone: when it is back the light rises softly instead of jumping into the middle of the show
                 val wifi = l?.wifiConnected ?: false
                 if (live && wifi && wifiLost) engine.softStart()

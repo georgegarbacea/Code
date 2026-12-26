@@ -227,6 +227,7 @@ data class SafetyCfg(
     val coverBlue: Float = 0.75f,
     val strobeAllowed: Boolean = false,   // admin switch; the live strobe toggle is never persisted as on
     val movingHeadsInChalet: Boolean = false,
+    val maxMinutes: Int = 60,             // Levels MAX ends by itself after this long
     val maxHeadDimmer: Float = 0.8f,      // ceiling for every DMX fixture, whatever the show asks for
 )
 
@@ -528,6 +529,7 @@ fun sanitize(c: AppConfig): AppConfig {
         safety = c.safety.copy(
             maxLedBrightness = c.safety.maxLedBrightness.coerceIn(0.05f, 1f),
             gamma = c.safety.gamma.coerceIn(1f, 3f), coverLight = c.safety.coverLight.coerceIn(0f, 1f), coverBlue = c.safety.coverBlue.coerceIn(0f, 1f), maxHeadDimmer = c.safety.maxHeadDimmer.coerceIn(0.05f, 1f),
+            maxMinutes = c.safety.maxMinutes.coerceIn(1, 60),
         ),
         userScenes = c.userScenes.take(MAX_USER_SCENES),
         userShows = c.userShows.take(UserShow.MAX).map { it.clean() },

@@ -316,6 +316,8 @@ private fun SafetyTab() {
         ToggleRow("Lumină fină la intensitate mică", "Stingeri și aprinderi fără trepte: pixelii vecini își împart nivelurile intermediare", cfg.safety.fineLight) { v -> safe { it.copy(fineLight = v) } }
         LabeledSlider("Intensitate maximă proiectoare", cfg.safety.maxHeadDimmer, 0.1f..1f, "${(cfg.safety.maxHeadDimmer * 100).toInt()}%") { v -> safe { it.copy(maxHeadDimmer = v) } }
         ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
+        Hint("🌩 Levels MAX se oprește singur după:")
+        ChipGroup(listOf(5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 oră"), cfg.safety.maxMinutes) { v -> safe { it.copy(maxMinutes = v) } }
         Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
     }
     CoverPanel()

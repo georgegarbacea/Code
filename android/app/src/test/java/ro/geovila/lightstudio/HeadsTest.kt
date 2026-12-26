@@ -1,6 +1,7 @@
 package ro.geovila.lightstudio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ro.geovila.lightstudio.core.NUM_PROFILES
@@ -40,7 +41,9 @@ import ro.geovila.lightstudio.core.measureTilt
 import ro.geovila.lightstudio.core.Duos
 import ro.geovila.lightstudio.core.Effects
 import ro.geovila.lightstudio.core.Palette
+import ro.geovila.lightstudio.core.MaxClock
 import ro.geovila.lightstudio.core.after
+import ro.geovila.lightstudio.core.afterMax
 import ro.geovila.lightstudio.core.HeadOptics
 import ro.geovila.lightstudio.core.SongPart
 import ro.geovila.lightstudio.core.sanitize
@@ -386,6 +389,17 @@ class HeadsTest {
         assertEquals(listOf(1f, 1f, 1f), listOf(on.brightness, on.headsLevel, on.master)); assertEquals(on, Duos.byId("levelsmax")!!.apply(on).after(on))
         for (n in listOf(on.copy(mode = Mode.CHALET), Duos.byId("bass")!!.apply(on))) n.after(on).let { assertEquals(listOf(0.4f, 0.5f, 0.8f), listOf(it.brightness, it.headsLevel, it.master)); assertEquals(null, it.before) }
         val moved = on.copy(headsLevel = 0.7f).after(on); assertEquals("levelsmax", moved.duo); moved.copy(mode = Mode.PARTY).after(moved).let { assertEquals(0.7f, it.headsLevel); assertEquals(0.4f, it.brightness) }
+    }
+
+    /** After its hour (or the time set) it ends by itself: back to what was on before, at the light of before; so it does when the show is stopped. */
+    @Test fun levelsMaxEndsByItself() {
+        assertEquals(60, installedConfig().safety.maxMinutes); assertEquals(60, sanitize(installedConfig().let { it.copy(safety = it.safety.copy(maxMinutes = 999)) }).safety.maxMinutes)
+        val c = MaxClock(); assertFalse(c.over(0, true, false, 60)); assertFalse(c.over(1000, true, true, 60)); assertEquals(60, c.left(1000, 60))
+        assertFalse(c.over(1000 + 3_599_000, true, true, 60)); assertEquals(1, c.left(1000 + 3_599_000, 60)); assertTrue(c.over(1000 + 3_600_000, true, true, 60)); assertEquals(0, c.left(5_000_000, 60))
+        c.over(0, true, true, 5); assertFalse(c.over(1000, false, true, 5)); assertFalse(c.over(900_000, true, true, 5)); assertTrue(c.over(900_500, true, false, 5))
+        for (was in listOf(ShowState(mode = Mode.PARTY, brightness = 0.4f, headFx = "circle"), Duos.byId("fire")!!.apply(ShowState(brightness = 0.4f)))) {
+            val on = Duos.byId("levelsmax")!!.apply(was).after(was); assertEquals(was, on.afterMax().after(on))
+        }
     }
 
     /** The stage show: more way than the club look, strikes that stand still before the next beat, lit on the way, and on the floor. */
