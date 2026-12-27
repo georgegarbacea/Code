@@ -84,4 +84,7 @@ class Rhythm {
     /** A blow has been heard in this very frame, and how hard it was (1.5 = just a blow, 3 = a hard one). */
     var hit = false
     var hard = 0f
+    /** 0..1: the weight of the bass in this part of the song, and of this moment: the more of it, the more light. */
+    var boom = 0.5f
+    var low = 0f
 }

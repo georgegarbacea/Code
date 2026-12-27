@@ -203,3 +203,27 @@ Levels MAX e luminos, dar clipește uniform, pe tipare fixe. Super Sync era pe b
 * **Piesa de laborator** cu lovituri între bătăi: din 55 de astfel de lovituri au lumină 47 la prima ascultare și 55 când piesa e știută.
 * **Cât loc ocupă:** circa 6 KB pentru un minut de muzică; cel mult 20 de ore.
 * **Ce rămâne:** legătura dintre tăria luminii și tăria loviturii e slabă până la medie (0,3–0,6 din 1). Cum arată pe perete se vede numai pe un film nou.
+
+## 8. Lumina după greutatea basului și dropul (4.4.0)
+
+**Tot în simulare**, pe sunetul acelorași filme. Fiecare clipă a filmului e așezată într-unul din patru grupe, după cât bas are; în tabel e lumina medie a capetelor / a peretelui (0–1), cu clipirile rapide pornite.
+
+| Filmul | 4.3.0: cel mai slab bas → cel mai puternic | 4.4.0, prima ascultare | 4.4.0, piesă știută |
+|---|---|---|---|
+| Sandstorm, filmul cu Super Sync | 0,22 / 0,33 → 0,13 / 0,31 | 0,18 / 0,28 → 0,28 / 0,45 | 0,17 / 0,32 → 0,25 / 0,41 |
+| Sandstorm, filmul cu Levels MAX | 0,24 / 0,37 → 0,17 / 0,36 | 0,19 / 0,32 → 0,32 / 0,46 | 0,16 / 0,30 → 0,24 / 0,41 |
+| Sandstorm, altă zi | 0,27 / 0,36 → 0,18 / 0,39 | 0,27 / 0,35 → 0,34 / 0,48 | – |
+| Filmul lung | 0,13 / 0,09 → 0,14 / 0,28 | 0,13 / 0,09 → 0,22 / 0,38 | 0,13 / 0,09 → 0,23 / 0,38 |
+
+Până acum capetele dădeau mai puțină lumină tocmai la basul puternic: acolo clipesc, iar între clipiri e întuneric.
+
+* **Clipa în care vine basul** (Sandstorm, două locuri în fiecare film): cu piesa știută, amândouă capetele la 1,00 și tot peretele la limita lui de putere (0,85), după o secundă de întuneric. La prima ascultare lovitura mare vine cu câteva zecimi de secundă mai târziu, fiindcă basul trebuie întâi auzit.
+* **Raza albă** are voie până la 0,76 din putere la basul cel mai puternic (era 0,40) și 0,30 la cel slab. Cursorul «Cât de tare bate albul capetelor» o mută ca înainte.
+* **Siguranța nu s-a schimbat:** fără acord cel mult trei clipiri pe secundă pe perete și pe capete; cu acord, cel mult 18.
+* **La prima piesă a serii** nimeni nu știe încă cât de puternic va fi basul ei: până vine prima dată cu adevărat, aplicația îl ghicește.
+
+## 9. Capetele până la ușă (4.4.0)
+
+Show-ul oprea raza la 35° față de verticală înspre cameră, adică la vreun metru și jumătate de cap pe tavan. Acum merge până la locurile arătate la «Setarea capetelor», dar nu mai jos de 62°. În simulare, cu harta camerei de la voi și ușa arătată la 68°, raza ajunge spre ușă la 50–60° (înainte: cel mult 35°), iar dincolo de vechea limită are cel mult 0,60 din lumină.
+
+**Prețul:** la 62° raza trece la înălțimea ochilor la circa 2 metri de cap. Cine stă mai aproape, chiar în direcția ei, o prinde în ochi. Comutatorul *Heads → Reglaje → «Tot tavanul, până la locurile arătate»* aduce înapoi limita veche.

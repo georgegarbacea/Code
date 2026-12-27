@@ -20,6 +20,7 @@ import ro.geovila.lightstudio.core.Frame
 import ro.geovila.lightstudio.core.Geometry
 import ro.geovila.lightstudio.core.HeadReach
 import ro.geovila.lightstudio.core.MovingHeadShow
+import ro.geovila.lightstudio.core.AudioAnalyzer
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.learn
 import ro.geovila.lightstudio.core.learnAt
@@ -130,7 +131,7 @@ class HeadsRoomTest {
             val shown = base.fixtures.map { FixtureDmx.angles(it, p, it.side * bx, y) }
             // the other places shown as low as the motors go, all of them at the height of the eyes
             val cfg = base.copy(fixtures = base.fixtures.map { f -> val b = f.learn(RoomPlace.BACK, p, f.side * bx, y); val free = b.unbound(p); val far = 80f / free.tiltSpanDeg
-                listOf(RoomPlace.CEILING to 0f, RoomPlace.PANEL to 0.3f, RoomPlace.TABLE to -0.4f, RoomPlace.DOOR to 0.7f).fold(b) { q, (pl, x) -> FixtureDmx.angles(free, p, x * f.side, -far).let { (pan, tilt) -> q.learnAt(pl, p, pan, tilt) } } })
+                listOf(RoomPlace.CEILING to 0f, RoomPlace.PANEL to 0.3f, RoomPlace.TABLE to -0.4f, RoomPlace.DOOR to 0.7f).fold(b.copy(wholeCeiling = false)) { q, (pl, x) -> FixtureDmx.angles(free, p, x * f.side, -far).let { (pan, tilt) -> q.learnAt(pl, p, pan, tilt) } } })
             if (range == 180f) assertTrue(roomReady(cfg))
             cfg.fixtures.forEachIndexed { i, f -> val s = f.spot(RoomPlace.BACK)!!; assertEquals(0f, s.x, 0.01f); assertTrue(s.y > 0f); assertTrue(f.panCenterDeg in 179.9f..360.1f)
                 val (pan, tilt) = FixtureDmx.angles(f, p, s.x, s.y); val d = kotlin.math.abs(pan - shown[i].first) % 360f
@@ -149,6 +150,24 @@ class HeadsRoomTest {
                 assertTrue("$range ${st.headFx} $worst", worst <= 48f); assertTrue("lit $lit", lit > (if (range == 180f) 600 else 200)); assertTrue("wall $wall", wall > 0)
             }
         }
+    }
+
+    /** The ceiling was shown as far as the door: the light goes there, a little softer, and still never as low as the eyes at a distance. */
+    @Test fun theLightReachesTheDoor() {
+        val base = measureTilt(asInstalled(), SOLO, 192f).copy(guardDance = true); val p = base.profile(base.fixtures[0].profileId)!!
+        fun geo(whole: Boolean) = base.copy(fixtures = base.fixtures.map { f -> val b = f.learnAt(RoomPlace.BACK, p, 270f, 141f); val s = if (b.invertTilt) 1f else -1f
+            listOf(Triple(RoomPlace.CEILING, 10f, 30f), Triple(RoomPlace.PANEL, 25f, 25f), Triple(RoomPlace.TABLE, 45f, 50f), Triple(RoomPlace.DOOR, -35f, 68f)).fold(b) { q, (pl, turn, lean) -> q.learnAt(pl, p, q.panCenterDeg + turn * f.side, q.tiltCenterDeg + s * lean) }.copy(wholeCeiling = whole) })
+        val song = ReplayLab.club(); val x = FloatArray((70 * 44100)) { song.at(it / 44100.0) }
+        val got = listOf(false, true).flatMap { w -> listOf(ReplayLab.state(), ReplayLab.state().copy(syncMax = true), Duos.byId("levelsmax")!!.apply(ShowState()), ShowState(mode = Mode.PARTY, headFx = "show")).map { w to it } }.parallelStream().map { (whole, st) ->
+            val cfg = geo(whole); assertTrue(roomReady(cfg)); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val buf = FloatArray(735); val far = FloatArray(2); val most = FloatArray(2); val bright = FloatArray(2); var lit = 0; var out = 0
+            for (i in 0 until x.size / 735) { x.copyInto(buf, 0, i * 735, (i + 1) * 735); val f = e.step(1f / 60f, an.process(buf), st); if (i < 1500) continue
+                for (h in 0..1) { val fx = cfg.fixtures[h]; val (pan, tilt) = FixtureDmx.angles(fx, p, f.heads[h].px, f.heads[h].py); val lean = tilt - fx.tiltCenterDeg; val a = kotlin.math.abs(lean); val v = f.heads[h].dimmer; if (v < 0.02f) continue
+                    lit++; most[h] = maxOf(most[h], a); if (a > ro.geovila.lightstudio.core.shyLimit(fx, pan, lean) + 1f) { out++; if (a > ro.geovila.lightstudio.core.shyLimit(fx, pan, lean) + 20f) bright[h] = maxOf(bright[h], v) }
+                    val door = fx.room.first { it.place == "DOOR" }; val d = ((pan + (if (lean < 0f) 180f else 0f) - door.pan - (if (door.tilt < fx.tiltCenterDeg) 180f else 0f)) % 360f + 540f) % 360f - 180f
+                    if (kotlin.math.abs(d) < 15f) far[h] = maxOf(far[h], a) } }
+            println("BREATHE door whole=$whole ${st.duo}${st.headFx} max ${st.syncMax}: towards the door ${far.toList()} most ${most.toList()} beyond the old limit ${100 * out / maxOf(1, lit)}% there at most ${bright.toList()}")
+            whole to listOf(far.min(), most.max(), bright.max(), far.max()) }.toList()
+        for ((whole, v) in got) if (whole) { assertTrue("as far as the door: $v", v[0] > 46f && v[3] > 50f); assertTrue("never at the eyes: $v", v[1] <= 62.1f); assertTrue("softer: $v", v[2] <= 0.62f) } else assertTrue("near the head: $v", v[0] < 36f && v[2] == 0f)
     }
 
     /** At GeoVila (96 degrees, map made, dancers spared) no figure sticks to its limit, stands about or stays on one wall. */

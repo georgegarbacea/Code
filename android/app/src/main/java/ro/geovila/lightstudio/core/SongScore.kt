@@ -88,8 +88,9 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
     private fun ms(v: Float) = Math.round(v * 1000f)
     private fun clear() { ear = SongPrinter(QUERY_MOST); between = others(); for (l in listOf(print, loud, bass, sureness, blowT, blowW, beatT, dropT, mineT, mineW)) l.n = 0; tempos.clear(); first = 0L; begun = false; from = 0L; after = 0L; fresh = -1L; on = null; quiet = 0f; was = -1f }
 
-    /** The show has just played a drop that it found by ear. */
-    @Synchronized fun dropHeard() { dropped = true }
+    /** The show has just played a drop that it found by ear, or it began [ago] seconds ago. */
+    @Synchronized fun dropHeard(ago: Float = 0f) { dropped = true; dropAgo = ago }
+    private var dropAgo = 0f
     /** The show is over, or somebody has changed the mode: what is on the tape is kept. */
     @Synchronized fun end() { if (!begun && on == null) return; close(); clear() }
 
@@ -108,7 +109,7 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
                 sureness.add(if (a.bpm > 0f && a.bpmConfidence > 0.3f) 1 else 0); if (ear.total % 10 == 0L && a.bpm > 0f && a.bpmConfidence > 0.3f) tempos += a.bpm }
             if (a.blows != blowSeen) { blowSeen = a.blows; val t = a.blowAt - t0; if (t > 0f) { blowT.add(ms(t)); blowW.add(a.blowWhat); if (on != null) { mineT.add(ms(t + shift)); mineW.add(a.blowWhat) } } }
             if (a.beatCount != beatSeen) { if (!a.silent && ear.total > 0) beatT.add(ms(a.t - t0)); beatSeen = a.beatCount }
-            if (dropped) dropT.add(ms(a.t - t0))
+            if (dropped) { val at = ms(a.t - t0 - dropAgo); if (at > 0 && (0 until dropT.n).none { abs(dropT.a[it] - at) < 6000 }) dropT.add(at) }
         }
         dropped = false
         val s = on

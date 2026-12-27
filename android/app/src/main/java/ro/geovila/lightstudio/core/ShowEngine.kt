@@ -1006,16 +1006,17 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) { eyeT = FloatArray(cfg.fixtures.size); tiltWas = FloatArray(cfg.fixtures.size) { Float.NaN } }
         cfg.fixtures.forEachIndexed { i, fx ->
-            val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
+            val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed; var far = false
             if (cfg.guardDance && fx.onFloor && prof.kind == "head" && mh.currentProgram != MhProgram.MANUAL) {
                 // towards the dancers the beam stays on the ceiling, in smaller figures; on its way to the floor in front it is dark
                 if (!deep(fx, prof)) h.py *= frontScale(fx, prof, h.px, h.py)
                 else if (atTheDancers(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S + dt
+                far = true
             }
             // what the guard asks for can be quicker than the motor: then the order goes as fast as it can follow, and the beam is dark until it is there
             if (stage2.k > 0f && prof.kind == "head" && !tiltWas[i].isNaN()) { val step = fx.maxTiltSpeed.coerceAtLeast(20f) * dt / max(1f, fx.tiltSpanDeg); val got = tiltWas[i] + (h.py - tiltWas[i]).coerceIn(-step, step)
                 if (abs(h.py - got) * fx.tiltSpanDeg > 2f) eyeT[i] = max(eyeT[i], 2.5f * dt); h.py = got }
-            tiltWas[i] = h.py
+            tiltWas[i] = h.py; if (far) h.dimmer *= softOverTheRoom(fx, prof, h.px, h.py)
             if (inTheEyes(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S else eyeT[i] = max(0f, eyeT[i] - dt)
             if (eyeT[i] > 0f) h.dimmer = 0f
         }

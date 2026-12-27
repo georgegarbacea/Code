@@ -67,6 +67,17 @@ class MusicSense {
     var strokes = 0; private set
     private var clickAge = 9f; private var longHi = Float.NaN; private var longDb = Float.NaN
     var lowShare = -30f; private set
+    /** 0..1: the weight of the bass now, against the strongest this song has shown: the drum of a verse may click as hard as that of the drop, but there is little under it. */
+    var boom = 0f; private set
+    /** The bass has just come with all its weight, in this very step: far more of it than in the seconds before. */
+    var surge = false; private set
+    /** The surge [LASTING_S] ago was the beginning of a strong part and not only a gap before it, in this very step. */
+    var arrival = false; private set
+    /** How little weight the bass had in the seconds before the surge, 0..1. */
+    var rose = 0f; private set
+    private val boomWas = FloatArray(28); private var boomSum = 0f; private var boomFor = -1f
+    private var boomSure = 0f; private var boomRest = 0f
+    private var boomPow = 0f; private var boomTop = -120f; private val boomPast = FloatArray(28); private var boomN = 0; private var boomTick = 0f; private var surgeAt = -99f
     private var full = 0f; private var fastDb = Float.NaN; private var slowDb = Float.NaN; private var fastHi = Float.NaN; private var slowHi = Float.NaN
     /** 0..1: the sound is climbing – louder, brighter, fuller than in the seconds before: the one honest sign of a drop to come. */
     var climb = 0f; private set
@@ -92,17 +103,17 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f
 
-    fun reset() { marks.forEach { it.reset() }; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
 
     fun step(dt: Float, a: AudioFeatures, part: SongPart) {
-        stroke = false
+        stroke = false; surge = false; arrival = false
         if (a.silent) {
             clickAge = 9f
             // two seconds are a pause of the song, ten are the end of it: the marks of the next one start afresh
-            energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
+            energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
             if (a.silenceS > 8f && seconds > 0f) reset()
             store(dt); return
         }
@@ -122,6 +133,7 @@ class MusicSense {
             val all = a.rmsDb; val hi = max(x.bandDb[6], x.bandDb[7]); if (fastDb.isNaN()) { fastDb = all; slowDb = all; fastHi = hi; slowHi = hi; longHi = hi; longDb = all }
             fastDb += (all - fastDb) * min(1f, dt * 1.3f); slowDb += (all - slowDb) * min(1f, dt / 6f); fastHi += (hi - fastHi) * min(1f, dt * 1.3f); slowHi += (hi - slowHi) * min(1f, dt / 6f); longHi += (hi - longHi) * min(1f, dt / 20f); longDb += (all - longDb) * min(1f, dt / 20f)
         } else { real = max(a.bass, a.sub) > 0.25f || a.bands.all { it == 0f }; lowShare = -4f; full = 0.3f + 0.6f * a.energy }
+        weighBass(dt, x, a)
         // while the drum plays it is a groove that grows, not a climb to a drop
         val up = if (seconds < 6f) 0f else if (x == null) a.buildup else (0.55f * max(smoothstep(1.2f, 5f, fastHi - slowHi), smoothstep(5f, 11f, fastHi - longHi)) + 0.45f * max(smoothstep(0.6f, 3f, fastDb - slowDb), smoothstep(3f, 7f, fastDb - longDb))) * (1f - 0.75f * pulse) * (if (full > 0.12f) 1f else 0.3f)
         climb += (max(up, 0.6f * a.buildup * (if (up > 0.1f) 1f else 0.4f)) - climb) * min(1f, dt * (if (up > climb) 0.9f else 0.35f)); climbed = max(climb, climbed - dt / 7f)
@@ -164,6 +176,24 @@ class MusicSense {
         store(dt)
     }
 
+    private fun weighBass(dt: Float, x: SoundDetail?, a: AudioFeatures) {
+        if (x == null) { boom += (smoothstep(0.3f, 0.85f, max(a.bass, a.sub)) - boom) * min(1f, dt * 4f); return }
+        val p = (Math.pow(10.0, x.bandDb[0] / 10.0) + Math.pow(10.0, x.bandDb[1] / 10.0)).toFloat(); boomPow += (p - boomPow) * min(1f, dt * (if (p > boomPow) 4f else 2f))
+        val db = 10f * log10(boomPow + 1e-12f); boomTop = max(db, boomTop - 0.06f * dt)
+        // nobody knows yet how strong it will get: until it has been weak and strong once, what is above it tells how much of a bass it is
+        var o = 0f; for (b in 3 until BANDS) o += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); boomRest += (o - boomRest) * min(1f, dt * 2f)
+        boomSure = max(boomSure, smoothstep(45f, 120f, seconds)); val guess = 0.3f + 0.45f * smoothstep(-6f, 10f, db - 10f * log10(boomRest + 1e-12f))
+        val there = smoothstep(-15f, -6f, lowShare); val w = lerp(guess, smoothstep(-9f, -2.5f, db - boomTop), boomSure) * there
+        boom += (w - boom) * min(1f, dt * (if (w > boom) 10f else 2.5f))
+        // the seven seconds before the last one: how much was there, on the mean?
+        boomTick += dt; if (boomTick >= 0.25f) { boomTick -= 0.25f; boomWas[boomN % 28] = boom; boomPast[boomN++ % 28] = db }
+        if (boomFor >= 0f) { boomSum += boom * dt; boomFor += dt; if (boomFor >= LASTING_S) { arrival = rose > 0.55f && boomSum / boomFor > 0.7f; boomFor = -1f } }
+        if (boomN < 28 || seconds - surgeAt < 8f || there < 0.5f || db < boomTop - 3f) return
+        var m = 0f; for (j in 3 until 28) m += boomPast[Math.floorMod(boomN - 1 - j, 28)]
+        if (db - m / 25f > SURGE_DB) { surge = true; if (db - m / 25f < 15f) boomSure = 1f; surgeAt = seconds; var b = 0f; for (j in 3 until 19) b += boomWas[Math.floorMod(boomN - 1 - j, 28)]; rose = 1f - b / 16f; boomSum = 0f; boomFor = 0f }
+    }
+    private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
+
     /** Bars that sound like those one, two, four or eight bars ago. */
     private fun endBar() {
         val v = bars[barN % 64]; for (i in v.indices) { v[i] = barSum[i] / max(1, barC); barSum[i] = 0f }; barC = 0; barN++
@@ -183,6 +213,9 @@ class MusicSense {
 
     companion object {
         const val BANDS = 8
+        /** So much more bass than before is another part of the song. */
+        const val SURGE_DB = 4.5f
+        const val LASTING_S = 3f
         val BANDS_HZ = floatArrayOf(20f, 60f, 120f, 250f, 500f, 2000f, 4000f, 8000f, 16000f)
         val BAND_NAMES = listOf("Sub-bas", "Bas", "Bas sus", "Medii jos", "Medii", "Medii sus", "Prezență", "Înalte")
         /** The windows that are watched at the same time, in milliseconds: from a hit to a whole minute. */

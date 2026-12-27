@@ -45,7 +45,8 @@ import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.ShowState
-import ro.geovila.lightstudio.core.frontLimit
+import ro.geovila.lightstudio.core.CEILING_MOST
+import ro.geovila.lightstudio.core.shyLimit
 import ro.geovila.lightstudio.core.learnAt
 import ro.geovila.lightstudio.core.roomReady
 import ro.geovila.lightstudio.core.spot
@@ -229,7 +230,7 @@ private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<Ro
     val free = fx.unbound(prof)
     fun low(nx: Float, ny: Float): Boolean {
         val (pan, tilt) = FixtureDmx.angles(free, prof, nx, ny * way); val lean = abs(tilt - free.tiltCenterDeg)
-        val most = if (cfg.guardDance && place != RoomPlace.BACK) minOf(EYES_FROM, frontLimit(fx, pan, tilt - free.tiltCenterDeg)) else EYES_FROM
+        val most = if (cfg.guardDance && place != RoomPlace.BACK) minOf(EYES_FROM, shyLimit(fx, pan, tilt - free.tiltCenterDeg)) else EYES_FROM
         return fx.onFloor && lean > most + 0.5f && (lean < EYES_TO || !floor)
     }
     /** [nx] as the head takes it, [ny] = how far it leans, 0..1. */
@@ -258,7 +259,8 @@ private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<Ro
         HoldButton("▼", Modifier.weight(1f)) { point(x, y + dy) }
         HoldButton("▶", Modifier.weight(1f)) { point(x + dx * turn, y) }
     }
-    if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e la jumătate. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
+    if (low(x, y) && fx.wholeCeiling && place != RoomPlace.BACK && place != RoomPlace.DANCE && y * free.tiltSpanDeg <= CEILING_MOST) Hint("Locul se poate salva, iar show-ul ajunge până aici, cu lumina puțin mai slabă. Cine stă la mai puțin de 2 metri în fața capului o poate prinde în ochi.", warn = true)
+    else if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e la jumătate. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
     else if (place == RoomPlace.BACK && y * free.tiltSpanDeg < 15f) Hint("Apleacă-l până când lumina e pe perete, nu pe tavan: așa aflu unde e peretele.", warn = true)
     BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp) {
         val (pan, tilt) = FixtureDmx.angles(free, prof, x, y * way)

@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ro.geovila.lightstudio.core.AppConfig
+import ro.geovila.lightstudio.core.MusicSense
 import ro.geovila.lightstudio.core.installedConfig
 import ro.geovila.lightstudio.core.stormy
 import ro.geovila.lightstudio.core.Duos
@@ -655,7 +656,7 @@ object ShowController {
     }
     // ---- „Învață piesa”: songs listened to once from the beginning to the end; the show then knows what comes next
     private val guide = SongGuide()
-    private var dropsPlayed = 0
+    private var dropsPlayed = 0; private var arrivalsPlayed = 0
     val learned = MutableStateFlow<List<LearnedSong>>(emptyList())
     /** Seconds heard of the song being learned; 0 = waiting for the music, -1 = none. */
     val learning = MutableStateFlow(-1f)
@@ -970,6 +971,7 @@ object ShowController {
             clickTick(now)
             val made = System.nanoTime()
             val fr = synchronized(lock) { engine.song = song; engine.score = score; safeStep(dt, mic, stEff) }
+            engine.stage2.arrivals.let { if (it != arrivalsPlayed) { arrivalsPlayed = it; if (live) keeper.dropHeard(MusicSense.LASTING_S) } }          // where the bass comes with all its weight the next time is a drop
             engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) { guide.dropHeard(); keeper.dropHeard() } } }          // a song that is being learned gets the drop on its map
             val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f
             val view = if (!directed || !uiVisible && trace == null) null else if (viewN++ % 6 == 0 || lastView == null) engine.stage2.view() else lastView      // ten times a second is enough to read

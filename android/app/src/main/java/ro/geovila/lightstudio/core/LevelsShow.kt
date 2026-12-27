@@ -69,13 +69,16 @@ class LevelsShow(private val g: Geometry) {
     private fun left(col: Int) = col < NUM_PROFILES / 2
 
     /** The drop of a song that is known by heart: the first blow, white, in this very frame – the dark before it was used to get ready. */
-    fun strike(phase: Float, ready: Boolean = false) { k = 1f; if (ready) { worn = -1f; wornFor = 1f }; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f }
+    fun strike(phase: Float, ready: Boolean = false) { k = 1f; if (ready) { worn = -1f; wornFor = 1f }; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f; blastT = 0f }
     private var early = false
+    /** Seconds since the last such blow: for most of a beat everything is lit, whatever the song does. */
+    private var blastT = 9f; private var glow = 0.1f; private var held = 0f
+    private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
 
     fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false, rhythm: Rhythm? = null) {
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on) { ruling = false; if (k < 0.01f) { k = 0f; stormy = false; ruled = false; return } }
         if (on) { stormy = storm && fast; val now = stormy && push && rhythm != null; if (now && !ruling) { k = 1f; whiteHeads = true; tickN = Int.MIN_VALUE }; ruled = now; ruling = now; inColour = stormy && (coloured || ruled) }
-        if (rhythm == null) ruled = false else if (ruled) { byTheSong(dt, a, rhythm, quickWall); return }
+        if (rhythm == null) ruled = false else if (ruled) { byTheSong(dt, a, rhythm, quickWall); blast(dt, a, rhythm); return }
         t += dt; since += dt; bassAge += dt
         if (kick) bassAge = 0f
         val climbing = m.part == SongPart.BUILD || a.buildup > 0.5f
@@ -169,10 +172,10 @@ class LevelsShow(private val g: Geometry) {
         if (live) { heardT = 0f; heardHard = y.hard > 1.2f * BlowEar.HARD; heardForce = BlowKind.force(y.hard); lights++; since = 0f; hits++; accent = 0.5f + 0.5f * heardForce; hold = if (heardHard) 0.075f else 0.04f; if (heardHard) { env.fill(1f); headEnv.fill(1f) } else launch() }
         // ---- the wall
         if (new && open && !a.silent && (quickWall || !filling || slot % 2 == 0) && (beatHere || filling || figure != Figure.ANSWER) && since > 0.8f / STORM_A_SECOND) {
-            since = 0f; hits++; accent = if (beatHere || filling) 1f else 0.4f + 0.4f * f; hold = if (filling) 0.02f else if (beatHere) 0.075f else 0.04f
+            since = 0f; hits++; accent = if (filling) 1f else if (beatHere) lerp(0.72f, 1f, y.boom) else (0.4f + 0.4f * f) * lerp(0.8f, 1.15f, y.boom); hold = if (filling) 0.02f else if (beatHere) lerp(0.055f, 0.1f, y.boom) else 0.04f
             if (beatHere && (bar == 0 || figure == Figure.RISING)) { for (c in 0 until NUM_PROFILES) wait[c] = -1f; env.fill(1f); headEnv.fill(1f) } else launch()
         }
-        val fall = if (since < hold) 1f else exp(-dt * (if (filling) 60f else 26f)); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) headEnv[s] *= fall
+        val fall = if (since < hold) 1f else exp(-dt * (if (filling) 60f else lerp(30f, 13f, y.boom))); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) headEnv[s] *= fall
         white *= exp(-dt * 2.5f)
         // ---- the heads: DMX carries 40 pictures a second, a flash needs two of them, and so does the darkness after it
         val turn = lights % 2
@@ -180,8 +183,19 @@ class LevelsShow(private val g: Geometry) {
             else if (heardT < (if (heardHard) 0.085f else 0.055f)) (if (heardHard) 1f else if (s == turn) 0.25f + 0.5f * heardForce else 0f)
             else if (!open) 0f
             else if (filling) (if ((s == turn || beatHere) && into < 0.5f / rate / per) 1f else 0f)                                       // from head to head: each has time to go dark
-            else if (beatHere) (if (into < min(0.085f, 0.75f / rate / per)) 0.65f + 0.35f * f else 0f)       // the beat belongs to both
+            else if (beatHere) (if (into < min(0.1f, 0.75f / rate / per)) (0.65f + 0.35f * f) * lerp(0.7f, 1f, y.boom) else 0f)       // the beat belongs to both
             else if (into < min(0.055f, 0.6f / rate / per) && when (figure) { Figure.ALL, Figure.RISING -> true; Figure.SIDES -> bar % 2 == s; else -> s == turn }) 0.15f + 0.6f * f else 0f
+    }
+
+    /** The first blow of a drop: the whole wall and both heads, for most of a beat; and between all blows the wall glows with the weight of the bass. */
+    private fun blast(dt: Float, a: AudioFeatures, y: Rhythm) {
+        val want = if (a.silent) 0.05f else 0.07f + 0.2f * y.boom * (0.35f + 0.65f * y.low); glow += (want - glow) * min(1f, dt * (if (want > glow) 25f else 9f))
+        // the first beat of a bar on a heavy bass is held for nearly half of it, and then it is dark until the other half
+        val pos = if (y.quick) y.pos * 2f else y.pos; val count = floor(pos).toInt(); val spb = 60f / (if (y.quick) 2f * y.bpm else y.bpm).coerceIn(60f, 210f); val into = (pos - count) * spb
+        if (Math.floorMod(count, 4) != 0 || filling || into > 0.46f * spb || a.silent) held = 0f
+        else if (into < 0.05f) held = if (y.boom < 0.7f) 0f else max(held, min(head[0], head[1]))
+        else if (held > 0f) { val lit = into < min(0.17f, 0.36f * spb); head.fill(if (lit) held else 0f); if (lit) { env.fill(1f); accent = max(accent, held) } }
+        val long = min(0.42f, 0.8f * spb); if (blastT < long && !a.silent) { env.fill(1f); accent = 1f; hold = 0f; head.fill(1f); white = max(white, 0.9f * (1f - blastT / long)); since = 0f }; blastT += dt
     }
 
     /** One frame of a song that is known by heart: every blow has the light it deserves, in the moment it comes. */
@@ -194,12 +208,12 @@ class LevelsShow(private val g: Geometry) {
         val soft = !due && tick && y.bare && !y.rest && since > 0.12f
         if (!a.silent && (due || soft) && since > 0.9f / STORM_A_SECOND) {
             val v = if (soft) 0f else BlowKind.force(if (live) y.hard else BlowKind.all(y.what)); val small = !soft && !live && BlowKind.small(y.what); val both = near || v > 0.8f && !small
-            val light = if (soft) 0.5f else if (near) 0.6f + 0.4f * v else (0.15f + 0.65f * v) * (if (small) 0.8f else 1f)
-            if (quickWall || near || since > 0.12f) { accent = if (near) 0.7f + 0.3f * v else 0.35f + 0.5f * v; hold = if (near) 0.075f else 0.04f
+            val much = lerp(0.7f, 1.05f, y.boom); val light = min(1f, much * (if (soft) 0.5f else if (near) 0.6f + 0.4f * v else (0.15f + 0.65f * v) * (if (small) 0.8f else 1f)))
+            if (quickWall || near || since > 0.12f) { accent = min(1f, much * (if (near) 0.7f + 0.3f * v else 0.35f + 0.5f * v)); hold = if (near) lerp(0.055f, 0.1f, y.boom) else 0.04f
                 if (near && bar == 0 || v > 0.9f) { env.fill(1f); headEnv.fill(1f) } else if (small) { for (c in 0 until NUM_PROFILES) if (inner[c] % 3 == lights % 3) fire(c) } else launch() }
             since = 0f; hits++; lights++; struckT = 0f; struckFor = if (both) 0.085f else 0.055f; for (s in 0..1) struck[s] = if (both || s == lights % 2) light else 0f
         }
-        val fall = if (since < hold) 1f else exp(-dt * 26f); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) { headEnv[s] *= fall; head[s] = if (!a.silent && struckT < struckFor) struck[s] else 0f }
+        val fall = if (since < hold) 1f else exp(-dt * lerp(30f, 13f, y.boom)); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) { headEnv[s] *= fall; head[s] = if (!a.silent && struckT < struckFor) struck[s] else 0f }
         white *= exp(-dt * 2.5f)
     }
 
@@ -264,7 +278,7 @@ class LevelsShow(private val g: Geometry) {
                     Stage.LOW -> 0.10f * gauss(y - lone, 0.12f) * (if (inner[col] <= 1) 1f else 0.25f)       // a faint glow beside the fireplace
                     Stage.CLIMB -> { val up = 1f - smoothstep(climb - 0.12f, climb + 0.05f, y); up * (0.15f + 0.65f * climb * env[col]) }
                     Stage.GROOVE -> 0.6f * env[col] * (0.45f + 0.55f * (1f - abs(y - 0.5f) * 1.4f).coerceIn(0f, 1f))
-                    Stage.PEAK -> if (ruled) max(env[col] * accent, 0.1f) else env[col] * accent
+                    Stage.PEAK -> if (ruled) max(env[col] * accent, glow) else env[col] * accent
                 }
                 val w = if (stage == Stage.PEAK) max(if (ruled) 0.6f * white else white, if (!stormy) 0f else if (ruled || inColour && !whiteBars()) 0.1f else if (mask() == ROLL) 1f else 0.4f) * env[col] else 0f
                 for (ch in 0..2) { val x = ((c[ch] + (1f - c[ch]) * w) * v).coerceIn(0f, 1f); mix.d[o + ch] += (x - mix.d[o + ch]) * k }

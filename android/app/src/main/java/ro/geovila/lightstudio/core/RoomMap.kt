@@ -30,15 +30,53 @@ enum class RoomPlace(val label: String, val ask: String, private val need: Boole
 fun FixtureCfg.backDeg(): Float? = room.firstOrNull { it.place == RoomPlace.BACK.name }?.let { it.pan + (if (it.tilt < tiltCenterDeg) 180f else 0f) }
 
 /**
- * How far a head on the floor may lean in this direction without shining at the people in front of it: towards the wall
- * right behind it, where nobody stands, up to [EYES_FROM]; towards the room only so little that the light stays on the
- * ceiling.  While nobody has shown it where that wall is, it stays near the ceiling all round.
+ * How far a head on the floor may lean in this direction: towards the wall right behind it, where nobody stands, up to
+ * [EYES_FROM]; towards the room as far as the ceiling goes that somebody has shown it (see [ceiling]), and where nothing
+ * was shown only so little that the light passes over the people in front of it.  While nobody has shown it where that
+ * wall is, it stays near the ceiling all round.
  */
-fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float {
+fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float = if (fx.backDeg() == null) FLOOR_TILT_SPAN else maxOf(shyLimit(fx, pan, lean), fx.ceiling(pan, lean))
+
+/** The same when nobody close to the head may ever be met by the light. */
+fun shyLimit(fx: FixtureCfg, pan: Float, lean: Float): Float {
     val back = fx.backDeg() ?: return FLOOR_TILT_SPAN
-    val d = ((pan + (if (lean < 0f) 180f else 0f) - back) % 360f + 540f) % 360f - 180f
-    return EYES_FROM - (EYES_FROM - FRONT_LEAN) * ((abs(d) - 50f) / 60f).coerceIn(0f, 1f)
+    return EYES_FROM - (EYES_FROM - FRONT_LEAN) * ((abs(around(pan + (if (lean < 0f) 180f else 0f) - back)) - 50f) / 60f).coerceIn(0f, 1f)
 }
+private fun around(d: Float) = (d % 360f + 540f) % 360f - 180f
+
+/** The places that lie on the ceiling, over the room. */
+private val OVERHEAD = setOf(RoomPlace.CEILING, RoomPlace.PANEL, RoomPlace.FIRE, RoomPlace.TABLE, RoomPlace.DOOR).map { it.name }
+/** The far edge of a place that was shown: beyond it the light would be on the walls, at the height of the eyes. */
+const val CEILING_MOST = EYES_FROM - 2f
+
+/**
+ * How far the ceiling goes in this direction, as the places that were shown on it tell: between two of them it goes on from
+ * the one to the other, beside the last one it ends softly.  0 = nothing was shown here.
+ */
+private fun FixtureCfg.ceiling(pan: Float, lean: Float): Float {
+    if (!wholeCeiling || !onFloor) return 0f
+    val dir = pan + (if (lean < 0f) 180f else 0f); var far = 0f
+    for (a in room) { if (a.place !in OVERHEAD) continue
+        val la = minOf(CEILING_MOST, abs(a.tilt - tiltCenterDeg)); if (la <= FRONT_LEAN) continue
+        val da = around(a.pan + (if (a.tilt < tiltCenterDeg) 180f else 0f) - dir)
+        far = maxOf(far, la - (la - FRONT_LEAN) * ((abs(da) - 12f) / 45f).coerceIn(0f, 1f))
+        for (b in room) { if (b === a || b.place !in OVERHEAD) continue
+            val lb = minOf(CEILING_MOST, abs(b.tilt - tiltCenterDeg)); if (lb <= FRONT_LEAN) continue
+            val db = around(b.pan + (if (b.tilt < tiltCenterDeg) 180f else 0f) - dir)
+            if (da <= 0f && db >= 0f && db - da in 1f..150f) far = maxOf(far, la + (lb - la) * (-da / (db - da))) } }
+    return far
+}
+
+/**
+ * How much of its light a head keeps in this direction: all of it as long as it passes over everybody, less the further it
+ * leans over the room, where somebody who stands within two metres of it can meet the beam.
+ */
+fun softOverTheRoom(fx: FixtureCfg, p: FixtureProfile, x: Float, y: Float): Float {
+    if (!fx.onFloor) return 1f
+    val (pan, tilt) = FixtureDmx.angles(fx, p, x, y); val lean = tilt - fx.tiltCenterDeg
+    return 1f - (1f - FAR_LIGHT) * ((abs(lean) - shyLimit(fx, pan, lean)) / 20f).coerceIn(0f, 1f)
+}
+const val FAR_LIGHT = 0.6f
 /** At this lean the beam passes the height of a face about a metre in front of the head and lands on the ceiling half a metre further on. */
 const val FRONT_LEAN = 35f
 

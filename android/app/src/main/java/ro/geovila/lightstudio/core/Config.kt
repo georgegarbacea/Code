@@ -213,6 +213,7 @@ data class FixtureCfg(
     val tiltRangeDeg: Float = 0f,             // the whole tilt of this very head as measured; 0 = what its profile says
     val lampOk: Boolean = false,              // the owner has seen this head shine white in the set-up
     val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
+    val wholeCeiling: Boolean = true,         // over the room the light goes as far as the places on the ceiling that were shown, not only half a metre past the head
 )
 
 @Serializable

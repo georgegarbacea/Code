@@ -65,6 +65,13 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 
 Înainte de o petrecere se poate pune o dată lista de piese, cu Super Sync pornit: seara le știe pe toate.
 
+## 3c. Basul, dropul și capetele până la ușă (5 minute)
+
+1. *Heads → Setarea capetelor*: la fiecare cap trebuie arătat locul «Spre ușă». Fără el, capul nu știe până unde să meargă.
+2. Pune o piesă cu drop. Unde basul e slab lumina trebuie să fie mai mică; când intră basul, tot peretele și amândouă capetele se aprind deodată.
+3. Pune piesa a doua oară: înainte de drop trebuie să fie o secundă de întuneric.
+4. Stai pe locul unde se dansează și uită-te spre capete. Dacă raza te prinde în ochi, oprește *Heads → Reglaje → «Tot tavanul, până la locurile arătate»*.
+
 ## 4. Benchmark: Eric Prydz – Opus
 
 Aplicația nu descarcă piesa și nu are nimic scris special pentru ea. Două feluri:

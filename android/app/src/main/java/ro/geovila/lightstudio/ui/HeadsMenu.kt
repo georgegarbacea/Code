@@ -234,5 +234,7 @@ internal fun ReachPanel(cfg: AppConfig) = Panel("Cât de departe se mișcă") {
     if (floorAsked && !floorOk) Hint(if (cfg.fixtures.any { it.tiltMeasured }) "Aparatele tale nu se apleacă destul ca să bată pe podea din locul în care stau. Ca să ajungă acolo, trebuie agățate sus, cu capul în jos."
         else "Pentru podea, măsoară întâi înclinarea la «Setarea capetelor», mai sus.", warn = true)
     ToggleRow("Nu lumina spre cei care dansează", "Doar tavanul, peretele din spatele aparatelor și podeaua", cfg.guardDance) { v -> ShowController.editConfig { it.copy(guardDance = v) } }
+    if (cfg.guardDance && reach != null) ToggleRow("Tot tavanul, până la locurile arătate", "De exemplu până la ușă. Oprit = lumina rămâne aproape de cap și trece peste toată lumea", cfg.fixtures.filter { it.onFloor }.all { it.wholeCeiling }) { v ->
+        ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { if (it.onFloor) it.copy(wholeCeiling = v) else it }) } }
     if (cfg.guardDance && reach != null && cfg.fixtures.any { it.onFloor && it.backDeg() == null }) Hint("Până arăți locurile la «Setarea capetelor» nu știu unde e peretele din spate, așa că lumina rămâne aproape de tavan.")
 }
