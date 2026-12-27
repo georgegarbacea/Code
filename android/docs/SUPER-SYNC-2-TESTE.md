@@ -1,0 +1,87 @@
+# Super Sync 2.0 – probele de la cabană
+
+Tot ce urmează se face cu telefonul care comandă luminile (T1) și cu un al doilea telefon care filmează (T2).
+Aplicația a fost verificată numai în simulare; probele acestea arată cum se poartă aparatele adevărate.
+
+## 0. Înainte (2 minute)
+
+1. Instalează versiunea 4.0.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
+3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
+
+## 1. Merge? (5 minute)
+
+*Lumini → SUPER SYNC 2.0 → Pornește.* Pune o piesă obișnuită, apoi una lentă, apoi una cu drop.
+
+| Ce urmărești | Bine | Nu e bine |
+|---|---|---|
+| Fără muzică | lumină aproape stinsă după câteva secunde | rămâne tare |
+| Piesă lentă | lumină mică, capete lente | capetele aleargă |
+| Refren / drop | lumină mare, mișcare largă, puțin întuneric chiar înainte de drop | arată ca strofa |
+| Cinci minute la rând | nu recunoști aceeași imagine de două ori | se repetă |
+| Capetele | doar pe peretele din spate, pe tavan (sau pe podeaua din fața lor) | lumină în ochi: **STINGE TOT** |
+
+Apasă butoanele de la «Cum ți se pare acum?» chiar în clipa în care ceva îți place sau te deranjează: contează ce rula atunci.
+
+## 2. Cât întârzie lumina (3 minute) – proba cea mai importantă
+
+1. Oprește boxa Bluetooth și muzica. Dă volumul lui T1 la maxim.
+2. T2: cameră, **slow motion (240 de cadre)**, să se vadă și panourile, și peretele luminat de capete. T1 stă lângă T2.
+3. T1: *Super Sync 2.0 → Probe → Pornește clicul și lumina*. Filmează 15 secunde. Oprește.
+4. Trimite-mi filmul, sau pe un calculator:
+
+```
+python3 android/tools/film_sync.py film.mp4 --perete 0.1,0.2,0.5,0.7 --capete 0.6,0.1,0.9,0.5
+```
+
+Cele patru numere sunt colțurile zonei din imagine, în părți din lățime și înălțime. Unealta spune cu câte milisecunde după clic se aprind
+panourile și cu câte capetele, și ce cursor se schimbă în *Avansat → Timpii*. Unele telefoane păstrează filmul în slow motion încetinit și în
+fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu le găsește: filmează normal, la 60 de cadre.
+
+## 3. Proba de sincron cu muzică (5 minute)
+
+1. T2 începe să filmeze (60 de cadre pe secundă, sunetul pornit).
+2. T1: *Probe → Începe proba*. Se aud patru clicuri și se văd patru clipiri albe: ele leagă filmul de jurnal.
+3. Pune piesa. La sfârșit apasă **Gata**, apoi **Trimite fișierul**: e un `.jsonl` cu ritmul, deciziile și comenzile. Nu are sunet, nume, adrese sau parole.
+4. `python3 android/tools/film_sync.py film.mp4 sesiune.jsonl --perete … --capete …`
+
+Ținta: eroarea mediană față de tobă sub **50 ms**.
+
+## 4. Benchmark: Eric Prydz – Opus
+
+Aplicația nu descarcă piesa și nu are nimic scris special pentru ea. Două feluri:
+
+* **La prima ascultare:** pornește Super Sync 2.0 și «Începe proba», apoi piesa în boxă, de la început.
+* **Cu harta piesei:** dacă ai fișierul în telefon, *Probe → Alege piesa*. Apar energia la fiecare 15 secunde și dropurile. Apoi pune piesa în boxă; o recunoaște în 10–45 de secunde.
+
+| Momentul | Energia așteptată | Ce a arătat (din «De ce?» sau din jurnal) |
+|---|---|---|
+| 0:00–0:45 | 10–20 % | |
+| 0:45–1:30 | 20–30 % | |
+| 1:30–2:15 | 30–45 % | |
+| 2:15–3:00 | 45–60 % | |
+| 3:00–3:35 | 60–80 % | |
+| ~3:44 | drop | |
+
+Pe piesa de laborator construită după aceeași idee (urcare lungă, fără pauză înaintea dropului) dropul e găsit, dar energia urcă în trepte, când
+intră instrumentele, nu lin. Pe piesa adevărată nu am măsurat nimic.
+
+## 5. Dacă pică Wi-Fi-ul (2 minute)
+
+1. Cu luminile pornite, oprește Wi-Fi-ul de pe T1 pentru 20 de secunde.
+2. Notează ce fac capetele. Le decide convertorul: în pagina freeDMX AP, *DMX → Connection loss*. Cu «send last valid DMX data» rămân cum erau, aprinse; fără semnal DMX fac ce au setat ele.
+3. Pornește Wi-Fi-ul: spectacolul trebuie să continue singur în câteva secunde, fără resetul capetelor.
+
+Pentru siguranță aș alege varianta în care capetele se sting; se poate face numai din pagina convertorului, nu din aplicație.
+
+## 6. Ce nu poate face versiunea aceasta
+
+* Întârzierile din «De ce? → Viteza» sunt **calculate, nu măsurate**. Cele adevărate vin din proba 2.
+* Viteza motoarelor (80 ms până pornesc, 320 și 260 de grade pe secundă) este o estimare.
+* Culorile de pe discul capetelor sunt folosite numai după ce le dai nume în *Heads → Culori*; până atunci raza e albă și culoarea vine din inel.
+* Nu recunoaște genul muzicii. Pe «Automat» se ia după tempo, tobe și tărie.
+* La drum and bass, tempoul e găsit corect doar în circa 60 % din timp (uneori la jumătate).
+* O piesă care repetă aceeași buclă e recunoscută mai târziu (până la 45 de secunde), ca să nu confunde locul.
+* Peste 162 de bătăi pe minut nu fiecare bătaie primește o lovitură întreagă: cel mult 3 clipiri pe secundă, pentru ochi. Efectele **Levels MAX** și **Levels Color** nu respectă limita aceasta; ele se pornesc numai de mână.
+* Vorbitul foarte tare lângă telefon poate trece circa 20 de secunde drept muzică.
+* Mașina de fum nu e comandată de Super Sync.

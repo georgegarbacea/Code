@@ -215,7 +215,7 @@ private fun WhyTab(cfg: AppConfig, viewOf: () -> Sync2View?) {
     Panel("Ce se vede acum") {
         Fact("Fond", Effects.info(v.effectId).name); Fact("Ritm", v.rhythm); Fact("Accente", v.accent); Fact("Capete", v.move.label)
         Fact("Culori", v.palette.name); Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) { for ((c, w) in listOf(v.palette.main to 6f, v.palette.second to 3f, v.palette.accent to 1f)) Box(Modifier.weight(w).fillMaxHeight().background(rgbColor(c))) }
-        Bar("Buget de lumină", v.budget / 100f, "${v.budget} %", if (v.budget > 90) C.warn else C.ok, 100); Bar("Repetiție", v.repetition / 100f, "${v.repetition} %", if (v.repetition > 45) C.warn else C.ok, 100)
+        Bar("Lumină folosită", v.budget / 100f, "${v.budget} %", if (v.budget > 90) C.warn else C.ok, 100); Bar("Repetiție", v.repetition / 100f, "${v.repetition} %", if (v.repetition > 45) C.warn else C.ok, 100)
         Text(v.aspects.entries.joinToString(" · ") { "${it.key} ${it.value}" }, color = C.muted, fontSize = 11.5.sp)
     }
     Panel("Ce aude") {
@@ -235,7 +235,7 @@ private fun WhyTab(cfg: AppConfig, viewOf: () -> Sync2View?) {
         if (v.flashesHeld > 0) Fact("Fulgerări oprite pentru siguranță", "${v.flashesHeld}")
     }
 }
-private val BANDS = listOf("sub", "bas", "bas sus", "medii j.", "medii", "medii s.", "prezență", "aer")
+private val BANDS = listOf("sub", "bas", "bas +", "mediu −", "mediu", "mediu +", "înalt", "aer")
 
 @Composable
 private fun Fact(name: String, value: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
