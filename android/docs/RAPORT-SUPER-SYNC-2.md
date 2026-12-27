@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.4.0)
+# Super Sync 2.0 – raport de performanță (4.5.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -228,3 +228,36 @@ Până acum capetele dădeau mai puțină lumină tocmai la basul puternic: acol
 Show-ul oprea raza la 35° față de verticală înspre cameră, adică la vreun metru și jumătate de cap pe tavan. Acum merge până la locurile arătate la «Setarea capetelor», dar nu mai jos de 62°. În simulare, cu harta camerei de la voi și ușa arătată la 68°, raza ajunge spre ușă la 50–60° (înainte: cel mult 35°), iar dincolo de vechea limită are cel mult 0,60 din lumină.
 
 **Prețul:** la 62° raza trece la înălțimea ochilor la circa 2 metri de cap. Cine stă mai aproape, chiar în direcția ei, o prinde în ochi. Comutatorul *Heads → Reglaje → «Tot tavanul, până la locurile arătate»* aduce înapoi limita veche.
+
+## 10. Albul doar la drop, drept în sus (4.5.0)
+
+**Măsurat pe filmul de la cabană cu 4.4.0** (91 de secunde): vreo 60 de clipiri albe, în 4–5 reprize, nu doar la dropuri. În 95 % din cadrele albe cel mai luminos punct era pe peretele cu televizorul, iar camera era de vreo 4 ori mai luminoasă decât peretele cu panouri; fără alb era de 2–3 ori mai întunecată decât el. Deci albul acoperea panourile.
+
+**Ce face 4.5.0, în simulare.** Piesa de laborator cu două dropuri, camera cu harta de la voi, cu și fără acordul «La maxim» (testul `DropWhiteTest`):
+
+| | Prima ascultare | Piesă știută |
+|---|---|---|
+| Când apare albul, după drop | 0,6 s | odată cu lovitura |
+| Până când | 3,8 s | 3,8 s |
+| Alb în altă parte a piesei | niciodată | niciodată |
+| Cât de departe de verticală e raza albă | sub 0,1° | 0° |
+| Clipiri albe pe secundă, cu acord / fără | 8 / 3 | 8 / 3 |
+| Cea mai mare putere a albului (cursorul la 60) | 0,52 | 0,52 |
+| Raza colorată la ritm puternic: pe tavan / pe perete | 100 % / 0 % | 100 % / 0 % |
+
+În 4.4.0 albul avea voie până la 1,00 în prima clipă a dropului și până la 0,8 după ea.
+
+**Pe sunetul filmelor mai vechi** (tot în simulare):
+
+| Filmul | Albul, prima ascultare | Albul, piesă știută | Partea de lumină care e albă |
+|---|---|---|---|
+| Sandstorm, filmul cu Super Sync (122 s) | de 3 ori | de 2 ori, la dropuri | 6 % / 4 % |
+| Sandstorm, filmul cu Levels MAX (121 s) | o dată | de 2 ori, la dropuri | 2 % / 4 % |
+| Sandstorm, altă zi (84 s) | de 2 ori | – | 5 % |
+| Filmul lung (253 s) | de 3 ori | de 3 ori | 3 % |
+
+* **Filmul nou, cu 4.4.0:** în bucata aceea de piesă nu e niciun drop (basul e la fel de tare de la început până aproape de sfârșit), deci cu 4.5.0 capetele ar fi rămas numai colorate.
+* **La prima ascultare** aplicația ghicește dropul după sunet: poate să-l piardă sau să ia drept drop o revenire puternică a basului. Cel mult o dată la 24 de secunde în cazul acesta.
+* **Tavanul e și el alb:** raza dreaptă în sus luminează și ea camera, doar că mai puțin și fără perete orbitor. Dacă tot acoperă panourile, se mută cursorul «Cât de tare bate albul capetelor».
+* **Dacă filtrele de pe discul de culori nu au nume** (*Heads → Culori*), raza e mereu albă, ca înainte, dar mai slabă.
+* **Capetele adevărate** au nevoie de timp să urce și să se oprească; programul așteaptă 0,08 s în plus după ce ar trebui să fie sus. Dacă în film se vede albul pe perete în prima clipă, timpul acesta trebuie mărit.

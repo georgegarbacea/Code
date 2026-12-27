@@ -6,7 +6,7 @@ import org.junit.Test
 import ro.geovila.lightstudio.core.*
 import kotlin.math.abs
 
-/** Super Sync 2.0 flashes with the song: where it strikes there is light.  White belongs to the strong rhythm; the heads move from beat to beat. */
+/** Super Sync 2.0 flashes with the song: where it strikes there is light, in the colours of the wall (white belongs to the drops, see [DropWhiteTest]); the heads move from beat to beat. */
 class RhythmFlashTest {
     /** Plays bars whose blows are on [on] (0..15) into a [Groove]. */
     private fun Groove.bars(n: Int, bpm: Float, on: Set<Int>, from: Int = 0, noise: Float = 0.6f): Int {
@@ -57,9 +57,9 @@ class RhythmFlashTest {
         for ((n, x) in listOf("max" to max, "no" to no, "bare" to bare, "dim" to dim)) println("SYNC flashes $n: kicks ${x.hit}/${x.kicks} off ${x.off} of ${x.ups} fast ${x.fast} coloured ${x.coloured} white ${x.whiteTop} wall dark ${x.wallDark} on ${x.storm} longest ${x.longest} dark ${x.dark} felt ${x.felt} | between: white ${x.restWhite} | moves on the beat ${x.onBeat} between ${x.between}")
         for (x in listOf(max, bare)) { assertTrue("a flash on every beat: ${x.hit} of ${x.kicks}", x.hit >= x.kicks * 0.93f && x.kicks > 60); assertTrue("both heads together only on a beat: ${x.off} of ${x.ups}", x.off < x.ups * 0.2f)
             assertTrue("never more than was said: ${x.fast}", x.fast in 5..LevelsShow.STORM_A_SECOND.toInt()); assertEquals("the wall is never lost", 0, x.wallDark); assertTrue("short: ${x.longest}", x.longest < 0.2f); assertTrue("dark in between: ${x.dark}", x.dark > 0.4f); assertTrue("the beat is felt: ${x.felt}", x.felt > 0.24f) }
-        assertTrue("white where the rhythm is strong: ${max.coloured} ${no.coloured}", max.coloured < 0.1f && no.coloured < 0.45f); assertTrue("and colour in the rest: ${max.restWhite} ${no.restWhite}", max.restWhite < 0.3f && no.restWhite < 0.3f)
+        assertTrue("a strong rhythm alone is no drop: colour, ${max.coloured} ${no.coloured}", max.coloured == 1f && no.coloured == 1f); assertTrue("and in the rest: ${max.restWhite} ${no.restWhite}", max.restWhite == 0f && no.restWhite == 0f)
         for (x in listOf(max, no)) assertTrue("still on the beat, quick in between: ${x.onBeat} ${x.between}", x.between > 1.5f * x.onBeat && x.between > 60f)
-        assertTrue("a white beam does not drown the wall, also where the bass is strongest: ${bare.whiteTop}", bare.whiteTop in 0.5f..0.8f); assertTrue("${dim.whiteTop}", dim.whiteTop < 0.2f)
+        assertTrue("filters nobody has named stay white: that does not drown the wall, also where the bass is strongest: ${bare.whiteTop}", bare.whiteTop in 0.3f..0.45f); assertTrue("${dim.whiteTop}", dim.whiteTop < 0.2f)
         assertTrue("without the consent one on a beat: ${no.fast}", no.fast <= 3); assertTrue("${no.hit} of ${no.kicks}", no.hit >= no.kicks * 0.9f && no.kicks > 40); assertTrue("${no.dark}", no.dark > 0.35f); assertTrue("felt ${no.felt}", no.felt > 0.7f)
     }
 
@@ -68,15 +68,15 @@ class RhythmFlashTest {
         val s = LabSong("weight", 126.0, listOf(LabPart("start", 16, pad = 0.04f, tune = 0.05f), LabPart("thin", 64, kick = 0.3f, snare = 0.2f, hats = 0.12f, bass = 0.04f, pad = 0.09f, tune = 0.15f), LabPart("full", 96, kick = 0.9f, snare = 0.2f, hats = 0.12f, bass = 0.35f, pad = 0.09f, tune = 0.15f)))
         val x = FloatArray((s.seconds * 44100).toInt()) { s.at(it / 44100.0) }; val at = 80 * 60f / 126f
         listOf(false, true).parallelStream().forEach { max ->
-            val e = ShowEngine(installedConfig(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0
+            val e = ShowEngine(ReplayLab.named(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0
             for (k in 0 until x.size / 735) { x.copyInto(buf, 0, k * 735, (k + 1) * 735); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = (k + 1) / 60f; val d = f.preview.d; val half = FloatArray(2); var mean = 0f
                 for (i in d.indices step 3) { val v = maxOf(d[i], d[i + 1], d[i + 2]); half[if (i < d.size / 2) 0 else 1] += v * v; mean += v }; mean /= d.size / 3; if (t > 2f) for (h in 0..1) guards[h].see(t, half[h] / (d.size / 6))
-                val h = (f.heads[0].dimmer + f.heads[1].dimmer) / 2f; val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
+                val h = f.heads.map { it.dimmer / filterLight(it.rgb) }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
                 if (t in at..at + 1.2f) { first = maxOf(first, h); firstWall = maxOf(firstWall, mean) }
                 if (e.stage2.arrivals != known) { known++; arrived = t - MusicSense.LASTING_S }; drops = e.stage2.drops + e.stage2.surges }
             for (p in 0..1) { head[p] = head[p] / n[p]; wall[p] = wall[p] / n[p] }
             println("SYNC weight max=$max: heads ${head.toList()} wall ${wall.toList()} first blow $first $firstWall, came at ${arrived - at} s, great blows $drops, flashes ${guards.map { it.most() }}")
-            assertTrue("heads ${head.toList()}", head[1] > 1.3f * head[0]); if (max) assertTrue("wall ${wall.toList()}", wall[1] > 1.3f * wall[0]); assertTrue("the first blow: $first $firstWall", first > 0.9f && firstWall > 0.6f)
+            assertTrue("heads ${head.toList()}", head[1] > (if (max) 1.3f else 1.1f) * head[0]); if (max) assertTrue("wall ${wall.toList()}", wall[1] > 1.3f * wall[0]); assertTrue("the first blow: $first $firstWall", first > 0.9f && firstWall > 0.6f)
             assertTrue("the moment is known: $arrived for $at", abs(arrived - at) < 0.8f && known == 1); assertTrue("once: $drops", drops in 1..3); assertTrue("${guards.map { it.most() }}", guards.all { it.most() <= (if (max) LevelsShow.STORM_A_SECOND.toInt() else 3) })
         }
     }

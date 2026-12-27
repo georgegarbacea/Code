@@ -138,16 +138,23 @@ class HeadChoreographer(private val count: Int) {
     /** Where head [i] stands, as the profile takes it. */
     fun x(i: Int) = pos[i][0]; fun y(i: Int) = pos[i][1]
     fun release() { fresh = true }
-    fun begin(m: HeadMove, beat: Float, mirrored: Boolean) { move = m; begun = beat; last = Float.NaN; flip = if (mirrored) -1f else 1f; turn++; down = when (m.surface) { Surface.WALL -> false; Surface.CEILING -> true; Surface.TURNS -> turn % 2 == 0 } }
+    /** The figures of now belong on the ceiling, where a guarded head has the choice: the wall is half a metre behind it and would shine back into the room. */
+    var ceiling = false; private set
+    private var risen = false; private val stay = FloatArray(count)
+    /** Seconds all heads have been standing straight up without moving. */
+    var upFor = 0f; private set
+    fun begin(m: HeadMove, beat: Float, mirrored: Boolean, overhead: Boolean = false) { ceiling = overhead; move = m; begun = beat; last = Float.NaN; flip = if (mirrored) -1f else 1f; turn++; down = when (m.surface) { Surface.WALL -> false; Surface.CEILING -> true; Surface.TURNS -> turn % 2 == 0 } }
 
     /** [beat] = the clock of the music, [size] 0..1 how far, [hold] = the figure stands still for now, [calm] 0..1 = how softly the motors follow, [lead] = seconds the orders go out early, [brave] 0..1 = speed counts more than the exact figure,
-     *  [dance] 0..1 = they go from beat to beat: quick between two beats, nearly still on them, where the light strikes. */
-    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f, dance: Float = 0f) {
+     *  [dance] 0..1 = they go from beat to beat: quick between two beats, nearly still on them, where the light strikes.
+     *  [up] = heads on the floor leave the figure, go straight up as fast as they can and stand there without moving; the figure waits for them. */
+    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f, dance: Float = 0f, up: Boolean = false) {
         if (fresh) { fresh = false; for (i in 0 until count) { pos[i][0] = from[i].px; pos[i][1] = from[i].py; vel[i].fill(0f); was[i].fill(Float.NaN) }; clock = 0f; last = Float.NaN }
         danced += (dance.coerceIn(0f, 0.9f) - danced) * min(1f, dt * 2f)
         val ahead = beat + lead / spb * (1f - stopT); val now = ahead - danced * sin(HeadMove.TAU * (ahead - floor(ahead))) / HeadMove.TAU
         if (last.isNaN()) { last = now; clock = 0f; for (w in was) w.fill(Float.NaN) }
-        stopT += ((if (hold) 1f else 0f) - stopT) * min(1f, dt * 5f)
+        if (up != risen) { risen = up; for (i in 0 until count) { was[i].fill(Float.NaN); stay[i] = (pos[i][0] + vel[i][0] * 0.1f).coerceIn(-1f, 1f) } }
+        stopT += ((if (hold || up) 1f else 0f) - stopT) * min(1f, dt * 5f)
         // the figure as fast as the motors can draw it, in halves, so that its turning points stay on the beats
         val half0 = brave > 0.6f && move.narrow; val quick = if (half0) 2f * asked else asked
         val l0 = limits.getOrNull(0); val need = if (l0 == null) 0f else 1.25f * size * (2f * PI.toFloat() / (move.beats * spb)) * max(70f / max(20f, l0.maxPan * pace), min(l0.tiltSpan, 60f) * 0.45f / max(20f, l0.maxTilt * pace)) * quick * (1f + 0.4f * danced) * (if (half0) 0.5f else 1f) * (if (move == HeadMove.TUNNEL || move == HeadMove.SPIRAL_MOVEMENT || move == HeadMove.FIGURE_EIGHT) 2f else 1f)
@@ -155,13 +162,18 @@ class HeadChoreographer(private val count: Int) {
         val half = if (need <= most) 1f else if (need <= 2f * most) 0.5f else if (need <= 4f * most) 0.25f else 0.125f
         slow += (half * quick - slow) * min(1f, dt * 2f)
         val d = now - last; last = now; clock += (if (d > 0f && d < 8f) d else 0f) * slow * (1f - stopT)
-        val at = clock
+        val at = clock; var there = up
         for (i in 0 until count) {
             val s = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat(); val lim = limits.getOrElse(i) { HeadLimits(45f, 30f, 160f, 110f, false) }
             move.at(at, s, spot); var x = (spot[0] * flip * move.amplitude * size).coerceIn(-1f, 1f); var y = (spot[1] * (0.45f + 0.55f * size)).coerceIn(-1f, 1f)
-            if (lim.onFloor) { val p = Choreographer.floorAngles(x, y, lim, down, lim.guarded); x = p.first; y = p.second } else { x *= 0.92f; y *= 0.92f }
+            if (up) {          // turning makes no difference to a beam that points straight up: only the lean has a way to go
+                drive(i, 0, stay[i], dt, lim.maxPan / max(1f, lim.panSpan), 0f, lim.panSpan); drive(i, 1, if (lim.onFloor) 0f else pos[i][1] + vel[i][1] * 0.1f, dt, lim.maxTilt / max(1f, lim.tiltSpan), 0f, lim.tiltSpan)
+                if (lim.onFloor && abs(pos[i][1]) * lim.tiltSpan > UP_LEAN || abs(vel[i][1]) * lim.tiltSpan > 12f || !lim.onFloor && abs(vel[i][0]) * lim.panSpan > 12f) there = false
+                continue }
+            if (lim.onFloor) { val p = Choreographer.floorAngles(x, y, lim, down || ceiling && lim.guarded && lim.tiltSpan <= EYES_TO, lim.guarded); x = p.first; y = p.second } else { x *= 0.92f; y *= 0.92f }
             drive(i, 0, x, dt, lim.maxPan * pace / max(1f, lim.panSpan), calm, lim.panSpan); drive(i, 1, y, dt, lim.maxTilt * pace / max(1f, lim.tiltSpan), calm, lim.tiltSpan)
         }
+        upFor = if (there) upFor + dt else 0f
     }
 
     /** A spring that knows where the target is going, inside the speed and the acceleration of the motor. */
@@ -178,4 +190,5 @@ class HeadChoreographer(private val count: Int) {
     /** Degrees a second of head [i] now. */
     fun speed(i: Int, lim: HeadLimits) = max(abs(vel[i][0]) * lim.panSpan, abs(vel[i][1]) * lim.tiltSpan)
     private val spot = FloatArray(2)
+    companion object { /** So far from the vertical (degrees) a beam still points straight up. */ const val UP_LEAN = 3f }
 }

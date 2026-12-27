@@ -207,7 +207,7 @@ private fun ShowTab(st: ShowState, live: Boolean) {
             if (live) MindLine()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
-            Hint("Albul vine doar la ritm puternic, în flash-uri scurte. De aici alegi cât să se vadă, ca să nu acopere panourile.")
+            Hint("Albul vine doar la dropurile mari, vreo 4 secunde: capetele stau nemișcate, drept în sus, și clipesc. În rest se plimbă colorat pe tavan. De aici alegi cât să se vadă albul, ca să nu acopere panourile.")
         }
     }
     @Composable fun styles() { for (row in Sync2Preset.entries.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +233,7 @@ private fun ShowTab(st: ShowState, live: Boolean) {
         slide("Varietatea efectelor", s.diversity) { o, v -> o.copy(diversity = v) }
         slide("Schimbarea culorilor", s.colour) { o, v -> o.copy(colour = v) }
         slide("Puterea dropului", s.drop) { o, v -> o.copy(drop = v) }
-        slide("Flash alb pe capete", s.white) { o, v -> o.copy(white = v) }
+        slide("Clipiri pe capete (albe la drop)", s.white) { o, v -> o.copy(white = v) }
         slide("Cât de încărcat e showul", s.complexity) { o, v -> o.copy(complexity = v) }
     }
     Panel("Ce muzică pui?") {

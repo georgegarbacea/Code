@@ -379,7 +379,6 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var tiltWas = FloatArray(0)             // where the tilt of each head was told to go in the frame before, for Super Sync 2.0
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
-    private val dressed = IntArray(8); private val dressedFor = FloatArray(8) { 1f }          // what each head has on its wheels, and since when
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
     var sync = SyncShow(Geometry(cfg.rows))
@@ -925,7 +924,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         wallLight.read(mix, geometry, dt)
         val one = IntArray(sides.size) { if (!byHand) -1 else if (sides[it] > 0) st.headColorR else st.headColor }          // one colour, picked for this head
         val own = palPicked || picked != null && picked.palette != "current" || st.mode == Mode.CHALET && look == null
-        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = known || burst || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50, push = burst || known && second, rhythm = if (second) stage2.rhythm else null)
+        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = known || burst || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50, push = burst || known && second, rhythm = if (second) stage2.rhythm else null, above = stage2.above)
         val flashing = levels.k > 0.5f
         sync.step(dt, st.duo == Duos.SYNC && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, drop, pal, inDark)
         val wallRgb = if (own && !levels.storming && one.all { it < 0 }) null else IntArray(cfg.fixtures.size) { i ->
@@ -936,7 +935,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // a drop that is known: the heads take their new place and turn their wheels in the dark before it, and are ready for the blow
         val headDrop = if (lively0 && map!!.song.drops.isNotEmpty()) inDark && !wasDark else drop; wasDark = inDark
         if (stage2.k > 0f) { stage2.drive(dt, mh.heads, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed * (0.75f + 0.5f * st.headsSpeed), it.maxTiltSpeed * (0.75f + 0.5f * st.headsSpeed), it.onFloor, cfg.guardDance && it.backDeg() != null) }, anyProfile, one, if (palPicked) headPal else null,
-            if (byHand) st.headGobo else -1, if (byHand) st.headPrism else -1, if (byHand) st.headRing else -1, cfg.haze, inDark); mh.follow() }
+            if (byHand) st.headGobo else -1, if (byHand) st.headPrism else -1, if (byHand) st.headRing else -1, cfg.haze, inDark,
+            if (levels.storming && levels.ruled) IntArray(2) { FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(it == 1)))) } else null, levels.turning); mh.follow() }
         else mh.step(dt, a, beat, kick, headDrop, MovingHeadShow.Request(
             mode = if (look != null || paired) Mode.PARTY else st.mode,
             section = look?.section ?: if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
@@ -978,11 +978,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val ruled = levels.storming && levels.ruled
-                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; if (!ruled) h.prism = 0 }
-                // what is really on the wheels: where nothing has to turn nothing has to be dark
-                val dress = h.rgb * 31 + h.prism; if (i < dressed.size) { if (!ruled || dress == dressed[i]) dressedFor[i] += dt else dressedFor[i] = 0f; dressed[i] = dress }
-                val wheels = if (ruled) i < dressed.size && dressedFor[i] < 0.2f else if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]
-                h.dimmer += (v * (if (ruled && h.rgb == 0xFFFFFF) stage2.whiteLight else 1f) - h.dimmer) * levels.k
+                if (levels.storming && !ruled) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = 0 }          // Super Sync 2.0 has dressed them itself
+                val wheels = if (ruled) false else if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]
+                h.dimmer += (v * (if (ruled) stage2.beam(if (sides[i] < 0) 0 else 1) else 1f) - h.dimmer) * levels.k
                 if (levels.stormy) h.strobe = 0f
                 // a wheel whose colours nobody has named yet stays white: then the ring alone brings the colour of the wall
                 val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads && !ruled

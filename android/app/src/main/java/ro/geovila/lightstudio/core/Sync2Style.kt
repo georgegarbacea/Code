@@ -27,7 +27,7 @@ enum class ShowGenre(val label: String, val lift: Int, val move: Float, val bass
 @Serializable
 data class Sync2Settings(
     val intensity: Int = 60, val bass: Int = 55, val movement: Int = 50, val diversity: Int = 65, val colour: Int = 55, val drop: Int = 65, val complexity: Int = 50,
-    /** How often the beams of the heads turn white and flash on the beat in strong passages; 0 = never. */
+    /** How often the beams of the heads open up and flash on the beat in strong passages; at a great drop they are white. 0 = never. */
     val white: Int = 50,
     /** How bright a white beam may get: open and white it is stronger than the whole wall. 0..100, see [whiteLight]. */
     val headsWhite: Int = 60,
@@ -86,6 +86,9 @@ class LightPalette(val id: String, val name: String, val main: Int, val second: 
 fun looksBright(rgb: Int): Float = (0.30f * (rgb shr 16 and 255) + 0.59f * (rgb shr 8 and 255) + 0.11f * (rgb and 255)) / 255f
 /** What a colour is multiplied with so that a blue evening is not a dark one. */
 fun eyeGain(rgb: Int): Float = (0.46f / (0.16f + looksBright(rgb))).coerceIn(0.78f, 1.25f)
+
+/** How much of its light a beam may give through a filter of this colour: yellow lets nearly everything through and is as hard on the eyes as white, blue and red are not. */
+fun filterLight(rgb: Int): Float = 1f - 0.4f * smoothstep(0.55f, 0.9f, looksBright(rgb))
 
 /** What the colour wheel can really show of a colour, 0 = something else, 1 = that very one; white filters nobody has named count as white. */
 fun wheelFit(wheel: List<WheelSlot>, rgb: Int): Float {

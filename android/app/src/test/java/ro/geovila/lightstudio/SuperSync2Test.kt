@@ -36,28 +36,28 @@ class SuperSync2Test {
             "| Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n" + all.joinToString("\n") { head(it) } + "\n\nEnergia piesei cu urcare lungă, la fiecare 15 secunde: ${c.joinToString(" ")}\n")
     }
 
-    /** The heads are half of the show: in a strong passage every beat is theirs with full power (white is held back, or it would drown the wall), white flashes come and go, and the slider at 0 means never. */
+    /** The heads are half of the show: in a strong passage every beat is theirs with full power, in colour: white waits for a drop, and this song has none. */
     @Test fun theHeadsStrike() {
         val names = listOf(0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0)
         val cfg = installedConfig().let { b -> b.copy(fixtureProfiles = b.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }) }
         val song = { LabSong("long party", 126.0, listOf(LabPart("quiet", 32, pad = 0.04f, tune = 0.05f), LabPart("party", 192, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f))) }
         val runs = listOf(50, 0).parallelStream().map { w ->
             val s = song(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(auto = false, white = w)); val buf = FloatArray(735)
-            var white = 0; var colour = 0; var goboInFlash = 0; var beat = -1; var top = 0f; var least = 9f; var quiet = 0f; val tops = ArrayList<Float>(); val rests = ArrayList<Float>(); var phrases = 0; var was = false
+            var white = 0; var colour = 0; var beat = -1; var top = 0f; var least = 9f; var quiet = 0f; val tops = ArrayList<Float>(); val rests = ArrayList<Float>()
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val a = an.process(buf); val f = e.step(ReplayLab.DT, a, st); val t = k / 60f; val v = f.heads.maxOf { it.dimmer }
                 if (t in 6f..14f) quiet = maxOf(quiet, v); if (t < 24f) continue
-                if (a.beatCount != beat) { if (beat >= 0) { tops += top; rests += least }; beat = a.beatCount; top = 0f; least = 9f }; top = maxOf(top, if (f.heads.maxBy { it.dimmer }.rgb == 0xFFFFFF) v / Sync2Settings().whiteLight else v); least = minOf(least, v)
-                if (v > 0.3f) { val w0 = f.heads[0].rgb == 0xFFFFFF; if (w0) white++ else colour++; if (w0 && e.stage2.flash && f.heads[0].gobo != 0) goboInFlash++; if (w0 && !was) phrases++; was = w0 } }
-            println("SYNC heads white=$w: beats ${tops.size}, over 80 % ${tops.count { it > 0.8f }}, rest ${rests.average()}, quiet $quiet, lit white $white colour $colour, phrases $phrases, gobo in a flash $goboInFlash")
+                if (a.beatCount != beat) { if (beat >= 0) { tops += top; rests += least }; beat = a.beatCount; top = 0f; least = 9f }; top = maxOf(top, v / filterLight(f.heads.maxBy { it.dimmer }.rgb)); least = minOf(least, v)
+                if (v > 0.3f) { if (f.heads.any { it.dimmer > 0.02f && it.rgb == 0xFFFFFF }) white++ else colour++ } }
+            println("SYNC heads white=$w: beats ${tops.size}, over 80 % ${tops.count { it > 0.8f }}, rest ${rests.average()}, quiet $quiet, lit white $white colour $colour")
             assertTrue("beats with full light ${tops.count { it > 0.8f }} of ${tops.size}", tops.count { it > 0.8f } > 0.8f * tops.size); assertTrue("dark between them ${rests.average()}", rests.average() < 0.3f); assertTrue("quiet music, quiet beams: $quiet", quiet < 0.55f)
-            if (w > 0) { assertTrue("white $white of ${white + colour}", white > 0.12f * (white + colour) && white < 0.6f * (white + colour)); assertTrue("$phrases times", phrases >= 2); assertTrue("$goboInFlash", goboInFlash < 0.1f * white) } else assertEquals("never", 0, white)
+            assertEquals("no drop, no white", 0, white); assertTrue("$colour", colour > 1000)
             tops.average() }.toList(); assertEquals(2, runs.size)
     }
 
     /** The rule of the owner: strong and fast music = much light and much movement, slow music = little light and slow movement. */
     @Test fun strongIsMuchSlowIsLittle() {
         fun song(bpm: Double, strong: Boolean) = LabSong("$bpm", bpm, listOf(LabPart("start", 16, pad = 0.05f, tune = 0.06f), if (strong) LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f) else LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.3f, snare = 0.08f, hats = 0.03f, bass = 0.08f, pad = 0.07f, tune = 0.12f, pattern = floatArrayOf(0f, 2f))))
-        val got = listOf(66.0 to false, 76.0 to false, 104.0 to true, 128.0 to true).parallelStream().map { (bpm, strong) -> val s = song(bpm, strong); val cfg = installedConfig(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val buf = FloatArray(735)
+        val got = listOf(66.0 to false, 76.0 to false, 104.0 to true, 128.0 to true).parallelStream().map { (bpm, strong) -> val s = song(bpm, strong); val cfg = ReplayLab.named(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val buf = FloatArray(735)
             var way = 0f; var light = 0f; var beam = 0f; val tops = ArrayList<Float>(); var n = 0; val px = FloatArray(2); val py = FloatArray(2); val from = 16 * 60 / bpm + 16
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st)
                 if (k / 60f > from) { n++; light += f.preview.d.average().toFloat(); val v = f.heads.maxOf { it.dimmer }; beam += v; tops += v; f.heads.forEachIndexed { i, h -> way += kotlin.math.hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) / 2f } }; f.heads.forEachIndexed { i, h -> px[i] = h.px; py[i] = h.py } }

@@ -23,7 +23,8 @@ import kotlin.math.sin
  *
  * With a [Rhythm] (Super Sync 2.0) the flashes are not figures of this class any more but the blows of the song itself: a
  * beat strikes the wall and both heads, what the song plays between the beats is shorter, lower and thrown from head to
- * head.  The beams are white, for this is only for the strongest passages; the wall and the rings keep the colours.
+ * head.  The beams wear the colours of the wall.  Only at a great drop, while they stand straight up and still, they are
+ * white and flash on the sixteenths as in "Levels MAX" (above in [step]).
  */
 class LevelsShow(private val g: Geometry) {
     enum class Stage { LOW, CLIMB, GROOVE, PEAK }
@@ -47,6 +48,9 @@ class LevelsShow(private val g: Geometry) {
     private var ruling = false; private var tickN = Int.MIN_VALUE; private var song = 0; private var filling = false; private var lights = 0; private var hold = 0.028f; private var lastSlot = -1; private var heardT = 9f; private var heardHard = false; private var heardForce = 0.5f
     private val struck = FloatArray(2); private var struckT = 9f; private var struckFor = 0f
     private var twoColours = false
+    /** The song decides, and the colours of the next two bars are known already: now the wheels of the heads can turn, in the dark before the beat. */
+    var turning = false; private set
+    private var skyTick = Int.MIN_VALUE; private var skyBar = 0
     /** The place in the palette for a head: that of the wall, and where its halves differ, that of its half. */
     fun colourOf(right: Boolean) = headColour + (if (twoColours && right) SECOND else 0f)
     /** False while the colour wheels are still turning to what the storm asks for. */
@@ -75,10 +79,11 @@ class LevelsShow(private val g: Geometry) {
     private var blastT = 9f; private var glow = 0.1f; private var held = 0f
     private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
 
-    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false, rhythm: Rhythm? = null) {
+    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false, rhythm: Rhythm? = null, above: Boolean = false) {
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on) { ruling = false; if (k < 0.01f) { k = 0f; stormy = false; ruled = false; return } }
         if (on) { stormy = storm && fast; val now = stormy && push && rhythm != null; if (now && !ruling) { k = 1f; whiteHeads = true; tickN = Int.MIN_VALUE }; ruled = now; ruling = now; inColour = stormy && (coloured || ruled) }
-        if (rhythm == null) ruled = false else if (ruled) { byTheSong(dt, a, rhythm, quickWall); blast(dt, a, rhythm); return }
+        if (rhythm == null || !ruled) turning = false
+        if (rhythm == null) ruled = false else if (ruled) { byTheSong(dt, a, rhythm, quickWall); blast(dt, a, rhythm); if (above) sky(a, rhythm) else { skyTick = Int.MIN_VALUE; skyBar = 0 }; return }
         t += dt; since += dt; bassAge += dt
         if (kick) bassAge = 0f
         val climbing = m.part == SongPart.BUILD || a.buildup > 0.5f
@@ -161,6 +166,7 @@ class LevelsShow(private val g: Geometry) {
             tickN = count; lights = 0
             if (beats % 8 == 0) { figure = nextFigure(beats); n = 0; hue = (hue + 0.29f) % 1f; headColour = hue; twoColours = figure == Figure.SIDES || figure == Figure.COLUMNS }
         }
+        turning = beats % 8 == 7 && (1f - phase) * 60f / bpm < 0.22f; if (turning) { headColour = (hue + 0.29f) % 1f; twoColours = nextFigure(beats + 1).let { it == Figure.SIDES || it == Figure.COLUMNS } }
         song = y.mask; filling = y.fill; if (y.score && !filling) { byHeart(dt, a, y, count, phase, quickWall); return }; struckT = 9f; val rate = bpm / 60f
         val per = if (!filling) (if (rate * 4f <= MOST_A_SECOND) 4 else 2) else if (rate * 8f <= STORM_A_SECOND) 8 else if (rate * 6f <= STORM_A_SECOND) 6 else 4; div = per
         val slot = (phase * per).toInt(); val into = (phase * per - slot) / rate / per; val beatHere = slot == 0; val bar = Math.floorMod(count, 4)
@@ -196,6 +202,16 @@ class LevelsShow(private val g: Geometry) {
         else if (into < 0.05f) held = if (y.boom < 0.7f) 0f else max(held, min(head[0], head[1]))
         else if (held > 0f) { val lit = into < min(0.17f, 0.36f * spb); head.fill(if (lit) held else 0f); if (lit) { env.fill(1f); accent = max(accent, held) } }
         val long = min(0.42f, 0.8f * spb); if (blastT < long && !a.silent) { env.fill(1f); accent = 1f; hold = 0f; head.fill(1f); white = max(white, 0.9f * (1f - blastT / long)); since = 0f }; blastT += dt
+    }
+
+    /** A great drop: both heads stand straight up in white and are full or dark on the sixteenths, one bar together, one bar from head to head. */
+    private fun sky(a: AudioFeatures, y: Rhythm) {
+        val pos = if (y.quick) y.pos * 2f else y.pos; val rate = (if (y.quick) 2f * y.bpm else y.bpm).coerceIn(60f, 210f) / 60f; val count = floor(pos).toInt(); val phase = (pos - count).coerceIn(0f, 0.999f); val beat = Math.floorMod(count, 4)
+        if (count != skyTick) { if (skyTick != Int.MIN_VALUE && beat == 0) skyBar++; skyTick = count }
+        val per = if (rate * 4f <= MOST_A_SECOND) 4 else 2; val slot = (phase * per).toInt(); val into = (phase * per - slot) / rate / per
+        val lit = !a.silent && STORM[skyBar % STORM.size] shr (15 - (beat * 4 + slot * 4 / per)) and 1 == 1 && into < max(0.052f, 0.55f / rate / per)
+        for (s in 0..1) head[s] = if (lit && (skyBar % 2 == 0 || slot % 2 == s)) 1f else 0f
+        if (blastT < 0.2f && !a.silent) head.fill(1f)
     }
 
     /** One frame of a song that is known by heart: every blow has the light it deserves, in the moment it comes. */
