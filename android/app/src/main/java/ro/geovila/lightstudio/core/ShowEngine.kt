@@ -379,6 +379,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var tiltWas = FloatArray(0)             // where the tilt of each head was told to go in the frame before, for Super Sync 2.0
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
+    private val dressed = IntArray(8); private val dressedFor = FloatArray(8) { 1f }          // what each head has on its wheels, and since when
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
     var sync = SyncShow(Geometry(cfg.rows))
@@ -477,7 +478,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         coastPh += dt * (if (l.bpm in 50f..200f) l.bpm else 110f) / 60f; while (coastPh >= 1f) { coastPh -= 1f; coastN++ }
         val hit = kotlin.math.exp(-coastPh * 5f)
         return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence,
-            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, x = l.x)
+            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, groove = l.groove, grooveDense = l.grooveDense, quick = l.quick, blows = l.blows, blowHard = l.blowHard, x = l.x)
     }
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
@@ -922,7 +923,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         wallLight.read(mix, geometry, dt)
         val one = IntArray(sides.size) { if (!byHand) -1 else if (sides[it] > 0) st.headColorR else st.headColor }          // one colour, picked for this head
         val own = palPicked || picked != null && picked.palette != "current" || st.mode == Mode.CHALET && look == null
-        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = known || burst && !stage2.stormWhite || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50, push = burst)
+        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = known || burst || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50, push = burst || known && second, rhythm = if (second) stage2.rhythm else null)
         val flashing = levels.k > 0.5f
         sync.step(dt, st.duo == Duos.SYNC && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, drop, pal, inDark)
         val wallRgb = if (own && !levels.storming && one.all { it < 0 }) null else IntArray(cfg.fixtures.size) { i ->
@@ -974,11 +975,15 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (lively0 && map!!.sinceDrop in 0f..0.5f && !a.silent && levels.k <= 0f && stage2.k <= 0f) { val blow = min(1f, kotlin.math.exp(-(map.sinceDrop - 0.15f) * 6f)); for (h in mh.heads) h.dimmer = max(h.dimmer, blow) }
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
-            for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
+            for (i in sides.indices) { val h = mh.heads[i]; val ruled = levels.storming && levels.ruled
+                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; if (!ruled) h.prism = 0 }
+                // what is really on the wheels: where nothing has to turn nothing has to be dark
+                val dress = h.rgb * 31 + h.prism; if (i < dressed.size) { if (!ruled || dress == dressed[i]) dressedFor[i] += dt else dressedFor[i] = 0f; dressed[i] = dress }
+                val wheels = if (ruled) i < dressed.size && dressedFor[i] < 0.2f else if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]
+                h.dimmer += (v * (if (ruled && h.rgb == 0xFFFFFF) stage2.whiteLight else 1f) - h.dimmer) * levels.k
                 if (levels.stormy) h.strobe = 0f
-                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = if (burst && stage2.stormWide) max(0, (anyProfile?.prisms?.size ?: 0) - 1) else 0 }
                 // a wheel whose colours nobody has named yet stays white: then the ring alone brings the colour of the wall
-                val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads
+                val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads && !ruled
                 if (flashing) h.ring = if (v > 0.25f) (if (levels.storming) (if (filter) FixtureDmx.fullBright(h.rgb) else FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))))) else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
             }
         }

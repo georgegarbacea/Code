@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.2.0)
+# Super Sync 2.0 – raport de performanță (4.3.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -144,3 +144,31 @@ Același sunet din film, trecut prin motor; valorile sunt medii pe 15 secunde, *
 * **Liniște:** șase tablouri (lavă, licurici, maree, nori, jar, coloane). Niciun punct nu își schimbă lumina cu mai mult de 0,02 de la un cadru la altul.
 * **Culori:** într-o seară simulată de 24 de minute au apărut toate cele 20 de palete, iar fiecare șesime a cercului de culori a avut între 10 % și 28 % din alegeri.
 * **Ce rămâne:** când începutul unei piese lente e numărat la tempo dublu, capetele se pot mișca prea repede circa zece secunde, până se corectează tempoul.
+
+## 6. Clipiri pe loviturile piesei (4.3.0)
+
+Două filme de două minute cu aceeași piesă (circa 130 de bătăi pe minut), unul cu Levels MAX și unul cu Super Sync 2.0 (4.2.0). Din imagine, pe peretele din spatele
+capetelor:
+
+| | Levels MAX | Super Sync 2.0 (4.2.0) |
+|---|---|---|
+| Cât timp peretele e alb și luminat | 52 % | 0,2 % |
+| Cele mai multe aprinderi într-o secundă | 10 | 3 |
+| Cât ține o aprindere (mediana) | 0,10 s | 0,17 s, apoi se stinge încet |
+| Cât se simte bătaia în lumină (0 = deloc, 1 = numai bătaia), partea puternică | 0,04–0,11 | 0,37–0,92 |
+
+Levels MAX e luminos, dar clipește uniform, pe tipare fixe. Super Sync era pe bătaie, dar slab și lung. Același sunet, trecut prin motorul 4.3.0, **numai în simulare**,
+în partea puternică (75–119 s), fără rafale:
+
+| | Levels MAX | 4.3.0 «La maxim» | 4.3.0 fără clipiri rapide |
+|---|---|---|---|
+| Aprinderi pe secundă | 6,0 | 4,7 (până la 17 în rafale) | 2,2 |
+| Aprinderi care cad pe o lovitură a piesei (la întâmplare ar fi 55 %) | 61 % | 63–68 % | 98 % |
+| Cât se simte bătaia în lumina capetelor | 0,08 | 0,32–0,38 | 0,97 |
+| Lumina albă pe bătaie / între bătăi | 1 / 1 | 0,40 / 0,20 | 0,50 / – |
+
+* **Piesa de laborator:** toate cele 94 de lovituri urmărite au primit lumină, la cel mult 90 ms înainte și 45 ms după (lumina e cerută mai devreme cu cât îi ia să ajungă). Nicio aprindere mai lungă de 0,12 s.
+* **Mișcarea:** în partea puternică motoarele primesc cam 100 °/s pe bătaie și 200 °/s între bătăi.
+* **Albul:** cursorul merge de la o zecime din lumină la toată; pornește de la 40 %. Cât e potrivit în camera voastră se vede numai acolo.
+* **Ce rămâne:** proporția de 63–68 % e doar puțin peste întâmplare, fiindcă piesa are multe lovituri mici și sunetul e luat din film, cu voci peste el; diferența mare e la bătaie. Pe capetele adevărate nu a fost încă filmat.
+

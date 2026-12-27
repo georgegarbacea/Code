@@ -5,20 +5,20 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.2.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 4.3.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
 ## 1. Merge? (5 minute)
 
 *Lumini → SUPER SYNC 2.0 → Pornește.* Nu e niciun stil de ales. La întrebarea «La maxim când ritmul e puternic?» răspunde «Da» numai dacă toți cei din cameră știu
-că vor fi clipiri rapide și nimeni nu are epilepsie sau nu e sensibil la lumini; altfel, «Fără clipiri rapide». Pune o piesă obișnuită, apoi una lentă, apoi una cu drop.
+că vor fi clipiri rapide, nu sunt copii sau adolescenți în cameră și nimeni nu are epilepsie sau nu e sensibil la lumini; altfel, «Fără clipiri rapide». Pune o piesă obișnuită, apoi una lentă, apoi una cu drop.
 
 | Ce urmărești | Bine | Nu e bine |
 |---|---|---|
 | Fără muzică | lumină aproape stinsă după câteva secunde | rămâne tare |
 | Piesă lentă | perete aproape întunecat, câteva lumini difuze care se plimbă încet; capetele abia luminează | bătăi, salturi de lumină, capete care aleargă |
-| Ritm puternic, cu «Da, la maxim» | tot peretele și capetele lovesc des, ca la Levels MAX; capetele traversează camera | pare liniștit sau rămâne aprins între lovituri |
+| Ritm puternic, cu «Da, la maxim» | flash alb scurt pe bătaie, cu panourile în culoare la vedere; din când în când o rafală; capetele traversează camera și aproape stau pe bătaie | clipește pe lângă ritm, albul acoperă panourile (mută «Cât de tare bate albul capetelor») sau rămâne aprins între lovituri |
 | Refren / drop | lumină mare, mișcare largă, puțin întuneric chiar înainte de drop | arată ca strofa |
 | Cinci minute la rând | nu recunoști aceeași imagine de două ori | se repetă |
 | Capetele | doar pe peretele din spate, pe tavan (sau pe podeaua din fața lor) | lumină în ochi: **STINGE TOT** |

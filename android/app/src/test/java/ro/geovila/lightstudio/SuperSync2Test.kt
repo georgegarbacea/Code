@@ -36,7 +36,7 @@ class SuperSync2Test {
             "| Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n" + all.joinToString("\n") { head(it) } + "\n\nEnergia piesei cu urcare lungă, la fiecare 15 secunde: ${c.joinToString(" ")}\n")
     }
 
-    /** The heads are half of the show: in a strong passage every beat is theirs with full power, white flashes come and go, and the slider at 0 means never. */
+    /** The heads are half of the show: in a strong passage every beat is theirs with full power (white is held back, or it would drown the wall), white flashes come and go, and the slider at 0 means never. */
     @Test fun theHeadsStrike() {
         val names = listOf(0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0)
         val cfg = installedConfig().let { b -> b.copy(fixtureProfiles = b.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }) }
@@ -46,7 +46,7 @@ class SuperSync2Test {
             var white = 0; var colour = 0; var goboInFlash = 0; var beat = -1; var top = 0f; var least = 9f; var quiet = 0f; val tops = ArrayList<Float>(); val rests = ArrayList<Float>(); var phrases = 0; var was = false
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val a = an.process(buf); val f = e.step(ReplayLab.DT, a, st); val t = k / 60f; val v = f.heads.maxOf { it.dimmer }
                 if (t in 6f..14f) quiet = maxOf(quiet, v); if (t < 24f) continue
-                if (a.beatCount != beat) { if (beat >= 0) { tops += top; rests += least }; beat = a.beatCount; top = 0f; least = 9f }; top = maxOf(top, v); least = minOf(least, v)
+                if (a.beatCount != beat) { if (beat >= 0) { tops += top; rests += least }; beat = a.beatCount; top = 0f; least = 9f }; top = maxOf(top, if (f.heads.maxBy { it.dimmer }.rgb == 0xFFFFFF) v / Sync2Settings().whiteLight else v); least = minOf(least, v)
                 if (v > 0.3f) { val w0 = f.heads[0].rgb == 0xFFFFFF; if (w0) white++ else colour++; if (w0 && e.stage2.flash && f.heads[0].gobo != 0) goboInFlash++; if (w0 && !was) phrases++; was = w0 } }
             println("SYNC heads white=$w: beats ${tops.size}, over 80 % ${tops.count { it > 0.8f }}, rest ${rests.average()}, quiet $quiet, lit white $white colour $colour, phrases $phrases, gobo in a flash $goboInFlash")
             assertTrue("beats with full light ${tops.count { it > 0.8f }} of ${tops.size}", tops.count { it > 0.8f } > 0.8f * tops.size); assertTrue("dark between them ${rests.average()}", rests.average() < 0.3f); assertTrue("quiet music, quiet beams: $quiet", quiet < 0.55f)
@@ -58,12 +58,12 @@ class SuperSync2Test {
     @Test fun strongIsMuchSlowIsLittle() {
         fun song(bpm: Double, strong: Boolean) = LabSong("$bpm", bpm, listOf(LabPart("start", 16, pad = 0.05f, tune = 0.06f), if (strong) LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f) else LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.3f, snare = 0.08f, hats = 0.03f, bass = 0.08f, pad = 0.07f, tune = 0.12f, pattern = floatArrayOf(0f, 2f))))
         val got = listOf(66.0 to false, 76.0 to false, 104.0 to true, 128.0 to true).parallelStream().map { (bpm, strong) -> val s = song(bpm, strong); val cfg = installedConfig(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val buf = FloatArray(735)
-            var way = 0f; var light = 0f; var beam = 0f; var n = 0; val px = FloatArray(2); val py = FloatArray(2); val from = 16 * 60 / bpm + 16
+            var way = 0f; var light = 0f; var beam = 0f; val tops = ArrayList<Float>(); var n = 0; val px = FloatArray(2); val py = FloatArray(2); val from = 16 * 60 / bpm + 16
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st)
-                if (k / 60f > from) { n++; light += f.preview.d.average().toFloat(); beam += f.heads.maxOf { it.dimmer }; f.heads.forEachIndexed { i, h -> way += kotlin.math.hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) / 2f } }; f.heads.forEachIndexed { i, h -> px[i] = h.px; py[i] = h.py } }
-            floatArrayOf(light / n, beam / n, way / n * 60f) }.toList()
-        println("SYNC rule (light, beam, °/s): ${got.map { it.toList() }}")
-        for (slow in got.take(2)) for (fast in got.drop(2)) { assertTrue("light ${slow[0]} ${fast[0]}", fast[0] > 1.5f * slow[0]); assertTrue("beams ${slow[1]} ${fast[1]}", fast[1] > 1.4f * slow[1]); assertTrue("movement ${slow[2]} ${fast[2]}", slow[2] < 40f && fast[2] > 85f) }
+                if (k / 60f > from) { n++; light += f.preview.d.average().toFloat(); val v = f.heads.maxOf { it.dimmer }; beam += v; tops += v; f.heads.forEachIndexed { i, h -> way += kotlin.math.hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) / 2f } }; f.heads.forEachIndexed { i, h -> px[i] = h.px; py[i] = h.py } }
+            floatArrayOf(light / n, beam / n, way / n * 60f, tops.sorted()[tops.size * 95 / 100]) }.toList()
+        println("SYNC rule (light, beam, °/s, its height): ${got.map { it.toList() }}")
+        for (slow in got.take(2)) for (fast in got.drop(2)) { assertTrue("light ${slow[0]} ${fast[0]}", fast[0] > 1.5f * slow[0]); assertTrue("beams, dark between the flashes and all: ${slow[1]} ${fast[1]}", fast[1] > 1.15f * slow[1]); assertTrue("a blow is a blow: ${slow[3]} ${fast[3]}", fast[3] > 1.5f * slow[3]); assertTrue("movement ${slow[2]} ${fast[2]}", slow[2] < 40f && fast[2] > 85f) }
     }
 
     /** Quiet music: a few soft lights on a dark wall that wander and never jump; the heads hardly glow. With the drum they are gone. */
@@ -88,13 +88,13 @@ class SuperSync2Test {
     @Test fun atItsStrongest() {
         class Run(val storm: Float, val quietStorm: Int, val fast: Int, val travel: Float, val calmTravel: Float, val eyes: Int, val speed: Float, val white: Int, val top: Float)
         val song = { LabSong("long party", 126.0, listOf(LabPart("quiet", 32, pad = 0.04f, tune = 0.05f), LabPart("party", 192, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f), LabPart("rest", 32, pad = 0.04f, tune = 0.05f))) }
-        fun run(max: Boolean, guest: Boolean = false): Run { val s = song(); val cfg = installedConfig().copy(guestMode = guest); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735)
+        fun run(max: Boolean, guest: Boolean = false): Run { val s = song(); val cfg = ReplayLab.named().copy(guestMode = guest); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735)
             var storm = 0; var quiet = 0; var n = 0; var calmN = 0; val ups = ArrayDeque<Int>(); var fast = 0; var up = false; var eyes = 0; var way = 0f; var calmWay = 0f; var speed = 0f; var white = 0; var top = 0f; val px = FloatArray(2); val py = FloatArray(2)
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = k / 60f; val strong = t in 25f..104f
                 var d = 0f; f.heads.forEachIndexed { i, h -> val fx = cfg.fixtures[i]; val a = (h.px - px[i]) * fx.panSpanDeg; val b = (h.py - py[i]) * fx.tiltSpanDeg; if (k > 60) { d += kotlin.math.hypot(a, b) / 2f; speed = maxOf(speed, kotlin.math.abs(a) * 60f, kotlin.math.abs(b) * 60f) }; px[i] = h.px; py[i] = h.py
                     if (h.dimmer > 0.02f && inTheEyes(fx, cfg.profile(fx.profileId)!!, h.px, h.py)) eyes++ }
                 if (strong) { n++; way += d; if (e.stage2.storm) storm++; if (f.heads[0].rgb == 0xFFFFFF) white++ } else if (t < 14f) { calmN++; calmWay += d; if (e.stage2.storm) quiet++ }
-                val v = f.heads.maxOf { it.dimmer }; top = maxOf(top, v); if (v > 0.5f && !up) { up = true; ups.addLast(k) } else if (v < 0.2f) up = false; while (ups.isNotEmpty() && k - ups.first() > 60) ups.removeFirst(); fast = maxOf(fast, ups.size) }
+                val v = f.heads.maxOf { if (it.rgb == 0xFFFFFF) it.dimmer / Sync2Settings().whiteLight else it.dimmer }; top = maxOf(top, v); if (v > 0.45f && !up) { up = true; ups.addLast(k) } else if (v < 0.2f) up = false; while (ups.isNotEmpty() && k - ups.first() > 60) ups.removeFirst(); fast = maxOf(fast, ups.size) }
             return Run(storm.toFloat() / n, quiet, fast, way / n * 60f, calmWay / calmN * 60f, eyes, speed, white, top) }
         val (no, yes, guest) = listOf({ run(false) }, { run(true) }, { run(true, true) }).parallelStream().map { it() }.toList()
         println("SYNC max: storm ${yes.storm} flashes ${yes.fast} travel ${yes.travel} calm ${yes.calmTravel} fastest ${yes.speed}; without: flashes ${no.fast} travel ${no.travel} calm ${no.calmTravel}; guest: ${guest.storm} ${guest.fast}")

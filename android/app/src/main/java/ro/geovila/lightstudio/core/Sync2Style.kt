@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * What kind of music the owner says it is.  The app never claims to recognise a genre by itself: with [AUTO] only tempo,
@@ -28,6 +29,8 @@ data class Sync2Settings(
     val intensity: Int = 60, val bass: Int = 55, val movement: Int = 50, val diversity: Int = 65, val colour: Int = 55, val drop: Int = 65, val complexity: Int = 50,
     /** How often the beams of the heads turn white and flash on the beat in strong passages; 0 = never. */
     val white: Int = 50,
+    /** How bright a white beam may get: open and white it is stronger than the whole wall. 0..100, see [whiteLight]. */
+    val headsWhite: Int = 60,
     /** Nobody has to choose a style: the show follows the music from quiet to everything there is; the sliders count only without it. */
     val auto: Boolean = true,
     val preset: String = "BALANCED", val genre: String = "AUTO",
@@ -40,7 +43,9 @@ data class Sync2Settings(
     /** What the sliders would be for music of this strength, [w] 0..1. */
     fun following(w: Float): Sync2Settings { fun m(a: Int, b: Int) = (a + (b - a) * w.coerceIn(0f, 1f)).toInt()
         return copy(intensity = m(46, 100), bass = m(38, 90), movement = m(22, 100), diversity = m(60, 85), colour = m(40, 80), drop = 100, complexity = m(32, 80), white = m(0, 80)) }
-    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100),
+    /** The eye measures in ratios: from a tenth of the light over two fifths (where it starts) to all of it. */
+    val whiteLight: Float get() = 10f.pow(headsWhite / 100f - 1f)
+    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
 

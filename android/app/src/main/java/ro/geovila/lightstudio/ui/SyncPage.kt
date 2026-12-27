@@ -78,17 +78,17 @@ private fun signed(v: Float) = (if (v > 0f) "+" else "") + "%.0f".format(v)
 @Composable
 internal fun rememberSyncStart(run: Boolean = true, after: () -> Unit = {}): () -> Unit {
     val starter = rememberStarter(); var ask by remember { mutableStateOf(false) }
-    fun go(max: Boolean) { ask = false; ShowController.superSync2(max); if (run && !ShowController.status.value.live) starter.start(); after() }
+    fun go(max: Boolean) { ask = false; ShowController.superSync2(max); if (run && !ShowController.status.value.live) starter.begin(); after() }
     if (ask) FastFlashDialog({ go(true) }, { go(false) }) { ask = false }
     return { val st = ShowController.state.value; if (ShowController.config.value.guestMode) go(false) else if (st.syncMax && st.onSync2()) go(true) else ask = true }
 }
 
 @Composable
-private fun FastFlashDialog(yes: () -> Unit, no: () -> Unit, close: () -> Unit) {
+internal fun FastFlashDialog(yes: () -> Unit, no: () -> Unit, close: () -> Unit) {
     val minutes = ShowController.config.value.safety.maxMinutes
     AlertDialog(onDismissRequest = close, containerColor = C.surface,
         title = { Text("⚡ La maxim când ritmul e puternic?", color = C.warn) },
-        text = { Text("În părțile puternice, panourile și capetele lovesc ca la Levels MAX: până la ${LevelsShow.STORM_A_SECOND.toInt()} clipiri pe secundă, la intensitate maximă.\n\nNu e recomandat persoanelor cu epilepsie sau sensibile la lumini: poate declanșa crize. Alege «Da» doar dacă toți cei din cameră știu și sunt de acord.\n\nDupă ${if (minutes == 60) "o oră" else "$minutes minute"} clipirile rapide se opresc singure, iar showul merge mai departe.", color = C.text) },
+        text = { Text("În părțile puternice, panourile și capetele clipesc pe loviturile piesei: până la ${LevelsShow.STORM_A_SECOND.toInt()} clipiri pe secundă.\n\nNu porni dacă în cameră sunt copii, adolescenți sau cineva cu epilepsie ori sensibil la lumini: poate declanșa crize, chiar și la cine nu a mai avut. Alege «Da» doar dacă toți cei din cameră știu și sunt de acord.\n\nDupă ${if (minutes == 60) "o oră" else "$minutes minute"} clipirile rapide se opresc singure, iar showul merge mai departe.", color = C.text) },
         confirmButton = { TextButton(yes) { Text("Da, la maxim", color = C.warn) } }, dismissButton = { TextButton(no) { Text("Fără clipiri rapide") } })
 }
 
@@ -205,6 +205,8 @@ private fun ShowTab(st: ShowState) {
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
+            LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
+            Hint("Albul vine doar la ritm puternic, în flash-uri scurte. De aici alegi cât să se vadă, ca să nu acopere panourile.")
         }
     }
     @Composable fun styles() { for (row in Sync2Preset.entries.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

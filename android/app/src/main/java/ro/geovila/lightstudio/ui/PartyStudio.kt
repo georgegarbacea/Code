@@ -70,7 +70,11 @@ import ro.geovila.lightstudio.core.Palette
 import ro.geovila.lightstudio.core.StudioPreset
 
 /** START from any page: asks for what the show needs (microphone, notifications, the phone's sound), then starts the service. */
-class Starter(val start: () -> Unit, val launchService: () -> Unit)
+class Starter(val start: () -> Unit, val launchService: () -> Unit,
+    /** Without the question about fast flashes: it has just been answered, or nobody is there to answer it. */
+    val begin: () -> Unit,
+    /** The question alone, over a show that has started by itself. */
+    val askFast: () -> Unit)
 
 @Composable
 fun rememberStarter(): Starter {
@@ -92,14 +96,18 @@ fun rememberStarter(): Starter {
         ShowController.requestStart(ctx)
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchService() }
-    fun start() {
+    fun begin() {
         val wanted = buildList {
             if (ShowController.state.value.needsMusic) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
         }.filter { !granted(it) }
         if (wanted.isEmpty()) launchService() else permLauncher.launch(wanted.toTypedArray())
     }
-    return Starter(::start, ::launchService)
+    // Super Sync 2.0 may flash fast only after somebody has said yes this time: from whatever button it starts, it asks
+    var ask by remember { mutableStateOf(false) }; var run by remember { mutableStateOf(true) }
+    fun open(): Boolean { val s = ShowController.state.value; return s.onSync2() && !s.syncMax && !ShowController.config.value.guestMode }
+    if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true); if (run) begin() }, { ask = false; if (run) begin() }) { ask = false }
+    return Starter({ if (open()) { run = true; ask = true } else begin() }, ::launchService, ::begin, { if (open()) { run = false; ask = true } })
 }
 
 /**

@@ -3,6 +3,7 @@ package ro.geovila.lightstudio.core
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -19,6 +20,10 @@ import kotlin.math.sin
  * With storm on as well ("Levels MAX") nothing is held back: the wall flashes up to [STORM_A_SECOND] times a second and the
  * heads at full light on every sixteenth, white or ("Levels Color") in the colour of the wall, from fully lit to fully dark.  Their own strobe is not used: the manual promises
  * 25 a second, but the film from GeoVila shows about three, off the music, and heads that are dark most of the time.
+ *
+ * With a [Rhythm] (Super Sync 2.0) the flashes are not figures of this class any more but the blows of the song itself: a
+ * beat strikes the wall and both heads, what the song plays between the beats is shorter, lower and thrown from head to
+ * head.  The beams are white, for this is only for the strongest passages; the wall and the rings keep the colours.
  */
 class LevelsShow(private val g: Geometry) {
     enum class Stage { LOW, CLIMB, GROOVE, PEAK }
@@ -37,6 +42,9 @@ class LevelsShow(private val g: Geometry) {
     private var inColour = false
     /** Plain white, for every filter costs light: always in "Levels MAX"; in "Levels Color" for the return of the bass and the first two of every eight bars. */
     var whiteHeads = true; private set
+    /** The song itself says when it flashes. */
+    var ruled = false; private set
+    private var ruling = false; private var tickN = Int.MIN_VALUE; private var song = 0; private var filling = false; private var lights = 0; private var hold = 0.028f; private var lastSlot = -1; private var heardT = 9f; private var heardHard = false
     private var twoColours = false
     /** The place in the palette for a head: that of the wall, and where its halves differ, that of its half. */
     fun colourOf(right: Boolean) = headColour + (if (twoColours && right) SECOND else 0f)
@@ -63,9 +71,10 @@ class LevelsShow(private val g: Geometry) {
     fun strike(phase: Float, ready: Boolean = false) { k = 1f; if (ready) { worn = -1f; wornFor = 1f }; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f }
     private var early = false
 
-    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false) {
-        k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; return }
-        if (on) { stormy = storm && fast; inColour = stormy && coloured }
+    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false, rhythm: Rhythm? = null) {
+        k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on) { ruling = false; if (k < 0.01f) { k = 0f; stormy = false; ruled = false; return } }
+        if (on) { stormy = storm && fast; val now = stormy && push && rhythm != null; if (now && !ruling) { k = 1f; whiteHeads = true; tickN = Int.MIN_VALUE }; ruled = now; ruling = now; inColour = stormy && (coloured || ruled) }
+        if (rhythm == null) ruled = false else if (ruled) { byTheSong(dt, a, rhythm, quickWall); return }
         t += dt; since += dt; bassAge += dt
         if (kick) bassAge = 0f
         val climbing = m.part == SongPart.BUILD || a.buildup > 0.5f
@@ -138,6 +147,42 @@ class LevelsShow(private val g: Geometry) {
         }
     }
 
+    /** One frame in which the song decides: where a blow of it is, there is light, and nowhere else. */
+    private fun byTheSong(dt: Float, a: AudioFeatures, y: Rhythm, quickWall: Boolean) {
+        t += dt; since += dt; bassAge = 0f; lowFor = 0f; climb = 0f; stage = if (a.silent) Stage.LOW else Stage.PEAK; early = false
+        val pos = if (y.quick) y.pos * 2f else y.pos; val bpm = (if (y.quick) 2f * y.bpm else y.bpm).coerceIn(60f, 210f); val count = floor(pos).toInt(); val phase = (pos - count).coerceIn(0f, 0.999f)
+        if (count != tickN) {
+            // the figures count in the bars of the song
+            if (tickN != Int.MIN_VALUE) beats += Math.floorMod(count - beats, 4).let { if (it == 0) 4 else it }
+            tickN = count; lights = 0
+            if (beats % 8 == 0) { figure = nextFigure(beats); n = 0; hue = (hue + 0.29f) % 1f; headColour = hue; twoColours = figure == Figure.SIDES || figure == Figure.COLUMNS }
+        }
+        song = y.mask; filling = y.fill; val rate = bpm / 60f
+        val per = if (!filling) (if (rate * 4f <= MOST_A_SECOND) 4 else 2) else if (rate * 8f <= STORM_A_SECOND) 8 else if (rate * 6f <= STORM_A_SECOND) 6 else 4; div = per
+        val slot = (phase * per).toInt(); val into = (phase * per - slot) / rate / per; val beatHere = slot == 0; val bar = Math.floorMod(count, 4)
+        val open = y.sure && (filling || beatHere || song shr (15 - (bar * 4 + slot * 4 / per)) and 1 == 1)
+        val key = bar * 16 + slot; val new = key != lastSlot; lastSlot = key
+        if (new && open && !a.silent) lights++
+        // a blow nobody has foreseen: of an uncertain beat every one, otherwise only a hard one where it would stay dark
+        heardT += dt; val live = y.hit && !a.silent && !filling && heardT > 0.1f && since > (if (y.sure) 0.11f else 0.08f) && (!y.sure || !open && y.hard > 3.4f)
+        if (live) { heardT = 0f; heardHard = y.hard > 3.2f; lights++; since = 0f; hits++; accent = if (heardHard) 1f else 0.62f; hold = if (heardHard) 0.075f else 0.04f; if (heardHard) { env.fill(1f); headEnv.fill(1f) } else launch() }
+        // ---- the wall
+        if (new && open && !a.silent && (quickWall || !filling || slot % 2 == 0) && (beatHere || filling || figure != Figure.ANSWER) && since > 0.8f / STORM_A_SECOND) {
+            since = 0f; hits++; accent = if (beatHere) 1f else 0.62f; hold = if (filling) 0.02f else if (beatHere) 0.075f else 0.04f
+            if (beatHere && (bar == 0 || figure == Figure.RISING)) { for (c in 0 until NUM_PROFILES) wait[c] = -1f; env.fill(1f); headEnv.fill(1f) } else launch()
+        }
+        val fall = if (since < hold) 1f else exp(-dt * (if (filling) 60f else 26f)); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) headEnv[s] *= fall
+        white *= exp(-dt * 2.5f)
+        // ---- the heads: DMX carries 40 pictures a second, a flash needs two of them, and so does the darkness after it
+        val turn = lights % 2
+        for (s in 0..1) head[s] = if (a.silent) 0f
+            else if (heardT < (if (heardHard) 0.085f else 0.055f)) (if (heardHard) 1f else if (s == turn) 0.5f else 0f)
+            else if (!open) 0f
+            else if (filling) (if ((s == turn || beatHere) && into < 0.5f / rate / per) 1f else 0f)                                       // from head to head: each has time to go dark
+            else if (beatHere) (if (into < min(0.085f, 0.75f / rate / per)) 1f else 0f)       // the beat belongs to both
+            else if (into < min(0.055f, 0.6f / rate / per) && when (figure) { Figure.ALL, Figure.RISING -> true; Figure.SIDES -> bar % 2 == s; else -> s == turn }) 0.5f else 0f
+    }
+
     private fun nextFigure(b: Int) = if (stage == Stage.PEAK && b % 32 == 0) Figure.ALL else Figure.entries[(figure.ordinal + 1) % Figure.entries.size]
     private fun whiteBars(b: Int = beats) = b / 8 % 4 == 0
 
@@ -199,9 +244,9 @@ class LevelsShow(private val g: Geometry) {
                     Stage.LOW -> 0.10f * gauss(y - lone, 0.12f) * (if (inner[col] <= 1) 1f else 0.25f)       // a faint glow beside the fireplace
                     Stage.CLIMB -> { val up = 1f - smoothstep(climb - 0.12f, climb + 0.05f, y); up * (0.15f + 0.65f * climb * env[col]) }
                     Stage.GROOVE -> 0.6f * env[col] * (0.45f + 0.55f * (1f - abs(y - 0.5f) * 1.4f).coerceIn(0f, 1f))
-                    Stage.PEAK -> env[col] * accent
+                    Stage.PEAK -> if (ruled) max(env[col] * accent, 0.1f) else env[col] * accent
                 }
-                val w = if (stage == Stage.PEAK) max(white, if (!stormy) 0f else if (inColour && !whiteBars()) 0.1f else if (mask() == ROLL) 1f else 0.4f) * env[col] else 0f
+                val w = if (stage == Stage.PEAK) max(if (ruled) 0.6f * white else white, if (!stormy) 0f else if (ruled || inColour && !whiteBars()) 0.1f else if (mask() == ROLL) 1f else 0.4f) * env[col] else 0f
                 for (ch in 0..2) { val x = ((c[ch] + (1f - c[ch]) * w) * v).coerceIn(0f, 1f); mix.d[o + ch] += (x - mix.d[o + ch]) * k }
             }
         }

@@ -130,7 +130,7 @@ fun AppRoot() {
         autoTried = true
         if (!ShowController.config.value.autoStart || ShowController.status.value.live) return@LaunchedEffect
         kotlinx.coroutines.delay(2500)
-        if (!ShowController.status.value.live && ShowController.otherController.value == null) starter.start()
+        if (!ShowController.status.value.live && ShowController.otherController.value == null) { starter.begin(); starter.askFast() }
     }
     // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN, unless the owner is remembered
     LaunchedEffect(onSetup) { if (!onSetup && admin) leaveSetup() }

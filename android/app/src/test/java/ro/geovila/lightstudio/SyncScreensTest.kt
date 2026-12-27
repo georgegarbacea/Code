@@ -55,6 +55,13 @@ class SyncScreensTest {
     }
     private fun page(tab: Int) { ShowController.superSync2(); rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { SyncScreen(tab) {} } } } }
 
+    /** Super Sync 2.0 is on already, and the lights are started with the ordinary button: it is asked all the same. */
+    @Test fun everyStartAsks() {
+        prepare(); ShowController.superSync2(); rule.setContent { GeoVilaTheme { AppRoot() } }; rule.waitForIdle(); assertTrue(!ShowController.state.value.syncMax)
+        rule.onAllNodesWithText("▶  PORNEȘTE LUMINILE").onFirst().performClick(); rule.waitForIdle(); rule.onNodeWithText("Fără clipiri rapide").assertExists(); shot("76-sync-intreaba")
+        rule.onNodeWithText("Da, la maxim").performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.syncMax); ShowController.syncMax(false)
+    }
+
     @Test fun oneTapFromTheFirstPage() {
         prepare(); rule.setContent { GeoVilaTheme { AppRoot() } }; shot("70-sync-usa", 2)
         rule.onAllNodesWithText("SUPER SYNC 2.0").onFirst().performScrollTo(); rule.onAllNodesWithText("Pornește").onFirst().performClick(); rule.waitForIdle()

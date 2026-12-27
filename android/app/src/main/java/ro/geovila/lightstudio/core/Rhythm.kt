@@ -54,6 +54,8 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
 
     /** What the recorder keeps of the last hop: low, mid, high. */
     val last = FloatArray(3)
+    /** How much the last hop stood out from the noise of the music. */
+    var blow = 0f; private set
 
     fun feed(low: Float, mid: Float, high: Float, shape: FloatArray, silent: Boolean) {
         frame++; quiet = if (silent) quiet + 1 else 0
@@ -65,7 +67,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
             if (!silent) { mean[i] += (v - mean[i]) * k; dev[i] += (abs(v - mean[i]) * 1.25f - dev[i]) * k }
         }
         if (silent) x.fill(0f)
-        env[pos] = x[0] + 0.8f * x[1] + 0.4f * x[2]; side[pos] = x[0] + 0.4f * x[1] + 0.05f * x[2]
+        blow = x[0] + 0.8f * x[1] + 0.4f * x[2]; env[pos] = blow; side[pos] = x[0] + 0.4f * x[1] + 0.05f * x[2]
         lowE[pos] = x[0]; midE[pos] = x[1]; pos = (pos + 1) % n
         if (frame - lastTempo >= fr * 0.5f) { lastTempo = frame; tempo() }
         if (period <= 0f) return

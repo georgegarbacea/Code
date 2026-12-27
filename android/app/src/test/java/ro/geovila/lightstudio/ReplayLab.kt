@@ -62,6 +62,10 @@ object ReplayLab {
     fun run(song: LabSong, set: Sync2Settings = Sync2Settings(), seed: Int = 17, st: ShowState = state(set), cfg: AppConfig = installedConfig(), pictures: Boolean = false, taste: Taste = Taste()): LabReport =
         run(song.name, song.seconds, { song.at(it) }, song, seed, st, cfg, pictures, taste)
 
+    /** The installation as it is once somebody has said which colour is where on the wheel. */
+    fun named(): AppConfig = installedConfig().let { c -> val seen = intArrayOf(0xFFFFFF, 0xFF1000, 0xFF8A00, 0xFFE000, 0x00D040, 0x00C8FF, 0x0040FF, 0x8000FF, 0xFF30C0, 0xFFFFFF)
+        c.copy(fixtureProfiles = c.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = seen[i % seen.size]) }) }) }
+
     fun raw(f: File): FloatArray { val b = f.readBytes(); return FloatArray(b.size / 2) { ((b[2 * it].toInt() and 255) or (b[2 * it + 1].toInt() shl 8)).toShort() / 32768f } }
 
     fun run(name: String, seconds: Double, x: (Double) -> Float, truth: LabSong?, seed: Int, st: ShowState, cfg: AppConfig, pictures: Boolean, taste: Taste, from: Double = 0.0): LabReport {

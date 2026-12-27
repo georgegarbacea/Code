@@ -101,7 +101,7 @@ enum class HeadMove(val label: String, val minimumEnergy: Int, val optimalEnergy
     companion object {
         private val WILD = setOf(PENDULUM, PARALLEL_SWEEP, MIRROR_SWEEP, CROSS_BEAM, BUTTERFLY, FIGURE_EIGHT, CIRCULAR_ORBIT, COUNTER_ROTATION, DOUBLE_CIRCLE, WAVE_MOTION, TUNNEL, SEARCHLIGHT, DIAGONAL_CROSSING, SPIRAL_MOVEMENT, BEAT_STEP, FREEZE_RELEASE, WALL_SWEEP)
         private val NARROW = setOf(MIRROR_SWEEP, CROSS_BEAM, BUTTERFLY, WAVE_MOTION, FAN_OPENING, FAN_CLOSING, SYMMETRICAL_EXPANSION)
-        private const val TAU = 2f * PI.toFloat()
+        internal const val TAU = 2f * PI.toFloat()
         private val HOLDS = arrayOf(floatArrayOf(0.35f, 0.3f), floatArrayOf(0.85f, 0.05f), floatArrayOf(-0.25f, 0.55f), floatArrayOf(0.6f, 0.7f))
         private val PLACES = arrayOf(floatArrayOf(0.25f, 0.5f), floatArrayOf(0.8f, 0.1f), floatArrayOf(-0.3f, 0.35f), floatArrayOf(0.6f, 0.7f))
         private val STEPS = floatArrayOf(0.2f, 0.45f, 0.7f, 0.98f)
@@ -131,7 +131,7 @@ enum class HeadMove(val label: String, val minimumEnergy: Int, val optimalEnergy
 class HeadChoreographer(private val count: Int) {
     private val pos = Array(count) { FloatArray(2) }; private val vel = Array(count) { FloatArray(2) }; private val was = Array(count) { FloatArray(2) }; private var fresh = true
     var move = HeadMove.STATIC; private set
-    private var begun = 0f; private var slow = 1f; private var down = false; private var flip = 1f; private var stopT = 0f; private var clock = 0f; private var last = Float.NaN; private var turn = 0; private var side = 0f
+    private var begun = 0f; private var slow = 1f; private var down = false; private var flip = 1f; private var stopT = 0f; private var clock = 0f; private var last = Float.NaN; private var turn = 0; private var danced = 0f
     /** The quickest any motor was asked for so far, degrees a second (for the report and the tests). */
     var fastest = 0f; private set; var hardest = 0f; private set
 
@@ -140,19 +140,22 @@ class HeadChoreographer(private val count: Int) {
     fun release() { fresh = true }
     fun begin(m: HeadMove, beat: Float, mirrored: Boolean) { move = m; begun = beat; last = Float.NaN; flip = if (mirrored) -1f else 1f; turn++; down = when (m.surface) { Surface.WALL -> false; Surface.CEILING -> true; Surface.TURNS -> turn % 2 == 0 } }
 
-    /** [beat] = the clock of the music, [size] 0..1 how far, [hold] = the figure stands still for now, [calm] 0..1 = how softly the motors follow, [lead] = seconds the orders go out early, [brave] 0..1 = speed counts more than the exact figure. */
-    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f) {
+    /** [beat] = the clock of the music, [size] 0..1 how far, [hold] = the figure stands still for now, [calm] 0..1 = how softly the motors follow, [lead] = seconds the orders go out early, [brave] 0..1 = speed counts more than the exact figure,
+     *  [dance] 0..1 = they go from beat to beat: quick between two beats, nearly still on them, where the light strikes. */
+    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f, dance: Float = 0f) {
         if (fresh) { fresh = false; for (i in 0 until count) { pos[i][0] = from[i].px; pos[i][1] = from[i].py; vel[i].fill(0f); was[i].fill(Float.NaN) }; clock = 0f; last = Float.NaN }
-        if (last.isNaN()) { last = beat; clock = 0f; for (w in was) w.fill(Float.NaN) }
+        danced += (dance.coerceIn(0f, 0.9f) - danced) * min(1f, dt * 2f)
+        val ahead = beat + lead / spb * (1f - stopT); val now = ahead - danced * sin(HeadMove.TAU * (ahead - floor(ahead))) / HeadMove.TAU
+        if (last.isNaN()) { last = now; clock = 0f; for (w in was) w.fill(Float.NaN) }
         stopT += ((if (hold) 1f else 0f) - stopT) * min(1f, dt * 5f)
         // the figure as fast as the motors can draw it, in halves, so that its turning points stay on the beats
         val half0 = brave > 0.6f && move.narrow; val quick = if (half0) 2f * asked else asked
-        val l0 = limits.getOrNull(0); val need = if (l0 == null) 0f else 1.25f * size * (2f * PI.toFloat() / (move.beats * spb)) * max(70f / max(20f, l0.maxPan * pace), min(l0.tiltSpan, 60f) * 0.45f / max(20f, l0.maxTilt * pace)) * quick * (if (half0) 0.5f else 1f) * (if (move == HeadMove.TUNNEL || move == HeadMove.SPIRAL_MOVEMENT || move == HeadMove.FIGURE_EIGHT) 2f else 1f)
+        val l0 = limits.getOrNull(0); val need = if (l0 == null) 0f else 1.25f * size * (2f * PI.toFloat() / (move.beats * spb)) * max(70f / max(20f, l0.maxPan * pace), min(l0.tiltSpan, 60f) * 0.45f / max(20f, l0.maxTilt * pace)) * quick * (1f + 0.4f * danced) * (if (half0) 0.5f else 1f) * (if (move == HeadMove.TUNNEL || move == HeadMove.SPIRAL_MOVEMENT || move == HeadMove.FIGURE_EIGHT) 2f else 1f)
         val most = 0.9f + 0.5f * brave          // the wildest figures may be rounded off a little by the motors
         val half = if (need <= most) 1f else if (need <= 2f * most) 0.5f else if (need <= 4f * most) 0.25f else 0.125f
         slow += (half * quick - slow) * min(1f, dt * 2f)
-        val d = beat - last; last = beat; clock += (if (d > 0f && d < 8f) d else 0f) * slow * (1f - stopT)
-        val at = clock + lead / spb * slow * (1f - stopT)
+        val d = now - last; last = now; clock += (if (d > 0f && d < 8f) d else 0f) * slow * (1f - stopT)
+        val at = clock
         for (i in 0 until count) {
             val s = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat(); val lim = limits.getOrElse(i) { HeadLimits(45f, 30f, 160f, 110f, false) }
             move.at(at, s, spot); var x = (spot[0] * flip * move.amplitude * size).coerceIn(-1f, 1f); var y = (spot[1] * (0.45f + 0.55f * size)).coerceIn(-1f, 1f)
