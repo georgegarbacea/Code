@@ -82,6 +82,8 @@ class MusicSense {
     /** So long the tempo has stood where it is: a song that still gets faster is still on its way. */
     var tempoFor = 0f; private set
     private var tempoAt = 0f
+    /** How much of the last seconds was a hole, far below the sound around it: words have them, a song that is playing does not. */
+    private var holes = 0f; private var around = -120f
 
     private val hist = FloatArray(1200); private val bassH = FloatArray(1200); private var n = 0; private var tick = 0f
     private val sums = FloatArray(WINDOWS.size)
@@ -90,7 +92,7 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f
 
-    fun reset() { marks.forEach { it.reset() }; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { marks.forEach { it.reset() }; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -111,6 +113,7 @@ class MusicSense {
             val v = if (x != null) { marks[b].feed(x.bandDb[b], dt, if (seconds < 6f) 3f else 1f); marks[b].of(x.bandDb[b]) } else { var s = 0f; for (i in LO[b] until HI[b]) s += a.bands[i]; s / (HI[b] - LO[b]) }
             band[b] += (v - band[b]) * min(1f, dt * (if (v > band[b]) 40f else 14f))
         }
+        around = if (a.rmsDb > around) a.rmsDb else around - 4f * dt; holes += ((if (a.rmsDb < around - 20f) 1f else 0f) - holes) * min(1f, dt / 4f)
         if (a.bpm > 40f && abs(a.bpm / max(1f, tempoAt) - 1f) < 0.015f) tempoFor += dt else { tempoAt = a.bpm; tempoFor = 0f }
         if (x != null) {
             subPow += (Math.pow(10.0, x.bandDb[0] / 10.0).toFloat() - subPow) * min(1f, dt * 2.2f); subDb = 10f * log10(subPow + 1e-12f)
@@ -145,7 +148,7 @@ class MusicSense {
         val weight = smoothstep(-14f, -3f, lowShare)
         // applause, voices, a tap that runs: loud and busy, but no beat that anybody could count
         // – unless there are strokes with a real low end under them and the tempo stands: then it is music, however unsure the beat
-        val sureBeat = max(smoothstep(0.10f, 0.30f, a.bpmConfidence), smoothstep(0.55f, 0.9f, weight) * smoothstep(0.6f, 0.95f, pulse) * smoothstep(5f, 12f, tempoFor))
+        val sureBeat = max(smoothstep(0.10f, 0.30f, a.bpmConfidence), smoothstep(0.55f, 0.9f, weight) * smoothstep(0.6f, 0.95f, pulse) * smoothstep(5f, 12f, tempoFor) * (1f - smoothstep(0.08f, 0.2f, holes)))
         trust += (sureBeat - trust) * min(1f, dt / (if (sureBeat > trust) 1.5f else 5f)); val song = 0.34f + 0.36f * trust
         // notes without a drum are quiet music, however full they sound; and a song that has only just begun does not climb, it begins
         val drum = max(pulse, perc)
