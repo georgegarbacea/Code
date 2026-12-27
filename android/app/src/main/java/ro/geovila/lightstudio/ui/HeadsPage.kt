@@ -78,6 +78,7 @@ fun HeadsScreen() {
         if (status.live && !st.noMusic && !look.auto && look.program != ro.geovila.lightstudio.core.MhProgram.HOME && ShowController.frame.collectAsState().value.silent)
             Hint("Nu aud muzică, de aceea capetele sunt stinse. Pornește muzica și intră pe ritm.", warn = true)
         if (!setup) WheelWizard()
+        if (!setup && !sim) TogetherPanel()
         HeadSetup { setup = it }
         if (setup) return@Column
 
@@ -116,6 +117,32 @@ fun HeadsScreen() {
         }
         Hint("La prima pornire stai la o parte: aparatele se mișcă imediat. Limitele de mișcare se reglează în Setări → Proiectoare.", warn = true)
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+/**
+ * Wall and heads hang on different controllers, and one of them may be seen a little later.  Both flash together here, and
+ * the owner says which one comes first until they come as one.
+ */
+@Composable
+fun TogetherPanel() {
+    val cfg by ShowController.config.collectAsState(); val status by ShowController.status.collectAsState(); val on by ShowController.twin.collectAsState()
+    DisposableEffect(Unit) { onDispose { ShowController.twinTest(false) } }
+    val ms = cfg.headsOffsetMs
+    val now = when { ms > 0 -> "Panourile așteaptă $ms ms după capete."; ms < 0 -> "Capetele așteaptă ${-ms} ms după panouri."; else -> "Nimeni nu așteaptă: pornesc în aceeași clipă." }
+    Panel("Potrivire panouri + capete") {
+        if (!on) {
+            Hint("Panourile și capetele merg pe drumuri diferite, așa că unele se pot vedea puțin mai târziu. Proba le face să clipească împreună, alb, cam o dată pe secundă. $now")
+            BigButton("⏱  Pornește proba", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp, enabled = status.live && cfg.dmxNode.enabled) { ShowController.twinTest(true) }
+            if (!status.live) Hint("Apasă întâi Start.")
+        } else {
+            Text("Cine clipește primul?", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            BigButton("Panourile", Modifier.fillMaxWidth(), height = 52.dp) { ShowController.shiftHeads(ms + 20) }
+            BigButton("Capetele", Modifier.fillMaxWidth(), height = 52.dp) { ShowController.shiftHeads(ms - 20) }
+            BigButton("Clipesc odată ✓", Modifier.fillMaxWidth(), color = C.violet, height = 52.dp) { ShowController.twinTest(false) }
+            LabeledSlider("Reglaj fin", ms.toFloat(), -ShowController.MOST_OFFSET_MS.toFloat()..ShowController.MOST_OFFSET_MS.toFloat(), "$ms ms") { v -> ShowController.shiftHeads(Math.round(v / 5f) * 5) }
+            Hint("$now Capetele au nevoie de vreo 3 secunde ca să se așeze. Dacă nu ești sigur, filmează cu încetinitorul (Slow motion): se vede ușor cine e primul.")
+        }
     }
 }
 

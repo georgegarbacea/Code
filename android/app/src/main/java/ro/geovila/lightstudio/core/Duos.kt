@@ -14,6 +14,8 @@ class Duo(val id: String, val name: String, val hint: String, val effect: String
 }
 
 object Duos {
+    /** Every sound has its light (see [SyncShow]). */
+    const val SYNC = "supersync"
     /** The one that is a show of its own (see [LevelsShow]). */
     const val LEVELS = "levels"
     /** The same without restraint: the heads, too, flash at full light. */
@@ -26,6 +28,7 @@ object Duos {
     fun flashes(id: String) = id == LEVELS || storms(id)
 
     val ALL = listOf(
+        Duo(SYNC, "🎼 Super Sync", "Fiecare sunet are lumina lui: tobe, bas, melodie, cinele", "drum_kit", "rainbow", look = "show"),
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),
         Duo(COLOR, "🎨 Levels Color", "Ca MAX, cu capetele în culorile panourilor", "club_flash", "neon", look = "show"),

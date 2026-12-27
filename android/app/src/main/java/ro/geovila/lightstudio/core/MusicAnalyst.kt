@@ -200,6 +200,7 @@ class ReactiveShaper {
             bpm = a.bpm, bpmConfidence = a.bpmConfidence, beatPhase = a.beatPhase, beatCount = a.beatCount, kickCount = a.kickCount, dropCount = a.dropCount,
             energy = a.energy, energyLong = a.energyLong, buildup = a.buildup, breakdown = a.breakdown, silent = a.silent, silenceS = a.silenceS,
             rmsDb = a.rmsDb, gateDb = a.gateDb, learning = a.learning, loudDb = a.loudDb, fullDb = a.fullDb, meter = a.meter, beats = a.beats,
+            snareCount = a.snareCount, hatCount = a.hatCount, note = a.note, noteHeight = a.noteHeight, noteSure = a.noteSure,
         )
     }
 }

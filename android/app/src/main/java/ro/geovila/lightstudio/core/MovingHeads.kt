@@ -388,7 +388,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val auto = rq.mode != Mode.CHALET
         val colorEvery = when { rq.mode == Mode.LOUNGE -> 48; reactive -> 4; disco -> 8; else -> 16 }
         if (auto && (beatsInColor >= colorEvery && beat || drop || sectionChanged && beatsInColor >= 4)) {
-            beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f; hold = WHEEL_S
+            beatsInColor = 0; colorK = (colorK + 0.23f + rng.nextFloat() * 0.2f) % 1f
+            if (rq.wallRgb == null) hold = WHEEL_S          // dressed by the wall the wheel does not turn here: no dark gap on the beat
         }
         val offBeat = a.silent || a.beatPhase in 0.48f..0.7f
         val optics = rq.optics

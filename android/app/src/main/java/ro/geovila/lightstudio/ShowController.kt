@@ -49,6 +49,7 @@ import ro.geovila.lightstudio.core.QuickFx
 import ro.geovila.lightstudio.core.MaxClock
 import ro.geovila.lightstudio.core.SleepTimer
 import ro.geovila.lightstudio.core.afterMax
+import ro.geovila.lightstudio.core.FrameDelay
 import ro.geovila.lightstudio.core.LearnedSong
 import ro.geovila.lightstudio.core.SongGuide
 import ro.geovila.lightstudio.core.SongMemory
@@ -202,6 +203,14 @@ object ShowController {
     private fun endRecording() { val r = recorder ?: return; recorder = null; AudioAnalyzer.tap = null; recordLeft.value = 0; recording.value = r.text() }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
+
+    /** Wall and heads flash together, white, so that the owner sees which of them is late (see [AppConfig.headsOffsetMs]). */
+    val twin = MutableStateFlow(false)
+    private var twinUntil = 0L
+    fun twinTest(on: Boolean) { if (!initialised) return; twin.value = on && live; twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.twin = twin.value }
+    fun shiftHeads(ms: Int) { twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; editConfig { it.copy(headsOffsetMs = ms.coerceIn(-MOST_OFFSET_MS, MOST_OFFSET_MS)) } }
+    const val MOST_OFFSET_MS = 250
+    private const val TWIN_MS = 180_000L
 
     // ------------------------------------------------------------------ admin PIN
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(("geovila:$s").toByteArray()).joinToString("") { "%02x".format(it) }
@@ -699,7 +708,8 @@ object ShowController {
                     val n = r.read(pcm, 0, pcm.size)       // processed in memory only – nothing is stored or sent
                     if (n <= 0) { Thread.sleep(5); continue }
                     var any = false
-                    val d = if (phone) (Speaker.lightDelayMs(state.value.lightDelayMs) * sr / 1000).coerceIn(0, ring.size - 1) else 0
+                    // a wall that waits for the heads has already waited that long for the sound
+                    val d = if (phone) ((Speaker.lightDelayMs(state.value.lightDelayMs) - config.value.headsOffsetMs.coerceAtLeast(0)).coerceAtLeast(0) * sr / 1000).coerceIn(0, ring.size - 1) else 0
                     for (i in 0 until n) {
                         val v = pcm[i]; if (v.toInt() != 0) any = true
                         val x = v / 32768f * gain
@@ -768,6 +778,7 @@ object ShowController {
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
+                if (twin.value && (!live || android.os.SystemClock.elapsedRealtime() > twinUntil)) twinTest(false)
                 sleepTick(); maxTick(); songTick(lastSilent); guideTick(lastSilent)
                 // the Wi-Fi was gone: when it is back the light rises softly instead of jumping into the middle of the show
                 val wifi = l?.wifiConnected ?: false
@@ -780,7 +791,7 @@ object ShowController {
                     error = l?.lastError ?: "", packets = l?.packetsSent ?: 0, fps = engineFps, ledFps = ledFps,
                     sendErrors = l?.sendErrors ?: 0, dmxFps = dmxFps, dmxSeenS = l?.lastSeenMs(cfg.dmxNode.ip)?.let { it / 1000f } ?: -1f,
                     nodes = l?.recentNodes()?.groupBy { it.ip }?.map { (ip, ns) -> "${ns[0].shortName.ifBlank { "Nod Art-Net" }} @ $ip · universuri ${ns.flatMap { it.universes }.distinct().sorted().joinToString(", ")}" } ?: emptyList(),
-                    testing = engine.test != null || dmxOverride != null,
+                    testing = engine.test != null || dmxOverride != null || twin.value,
                     ledBack = live && ledBackAt != 0L && System.currentTimeMillis() - ledBackAt < 10000,
                 )
             } catch (_: Exception) {}
@@ -796,6 +807,7 @@ object ShowController {
         var last = System.nanoTime()
         var ledAcc = 1f; var dmxAcc = 1f; var frames = 0; var fpsT = last; var ledSent = 0; var dmxSent = 0
         var lastLed: Array<ByteArray>? = null; var ledSame = 0f
+        val wallWait = FrameDelay<Array<ByteArray>>(); val headsWait = FrameDelay<ByteArray>()
         var lastDmx: ByteArray? = null; var sameFor = 0f
         var next = last
         var idleSince = 0L
@@ -827,6 +839,9 @@ object ShowController {
             recorder?.let { r -> r.frame(dt, mic, fr, st, ledFps, link?.sendErrors?.toInt() ?: 0); recordLeft.value = if (r.done) 0 else kotlin.math.ceil(r.left).toInt(); if (r.done) endRecording() }
             lastSilent = mic.silent; if (live && cfg.musicMemory) printer.feed(mic, dt)
             val l = link
+            // the one that is seen first waits for the other
+            val wallOut = wallWait.pass(now, fr.universes, cfg.headsOffsetMs)!!.let { if (it.size == fr.universes.size) it else fr.universes }
+            val dmx = headsWait.pass(now, fr.dmxOut, -cfg.headsOffsetMs)
             if (live && l != null) {            // queued: the sender thread does the (possibly slow) Wi-Fi work
                 // frame budget in time, not in whole milliseconds: at 30 FPS every engine frame goes out
                 // (comparing "33 ms since the last one" with a jittery clock used to drop every other frame)
@@ -834,16 +849,15 @@ object ShowController {
                 if (cfg.ledNode.enabled && ledAcc >= ledInt - 0.004f) {
                     ledAcc = (ledAcc - ledInt).coerceAtLeast(0f)
                     // a wall that does not change at all (Off, steady light) is only refreshed eight times a second
-                    ledSame = if (lastLed?.contentDeepEquals(fr.universes) == true) ledSame + ledInt else 0f
+                    ledSame = if (lastLed?.contentDeepEquals(wallOut) == true) ledSame + ledInt else 0f
                     if (ledSame == 0f || ledSame >= 0.125f) {
                         if (ledSame > 0f) ledSame = ledInt
-                        lastLed = fr.universes; ledSent++
+                        lastLed = wallOut; ledSent++
                         val dest = ledDest(cfg, l)
                         l.syncIp = if (cfg.ledNode.artSync) dest else ""
-                        l.queueFrame(dest, engine.mapper.universes, fr.universes)
+                        l.queueFrame(dest, engine.mapper.universes, wallOut)
                     }
                 }
-                val dmx = fr.dmxOut
                 val dmxInt = 1f / (if (fr.storm || Duos.storms(st.duo)) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
                 dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
                 if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {

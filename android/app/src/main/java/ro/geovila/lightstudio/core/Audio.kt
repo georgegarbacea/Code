@@ -47,6 +47,8 @@ class AudioFeatures(
     val fullDb: Float = Float.NaN,
     val meter: Int = 4,                // beats in a bar
     val beats: Int = beatCount,        // every beat counted once, without a gap ([beatCount] skips one in a bar of three)
+    val snareCount: Int = 0, val hatCount: Int = 0,      // snares or claps, and cymbals, heard so far
+    val note: Int = -1, val noteHeight: Float = 0.5f, val noteSure: Float = 0f,      // the note of the tune: 0..11, how high it lies, how clear it is
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
     val waltz: Boolean get() = meter == 3 && bpm >= 110f
@@ -137,6 +139,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val shapeLo = IntArray(BeatTracker.SHAPE + 1) { (80.0 * 2.0.pow(it * 4.0 / BeatTracker.SHAPE) * nfft / sr).toInt().coerceAtLeast(2) }     // 80 … 1280 Hz
     private val binBand = IntArray(nfft / 2 + 1)
     private var fullS = -90f
+    private val drums = DrumEar(frameRate); private val tune = NoteEar(sr)
     private var kickCount = 0
     private var lastKick = -1000
     private var dropCount = 0
@@ -305,6 +308,8 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         }
         for (k in shape.indices) { var p = 0f; for (i in shapeLo[k]..max(shapeLo[k], shapeLo[k + 1] - 1)) p = max(p, mag[i]); shape[k] = if (gated) 0f else p / (refs[binBand[shapeLo[k]]] + p) }
         rhythm.feed(fl / max(1, nl), fm / max(1, nm), fh / max(1, nh), shape, gated); tap?.hop(rhythm, shape)
+        drums.feed(rhythm.last[0], rhythm.last[1], rhythm.last[2], gated, rhythm.bpm > 0f && rhythm.confidence > 0.4f, rhythm.beatCount, rhythm.phase)
+        tune.feed(chunk, gated)
         // once the beat is known a kick is expected on it: a softer hit there still counts, while a bass note between two
         // beats must be a really strong one (otherwise the accents of the lights run away from the drum)
         val sure = rhythm.bpm > 0f && rhythm.confidence > 0.4f
@@ -362,6 +367,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure,
         )
     }
 

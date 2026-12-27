@@ -71,9 +71,9 @@ class LearnedSongTest {
 
     /** The show with the map: dark for a second, the blow in the frame of the drop, the storm only where it was allowed and not for guests. */
     @Test fun theShowKnowsTheDropBeforeItComes() {
-        for (storm in listOf(true, false)) for (guest in listOf(false, true)) for (style in listOf("ai", "auto")) {
+        for (storm in listOf(true, false)) for (guest in listOf(false, true)) for (style in listOf("ai", "auto", "sync")) {
             val song = LearnedSong("x", List(3000) { it }, 126f, beats = List(600) { it * 60f / 126f }, storm = storm).withDrop(42 * 60f / 126f + 10f * 60f / 126f * 2 + 0.2f); val drop = song.drops[0]
-            val e = ShowEngine(installedConfig().copy(guestMode = guest)); val st = ShowState(mode = Mode.PARTY, partyStyle = style); var before = 0f; var low = 0f; var high = 0f; var dark = 1f; var blow = 0f; var flashes = 0; var was = false; var heads = 0f; var stormy = false; var n = 0
+            val e = ShowEngine(installedConfig().copy(guestMode = guest)); val st = if (style == "sync") Duos.byId(Duos.SYNC)!!.apply(ShowState()) else ShowState(mode = Mode.PARTY, partyStyle = style); var before = 0f; var low = 0f; var high = 0f; var dark = 1f; var blow = 0f; var flashes = 0; var was = false; var heads = 0f; var stormy = false; var n = 0
             var fired = false
             repeat((60 * (drop + 25)).toInt()) { i -> val t = i / 60f; val bt = t * 126f / 60f; val b = bt.toInt(); val ph = bt - b; val hit = exp(-ph * 5f); val strong = t >= drop || t < drop - 8f
                 val now = !fired && t >= drop - 1e-3f; if (now) fired = true
@@ -86,6 +86,7 @@ class LearnedSongTest {
                 if (t in drop + 2f..drop + 10f) { n++; val on = hv > 0.5f; if (on && !was) flashes++; was = on } }
             println("LEARN climb ${high / low}"); println("LEARN show $style storm=$storm guest=$guest before $before dark $dark blow $blow heads $heads flashes ${flashes / (n / 60f)}/s")
             assertTrue("dark $dark", dark < 0.02f); assertTrue("climb ${high / low}", high > 1.15f * low); assertTrue("before $before", before > 0.03f); assertTrue("blow $blow", blow > (if (storm && !guest) 0.4f else 0.05f))
+            if (style == "sync" || style == "ai") assertTrue("$style heads at the drop $heads", heads > 0.5f)
             assertEquals(storm && !guest, stormy); if (stormy) { assertTrue("heads $heads", heads > 0.95f); assertTrue("$flashes", flashes / (n / 60f) in 3.5f..12f) } else assertTrue("$flashes", flashes / (n / 60f) < 3.5f)
         }
     }

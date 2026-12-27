@@ -260,6 +260,20 @@ class ScreensTest {
         rule.onNodeWithText("Uită piesa").performClick(); rule.waitForIdle(); rule.onNodeWithText("Uită").performClick(); rule.waitForIdle(); assertTrue(ShowController.learned.value.isEmpty())
     }
 
+    @Test fun wallAndHeadsAreMatched() {
+        prepare(Mode.PARTY, admin = false); ShowController.editConfig { it.copy(headsOffsetMs = 0) }
+        rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column(Modifier.padding(14.dp)) { ro.geovila.lightstudio.ui.TogetherPanel() } } } }
+        rule.onNodeWithText("⏱  Pornește proba").assertExists()
+        ShowController.twin.value = true; rule.mainClock.advanceTimeBy(200); rule.waitForIdle()
+        rule.onNodeWithText("Panourile").performClick(); rule.waitForIdle(); rule.onNodeWithText("Panourile").performClick(); rule.waitForIdle(); assertTrue("${ShowController.config.value.headsOffsetMs}", ShowController.config.value.headsOffsetMs == 40)
+        rule.onNodeWithText("Panourile așteaptă 40 ms", substring = true).assertExists(); shot("14f-together", 0)
+        // without a running show the test is switched off once a second
+        repeat(3) { ShowController.twin.value = true; rule.mainClock.advanceTimeBy(50); rule.waitForIdle(); rule.onNodeWithText("Capetele").performClick(); rule.waitForIdle() }; ShowController.twin.value = true; rule.mainClock.advanceTimeBy(50); rule.waitForIdle()
+       ; assertTrue(ShowController.config.value.headsOffsetMs == -20)
+        rule.onNodeWithText("Clipesc odată ✓").performClick(); rule.waitForIdle(); assertTrue(!ShowController.twin.value)
+        ShowController.editConfig { it.copy(headsOffsetMs = 0) }
+    }
+
     @Test fun partyStudioDisco() {
         prepare(Mode.PARTY, admin = false); simHeads()
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.PartyStudioScreen() } } }

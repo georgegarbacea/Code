@@ -255,6 +255,7 @@ data class AppConfig(
     val mapMirror: Boolean = false,      // the map: the arrows left and right as seen from the other side of the room
     val haze: Boolean = false,            // a haze machine runs: open beams are seen in the air; without it they are only a dot on the wall
     val guardDance: Boolean = true,       // heads on the floor light the ceiling, the wall behind them and the floor, never the people in front
+    val headsOffsetMs: Int = 0,           // the heads are seen this much later than the wall, which then waits for them; negative = the heads wait
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
     val version: Int = 10,
 ) {

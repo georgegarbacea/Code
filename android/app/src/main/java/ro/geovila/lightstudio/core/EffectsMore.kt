@@ -548,6 +548,7 @@ class VirtualAudio {
             mid = 0.45f + 0.2f * sin(t * 0.9f), high = (0.25f + 0.4f * hat) * (0.5f + energy), bands = bands.copyOf(), peaks = bands.copyOf(),
             waveform = wf.copyOf(), onset = env, bpm = bpm, bpmConfidence = 1f, beatPhase = phase, beatCount = beats, kickCount = kicks,
             dropCount = drops, energy = energy, energyLong = 0.42f, buildup = buildup, breakdown = breakdown, silent = false,
+            snareCount = (beats + 1) / 2, hatCount = beats + (if (phase >= 0.5f) 1 else 0), note = intArrayOf(0, 7, 9, 5)[beats / 4 % 4], noteHeight = floatArrayOf(0.4f, 0.6f, 0.5f, 0.75f)[beats % 4], noteSure = 0.6f,
         )
     }
 }
