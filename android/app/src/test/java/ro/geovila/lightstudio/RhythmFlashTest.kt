@@ -81,6 +81,13 @@ class RhythmFlashTest {
         }
     }
 
+    /** A light that has been on for a while and jumps is a flash like any other: three in a second, whatever was before them. */
+    @Test fun aJumpOutOfASteadyLightCounts() {
+        for (rest in listOf(0f, 0.03f, 0.15f, 0.4f)) { val g = FlashGuard(); val seen = ReplayLab.Flash(0.2f); val out = ArrayList<Float>()
+            for (i in 0 until 600) { val want = if (i < 300) rest * minOf(1f, i / 120f) else if ((i - 300) % 13 < 5) 1f else if ((i - 300) % 13 < 9) 0.3f else 0f; val v = want * g.step(1f / 60f, want); out += v; seen.see(i / 60f, v) }
+            assertTrue("$rest: ${seen.most()}", seen.most() <= 3); assertTrue("it still flashes", out.max() > 0.9f) }
+    }
+
     @Test fun theLightOfAWhiteBeam() {
         val l = listOf(0, 60, 100).map { Sync2Settings(headsWhite = it).whiteLight }; assertEquals(0.1f, l[0], 0.01f); assertEquals(0.398f, l[1], 0.01f); assertEquals(1f, l[2], 0.01f)
         assertEquals("the show that follows the music leaves it alone", 20, Sync2Settings(headsWhite = 20).following(1f).headsWhite); assertEquals(100, Sync2Settings(headsWhite = 400).checked().headsWhite)

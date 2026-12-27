@@ -220,6 +220,7 @@ Până acum capetele dădeau mai puțină lumină tocmai la basul puternic: acol
 * **Clipa în care vine basul** (Sandstorm, două locuri în fiecare film): cu piesa știută, amândouă capetele la 1,00 și tot peretele la limita lui de putere (0,85), după o secundă de întuneric. La prima ascultare lovitura mare vine cu câteva zecimi de secundă mai târziu, fiindcă basul trebuie întâi auzit.
 * **Raza albă** are voie până la 0,76 din putere la basul cel mai puternic (era 0,40) și 0,30 la cel slab. Cursorul «Cât de tare bate albul capetelor» o mută ca înainte.
 * **Siguranța nu s-a schimbat:** fără acord cel mult trei clipiri pe secundă pe perete și pe capete; cu acord, cel mult 18.
+* **O greșeală mai veche, găsită și reparată:** paza clipirilor nu număra un salt de lumină venit după mai mult de o secundă de lumină constantă, așa că fără acord puteau trece rar patru clipiri într-o secundă. Acum e numărat; testul `aJumpOutOfASteadyLightCounts` o verifică.
 * **La prima piesă a serii** nimeni nu știe încă cât de puternic va fi basul ei: până vine prima dată cu adevărat, aplicația îl ghicește.
 
 ## 9. Capetele până la ușă (4.4.0)

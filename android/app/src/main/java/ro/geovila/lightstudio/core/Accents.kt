@@ -117,8 +117,8 @@ class FlashGuard(private val most: Int = 3) {
         if (!up) { if (v > lo + STEP) { if (times.size >= most) { v = lo + STEP * 0.95f; held++ } else { up = true; hi = v; from = lo; ref = v; slow = true; times.addLast(clock) } } else lo = min(lo, v) }
         else { hi = max(hi, v)
             if (slow && times.isNotEmpty()) { times[times.size - 1] = clock; if (v > from + 0.055f) slow = false }          // a slow brightening counts from where it can be seen
-            // light that climbs in steps is one flash, and it is as young as its last step
-            ref = min(ref, v); if (v > ref + 0.9f * STEP) { ref = v; if (times.isNotEmpty()) times[times.size - 1] = clock }
+            // light that climbs in steps is one flash, and it is as young as its last step – also when its first one is long forgotten
+            ref = min(ref, v); if (v > ref + 0.9f * STEP) { ref = v; if (times.isEmpty()) times.addLast(clock) else times[times.size - 1] = clock }
             if (v < hi - STEP) { up = false; lo = v } }
         return if (lum <= 1e-4f) 1f else v / lum
     }
