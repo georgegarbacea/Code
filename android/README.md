@@ -108,7 +108,7 @@ Versiunea Windows (LumiBeat Studio, în rădăcina repo-ului) rămâne neschimba
 
 ## Fișiere
 
-- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `54608547dcecb5a315385aab3da7d80a4466b031c122c1e940eaffe8905e8126`
+- **APK semnat:** [`download/GeoVila-Light-Studio-Android.apk`](../download/GeoVila-Light-Studio-Android.apk), link direct pentru QR: `https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk`. SHA-256: `cca7f9db785b582a877e392dccd18d587b5b5639adef8d106a0e8d4de25f9b7e`
 - **Documentație:** [docs/ARTNET-DMX.md](docs/ARTNET-DMX.md) (configurare rețea, Art-Net, DMX, proiectoare), [docs/SEMINEU.md](docs/SEMINEU.md) (șemineul prin Bluetooth) și [docs/INSTALARE-SI-TESTARE.md](docs/INSTALARE-SI-TESTARE.md) (instalare pe telefon, teste software și hardware).
 
 ## Build

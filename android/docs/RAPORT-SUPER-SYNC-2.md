@@ -10,23 +10,23 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-31) | 33 ms | 3 / 3 | 15 | 15 | 14 | 319 / 171 | 99 | 2.4 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 28 ms (+22) | 28 ms | 3 / 3 | 10 | 12 | 14 | 319 / 171 | 67 | 2.2 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | 16 ms | 2 / 3 | 8 | 9 | 12 | 319 / 127 | 19 | 2.1 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 11 | 22 | 319 / 172 | 139 | 1.5 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 6 | 7 | 20 | 319 / 140 | 101 | 2.1 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 31 ms (-32) | 31 ms | 3 / 3 | 7 | 8 | 18 | 320 / 170 | 108 | 1.8 ms |
-| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 8 | 15 | 319 / 170 | 128 | 1.8 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 26 ms (-25) | 26 ms | 3 / 3 | 8 | 9 | 16 | 320 / 259 | 104 | 1.5 ms |
-| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 11 | 16 | 319 / 171 | 102 | 2.1 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 8 | 8 | 21 | 319 / 168 | 85 | 1.9 ms |
-| no percussion | – | – | 0 din 0 | – | – | 0 / 1 | 11 | 9 | 10 | 63 / 33 | 3 | 2.0 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 13 | 17 | 320 / 168 | 85 | 1.8 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 59 / 23 | 4 | 1.8 ms |
-| applause | – | – | 0 din 0 | – | – | 2 / 2 | 6 | 6 | 0 | 173 / 54 | 22 | 2.3 ms |
-| talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 8 | 0 | 269 / 80 | 14 | 1.8 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-25) | 26 ms | 3 / 3 | 7 | 7 | 12 | 319 / 165 | 115 | 1.7 ms |
-| long climb 126 | 96 % | 99 % | 1 din 1 | 33 ms (-33) | 33 ms | 3 / 3 | 23 | 18 | 19 | 319 / 172 | 73 | 2.1 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-31) | 33 ms | 3 / 3 | 15 | 15 | 14 | 319 / 170 | 97 | 1.0 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 28 ms (+22) | 27 ms | 3 / 3 | 10 | 12 | 14 | 320 / 166 | 52 | 1.4 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | 16 ms | 2 / 2 | 8 | 9 | 12 | 319 / 95 | 18 | 1.4 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 11 | 22 | 320 / 172 | 138 | 1.5 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 6 | 7 | 20 | 319 / 162 | 105 | 1.4 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 31 ms (-32) | 31 ms | 3 / 3 | 7 | 8 | 18 | 320 / 170 | 111 | 1.3 ms |
+| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 29 ms | 3 / 3 | 8 | 8 | 15 | 319 / 171 | 131 | 1.3 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 26 ms (-25) | 25 ms | 3 / 3 | 8 | 9 | 16 | 320 / 260 | 109 | 1.3 ms |
+| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 11 | 16 | 319 / 171 | 103 | 0.7 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 8 | 8 | 21 | 319 / 172 | 84 | 0.6 ms |
+| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 11 | 9 | 10 | 63 / 33 | 3 | 0.6 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 13 | 17 | 319 / 171 | 85 | 1.1 ms |
+| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 59 / 23 | 4 | 1.1 ms |
+| applause | – | – | 0 din 0 | – | – | 2 / 1 | 6 | 6 | 0 | 173 / 57 | 22 | 1.2 ms |
+| talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 8 | 0 | 263 / 76 | 14 | 1.1 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 7 | 7 | 12 | 319 / 172 | 120 | 0.9 ms |
+| long climb 126 | 96 % | 99 % | 1 din 1 | 33 ms (-33) | 33 ms | 3 / 3 | 23 | 18 | 19 | 319 / 172 | 72 | 1.3 ms |
 
 Energia piesei cu urcare lungă, la fiecare 15 secunde: 14 19 24 37 40 29 85 99 85 92 99 99 44 18 60 99 99 73
 
