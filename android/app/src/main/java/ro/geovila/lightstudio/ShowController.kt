@@ -59,6 +59,8 @@ import ro.geovila.lightstudio.core.SleepTimer
 import ro.geovila.lightstudio.core.afterMax
 import ro.geovila.lightstudio.core.FrameDelay
 import ro.geovila.lightstudio.core.LearnedSong
+import ro.geovila.lightstudio.core.ScoreKeeper
+import ro.geovila.lightstudio.core.SongScore
 import ro.geovila.lightstudio.core.SongColours
 import ro.geovila.lightstudio.core.SongGuide
 import ro.geovila.lightstudio.core.SongMemory
@@ -167,6 +169,7 @@ object ShowController {
         songCount.value = songs.size
         learned.value = try { learnedFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(LearnedSong.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         guide.songs = learned.value
+        loadScores()
         taste.value = try { tasteFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(Taste.serializer(), it.readText()) } ?: Taste() } catch (_: Exception) { Taste() }
         engine.taste = taste.value
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
@@ -659,6 +662,20 @@ object ShowController {
     /** What came out of the last lesson, for the screen. */
     val lesson = MutableStateFlow("")
     private var guideT = 0
+
+    // ---- what Super Sync remembers by itself: fingerprints and blows of every song it plays to, no sound, on this phone only
+    /** [times] = how often the song that plays now has been heard before, 0 = it is new or not found yet; [taped] = seconds heard of a new one. */
+    data class SongMind(val count: Int = 0, val hours: Float = 0f, val times: Int = 0, val taped: Float = 0f)
+    val songMind = MutableStateFlow(SongMind())
+    private val keeper = ScoreKeeper()
+    private fun scoreDir() = File(app.filesDir, "scores").also { it.mkdirs() }
+    internal fun loadScores() {
+        keeper.onSave = { s -> learnedPen.execute { try { val f = File(scoreDir(), "${s.id}.score"); val t = File(scoreDir(), "${s.id}.tmp"); t.writeBytes(s.bytes()); if (!t.renameTo(f)) { f.writeBytes(t.readBytes()); t.delete() } } catch (_: Exception) {} } }
+        keeper.onDrop = { id -> learnedPen.execute { try { File(scoreDir(), "$id.score").delete() } catch (_: Exception) {} } }
+        learnedPen.execute { try { keeper.load(scoreDir().listFiles { f -> f.name.endsWith(".score") }.orEmpty().mapNotNull { SongScore.of(it.readBytes()) }) } catch (_: Exception) {}; mindTick() }
+    }
+    private fun mindTick() { val l = keeper.scores; val m = SongMind(l.size, l.sumOf { it.print.size } / 36000f, keeper.playing?.heard ?: 0, keeper.taped); if (m != songMind.value) songMind.value = m }
+    fun forgetScores() { keeper.forget(); mindTick() }
     private fun learnedFile() = File(app.filesDir, "learned_songs.json")
     private val learnedPen = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "songs").also { it.isDaemon = true } }
     @Synchronized private fun writeLearned(f: (List<LearnedSong>) -> List<LearnedSong>) {
@@ -693,6 +710,8 @@ object ShowController {
     fun forgetLearned(name: String) = writeLearned { l -> l.filter { it.name != name } }
     fun songClock(t: Float) = "${t.toInt() / 60}:${(t.toInt() % 60).toString().padStart(2, '0')}"
     private fun guideTick(silent: Boolean) {
+        if (live && !silent && keeper.playing == null) keeper.search()
+        mindTick()
         if (!live) { if (guide.learning >= 0f) { cancelLesson(); lesson.value = "Lecția s-a oprit odată cu spectacolul." }; return }
         learning.value = guide.learning
         if (guide.ended()) endLesson() else if (!silent && ++guideT % 2 == 0 && guide.now == null) guide.search()
@@ -946,10 +965,12 @@ object ShowController {
             // before START the screen is only a preview: music modes are shown on the inner tempo
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val song = if (live && !stEff.noMusic) guide.step(mic, dt) else null
+            // Super Sync goes on remembering while the ear is open; whatever ends it, the tape is kept
+            val score = if (live && !useDemo && cfg.syncMemory && stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && !stEff.noMusic) keeper.step(mic, dt) else { keeper.end(); null }
             clickTick(now)
             val made = System.nanoTime()
-            val fr = synchronized(lock) { engine.song = song; safeStep(dt, mic, stEff) }
-            engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) guide.dropHeard() } }          // a song that is being learned gets the drop on its map
+            val fr = synchronized(lock) { engine.song = song; engine.score = score; safeStep(dt, mic, stEff) }
+            engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) { guide.dropHeard(); keeper.dropHeard() } } }          // a song that is being learned gets the drop on its map
             val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f
             val view = if (!directed || !uiVisible && trace == null) null else if (viewN++ % 6 == 0 || lastView == null) engine.stage2.view() else lastView      // ten times a second is enough to read
             lastView = view

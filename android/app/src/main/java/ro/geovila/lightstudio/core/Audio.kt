@@ -49,7 +49,8 @@ class AudioFeatures(
     val beats: Int = beatCount,        // every beat counted once, without a gap ([beatCount] skips one in a bar of three)
     val snareCount: Int = 0, val hatCount: Int = 0,      // snares or claps, and cymbals, heard so far
     val note: Int = -1, val noteHeight: Float = 0.5f, val noteSure: Float = 0f,      // the note of the tune: 0..11, how high it lies, how clear it is
-    val groove: Int = Groove.BASIC, val grooveDense: Int = Groove.FULL, val quick: Boolean = false, val blows: Int = 0, val blowHard: Float = 0f,          // on which sixteenths of the bar this song strikes, and its blows as they come, see [Groove]
+    val groove: Int = Groove.BASIC, val grooveDense: Int = Groove.FULL, val grooveForce: FloatArray = Groove.EVEN, val quick: Boolean = false,          // on which sixteenths of the bar this song strikes, and how hard, see [Groove]
+    val blows: Int = 0, val blowHard: Float = 0f, val blowAt: Float = 0f, val blowWhat: Int = 0,          // its blows as they come, see [BlowEar]
     val x: SoundDetail? = null,          // absolute band levels and the shape of the spectrum, for Super Sync 2.0
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
@@ -141,7 +142,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val shapeLo = IntArray(BeatTracker.SHAPE + 1) { (80.0 * 2.0.pow(it * 4.0 / BeatTracker.SHAPE) * nfft / sr).toInt().coerceAtLeast(2) }     // 80 … 1280 Hz
     private val binBand = IntArray(nfft / 2 + 1)
     private var fullS = -90f
-    private val drums = DrumEar(frameRate); val groove = Groove(); private val tune = NoteEar(sr)
+    private val drums = DrumEar(frameRate); val groove = Groove(); val ear = BlowEar(sampleRate, hop, nfft); private val tune = NoteEar(sr)
     private var kickCount = 0
     private var lastKick = -1000
     private var dropCount = 0
@@ -322,7 +323,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         }
         for (k in shape.indices) { var p = 0f; for (i in shapeLo[k]..max(shapeLo[k], shapeLo[k + 1] - 1)) p = max(p, mag[i]); shape[k] = if (gated) 0f else p / (refs[binBand[shapeLo[k]]] + p) }
         rhythm.feed(fl / max(1, nl), fm / max(1, nm), fh / max(1, nh), shape, gated); tap?.hop(rhythm, shape)
-        groove.feed(rhythm.blow, rhythm.beatCount, rhythm.phase, rhythm.bpm, gated)
+        ear.feed(mag, frame / fr, gated); groove.feed(ear.out[0], rhythm.beatCount, rhythm.phase, rhythm.bpm, gated)
         drums.feed(rhythm.last[0], rhythm.last[1], rhythm.last[2], gated, rhythm.bpm > 0f && rhythm.confidence > 0.4f, rhythm.beatCount, rhythm.phase)
         tune.feed(chunk, gated)
         // once the beat is known a kick is expected on it: a softer hit there still counts, while a bass note between two
@@ -382,7 +383,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
-            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, groove = groove.mask, grooveDense = groove.dense, quick = groove.quick, blows = groove.blows, blowHard = groove.hard, x = detail(chunk, rms, flux, t0),
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, x = detail(chunk, rms, flux, t0),
         )
     }
 

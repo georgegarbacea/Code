@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -23,9 +24,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import ro.geovila.lightstudio.core.BlowKind
 import ro.geovila.lightstudio.core.Duos
 import ro.geovila.lightstudio.core.Feedback
 import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.SongScore
 import ro.geovila.lightstudio.core.Sync2Settings
 import ro.geovila.lightstudio.ui.AppRoot
 import ro.geovila.lightstudio.ui.C
@@ -95,6 +98,19 @@ class SyncScreensTest {
     }
 
     @Test fun tests() { prepare(); page(2); shot("76-sync-probe", 4); rule.onNodeWithText("🎵  Alege piesa").performScrollTo(); shot("77-sync-piesa") }
+
+    /** What it remembers by itself: how much, and that it can be forgotten; and on the first page whether it knows the song. */
+    @Test fun memory() {
+        prepare(); val app: android.content.Context = ApplicationProvider.getApplicationContext(); val dir = java.io.File(app.filesDir, "scores").also { it.mkdirs() }
+        for (i in 1..3) java.io.File(dir, "$i.score").writeBytes(SongScore(i.toLong(), IntArray(2100), ByteArray(2100), ByteArray(2100), IntArray(400) { 500 * it }, ShortArray(400) { BlowKind.pack(3f, 2f, 1f, 1f).toShort() }, IntArray(0), IntArray(0), 120f, 0L, 1, i.toLong()).bytes())
+        java.io.File(dir, "9.score").writeBytes(ByteArray(12)); ShowController.loadScores()
+        var n = 0; while (ShowController.songMind.value.count != 3 && n++ < 60) Thread.sleep(50); assertEquals("a damaged one is left out", 3, ShowController.songMind.value.count)
+        page(3); rule.waitForIdle(); rule.onNodeWithText("Uită toate piesele").performScrollTo(); shot("78a-sync-memorie"); assertTrue(ShowController.config.value.syncMemory)
+        rule.onAllNodes(androidx.compose.ui.test.isToggleable()).onLast().performClick(); rule.waitForIdle(); assertTrue(!ShowController.config.value.syncMemory); rule.onAllNodes(androidx.compose.ui.test.isToggleable()).onLast().performClick(); rule.waitForIdle(); assertTrue(ShowController.config.value.syncMemory)
+        rule.onNodeWithText("Uită toate piesele").performClick(); rule.waitForIdle(); shot("78b-sync-uita"); rule.onNodeWithText("Renunță").performClick(); rule.waitForIdle(); assertEquals(3, ShowController.songMind.value.count)
+        rule.onNodeWithText("Uită toate piesele").performClick(); rule.waitForIdle(); rule.onNodeWithText("Uită").performClick(); rule.waitForIdle(); assertEquals(0, ShowController.songMind.value.count)
+        n = 0; while (dir.listFiles().orEmpty().any { it.name in listOf("1.score", "2.score", "3.score") } && n++ < 60) Thread.sleep(50); assertTrue(dir.listFiles().orEmpty().none { it.name in listOf("1.score", "2.score", "3.score") })
+    }
 
     @Test fun more() {
         prepare(); page(3); shot("78-sync-avansat", 4)

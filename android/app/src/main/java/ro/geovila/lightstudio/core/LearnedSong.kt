@@ -92,6 +92,22 @@ data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 
 /** What the map says about this moment.  [toDrop] / [sinceDrop] in seconds, -1 = none near. */
 class SongCue(val song: LearnedSong, val t: Float, val part: SongPart?, val changed: Boolean, val toDrop: Float, val sinceDrop: Float, val dropNow: Boolean)
 
+/** Goes along the map of a song and says what comes: each part and each drop once. */
+class SongWalk(from: Float = -1f) {
+    private var fired = -1f; private var begin = from; private var lastPart: SongPart? = null; private var kicks = Int.MIN_VALUE
+    fun cue(s: LearnedSong, t: Float, a: AudioFeatures): SongCue {
+        if (begin >= 0f) { fired = s.drops.lastOrNull { it < begin - 0.2f } ?: -1f; begin = -1f }
+        val kick = kicks != Int.MIN_VALUE && a.kickCount != kicks; kicks = a.kickCount
+        val part = s.partAt(t); val changed = part != lastPart; lastPart = part
+        val next = s.drops.firstOrNull { it > t - LATE_S && it > fired + 1f }; val to = if (next == null) -1f else next - t
+        // the map says when, the drum itself says exactly when
+        val hit = next != null && (to < EARLY_S && kick || to < -0.12f); if (hit) fired = next!!
+        val since = if (fired >= 0f && t - fired in -1f..60f) max(0f, t - fired) else -1f
+        return SongCue(s, t, part, changed, if (hit) -1f else max(to, if (next == null) -1f else 0f), since, hit)
+    }
+    private companion object { const val EARLY_S = 0.14f; const val LATE_S = 0.5f }
+}
+
 /**
  * Listens along: learns a song when asked to, and knows where it is in the songs it has learned.  The fingerprint of the
  * last seconds is looked for in all of them ([search], now and then, on another thread); once found it is only compared
@@ -103,7 +119,7 @@ class SongGuide {
     private val ear = SongPrinter()
     private val between = List(3) { SongPrinter(phase = 0.025f * (it + 1)) }          // the same music between the steps: a place in a loop is told from the next round only when both prints are taken at the same moments
     private var on: LearnedSong? = null; private var t = 0f; private var fixT = 0f; private var bad = 0; private var off = 0
-    private var fired = -1f; private var lastPart: SongPart? = null; private var kicks = 0; private var quiet = 0f
+    private var walk = SongWalk(); private var quiet = 0f
     // ---- learning
     private var book: SongPrinter? = null; private var name = ""
     private val loud = ArrayList<Float>(); private val bass = ArrayList<Float>(); private val beats = ArrayList<Float>(); private val marks = ArrayList<Float>(); private val heard = ArrayList<Float>()
@@ -144,21 +160,16 @@ class SongGuide {
             return null
         }
         if (songs.isEmpty()) return null
-        val ticked = ear.feed(a, dt); if (on == null) for (b in between) b.feed(a, dt); val kick = a.kickCount != kicks; kicks = a.kickCount
+        val ticked = ear.feed(a, dt); if (on == null) for (b in between) b.feed(a, dt)
         val s = on ?: return null
         t += dt; quiet = if (a.silent) quiet + dt else 0f
         if (quiet > 4f || t > s.seconds + 1f) { lose(); return null }
         fixT += dt
         if (ticked && fixT >= 1f && !a.silent) { fixT = 0f; follow(s); if (on == null) return null }
-        val part = s.partAt(t); val changed = part != lastPart; lastPart = part
-        val next = s.drops.firstOrNull { it > t - LATE_S && it > fired + 1f }; val to = if (next == null) -1f else next - t
-        // the map says when, the drum itself says exactly when
-        val hit = next != null && (to < EARLY_S && kick || to < -0.12f); if (hit) fired = next!!
-        val since = if (fired >= 0f && t - fired in -1f..60f) max(0f, t - fired) else -1f
-        return SongCue(s, t, part, changed, if (hit) -1f else max(to, if (next == null) -1f else 0f), since, hit)
+        return walk.cue(s, t, a)
     }
 
-    private fun lose() { on = null; bad = 0; off = 0; fired = -1f; lastPart = null }
+    private fun lose() { on = null; bad = 0; off = 0; walk = SongWalk() }
 
     private fun follow(s: LearnedSong) {
         val q = ear.last(60) ?: return; val here = Math.round(t * SongPrinter.RATE) - q.size
@@ -189,13 +200,12 @@ class SongGuide {
         val rival = fit.firstOrNull { it.s !== h.s || abs(it.end - h.end) > 20 }
         if (rival != null && rival.d < d + (if (long[0].size < 160) 0.05f else 0.02f) && long[0].size < 450) return false                // not sure yet: listen on, meanwhile the show goes by ear
         synchronized(this) { if (on != null || book != null || songs.none { it === h.s }) return false
-            on = h.s; t = (h.end + (ear.total - stamp)) / SongPrinter.RATE + late[h.by]; fixT = 0f; bad = 0; off = 0; lastPart = null
-            fired = h.s.drops.lastOrNull { it < t - 0.2f } ?: -1f }
+            on = h.s; t = (h.end + (ear.total - stamp)) / SongPrinter.RATE + late[h.by]; fixT = 0f; bad = 0; off = 0; walk = SongWalk(t) }
         return true
     }
 
     companion object {
         const val LEAST_S = 40f; const val LONGEST = 7200
-        private const val NEAR = 12; private const val LOST = 0.4f; private const val EARLY_S = 0.14f; private const val LATE_S = 0.5f
+        private const val NEAR = 12; private const val LOST = 0.4f
     }
 }

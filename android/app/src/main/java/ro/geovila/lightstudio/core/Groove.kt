@@ -16,22 +16,18 @@ class Groove {
     var mask = BASIC; private set
     /** The same for the strongest passages: also what the song only hints at. */
     var dense = FULL; private set
-    /** Blows heard so far, the moment they come, whatever the beat may be; and how hard the last one was. */
-    var blows = 0; private set
-    var hard = 0f; private set
-    private var was = 0f; private var before = 0f; private var hops = 0
+    /** 0..1 for every sixteenth: how hard its blow is beside the hardest of the bar.  A new array with every bar. */
+    var force = EVEN; private set
     /** The beat is counted at half the speed that is felt: the sixteen places are then those of two beats. */
     var quick = false; private set
     /** Two bars have been heard: the mask is that of the song. */
     val known: Boolean get() = heard >= 32
     private var heard = 0; private var place = Long.MIN_VALUE; private var most = 0f; private var quiet = 0
 
-    fun reset() { strength.fill(0f); mask = BASIC; dense = FULL; heard = 0; place = Long.MIN_VALUE; most = 0f }
+    fun reset() { strength.fill(0f); mask = BASIC; dense = FULL; force = EVEN; heard = 0; place = Long.MIN_VALUE; most = 0f }
 
     /** [x] = how much this moment stands out, once per audio hop; [beat] and [phase] as the beat tracker counts them. */
     fun feed(x: Float, beat: Int, phase: Float, bpm: Float, silent: Boolean) {
-        // a blow is a peak: it counts when it has stopped growing, a hundredth of a second after it came
-        hops++; if (!silent && was > BLOW && was >= before && x <= was && hops > 8) { blows++; hard = was; hops = 0 }; before = was; was = if (silent) 0f else x
         if (silent || bpm <= 0f) { if (++quiet == 250) reset(); return }
         quiet = 0
         val twice = bpm < (if (quick) QUICK_BELOW + 4f else QUICK_BELOW); if (twice != quick) { quick = twice; reset() }
@@ -42,15 +38,15 @@ class Groove {
 
     private fun keep(i: Int) {
         strength[i] += (most - strength[i]) * (if (heard < 16) 1f else 0.3f); heard++
-        if (i == 15) { mask = if (known) choose(strength) else BASIC; dense = if (known) choose(strength, true) else FULL }
+        if (i == 15) { mask = if (known) choose(strength) else BASIC; dense = if (known) choose(strength, true) else FULL
+            if (known) { val top = max(0.5f, strength.max()); force = FloatArray(16) { (strength[it] / top).coerceIn(0f, 1f) } } }
     }
 
     companion object {
         const val QUICK_BELOW = 88f
         /** The beat tracker announces the beat this much before it is heard. */
         const val LAG_S = 0.032f
-        /** So far a blow stands out from what is usual in this music. */
-        const val BLOW = 2.4f
+        val EVEN = FloatArray(16) { if (it % 4 == 0) 1f else 0.6f }
         const val FULL = 0b1011101010111010
         /** Every eighth. */
         const val BASIC = 0b1010101010101010
@@ -76,7 +72,16 @@ class Rhythm {
     var fill = false
     /** The beat can be foreseen.  If not, only what is heard counts. */
     var sure = true
-    /** A blow has been heard in this very frame, and how hard it was (2.4 = just a blow, 6 = the hardest). */
+    /** 0..1 for each sixteenth of the bar: how hard it is usually struck. */
+    var force = Groove.EVEN
+    /** The song is known by heart: from now on [due] says when a blow comes, [what] it is ([BlowKind]), and not the mask. */
+    var score = false
+    var due = false
+    var what = 0
+    /** The beat that begins now is not played; and nothing at all is, for a beat before and after it. */
+    var bare = false
+    var rest = false
+    /** A blow has been heard in this very frame, and how hard it was (1.5 = just a blow, 3 = a hard one). */
     var hit = false
     var hard = 0f
 }

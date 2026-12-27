@@ -21,7 +21,6 @@ class RhythmFlashTest {
         val g = Groove(); assertEquals(setOf(0, 2, 4, 6, 8, 10, 12, 14), bits(g.mask)); assertTrue(!g.known)
         val a = setOf(0, 3, 4, 6, 8, 10, 11, 12); var at = g.bars(4, 128f, a); assertTrue(g.known); assertEquals("its own blows", a, bits(g.mask)); assertTrue("strong passages at least as many", bits(g.dense).containsAll(a))
         val b = setOf(0, 2, 4, 5, 8, 9, 12, 14); at = g.bars(5, 128f, b, at); assertEquals("another figure is learned within a few bars", b, bits(g.mask))
-        assertTrue("blows are counted as they come: ${g.blows}", g.blows in 60..76)
         // a bare drum: the eighths fill the bar, the beat is always there
         val c = Groove(); c.bars(4, 128f, setOf(0, 4, 8, 12)); assertEquals(setOf(0, 2, 4, 6, 8, 10, 12, 14), bits(c.mask))
         // counted at half the speed that is felt

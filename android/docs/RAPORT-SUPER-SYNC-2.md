@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.3.0)
+# Super Sync 2.0 – raport de performanță (4.4.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -172,3 +172,34 @@ Levels MAX e luminos, dar clipește uniform, pe tipare fixe. Super Sync era pe b
 * **Albul:** cursorul merge de la o zecime din lumină la toată; pornește de la 40 %. Cât e potrivit în camera voastră se vede numai acolo.
 * **Ce rămâne:** proporția de 63–68 % e doar puțin peste întâmplare, fiindcă piesa are multe lovituri mici și sunetul e luat din film, cu voci peste el; diferența mare e la bătaie. Pe capetele adevărate nu a fost încă filmat.
 
+## 7. Piesele ținute minte (4.4.0)
+
+**Totul în simulare**, pe sunetul a patru filme făcute în camera voastră (telefonul care filma, cu voci și zgomot), nu pe panouri și capete.
+
+**Se repetă loviturile de la o ascultare la alta?** Două filme cu aceeași piesă, făcute separat: din loviturile auzite într-unul, 85–86 % sunt și în celălalt (la întâmplare: 34–40 %), iar din cele tari
+96–100 %, la 7–9 ms una de alta. De aceea merită ținute minte. În schimb, repetiția din interiorul piesei nu ajută: prima ascultare poate fi îmbunătățită doar prin auz.
+
+**Recunoașterea:** piesa din celălalt film a fost recunoscută după 8–14 secunde, una dintr-o altă zi după 21 de secunde; locul în piesă e știut la ±10 ms; un film cu altă piesă nu a fost confundat.
+
+**Cu clipirile rapide pornite**, câte dintre aprinderile capetelor cad pe o lovitură auzită în aceeași redare (la întâmplare ar fi 51–59 %):
+
+| Filmul | 4.3.0 | 4.4.0, prima ascultare | 4.4.0, piesă știută |
+|---|---|---|---|
+| Sandstorm, filmul cu Super Sync (75–117 s) | 79 % | 83 % | 89 % |
+| Sandstorm, filmul cu Levels MAX (75–113 s) | 79 % | 83 % | 89 % |
+| Sandstorm, altă zi (20–80 s) | 74 % | 81 % | – |
+| Filmul lung (60–250 s) | 61 % | 75 % | 93 %¹ |
+
+¹ Învățată din același film, deci cel mai bun caz. La primele două, piesa a fost învățată dintr-un film și cântată din celălalt.
+
+| Câte lovituri tari au primit lumină pe capete | 4.3.0 | 4.4.0, prima ascultare | 4.4.0, piesă știută |
+|---|---|---|---|
+| Sandstorm, filmul cu Super Sync | 77 % | 97 % | 92 % |
+| Sandstorm, filmul cu Levels MAX | 86 % | 92 % | 97 % |
+| Sandstorm, altă zi | 62 % | 84 % | – |
+| Filmul lung | 59 % | 71 % | 89 % |
+
+* **Fără clipiri rapide** nu se schimbă nimic la sincron: 97 % dintre aprinderi erau și rămân pe o lovitură, cel mult trei pe secundă.
+* **Piesa de laborator** cu lovituri între bătăi: din 55 de astfel de lovituri au lumină 47 la prima ascultare și 55 când piesa e știută.
+* **Cât loc ocupă:** circa 6 KB pentru un minut de muzică; cel mult 20 de ore.
+* **Ce rămâne:** legătura dintre tăria luminii și tăria loviturii e slabă până la medie (0,3–0,6 din 1). Cum arată pe perete se vede numai pe un film nou.

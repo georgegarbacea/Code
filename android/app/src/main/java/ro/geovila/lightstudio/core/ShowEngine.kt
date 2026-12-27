@@ -399,6 +399,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var poseT = 0f; private var poseOut = 9f
     /** Where a learned song is now, set before every [step]; null = the show listens as always. */
     var song: SongCue? = null
+    /** Where Super Sync 2.0 is in a song that it remembers by itself, set before every [step]. */
+    var score: ScoreCue? = null
     private var hush = 1f; private var rise = 1f; private var wasDark = false
     private var songPal: Palette? = null; private var snow = 0f; private var snowT = 0f; private var hue = 0f; private var hueTo = 0f; private var turned: Palette? = null; private var turnedOf: Palette? = null; private var turnedBy = 0f          // the colours of a learned song, and the white of its drop
     private var clubT = 0f                         // the heads stay in the club figures at least this long
@@ -478,7 +480,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         coastPh += dt * (if (l.bpm in 50f..200f) l.bpm else 110f) / 60f; while (coastPh >= 1f) { coastPh -= 1f; coastN++ }
         val hit = kotlin.math.exp(-coastPh * 5f)
         return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence,
-            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, groove = l.groove, grooveDense = l.grooveDense, quick = l.quick, blows = l.blows, blowHard = l.blowHard, x = l.x)
+            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, groove = l.groove, grooveDense = l.grooveDense, grooveForce = l.grooveForce, quick = l.quick, blows = l.blows, blowHard = l.blowHard, blowAt = l.blowAt, blowWhat = l.blowWhat, x = l.x)
     }
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
@@ -633,16 +635,16 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val inner = heard !== audio; if (inner != onInner) { onInner = inner; lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount }
         val beat = a.beatCount != lastBeat; val kick = a.kickCount != lastKick
         // in a song that is known by heart its map says where the drops are
-        val map = song?.takeIf { !inner && (st.mode == Mode.PARTY || st.mode == Mode.DJ) }
+        val second = st.duo == Duos.SYNC2 && st.mode == Mode.DJ
+        val map = (song ?: score?.map?.takeIf { second })?.takeIf { !inner && (st.mode == Mode.PARTY || st.mode == Mode.DJ) }
         val drop = if (map != null && (map.song.drops.isNotEmpty() || map.part != null)) map.dropNow else a.dropCount != lastDrop
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
         val moment = analyst.update(heard, drop, dt).let { m -> if (map?.part == null) m else {
             val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(60f, 200f); val beats = map.toDrop * a.bpm.coerceIn(60f, 200f) / 60f
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
-        val second = st.duo == Duos.SYNC2 && st.mode == Mode.DJ
         stage2.taste = taste
-        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode)
+        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner })
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue

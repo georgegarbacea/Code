@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.3.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 4.4.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -55,6 +55,16 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 
 Ținta: eroarea mediană față de tobă sub **50 ms**.
 
+## 3b. Ține minte piesa? (un sfert de oră)
+
+1. Pornește **Super Sync 2.0** și pune o piesă întreagă, cel puțin 40 de secunde. Pe pagina *Show* scrie întâi «Ascult dacă știu piesa…», apoi «Piesă nouă: o țin minte pentru data viitoare».
+2. Lasă o pauză de două secunde (sau pune altă piesă) și pune din nou prima piesă.
+3. După circa 10 secunde trebuie să scrie «Știu piesa: lumina urmează fiecare lovitură a ei». Notează după cât timp a apărut.
+4. Filmează un minut cu piesa a doua oară, cu peretele și capetele în cadru, și încă unul cu o piesă pe care nu a mai auzit-o.
+5. *Avansat → Piesele ținute minte* arată cât a adunat. «Uită toate piesele» le șterge.
+
+Înainte de o petrecere se poate pune o dată lista de piese, cu Super Sync pornit: seara le știe pe toate.
+
 ## 4. Benchmark: Eric Prydz – Opus
 
 Aplicația nu descarcă piesa și nu are nimic scris special pentru ea. Două feluri:
@@ -89,6 +99,8 @@ Pentru siguranță aș alege varianta în care capetele se sting; se poate face 
 * Culorile de pe discul capetelor sunt folosite numai după ce le dai nume în *Heads → Culori*; până atunci raza e albă și culoarea vine din inel.
 * Nu recunoaște genul muzicii. Pe «Automat» se ia după tempo, tobe și tărie.
 * La drum and bass, tempoul e găsit corect doar în circa 60 % din timp (uneori la jumătate).
+* Un remix sau o piesă cântată live nu e aceeași piesă: merge după auz până o învață și pe ea.
+* Ține minte cam 20 de ore de muzică; după aceea uită întâi piesele auzite o singură dată, cele mai vechi.
 * O piesă care repetă aceeași buclă e recunoscută mai târziu (până la 45 de secunde), ca să nu confunde locul.
 * Peste 162 de bătăi pe minut nu fiecare bătaie primește o lovitură întreagă: cel mult 3 clipiri pe secundă, pentru ochi. Efectele **Levels MAX** și **Levels Color** nu respectă limita aceasta; ele se pornesc numai de mână.
 * Vorbitul foarte tare lângă telefon poate trece circa 20 de secunde drept muzică.

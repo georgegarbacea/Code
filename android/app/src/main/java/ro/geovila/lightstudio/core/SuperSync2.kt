@@ -74,6 +74,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     var storm = false; private set
     /** Where the song is and where it strikes, for the lights that flash with it. */
     val rhythm = Rhythm(); private var blowSeen = -1
+    /** The song is known: every blow is foreseen, not only the beat. */
+    var byHeart = false; private set
+    private var scoreAt = -1f; private var scoreId = 0L; private var beatForce = 0.6f
     /** How bright a white, open beam may be now: it must not drown the wall; a drop may do more. */
     val whiteLight: Float get() = min(1f, set.whiteLight * (if (plan != null && dropBeat < 4f) 2f else 1f))
     private var stormLeft = 0; private var stormRest = 9; private var mayStorm = false; private var blow = false
@@ -112,7 +115,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
 
     /** [heard] = the music, [map] = where a learned song is now; everything the wall and the heads need is ready afterwards. */
-    fun step(dt: Float, on: Boolean, heard: AudioFeatures, m: MusicMoment, drop: Boolean, map: SongCue?, asked: Sync2Settings, strobe: Boolean = false, max: Boolean = false) {
+    fun step(dt: Float, on: Boolean, heard: AudioFeatures, m: MusicMoment, drop: Boolean, map: SongCue?, asked: Sync2Settings, strobe: Boolean = false, max: Boolean = false, score: ScoreCue? = null) {
         val t0 = System.nanoTime()
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 4f); if (!on && k < 0.01f) { if (k > 0f || begun) { k = 0f; begun = false; voices.clear(); heads.release(); plan = null; storm = false; blow = false }; return }
         t += dt; genre = ShowGenre.byId(asked.genre); last = heard; bpm = heard.bpm; strobeOk = strobe; mayStorm = max && on
@@ -132,7 +135,13 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         clock.step(heard, if (set.beatPrediction) set.audioOffsetMs / 1000f else 0f, set.beatConfidence / 100f)
         val spb = clock.spb; if (abs(spb - spb0) > 0.02f) steady = max(0, steady - 2)
         rhythm.pos = clock.pos; rhythm.bpm = 60f / spb; rhythm.quick = heard.quick; rhythm.mask = if (sense.energy > 82f || form.now == Section.PEAK || plan != null) heard.grooveDense else heard.groove
-        rhythm.sure = clock.sure; rhythm.hit = blowSeen >= 0 && heard.blows != blowSeen && !heard.silent; blowSeen = heard.blows; rhythm.hard = heard.blowHard
+        rhythm.sure = clock.sure; rhythm.hit = blowSeen >= 0 && heard.blows != blowSeen && !heard.silent; blowSeen = heard.blows; rhythm.hard = heard.blowHard; rhythm.force = heard.grooveForce
+        val sc = score?.takeIf { it.sure && !heard.silent }; val byHeartWas = byHeart; byHeart = sc != null; rhythm.score = byHeart; rhythm.due = false; rhythm.what = 0
+        if (sc != null) { val at = sc.t + BLOW_LEAD_S + (if (set.beatPrediction) set.audioOffsetMs / 1000f else 0f); val s = sc.score
+            if (s.id == scoreId && at - scoreAt in 0f..0.2f) { val i = s.hardest(scoreAt, at); if (i >= 0) { rhythm.due = true; rhythm.what = s.kind(i) } }
+            if (s.id != scoreId || at > scoreAt || at < scoreAt - 0.2f) scoreAt = at; scoreId = s.id
+            if (clock.tick || !byHeartWas) { val i = s.hardest(at - 0.08f, at + 0.08f); rhythm.bare = i < 0; beatForce = if (i < 0) 0.2f else BlowKind.force(BlowKind.all(s.kind(i))); rhythm.rest = s.hardest(at - 1.1f * spb, at + 1.1f * spb) < 0 } }
+        val due = if (rhythm.due) BlowKind.force(BlowKind.all(rhythm.what)) else 0f
         // the end of every phrase, and where the song is at its strongest also half way there: a roll that leads into the next beat
         rhythm.fill = storm && clock.sure && sense.energy > 60f && (clock.phraseBar % 4 == 3 && clock.inBar >= 2 || sense.energy > 80f && clock.phraseBar % 4 == 1 && clock.inBar == 3)
         // the scale of the show: the music first, then the kind of music and the slider – a loud ballad stays a ballad
@@ -156,10 +165,11 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (clock.tick) { steady = if (kicked) min(8, steady + 1) else max(0, steady - 3); kicked = false; val was = Math.floorMod(clock.beat - 1, 4); if (sinceSnare > 0.8f * spb) backbeat[was] *= 0.6f }
         if (stroke) kicked = true
         val known = set.beatPrediction && clock.sure && steady >= 4 && bass.present
-        if (!heard.silent && sinceHit > 0.18f && (stroke || clock.tick && known)) strike(spb)
+        if (!heard.silent && sinceHit > 0.18f && (stroke || clock.tick && known && !(byHeart && rhythm.rest))) strike(spb, if (byHeart) beatForce else usualForce(heard))
         val snare = !heard.silent && snareSeen >= 0 && heard.snareCount != snareSeen; snareSeen = heard.snareCount
         if (snare) { sinceSnare = 0f; val ph = clock.phase; if (ph < 0.25f || ph > 0.75f) { val n = nearBeat(); backbeat[Math.floorMod(n, 4)] = min(1f, backbeat[Math.floorMod(n, 4)] + 0.4f) }; if (snapAge > 0.2f) snap() }
-        if (hatSeen >= 0 && heard.hatCount != hatSeen && !heard.silent && set.complexity > 20) repeat(2 + set.complexity / 18) { val i = rng.nextInt(6); val r = g.rows * 3 / 5 + rng.nextInt(g.rows - g.rows * 3 / 5); val v = 0.5f + 0.5f * rng.nextFloat(); for (c in 0 until NUM_PROFILES) if (g.inner[c] == i) spark[c * g.rows + r] = v }
+        if (byHeart && rhythm.due && due > 0.25f && BlowKind.snare(rhythm.what) && snapAge > 0.2f) snap()          // the score knows it before it is heard
+        if ((if (byHeart) rhythm.due && BlowKind.small(rhythm.what) else hatSeen >= 0 && heard.hatCount != hatSeen) && !heard.silent && set.complexity > 20) repeat(2 + set.complexity / 18) { val i = rng.nextInt(6); val r = g.rows * 3 / 5 + rng.nextInt(g.rows - g.rows * 3 / 5); val v = 0.5f + 0.5f * rng.nextFloat(); for (c in 0 until NUM_PROFILES) if (g.inner[c] == i) spark[c * g.rows + r] = v }
         hatSeen = heard.hatCount
 
         // ---- the bars and the phrases
@@ -219,18 +229,22 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         voices += Voice(f, t, size, white, role, f.beats * spb.coerceIn(0.3f, 0.8f), stepN); memory.accents.add(f.name, t); if (white > 0.3f) whiteNow = max(whiteNow, white)
     }
 
-    private fun strike(spb: Float) {
+    /** How hard the beat that is nearest is struck in this song, as far as its last bars tell. */
+    private fun usualForce(a: AudioFeatures) = a.grooveForce[if (a.quick) Math.floorMod(nearBeat(), 2) * 8 else Math.floorMod(nearBeat(), 4) * 4]
+
+    /** [force] 0..1 = how hard this blow is: a hard one gives much light, a soft one little. */
+    private fun strike(spb: Float, force: Float) {
         sinceHit = 0f; val full = since > GAP_S; val n = nearBeat(); val first = Math.floorMod(n, 4) == 0; val q = e / 100f
         if (full) { since = 0f; strikes++; stepN++; beatAge = 0f; turnGroups() }
         val drive = (set.bass / 55f).coerceIn(0.4f, 1.6f) * genre.bass * (1f + 0.35f * taste.bass)
-        slam = wild; val power = ((0.3f + 0.7f * q) * (0.55f + 0.45f * bass.strength.coerceIn(0.4f, 1.5f)) * (if (first) 1f else 0.86f) * drive * (0.75f + 0.25f * budget.scale(allowed()))).coerceIn(0f, 1f)
+        slam = wild; val power = ((0.3f + 0.7f * q) * (0.55f + 0.45f * bass.strength.coerceIn(0.4f, 1.5f)) * (if (first) 1f else 0.86f) * drive * (0.75f + 0.25f * budget.scale(allowed())) * lerp(0.78f, 1.08f, force)).coerceIn(0f, 1f)
         if (plan != null && dropBeat < 7.5f) { if (full) headEnv.fill(max(headEnv[0], 0.75f)); return }          // the drop has its own strokes
         // quiet music swells with the bass and is never struck
         if (full && e > 20f && (e > 52f || Math.floorMod(n, 2) == 0) && form.now != Section.PRE_DROP) {
             val big = first && (e > 60f && clock.phraseBar % 4 == 0 || bass.last == BassEvent.STRONG_KICK && bass.strength > 1.25f)
             say(if (big) strongForm else kickForm, 0.35f + 0.6f * power, if (big) 0.15f * power else 0f, if (big) 1 else 0, spb) }
         // the heads have no wall of light to stand on: in a strong passage every beat is theirs, too, with all they have
-        val blow = lerp(power, (if (first) 1f else 0.92f) * (0.85f + 0.15f * bass.strength.coerceIn(0.4f, 1f)), hard); val other = lerp(lerp(0.25f, 0.42f, hard), 0.75f, wild) * blow
+        val blow = lerp(power, (if (first) 1f else 0.92f) * (0.85f + 0.15f * bass.strength.coerceIn(0.4f, 1f)) * lerp(0.8f, 1f, force), hard); val other = lerp(lerp(0.25f, 0.42f, hard), 0.75f, wild) * blow
         if (full) when (share) {
             0 -> headEnv.fill(blow)
             1 -> { turn = 1 - turn; headEnv[turn] = blow; headEnv[1 - turn] = max(headEnv[1 - turn], other) }
@@ -489,6 +503,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         /** Between two full strokes: never more than three a second. */
         const val GAP_S = 0.37f
         const val HOLD_S = 0.075f
+        /** Measured on the films: with this the blows of a score and the beat, which is announced early, come together. */
+        const val BLOW_LEAD_S = 0f
         const val WHEEL_S = 0.2f
         const val WHITE = 0xFFFFFF
         val ANCHORS = setOf(Section.CHORUS, Section.DROP, Section.GROOVE, Section.VERSE, Section.BREAKDOWN, Section.PEAK)

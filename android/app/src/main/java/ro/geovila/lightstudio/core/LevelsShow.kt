@@ -44,7 +44,8 @@ class LevelsShow(private val g: Geometry) {
     var whiteHeads = true; private set
     /** The song itself says when it flashes. */
     var ruled = false; private set
-    private var ruling = false; private var tickN = Int.MIN_VALUE; private var song = 0; private var filling = false; private var lights = 0; private var hold = 0.028f; private var lastSlot = -1; private var heardT = 9f; private var heardHard = false
+    private var ruling = false; private var tickN = Int.MIN_VALUE; private var song = 0; private var filling = false; private var lights = 0; private var hold = 0.028f; private var lastSlot = -1; private var heardT = 9f; private var heardHard = false; private var heardForce = 0.5f
+    private val struck = FloatArray(2); private var struckT = 9f; private var struckFor = 0f
     private var twoColours = false
     /** The place in the palette for a head: that of the wall, and where its halves differ, that of its half. */
     fun colourOf(right: Boolean) = headColour + (if (twoColours && right) SECOND else 0f)
@@ -157,18 +158,18 @@ class LevelsShow(private val g: Geometry) {
             tickN = count; lights = 0
             if (beats % 8 == 0) { figure = nextFigure(beats); n = 0; hue = (hue + 0.29f) % 1f; headColour = hue; twoColours = figure == Figure.SIDES || figure == Figure.COLUMNS }
         }
-        song = y.mask; filling = y.fill; val rate = bpm / 60f
+        song = y.mask; filling = y.fill; if (y.score && !filling) { byHeart(dt, a, y, count, phase, quickWall); return }; struckT = 9f; val rate = bpm / 60f
         val per = if (!filling) (if (rate * 4f <= MOST_A_SECOND) 4 else 2) else if (rate * 8f <= STORM_A_SECOND) 8 else if (rate * 6f <= STORM_A_SECOND) 6 else 4; div = per
         val slot = (phase * per).toInt(); val into = (phase * per - slot) / rate / per; val beatHere = slot == 0; val bar = Math.floorMod(count, 4)
         val open = y.sure && (filling || beatHere || song shr (15 - (bar * 4 + slot * 4 / per)) and 1 == 1)
-        val key = bar * 16 + slot; val new = key != lastSlot; lastSlot = key
+        val key = bar * 16 + slot; val new = key != lastSlot; lastSlot = key; val f = y.force[(bar * 4 + slot * 4 / per).coerceIn(0, 15)]
         if (new && open && !a.silent) lights++
         // a blow nobody has foreseen: of an uncertain beat every one, otherwise only a hard one where it would stay dark
-        heardT += dt; val live = y.hit && !a.silent && !filling && heardT > 0.1f && since > (if (y.sure) 0.11f else 0.08f) && (!y.sure || !open && y.hard > 3.4f)
-        if (live) { heardT = 0f; heardHard = y.hard > 3.2f; lights++; since = 0f; hits++; accent = if (heardHard) 1f else 0.62f; hold = if (heardHard) 0.075f else 0.04f; if (heardHard) { env.fill(1f); headEnv.fill(1f) } else launch() }
+        heardT += dt; val live = y.hit && !a.silent && !filling && heardT > 0.1f && since > (if (y.sure) 0.11f else 0.08f) && (!y.sure || !open && y.hard > BlowEar.HARD)
+        if (live) { heardT = 0f; heardHard = y.hard > 1.2f * BlowEar.HARD; heardForce = BlowKind.force(y.hard); lights++; since = 0f; hits++; accent = 0.5f + 0.5f * heardForce; hold = if (heardHard) 0.075f else 0.04f; if (heardHard) { env.fill(1f); headEnv.fill(1f) } else launch() }
         // ---- the wall
         if (new && open && !a.silent && (quickWall || !filling || slot % 2 == 0) && (beatHere || filling || figure != Figure.ANSWER) && since > 0.8f / STORM_A_SECOND) {
-            since = 0f; hits++; accent = if (beatHere) 1f else 0.62f; hold = if (filling) 0.02f else if (beatHere) 0.075f else 0.04f
+            since = 0f; hits++; accent = if (beatHere || filling) 1f else 0.4f + 0.4f * f; hold = if (filling) 0.02f else if (beatHere) 0.075f else 0.04f
             if (beatHere && (bar == 0 || figure == Figure.RISING)) { for (c in 0 until NUM_PROFILES) wait[c] = -1f; env.fill(1f); headEnv.fill(1f) } else launch()
         }
         val fall = if (since < hold) 1f else exp(-dt * (if (filling) 60f else 26f)); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) headEnv[s] *= fall
@@ -176,11 +177,30 @@ class LevelsShow(private val g: Geometry) {
         // ---- the heads: DMX carries 40 pictures a second, a flash needs two of them, and so does the darkness after it
         val turn = lights % 2
         for (s in 0..1) head[s] = if (a.silent) 0f
-            else if (heardT < (if (heardHard) 0.085f else 0.055f)) (if (heardHard) 1f else if (s == turn) 0.5f else 0f)
+            else if (heardT < (if (heardHard) 0.085f else 0.055f)) (if (heardHard) 1f else if (s == turn) 0.25f + 0.5f * heardForce else 0f)
             else if (!open) 0f
             else if (filling) (if ((s == turn || beatHere) && into < 0.5f / rate / per) 1f else 0f)                                       // from head to head: each has time to go dark
-            else if (beatHere) (if (into < min(0.085f, 0.75f / rate / per)) 1f else 0f)       // the beat belongs to both
-            else if (into < min(0.055f, 0.6f / rate / per) && when (figure) { Figure.ALL, Figure.RISING -> true; Figure.SIDES -> bar % 2 == s; else -> s == turn }) 0.5f else 0f
+            else if (beatHere) (if (into < min(0.085f, 0.75f / rate / per)) 0.65f + 0.35f * f else 0f)       // the beat belongs to both
+            else if (into < min(0.055f, 0.6f / rate / per) && when (figure) { Figure.ALL, Figure.RISING -> true; Figure.SIDES -> bar % 2 == s; else -> s == turn }) 0.15f + 0.6f * f else 0f
+    }
+
+    /** One frame of a song that is known by heart: every blow has the light it deserves, in the moment it comes. */
+    private fun byHeart(dt: Float, a: AudioFeatures, y: Rhythm, count: Int, phase: Float, quickWall: Boolean) {
+        struckT += dt; heardT = 9f; val near = phase < 0.14f || phase > 0.86f; val bar = Math.floorMod(count + (if (phase > 0.5f) 1 else 0), 4); val tick = count * 16 != lastSlot; lastSlot = count * 16
+        // the beat is felt even where the song leaves it out, unless the song itself holds its breath
+        // a faint one, heard only once, may have been somebody's glass
+        val live = !y.due && y.hit && y.hard > BlowEar.HARD && since > 0.11f          // not in the score, but hard: at once
+        val due = live || y.due && (near || BlowKind.all(y.what) >= 2f)
+        val soft = !due && tick && y.bare && !y.rest && since > 0.12f
+        if (!a.silent && (due || soft) && since > 0.9f / STORM_A_SECOND) {
+            val v = if (soft) 0f else BlowKind.force(if (live) y.hard else BlowKind.all(y.what)); val small = !soft && !live && BlowKind.small(y.what); val both = near || v > 0.8f && !small
+            val light = if (soft) 0.5f else if (near) 0.6f + 0.4f * v else (0.15f + 0.65f * v) * (if (small) 0.8f else 1f)
+            if (quickWall || near || since > 0.12f) { accent = if (near) 0.7f + 0.3f * v else 0.35f + 0.5f * v; hold = if (near) 0.075f else 0.04f
+                if (near && bar == 0 || v > 0.9f) { env.fill(1f); headEnv.fill(1f) } else if (small) { for (c in 0 until NUM_PROFILES) if (inner[c] % 3 == lights % 3) fire(c) } else launch() }
+            since = 0f; hits++; lights++; struckT = 0f; struckFor = if (both) 0.085f else 0.055f; for (s in 0..1) struck[s] = if (both || s == lights % 2) light else 0f
+        }
+        val fall = if (since < hold) 1f else exp(-dt * 26f); for (c in 0 until NUM_PROFILES) { env[c] *= fall; wait[c] = -1f }; for (s in 0..1) { headEnv[s] *= fall; head[s] = if (!a.silent && struckT < struckFor) struck[s] else 0f }
+        white *= exp(-dt * 2.5f)
     }
 
     private fun nextFigure(b: Int) = if (stage == Stage.PEAK && b % 32 == 0) Figure.ALL else Figure.entries[(figure.ordinal + 1) % Figure.entries.size]

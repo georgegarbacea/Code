@@ -134,7 +134,7 @@ fun SyncScreen(first: Int = 0, onBack: () -> Unit) {
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (status.live && st.onSync2() && st.noMusic) Hint("E ales «Fără muzică»: luminile merg pe ritmul aplicației, nu pe piesă.", warn = true)
                 when (tab) {
-                    SyncTab.SHOW -> ShowTab(st)
+                    SyncTab.SHOW -> ShowTab(st, status.live)
                     SyncTab.WHY -> WhyTab(cfg) { frameS.value.sync2 }
                     SyncTab.TEST -> { TracePanel(status.live && st.onSync2()); FilmPanel(status.live); SongFilePanel() }
                     SyncTab.MORE -> MoreTab(st, cfg)
@@ -196,7 +196,7 @@ private fun Bar(label: String, v: Float, text: String, color: Color, wide: Int =
 
 // ------------------------------------------------------------------------------------------ how it should be
 @Composable
-private fun ShowTab(st: ShowState) {
+private fun ShowTab(st: ShowState, live: Boolean) {
     val s = st.sync2; var said by remember { mutableStateOf<Feedback?>(null) }; var ask by remember { mutableStateOf(false) }; val left by ShowController.maxLeft.collectAsState(); var more by rememberSaveable { mutableStateOf(false) }
     if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true) }, { ask = false }) { ask = false }
     Panel(if (s.auto) "Merge singur după muzică" else "Stil ales: ${Sync2Preset.entries.firstOrNull { it.name == s.preset }?.label ?: "Al tău"}") {
@@ -204,6 +204,7 @@ private fun ShowTab(st: ShowState) {
         else FlatButton("Înapoi la automat", Modifier.fillMaxWidth()) { ShowController.editSync2 { it.copy(auto = true) } }
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
+            if (live) MindLine()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
             Hint("Albul vine doar la ritm puternic, în flash-uri scurte. De aici alegi cât să se vadă, ca să nu acopere panourile.")
@@ -350,6 +351,27 @@ internal fun SongResult(r: SongReport) {
     Text(r.text(), color = C.text, fontSize = 12.5.sp, lineHeight = 17.sp)
 }
 
+// ------------------------------------------------------------------------------------------ the songs it remembers
+/** Does it know the song that plays now? */
+@Composable
+private fun MindLine() {
+    val cfg by ShowController.config.collectAsState(); val m by ShowController.songMind.collectAsState(); if (!cfg.syncMemory) return
+    Text(when { m.times > 0 -> "🎼 Știu piesa: lumina urmează fiecare lovitură a ei."; m.taped >= 20f -> "🎼 Piesă nouă: o țin minte pentru data viitoare."; else -> "🎼 Ascult dacă știu piesa…" },
+        color = if (m.times > 0) C.ok else C.muted, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = if (m.times > 0) FontWeight.SemiBold else FontWeight.Normal)
+}
+
+@Composable
+private fun MemoryPanel(cfg: AppConfig) {
+    val m by ShowController.songMind.collectAsState(); var ask by remember { mutableStateOf(false) }
+    Panel("Piesele ținute minte") {
+        ToggleRow("Ține minte piesele", "Super Sync le învață singur, în timp ce rulează", cfg.syncMemory) { v -> ShowController.editConfig { it.copy(syncMemory = v) } }
+        Hint("Prima oară lumina urmează ce aude. De a doua oară știe dinainte fiecare lovitură și fiecare drop. Pe telefon rămân doar amprenta piesei și momentele loviturilor; sunetul nu se păstrează și nu pleacă nicăieri.")
+        Fact("Muzică ținută minte", if (m.count == 0) "încă nimic" else "${if (m.count == 1) "o bucată" else "${m.count} bucăți"}, ${if (m.hours < 1f) "${Math.round(m.hours * 60f)} min" else "%.1f ore".format(m.hours).replace('.', ',')}")
+        if (m.count > 0) FlatButton("Uită toate piesele", Modifier.fillMaxWidth()) { ask = true }
+    }
+    if (ask) AlertDialog({ ask = false }, containerColor = C.surface, title = { Text("Uit toate piesele?") }, text = { Text("Super Sync le învață din nou când le aude.") }, confirmButton = { TextButton({ ShowController.forgetScores(); ask = false }) { Text("Uită", color = C.danger) } }, dismissButton = { TextButton({ ask = false }) { Text("Renunță") } })
+}
+
 // ------------------------------------------------------------------------------------------ for those who measure
 @Composable
 private fun MoreTab(st: ShowState, cfg: AppConfig) {
@@ -367,6 +389,7 @@ private fun MoreTab(st: ShowState, cfg: AppConfig) {
         slide("Mișcare lină a capetelor", s.motionSmoothing, 100f, "", 5) { o, v -> o.copy(motionSmoothing = v) }
         FlatButton("Valorile de la început", Modifier.fillMaxWidth()) { val d = Sync2Settings(); ShowController.editSync2 { it.copy(audioOffsetMs = d.audioOffsetMs, motionOffsetMs = d.motionOffsetMs, beatPrediction = d.beatPrediction, beatConfidence = d.beatConfidence, motionSmoothing = d.motionSmoothing) }; ShowController.shiftHeads(0) }
     }
+    MemoryPanel(cfg)
     Panel("Ce a învățat de la tine") {
         Hint(if (taste.votes == 0) "Încă nimic. Butoanele de pe pagina «Show» îl învață." else "${taste.votes} ${if (taste.votes == 1) "răspuns" else "răspunsuri"}. Nu schimbă niciodată limitele de siguranță.")
         if (taste.votes > 0) FlatButton("Uită tot ce a învățat", Modifier.fillMaxWidth()) { ask = true }
