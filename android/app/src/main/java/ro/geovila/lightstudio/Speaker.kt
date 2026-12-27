@@ -23,6 +23,15 @@ object Speaker {
     /** Bluetooth outputs delay the sound by roughly this much (A2DP buffering + the soundbar's processing). */
     const val BT_DELAY_MS = 220
 
+    /** What was measured for the speaker that plays now ([EchoTask]), or -1. */
+    @Volatile var measuredMs = -1; private set
+    @Volatile private var name = ""
+    private fun delays(ctx: Context) = ctx.getSharedPreferences("speakers", Context.MODE_PRIVATE)
+    /** The number stays with the speaker, so the next evening begins with it. */
+    fun remember(ctx: Context, speaker: String, ms: Int) { delays(ctx).edit().putInt(speaker, ms).apply(); if (speaker == name) measuredMs = ms }
+    fun forget(ctx: Context) { delays(ctx).edit().remove(name).apply(); measuredMs = -1 }
+    val outputName: String get() = name
+
     /** Updated about once a second by the engine loop; read by the capture thread. */
     @Volatile var outputIsBluetooth = false; private set
 
@@ -50,7 +59,7 @@ object Speaker {
             devs.any { it.type == AudioDeviceInfo.TYPE_HDMI } -> Output("HDMI", false)
             else -> Output("Difuzorul telefonului", false)
         }
-        outputIsBluetooth = out.bluetooth
+        outputIsBluetooth = out.bluetooth; if (out.name != name) { name = out.name; measuredMs = delays(ctx).getInt(out.name, -1) }
         return out
     }
 
@@ -97,5 +106,5 @@ object Speaker {
     }
 
     /** How long the lights wait for the sound: set by hand, or automatic from the output. */
-    fun lightDelayMs(setting: Int): Int = if (setting >= 0) setting.coerceIn(0, 600) else if (outputIsBluetooth) BT_DELAY_MS else 0
+    fun lightDelayMs(setting: Int): Int = if (setting >= 0) setting.coerceIn(0, 800) else if (measuredMs >= 0) measuredMs else if (outputIsBluetooth) BT_DELAY_MS else 0
 }

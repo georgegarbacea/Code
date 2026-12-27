@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import ro.geovila.lightstudio.EchoTask
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.Speaker
 
@@ -80,9 +81,15 @@ fun SpeakerScreen(onBack: (() -> Unit)? = null) {
             Panel("Luminile pe ritmul boxei") {
                 val auto = st.lightDelayMs < 0
                 val ms = Speaker.lightDelayMs(st.lightDelayMs)
-                ToggleRow("Automat", if (out.bluetooth) "Boxă Bluetooth: luminile așteaptă ${Speaker.BT_DELAY_MS} ms" else "Fără boxă Bluetooth: fără așteptare", auto) { v ->
+                ToggleRow("Automat", if (Speaker.measuredMs >= 0) "Măsurat la boxa asta: luminile așteaptă ${Speaker.measuredMs} ms" else if (out.bluetooth) "Boxă Bluetooth, încă nemăsurată: luminile așteaptă ${Speaker.BT_DELAY_MS} ms" else "Fără boxă Bluetooth: fără așteptare", auto) { v ->
                     ShowController.setState { it.copy(lightDelayMs = if (v) -1 else Speaker.lightDelayMs(-1)) } }
-                if (!auto) LabeledSlider("Întârziere lumini", ms.toFloat(), 0f..500f, "$ms ms") { v -> ShowController.setState { it.copy(lightDelayMs = (Math.round(v / 10f) * 10)) } }
+                if (!auto) LabeledSlider("Întârziere lumini", ms.toFloat(), 0f..800f, "$ms ms") { v -> ShowController.setState { it.copy(lightDelayMs = (Math.round(v / 10f) * 10)) } }
+                val echo by EchoTask.state.collectAsState(); val status by ShowController.status.collectAsState(); val fromPhone = st.source == "phone" && ShowController.projection != null && status.live
+                BigButton(if (echo.running) "Ascult boxa…" else "🎯  Măsoară întârzierea boxei", Modifier.fillMaxWidth(), brush = if (fromPhone && !echo.running) C.accentCool else null, height = 48.dp) {
+                    if (fromPhone && !echo.running) { ShowController.setState { it.copy(lightDelayMs = -1) }; EchoTask.start(ctx) } }
+                if (echo.text.isNotEmpty() && !echo.running) Hint(echo.text)
+                Hint(if (fromPhone) "Cu muzica pornită pe boxă, microfonul ascultă 7 secunde și compară cu sunetul din telefon. Nu se înregistrează nimic, rămâne doar cifra. La Automat aplicația face asta și singură, la începutul showului și apoi la câteva minute."
+                    else "Măsurarea merge când showul e pornit și ia muzica „Din telefon”. Cu microfonul nu e nevoie de ea: luminile aud direct boxa.")
                 Hint("Bluetooth întârzie sunetul cu aproximativ o cincime de secundă. Ca să bată odată cu muzica, luminile așteaptă la fel. Dacă luminile vin înaintea sunetului, mărește întârzierea; dacă vin după, micșoreaz-o. Contează doar când muzica e luată „Din telefon”.")
             }
             Text("Setările interne ale soundbar-ului (sursa, modul de sunet, basul) nu pot fi schimbate prin Bluetooth; pentru ele rămâne telecomanda lui.",

@@ -14,7 +14,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** One part of a made-up song: what plays in it.  [bpm] = null keeps the tempo of the song. */
-class LabPart(val name: String, val beats: Int, val kick: Float = 0f, val snare: Float = 0f, val hats: Float = 0f, val bass: Float = 0f, val pad: Float = 0.05f, val tune: Float = 0.08f, val riser: Float = 0f, val noise: Float = 0f, val claps: Float = 0f, val talk: Float = 0f, val gain: Float = 1f, val bpm: Double? = null, val pattern: FloatArray = floatArrayOf(0f, 1f, 2f, 3f), val drop: Boolean = false)
+class LabPart(val name: String, val beats: Int, val kick: Float = 0f, val snare: Float = 0f, val hats: Float = 0f, val bass: Float = 0f, val pad: Float = 0.05f, val tune: Float = 0.08f, val riser: Float = 0f, val noise: Float = 0f, val claps: Float = 0f, val talk: Float = 0f, val thump: Float = 0f, val gain: Float = 1f, val bpm: Double? = null, val pattern: FloatArray = floatArrayOf(0f, 1f, 2f, 3f), val drop: Boolean = false)
 
 /** Sound with a known truth: when the beats, the strokes of the drum and the drops are. */
 class LabSong(val name: String, val bpm: Double, val parts: List<LabPart>, seed: Long = 5) {
@@ -29,6 +29,8 @@ class LabSong(val name: String, val bpm: Double, val parts: List<LabPart>, seed:
         if (t < 0 || t >= seconds) return 0f
         val i = from.indexOfLast { it <= t }; val p = parts[i]; val s = 60 / (p.bpm ?: bpm); val beat = (t - from[i]) / s; val b = beat % 4; val into = beat / p.beats; val root = roots[(beat / 4).toInt() % 8]; var v = 0.0; val n = nz.nextFloat() - 0.5f
         if (p.kick > 0f) for (q in p.pattern) { val a = ((b - q + 4) % 4) * s; if (a < 0.4) v += p.kick * sin(2 * PI * (45 * a + 60.0 / 30 * (1 - exp(-a * 30)))) * exp(-a * 9) }
+        // a plucked bass that beats without anything below 80 Hz
+        if (p.thump > 0f) { val a = beat % 1 * s; v += p.thump * sin(2 * PI * 105 * a) * exp(-a * 11) }
         if (p.bass > 0f) v += p.bass * sin(2 * PI * hz(root - 12) * t) * (if (p.kick > 0f && beat % 1 < 0.25) 0.3 else 1.0)
         if (p.pad > 0f) for (k in listOf(0, 4, 7)) v += p.pad * sin(2 * PI * hz(root + 12 + k) * t)
         val step = (beat * 2).toInt() % 64; if (p.tune > 0f && mel[step] > 0) for (h in 1..4) v += p.tune / h * sin(2 * PI * hz(mel[step]) * h * t) * exp(-(beat * 2 % 1) * 2)
@@ -118,6 +120,7 @@ object ReplayLab {
         { LabSong("rising energy", 120.0, listOf(LabPart("a", 32, pad = 0.04f), LabPart("b", 32, kick = 0.3f, pad = 0.04f), LabPart("c", 32, kick = 0.5f, hats = 0.06f, bass = 0.1f), LabPart("d", 32, kick = 0.7f, snare = 0.2f, hats = 0.1f, bass = 0.2f), LabPart("e", 48, kick = 0.95f, snare = 0.3f, hats = 0.15f, bass = 0.3f, tune = 0.2f))) },
         { LabSong("false drop", 126.0, listOf(verse(48, 0.6f), climb(), LabPart("nothing", 32, pad = 0.05f), verse(48, 0.6f))) },
         { LabSong("no percussion", 90.0, listOf(LabPart("strings", 160, pad = 0.12f, tune = 0.15f))) },
+        { LabSong("the drum comes last", 126.0, listOf(LabPart("start", 48, pad = 0.03f, tune = 0.06f), LabPart("plucked bass", 144, thump = 0.6f, pad = 0.07f, tune = 0.14f, hats = 0.05f), drop(64), rest(32))) },
         { LabSong("noise", 100.0, listOf(LabPart("noise", 100, pad = 0f, tune = 0f, noise = 0.12f))) },
         { LabSong("applause", 100.0, listOf(LabPart("claps", 100, pad = 0f, tune = 0f, claps = 0.5f))) },
         { LabSong("talking", 100.0, listOf(LabPart("talk", 100, pad = 0f, tune = 0f, talk = 0.6f))) },

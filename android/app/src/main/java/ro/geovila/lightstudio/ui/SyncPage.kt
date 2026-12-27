@@ -193,6 +193,7 @@ private fun ShowTab(st: ShowState) {
         slide("Varietatea efectelor", s.diversity) { o, v -> o.copy(diversity = v) }
         slide("Schimbarea culorilor", s.colour) { o, v -> o.copy(colour = v) }
         slide("Puterea dropului", s.drop) { o, v -> o.copy(drop = v) }
+        slide("Flash alb pe capete", s.white) { o, v -> o.copy(white = v) }
         slide("Cât de încărcat e showul", s.complexity) { o, v -> o.copy(complexity = v) }
     }
     Panel("Ce muzică pui?") {

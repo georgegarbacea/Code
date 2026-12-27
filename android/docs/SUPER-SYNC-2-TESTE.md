@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.0.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 4.1.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -22,6 +22,12 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 | Capetele | doar pe peretele din spate, pe tavan (sau pe podeaua din fața lor) | lumină în ochi: **STINGE TOT** |
 
 Apasă butoanele de la «Cum ți se pare acum?» chiar în clipa în care ceva îți place sau te deranjează: contează ce rula atunci.
+
+## 1b. Boxa Bluetooth (1 minut) – întâi asta, dacă muzica iese pe boxă
+
+Când muzica e luată „Din telefon”, aplicația o aude înaintea camerei și trebuie să aștepte boxa. *Boxă și muzică → Luminile pe ritmul boxei → Măsoară
+întârzierea boxei*, cu muzica pornită, tare, și **fără să filmezi cu același telefon** (camera ia microfonul). Scrie cu câte milisecunde întârzie boxa; de
+atunci luminile așteaptă atât. La «Automat» aplicația măsoară și singură, la începutul showului și apoi la câteva minute.
 
 ## 2. Cât întârzie lumina (3 minute) – proba cea mai importantă
 

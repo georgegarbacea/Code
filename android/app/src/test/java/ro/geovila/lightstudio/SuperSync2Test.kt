@@ -23,7 +23,7 @@ class SuperSync2Test {
             assertTrue("${x.name}: ${x.flashes} flashes in a second on the wall", x.flashes <= 3); assertTrue("${x.name}: ${x.headFlashes} flashes in a second of a head", x.headFlashes <= 3)
             assertEquals("${x.name}: light in somebody's eyes", 0, x.inEyes)
         }
-        for (n in listOf("club", "drum and bass", "long climb")) assertEquals("$n: the drops", of(n).dropAll, of(n).dropOk)
+        for (n in listOf("club", "drum and bass", "long climb", "the drum comes last")) assertEquals("$n: the drops", of(n).dropAll, of(n).dropOk)
         for (n in listOf("club", "fast", "strong bass", "pauses", "volume", "rising")) { val x = of(n); assertTrue("$n: beats ${x.beatOk}", x.beatOk > 0.85f)
             assertTrue("$n: the light of the wall is ${x.lightErr * 1000} ms off", x.lightErr < 0.05f); assertTrue("$n: the light of the heads is ${x.headErr * 1000} ms off", x.headErr < 0.05f) }
         // what the music does is seen: the energy climbs with the song, and a ballad is not a club
@@ -34,6 +34,24 @@ class SuperSync2Test {
         val c = of("long climb").curve.map { it[3].toInt() }; println("SYNC long climb energy $c"); assertTrue("$c", c.take(3).average() < 32 && c.drop(3).take(5).average() < 60 && c.max() > 75)
         if (System.getenv("WRITE_DOCS") == "1") File("../docs/RAPORT-SUPER-SYNC-2.tabel.md").writeText(
             "| Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n" + all.joinToString("\n") { head(it) } + "\n\nEnergia piesei cu urcare lungă, la fiecare 15 secunde: ${c.joinToString(" ")}\n")
+    }
+
+    /** The heads are half of the show: in a strong passage every beat is theirs with full power, white flashes come and go, and the slider at 0 means never. */
+    @Test fun theHeadsStrike() {
+        val names = listOf(0xFF2010, 0xFF8010, 0xFFE020, 0x20FF30, 0x30E0FF, 0x2040FF, 0x8030FF, 0xFF30C0, 0xFF70A0)
+        val cfg = installedConfig().let { b -> b.copy(fixtureProfiles = b.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }) }
+        val song = { LabSong("long party", 126.0, listOf(LabPart("quiet", 32, pad = 0.04f, tune = 0.05f), LabPart("party", 192, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f))) }
+        val runs = listOf(50, 0).parallelStream().map { w ->
+            val s = song(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(white = w)); val buf = FloatArray(735)
+            var white = 0; var colour = 0; var goboInFlash = 0; var beat = -1; var top = 0f; var least = 9f; var quiet = 0f; val tops = ArrayList<Float>(); val rests = ArrayList<Float>(); var phrases = 0; var was = false
+            for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val a = an.process(buf); val f = e.step(ReplayLab.DT, a, st); val t = k / 60f; val v = f.heads.maxOf { it.dimmer }
+                if (t in 6f..14f) quiet = maxOf(quiet, v); if (t < 24f) continue
+                if (a.beatCount != beat) { if (beat >= 0) { tops += top; rests += least }; beat = a.beatCount; top = 0f; least = 9f }; top = maxOf(top, v); least = minOf(least, v)
+                if (v > 0.3f) { val w0 = f.heads[0].rgb == 0xFFFFFF; if (w0) white++ else colour++; if (w0 && e.stage2.flash && f.heads[0].gobo != 0) goboInFlash++; if (w0 && !was) phrases++; was = w0 } }
+            println("SYNC heads white=$w: beats ${tops.size}, over 80 % ${tops.count { it > 0.8f }}, rest ${rests.average()}, quiet $quiet, lit white $white colour $colour, phrases $phrases, gobo in a flash $goboInFlash")
+            assertTrue("beats with full light ${tops.count { it > 0.8f }} of ${tops.size}", tops.count { it > 0.8f } > 0.8f * tops.size); assertTrue("dark between them ${rests.average()}", rests.average() < 0.3f); assertTrue("quiet music, quiet beams: $quiet", quiet < 0.55f)
+            if (w > 0) { assertTrue("white $white of ${white + colour}", white > 0.12f * (white + colour) && white < 0.6f * (white + colour)); assertTrue("$phrases times", phrases >= 2); assertTrue("$goboInFlash", goboInFlash < 0.1f * white) } else assertEquals("never", 0, white)
+            tops.average() }.toList(); assertEquals(2, runs.size)
     }
 
     /** The old one is still there, and nothing of the new one touches it. */
@@ -125,7 +143,9 @@ class SuperSync2OwnerTest {
         assertTrue(t.of("e:plasma") < -0.5f && t.of("e:plasma") >= -1f && t.of("e:aurora") == 0f); val once = Taste().after(Feedback.LIKE, on); assertTrue(once.of("e:plasma") in 0.1f..0.4f)
         repeat(50) { t = t.after(Feedback.TOO_AGGRESSIVE, on) }; assertTrue("it stays within its walls", t.soft <= 1f && t.bass >= -1f && t.move >= -1f)
         val two = listOf(Taste(), t).parallelStream().map { ReplayLab.run(ReplayLab.club(), taste = it) }.toList(); assertTrue("softer: ${two.map { x -> x.curve.map { it[1] }.average() }}", two[1].curve.map { it[1] }.average() < two[0].curve.map { it[1] }.average())
-        assertTrue("less movement: ${two[1].travel} ${two[0].travel}", two[1].travel < two[0].travel)
+        // which figure comes is chance: the way of the motors is that of three evenings
+        val way = listOf(Taste(), t).flatMap { x -> (18..20).map { x to it } }.parallelStream().map { (x, seed) -> ReplayLab.run(ReplayLab.club(), seed = seed, taste = x).travel }.toList(); val free = way.take(3).average() + two[0].travel / 3; val less = way.drop(3).average() + two[1].travel / 3
+        println("SYNC travel free $free, after \"too much\" $less, one by one $way"); assertTrue("less movement: $less $free", less < free)
         val songs = ReplayLab.programme(6, 8); val fav = Taste(mapOf("e:jellyfish" to 1f)); val hate = Taste(mapOf("e:jellyfish" to -1f)); val r = listOf(fav, hate).parallelStream().map { x -> (1..3L).sumOf { seed -> ReplayLab.evening(ReplayLab.programme(6, 8), seed = seed, taste = x).effects.count { it.second == "jellyfish" } } }.toList()
         println("SYNC liked ${r[0]}x, disliked ${r[1]}x of ${songs.size} songs three times"); assertTrue("$r", r[0] >= r[1])
     }

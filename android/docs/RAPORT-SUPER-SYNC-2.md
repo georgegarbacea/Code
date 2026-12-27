@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.0.0)
+# Super Sync 2.0 – raport de performanță (4.1.0)
 
 **Cum s-a măsurat.** Șaisprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -106,3 +106,22 @@ Timpul până la recunoaștere: 10–35 de secunde.
 | Ce fac capetele fără semnal | partea 5 |
 | Energia pe Opus | partea 4 |
 | Dacă arată bine | voi |
+
+## 4. Primul film cu piesa de referință (4.0.0, presetarea «Echilibrat»)
+
+Un film de 4:13, 30 de cadre pe secundă. S-au măsurat lumina din imagine și sunetul din film; același sunet a trecut apoi prin motorul din aplicație, înainte și
+după reparații.
+
+| Ce s-a văzut | 4.0.0 | 4.1.0, pe sunetul filmului, în simulare |
+|---|---|---|
+| Lovitura cea mai puternică a capetelor pe o bătaie, în pasajele tari | cam jumătate din putere, des pe un singur cap | putere maximă; peste 70 % din putere pe 75–97 % din bătăi |
+| Lumina medie a capetelor la energie 70–80 | 0,22–0,35 | 0,37–0,42 |
+| Flash alb | deloc | în reprize, 22–59 % din timp, după pasaj |
+| Energia la fiecare 15 secunde | 34 47 46 40 30 39 56 68 79 81 77 76 65 66 79 66 | 22 32 37 33 24 35 55 68 79 81 77 76 73 83 81 66 |
+| Dropul (toba cu sub-bas intră la 3:18 din film) | nu a fost găsit | găsit la 3:19–3:20, fără dropuri false în rest |
+| Lumina față de sunetul din cameră | cu 80–90 ms prea devreme în primul minut, circa 200 ms în partea tare | în simulare ±10 ms; pe boxă urmează să se vadă |
+
+Ultimul rând: motorul singur nu e înaintea sunetului, deci diferența vine din drumul sunetului până la boxă. Când muzica e luată din telefon, aplicația aștepta
+o valoare presupusă (220 ms). Acum o măsoară: câteva secunde de sunet din telefon și din cameră sunt suprapuse până se potrivesc. În laborator, cu zgomot și ecou,
+abaterea a fost de cel mult 3 ms, iar altă muzică nu dă nicio cifră. Pe boxa voastră nu a fost încă încercat. Că întârzierea se schimbă în timpul piesei e doar o
+bănuială, dintr-un singur film.

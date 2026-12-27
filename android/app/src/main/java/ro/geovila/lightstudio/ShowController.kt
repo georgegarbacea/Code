@@ -394,7 +394,7 @@ object ShowController {
     /** START: called by the foreground service once it is running. */
     fun goLive() {
         if (live) return
-        startedAt = System.currentTimeMillis()
+        startedAt = System.currentTimeMillis(); EchoTask.newShow()
         takenOverBy.value = null
         setState { it.copy(blackout = false) }
         engine.softStart()
@@ -815,6 +815,7 @@ object ShowController {
                 while (live && micThread === Thread.currentThread()) {
                     val n = r.read(pcm, 0, pcm.size)       // processed in memory only – nothing is stored or sent
                     if (n <= 0) { Thread.sleep(5); continue }
+                    if (phone) EchoTask.phone(pcm, n)
                     var any = false
                     // a wall that waits for the heads has already waited that long for the sound
                     val d = if (phone) ((Speaker.lightDelayMs(state.value.lightDelayMs) - config.value.headsOffsetMs.coerceAtLeast(0)).coerceAtLeast(0) * sr / 1000).coerceIn(0, ring.size - 1) else 0
@@ -885,7 +886,7 @@ object ShowController {
                     ledWatch(l, config.value, ms)
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
-                if (live) Speaker.poll(app)
+                if (live) { Speaker.poll(app); EchoTask.tick(app, micSource == "phone" && micState == "activ" && !lastSilent && !useDemo, st.lightDelayMs < 0 && st.needsMusic) }
                 if (pose.value && (!live || android.os.SystemClock.elapsedRealtime() > poseUntil)) poseHeads(false)
                 if (twin.value && (!live || android.os.SystemClock.elapsedRealtime() > twinUntil)) twinTest(false)
                 sleepTick(); maxTick(); songTick(lastSilent); guideTick(lastSilent)

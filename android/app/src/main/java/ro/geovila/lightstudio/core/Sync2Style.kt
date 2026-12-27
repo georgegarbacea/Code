@@ -26,6 +26,8 @@ enum class ShowGenre(val label: String, val lift: Int, val move: Float, val bass
 @Serializable
 data class Sync2Settings(
     val intensity: Int = 60, val bass: Int = 55, val movement: Int = 50, val diversity: Int = 65, val colour: Int = 55, val drop: Int = 65, val complexity: Int = 50,
+    /** How often the beams of the heads turn white and flash on the beat in strong passages; 0 = never. */
+    val white: Int = 50,
     val preset: String = "BALANCED", val genre: String = "AUTO",
     /** The light is asked for this much ahead of the beat that is expected (never of one that is not). An estimate until it is measured with a film. */
     val audioOffsetMs: Int = 30,
@@ -33,15 +35,15 @@ data class Sync2Settings(
     val motionOffsetMs: Int = 80,
     val beatPrediction: Boolean = true, val beatConfidence: Int = 35, val motionSmoothing: Int = 50,
 ) {
-    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100),
+    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
 
-enum class Sync2Preset(val label: String, val hint: String, private val v: IntArray) {          // intensity, bass, movement, diversity, colour, drop, complexity
-    CHILL("Chill", "Lent și cald, capetele abia se mișcă", intArrayOf(32, 25, 20, 45, 30, 20, 25)), ELEGANT("Elegant", "Mișcări lungi, puține culori", intArrayOf(45, 40, 35, 50, 35, 45, 35)),
-    BALANCED("Echilibrat", "Pentru orice petrecere în living", intArrayOf(60, 55, 50, 65, 55, 65, 50)), CLUB("Club", "Bas puternic, capete rapide", intArrayOf(78, 75, 72, 75, 65, 82, 65)),
-    FESTIVAL("Festival", "Tot ce se poate, dropuri mari", intArrayOf(95, 88, 90, 90, 85, 100, 85)), CUSTOM("Al tău", "Cum ai pus tu cursoarele", IntArray(0));
-    fun apply(s: Sync2Settings) = if (v.isEmpty()) s.copy(preset = name) else s.copy(intensity = v[0], bass = v[1], movement = v[2], diversity = v[3], colour = v[4], drop = v[5], complexity = v[6], preset = name)
+enum class Sync2Preset(val label: String, val hint: String, private val v: IntArray) {          // intensity, bass, movement, diversity, colour, drop, complexity, white
+    CHILL("Chill", "Lent și cald, capetele abia se mișcă", intArrayOf(32, 25, 20, 45, 30, 20, 25, 0)), ELEGANT("Elegant", "Mișcări lungi, puține culori", intArrayOf(45, 40, 35, 50, 35, 45, 35, 20)),
+    BALANCED("Echilibrat", "Pentru orice petrecere în living", intArrayOf(60, 55, 50, 65, 55, 65, 50, 50)), CLUB("Club", "Bas puternic, capete rapide", intArrayOf(78, 75, 72, 75, 65, 82, 65, 65)),
+    FESTIVAL("Festival", "Tot ce se poate, dropuri mari", intArrayOf(95, 88, 90, 90, 85, 100, 85, 80)), CUSTOM("Al tău", "Cum ai pus tu cursoarele", IntArray(0));
+    fun apply(s: Sync2Settings) = if (v.isEmpty()) s.copy(preset = name) else s.copy(intensity = v[0], bass = v[1], movement = v[2], diversity = v[3], colour = v[4], drop = v[5], complexity = v[6], white = v[7], preset = name)
 }
 
 // ------------------------------------------------------------------------------ colours

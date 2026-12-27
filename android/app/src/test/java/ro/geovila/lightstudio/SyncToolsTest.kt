@@ -10,6 +10,17 @@ import kotlin.math.abs
 class SyncToolsTest {
     private val clean = listOf("192.168", "68.110", "wifi", "ssid", "parola", "password", "pinhash")
 
+    /** The speaker's delay is found in a noisy, echoing room to a few milliseconds; another music, or none, gives no number at all. */
+    @Test fun howLateTheSpeakerIs() {
+        val r = java.util.Random(4); val a = ReplayLab.club().let { s -> FloatArray(44100 * 45) { s.at(it / 44100.0) } }; val other = ReplayLab.songs[2]().let { s -> FloatArray(44100 * 45) { s.at(it / 44100.0) } }; val tail = FloatArray(140) { (r.nextGaussian() * Math.exp(-it * 41 / 1500.0) * 0.06).toFloat() }
+        fun listen(room: FloatArray, late: Int, noise: Float, gain: Float = 0.1f, began: Int = 9000): EchoDelay.Result? { val e = EchoDelay(44100); val from = 32 * 44100; val d = late * 44100 / 1000; val b = FloatArray(512); var lp = 0f
+            for (n in 0 until 44100 * 7 / 512) { for (i in 0 until 512) b[i] = a[from + n * 512 + i]; e.phone(b, 512, 100 + (n + 1) * 512 / 44100.0 + 0.004 * r.nextFloat())
+                for (i in 0 until 512) { val j = from + began + n * 512 + i - d; var v = room[j]; for (q in tail.indices) v += room[j - 37 - q * 41] * tail[q]; lp += (v - lp) * 0.5f; b[i] = lp * gain + (r.nextGaussian() * noise).toFloat() }; e.mic(b, 512, 100 + (began + (n + 1) * 512) / 44100.0) }
+            assertTrue(e.full); return e.result() }
+        for (ms in listOf(20, 180, 312, 540)) { val x = listen(a, ms, 0.004f)!!; println("SYNC speaker $ms ms late: ${x.delayMs}, sure ${x.sure}"); assertTrue("$ms: ${x.delayMs} ${x.sure}", x.good && abs(x.delayMs - ms) <= 6) }
+        val wrong = listen(other, 200, 0.004f); println("SYNC other music: ${wrong?.delayMs} sure ${wrong?.sure}"); assertTrue("another music fits: ${wrong?.sure}", wrong == null || !wrong.good); assertNull("a closed microphone", listen(a, 200, 0f, 0f))
+    }
+
     /** Every line of the diary is a JSON object, times never go back, the marks are in it, and nothing that belongs to the house. */
     @Test fun theDiary() {
         val lines = ArrayList<String>(); val cfg = installedConfig().let { it.copy(dmxNode = it.dmxNode.copy(enabled = true)) }; val st = ReplayLab.state()

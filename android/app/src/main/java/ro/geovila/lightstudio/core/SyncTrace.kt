@@ -31,7 +31,7 @@ class SyncTrace(private val sink: (String) -> Unit, app: String, date: String, c
 
     private fun out(kind: String, body: String) { lines++; sink("{\"k\":\"$kind\",\"t\":${"%.3f".format(java.util.Locale.ROOT, t)}${if (body.isEmpty()) "" else ",$body"}}") }
     private fun settings(s: Sync2Settings, cfg: AppConfig) { settings = s
-        out("settings", "\"preset\":${q(s.preset)},\"genre\":${q(s.genre)},\"showIntensity\":${s.intensity},\"bassSensitivity\":${s.bass},\"movement\":${s.movement},\"diversity\":${s.diversity},\"colour\":${s.colour},\"dropImpact\":${s.drop},\"complexity\":${s.complexity}," +
+        out("settings", "\"preset\":${q(s.preset)},\"genre\":${q(s.genre)},\"showIntensity\":${s.intensity},\"bassSensitivity\":${s.bass},\"movement\":${s.movement},\"diversity\":${s.diversity},\"colour\":${s.colour},\"dropImpact\":${s.drop},\"complexity\":${s.complexity},\"white\":${s.white}," +
             "\"audioOffsetMs\":${s.audioOffsetMs},\"ledOffsetMs\":${max(0, cfg.headsOffsetMs)},\"dmxOffsetMs\":${max(0, -cfg.headsOffsetMs)},\"movingHeadMotionOffsetMs\":${s.motionOffsetMs},\"beatPrediction\":${s.beatPrediction},\"beatConfidence\":${s.beatConfidence},\"motionSmoothing\":${s.motionSmoothing}") }
 
     /** A white flash of the wall and the heads at the beginning; [film] says whether the phone clicked with it. */

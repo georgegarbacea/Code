@@ -76,6 +76,13 @@ class MusicSense {
     /** The most of it in the last few seconds. */
     var climbed = 0f; private set
 
+    /** The lowest octave of the last half second, and how far it stands above the ten seconds before and above anything in the last half minute, dB. */
+    private var subPow = 0f; private var subDb = -120f; private val subs = FloatArray(60); private var subN = 0; private var subTick = 0
+    var subJump = 0f; private set; var subNew = 0f; private set
+    /** So long the tempo has stood where it is: a song that still gets faster is still on its way. */
+    var tempoFor = 0f; private set
+    private var tempoAt = 0f
+
     private val hist = FloatArray(1200); private val bassH = FloatArray(1200); private var n = 0; private var tick = 0f
     private val sums = FloatArray(WINDOWS.size)
     private val short = FloatArray(BANDS); private val long = FloatArray(BANDS)
@@ -83,7 +90,7 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f
 
-    fun reset() { marks.forEach { it.reset() }; loud.reset(); energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { marks.forEach { it.reset() }; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -104,7 +111,9 @@ class MusicSense {
             val v = if (x != null) { marks[b].feed(x.bandDb[b], dt, if (seconds < 6f) 3f else 1f); marks[b].of(x.bandDb[b]) } else { var s = 0f; for (i in LO[b] until HI[b]) s += a.bands[i]; s / (HI[b] - LO[b]) }
             band[b] += (v - band[b]) * min(1f, dt * (if (v > band[b]) 40f else 14f))
         }
+        if (a.bpm > 40f && abs(a.bpm / max(1f, tempoAt) - 1f) < 0.015f) tempoFor += dt else { tempoAt = a.bpm; tempoFor = 0f }
         if (x != null) {
+            subPow += (Math.pow(10.0, x.bandDb[0] / 10.0).toFloat() - subPow) * min(1f, dt * 2.2f); subDb = 10f * log10(subPow + 1e-12f)
             var top = -120f; for (b in 0 until BANDS) top = max(top, x.bandDb[b]); val l = max(x.bandDb[0], x.bandDb[1]) - top; lowShare = if (l > lowShare) l else lowShare - 9f * dt; real = lowShare > -12f
             var f = 0f; for (b in 0 until BANDS) f += smoothstep(-40f, -16f, x.bandDb[b] - top); full += (f / BANDS - full) * min(1f, dt * 2f)
             val all = a.rmsDb; val hi = max(x.bandDb[6], x.bandDb[7]); if (fastDb.isNaN()) { fastDb = all; slowDb = all; fastHi = hi; slowHi = hi; longHi = hi; longDb = all }
@@ -135,9 +144,13 @@ class MusicSense {
         // four things, none of them the volume: how loud it is for this song, the drum and its weight, how busy it is, how much of the range is filled
         val weight = smoothstep(-14f, -3f, lowShare)
         // applause, voices, a tap that runs: loud and busy, but no beat that anybody could count
-        trust += ((smoothstep(0.10f, 0.30f, a.bpmConfidence)) - trust) * min(1f, dt / (if (a.bpmConfidence > 0.2f) 1.5f else 5f)); val song = 0.34f + 0.36f * trust
-        val own = 0.28f * body * (0.45f + 0.55f * max(pulse, perc)) + 0.32f * pulse * (0.35f + 0.65f * weight) * (0.55f + 0.45f * tempo) * (0.6f + 0.4f * perc) + 0.25f * perc + 0.18f * smoothstep(0.25f, 0.9f, full) + 0.16f * climb
-        val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.5f)).coerceIn(0f, song + 0.3f * pulse * trust)          // the last third belongs to the drum: a climb without it is still a climb
+        // – unless there are strokes with a real low end under them and the tempo stands: then it is music, however unsure the beat
+        val sureBeat = max(smoothstep(0.10f, 0.30f, a.bpmConfidence), smoothstep(0.55f, 0.9f, weight) * smoothstep(0.6f, 0.95f, pulse) * smoothstep(5f, 12f, tempoFor))
+        trust += (sureBeat - trust) * min(1f, dt / (if (sureBeat > trust) 1.5f else 5f)); val song = 0.34f + 0.36f * trust
+        // notes without a drum are quiet music, however full they sound; and a song that has only just begun does not climb, it begins
+        val drum = max(pulse, perc)
+        val own = 0.28f * body * (0.3f + 0.7f * drum) + 0.32f * pulse * (0.35f + 0.65f * weight) * (0.55f + 0.45f * tempo) * (0.6f + 0.4f * perc) + 0.25f * perc + 0.18f * smoothstep(0.25f, 0.9f, full) * (0.5f + 0.5f * drum) + 0.16f * climb * smoothstep(12f, 45f, seconds)
+        val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.35f)).coerceIn(0f, song + 0.3f * pulse * trust)          // the last third belongs to the drum: a climb without it is still a climb
         open = max(open, max(smoothstep(15f, 120f, seconds), if (part == SongPart.CHORUS && known > 0.6f) 0.65f else 0f)); val held = 0.7f + 0.3f * open
         raw += (min(e, held) - raw) * min(1f, dt * (if (e > raw) 2.6f else 1.3f)); energy = 100f * (1.06f * raw).coerceIn(0f, 1f)
 
@@ -157,6 +170,9 @@ class MusicSense {
 
     private fun store(dt: Float) {
         tick += dt; if (tick < 0.05f) return; tick = min(0.05f, tick - 0.05f)
+        if (++subTick >= 10) { subTick = 0; subs[subN++ % 60] = subDb }
+        // the last second and a half belong to what may be new
+        if (subN < 24) { subJump = 0f; subNew = 0f } else { var m = 0f; var c = 0; var top = -120f; for (j in 3 until min(60, subN)) { val v = subs[(subN - 1 - j) % 60]; top = max(top, v); if (j < 23) { m += v; c++ } }; subJump = subDb - m / c; subNew = subDb - top }
         for ((w, ms) in WINDOWS.withIndex()) { val len = ms / 50; sums[w] += energy; if (n >= len) sums[w] -= hist[(n - len + 1200 * 4) % 1200] }
         hist[n % 1200] = energy; bassH[n % 1200] = bassNow; n++; if (n >= 1200 * 3) n -= 1200          // the ring keeps its place
         val far = min(1f, n / 160f); slope = ((mean(5) - mean(7)) / 100f * far).coerceIn(-1f, 1f); slopeLong = if (n < 700) 0f else ((mean(7) - mean(9)) / 100f).coerceIn(-1f, 1f)

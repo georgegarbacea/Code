@@ -62,7 +62,13 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     private var stepN = 0; private var groupK = FloatArray(NUM_PROFILES * g.rows) { 1f }; private var beatEnv = 0f; private var beatAge = 9f
     private var since = 9f; private var sinceHit = 9f; private var sinceStroke = 9f; private var steady = 0; private var kicked = false; private var strikes = 0; private var snapEnv = 0f; private var snapAge = 9f; private var snapKind = 0; private var snareSeen = -1; private var hatSeen = -1; private var sinceSnare = 9f
     private val backbeat = FloatArray(4); private val spark = FloatArray(NUM_PROFILES * g.rows); private var line = 0.5f; private var lineK = 0f; private var tuneKind = 0
-    private val headEnv = FloatArray(2); private var share = 0; private var turn = 0; private var strobeOk = false
+    private val headEnv = FloatArray(2)
+    /** 0..1: the music is strong and has a drum: now the heads strike with all they have and stand dark in between. */
+    var hard = 0f; private set
+    /** The beams are white and flash on the beat, for a few bars at a time; the ring keeps the colour of the wall. */
+    var flash = false; private set
+    private var flashLeft = 0; private var flashRest = 9
+    private var share = 0; private var turn = 0; private var strobeOk = false
 
     // ---- what happens once
     var plan: DropPlan? = null; private set
@@ -95,9 +101,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         sense.step(dt, heard, m.part)
         val ev = bass.step(dt, heard, sense, m, drop && sense.real, (set.bass / 100f + 0.3f * taste.bass).coerceIn(0f, 1f))
         val stroke = sense.stroke; sinceStroke = if (stroke) 0f else sinceStroke + dt
-        // is it the drop, or has the bass only come in?  A map knows; otherwise the climb before it, the wait and the song so far have to say so together
-        ripe = 0.7f * smoothstep(0.2f, 0.5f, sense.climbed) + 0.2f * (bass.pause / 8f).coerceAtMost(1f) + (if (sense.seconds > 30f) 0.15f else 0f)
-        val go = !heard.silent && (if (map != null && (map.song.drops.isNotEmpty() || map.part != null)) drop else (ev == BassEvent.BASS_DROP || ev == BassEvent.BASS_RETURN || ev == BassEvent.BASS_ENTRY) && (sinceStroke < 0.2f || sense.bassNow > 0.55f) && sense.lowShare > -7f && ripe > 0.6f && heard.bpmConfidence > 0.15f) && t - lastDrop > 8f
+        // is it the drop, or has the bass only come in?  A map knows; otherwise the climb before it, the wait and the song so far have to say so together; a bass that was never there before has not been away
+        ripe = 0.7f * smoothstep(0.2f, 0.5f, sense.climbed) + (if (bass.pause > sense.seconds - 3f) 0f else 0.2f * (bass.pause / 8f).coerceAtMost(1f)) + (if (sense.seconds > 30f) 0.15f else 0f)
+        val go = !heard.silent && (if (map != null && (map.song.drops.isNotEmpty() || map.part != null)) drop || map.song.drops.isEmpty() && arrived(heard) else (ev == BassEvent.BASS_DROP || ev == BassEvent.BASS_RETURN || ev == BassEvent.BASS_ENTRY) && (sinceStroke < 0.2f || sense.bassNow > 0.55f) && sense.lowShare > -7f && ripe > 0.6f && heard.bpmConfidence > 0.15f || arrived(heard)) && t - lastDrop > 8f
         form.step(dt, heard, sense, bass, m, map, go); val spb0 = clock.spb
         clock.step(heard, if (set.beatPrediction) set.audioOffsetMs / 1000f else 0f, set.beatConfidence / 100f)
         val spb = clock.spb; if (abs(spb - spb0) > 0.02f) steady = max(0, steady - 2)
@@ -105,6 +111,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val want = (sense.energy * (0.7f + 0.005f * set.intensity) + (if (sense.energy > 6f) genre.lift else 0) - 10f * taste.soft).coerceIn(0f, 100f).let { if (it > 68f && form.now != Section.DROP && form.now != Section.PEAK && form.now != Section.CHORUS) 68f + (it - 68f) * 0.5f else it }.let { if (plan != null) max(it, 72f + 0.2f * set.intensity) else it }          // something is kept for what is still to come
         e += (want - e) * min(1f, dt * (if (form.now == Section.DROP) 8f else 3f)); energy = e.toInt(); val q = e / 100f
         top = (0.45f + 0.55f * set.intensity / 60f).coerceIn(0.4f, 1.25f) * (1f - 0.18f * taste.soft.coerceAtLeast(0f))
+        val wantHard = if (form.now.calm || form.now == Section.PRE_DROP || heard.silent) 0f else if (plan != null) 1f else smoothstep(52f, 68f, e) * smoothstep(0.3f, 0.7f, sense.pulse); hard += (wantHard - hard) * min(1f, dt * (if (wantHard > hard) 4f else 1.5f))
         since += dt; sinceHit += dt; beatAge += dt; snapAge += dt; sinceSnare += dt; dropT += dt
 
         if (!begun) { begun = true; pending = false; colours.choose(energy, form.now, genre, set.colour, memory, t, taste); memory.colours.add(palette.id, t); changeBase("început"); changeMove(null); changeAccents(); changeGroups() }
@@ -150,7 +157,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
 
         beatEnv = envelope(beatAge, 0f, HOLD_S, 0.34f * spb); snapEnv *= exp(-dt / spb * 4.5f); whiteNow *= exp(-dt * 3f)
         val sd = exp(-dt * 8f); for (i in spark.indices) spark[i] *= sd
-        for (i in 0..1) if (since > HOLD_S) headEnv[i] *= exp(-dt / spb * (2.4f + 1.2f * q))
+        for (i in 0..1) if (since > HOLD_S) headEnv[i] *= exp(-dt / spb * lerp(2.4f + 1.2f * q, if (white(i)) 5.5f else 3.2f, hard))          // a white stroke is a flash, a coloured one rings on
         line += (heard.noteHeight - line) * min(1f, dt * 12f); lineK += ((if (heard.noteSure > 0.15f && heard.note >= 0 && set.complexity > 25) heard.noteSure * (if (form.now == Section.SOLO) 1.5f else if (form.now.calm) 1f else 0.45f) else 0f).coerceAtMost(1f) - lineK) * min(1f, dt * 4f)
         voices.removeAll { t - it.born > it.life * 1.6f }
         val glide = min(1f, dt * (if (plan != null && dropBeat < 1f) 20f else 1.6f)); wear(palette.main, colMain, glide); wear(palette.second, colSecond, glide); wear(palette.accent, colAccent, glide)
@@ -180,13 +187,18 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (full && e > 20f && (e > 52f || Math.floorMod(n, 2) == 0) && form.now != Section.PRE_DROP) {
             val big = first && (e > 60f && clock.phraseBar % 4 == 0 || bass.last == BassEvent.STRONG_KICK && bass.strength > 1.25f)
             say(if (big) strongForm else kickForm, 0.35f + 0.6f * power, if (big) 0.15f * power else 0f, if (big) 1 else 0, spb) }
+        // the heads have no wall of light to stand on: in a strong passage every beat is theirs, too, with all they have
+        val blow = lerp(power, (if (first) 1f else 0.92f) * (0.85f + 0.15f * bass.strength.coerceIn(0.4f, 1f)), hard); val other = lerp(0.25f, 0.42f, hard) * blow
         if (full) when (share) {
-            0 -> headEnv.fill(power)
-            1 -> { turn = 1 - turn; headEnv[turn] = power; headEnv[1 - turn] = max(headEnv[1 - turn], 0.25f * power) }
-            else -> if (backbeat[Math.floorMod(n, 4)] > 0.5f) { turn = 1 - turn; headEnv[turn] = power } else headEnv.fill(power)
+            0 -> headEnv.fill(blow)
+            1 -> { turn = 1 - turn; headEnv[turn] = blow; headEnv[1 - turn] = max(headEnv[1 - turn], other) }
+            else -> if (backbeat[Math.floorMod(n, 4)] > 0.5f || hard > 0.5f && Math.floorMod(n, 2) == 1) { turn = 1 - turn; headEnv[turn] = blow; headEnv[1 - turn] = max(headEnv[1 - turn], other) } else headEnv.fill(blow)
         }
         if (full && backbeat[Math.floorMod(n, 4)] > 0.5f) snap()          // the snare is known, too: it does not come late
     }
+
+    /** The lowest octave opens after a long way there, the tempo has settled, and the song was strong before: nothing else sounds like that. */
+    private fun arrived(a: AudioFeatures) = sense.subJump > 6.5f && sense.subNew > 1.5f && sense.seconds > 60f && t - lastDrop > 40f && sense.tempoFor > 14f && sense.energy > 62f && sense.mean(8) > 64f && sense.mean(9) > 62f && sense.pulse > 0.8f && sense.lowShare > -7f && !a.breakdown && a.bpm > 100f
 
     private fun snap() { if (snapAge < 0.2f || form.now == Section.PRE_DROP || set.complexity < 15) return; snapAge = 0f; snapEnv = if (since < 0.06f || since > GAP_S) 0.3f + 0.7f * e / 100f else 0.2f; if (since > GAP_S) { since = 0f; turn = 1 - turn; headEnv[turn] = max(headEnv[turn], 0.4f + 0.5f * e / 100f) } }
 
@@ -209,6 +221,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     /** The bass is back after a while: the first stroke is worth more than the ten that follow. */
     private fun comeBack() { val q = e / 100f; val long = (bass.pause / 6f).coerceIn(0.4f, 1f); since = 0f; beatAge = 0f; say(strongForm, 0.6f + 0.4f * long, 0.45f * long, 1, clock.spb); headEnv.fill(0.7f + 0.3f * max(q, long)); opening = max(opening, 0.9f); if (baseBars >= 4) pending = true; tell("return", "%.1f".format(java.util.Locale.US, bass.pause)) }
 
+    private fun white(s: Int) = rgb[s] == WHITE && (flash || plan != null)
+    private fun whiten(bars: Int) { flash = true; flashLeft = bars; tell("flash", "alb") }
+
     /** The drop: another choreography than the last ones, as big as the time since the last one allows. */
     private fun letGo(known: Boolean) {
         val rest = t - lastDrop; lastDrop = t; sense.release(); dropT = 0f; dropBeat = 0f; dropStep = 0; drops++
@@ -217,6 +232,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         plan = p; memory.drops.add(p.name, t); charge = 0f; hushed = 0f; opening = 1f; since = 0f; beatAge = 0f; e = max(e, 72f + 0.2f * set.intensity); headEnv.fill(1f); voices.clear(); clock.anchor()
         tell("drop", "${p.name}${if (known) " (știut)" else ""}")
         if (set.colour > 20 && colourBars >= 8) changeColours()
+        if (set.white > 0) whiten(2 + set.white / 25)
         changeBase("drop: ${p.label}", p); heads.begin(p.move, clock.pos, rng.nextBoolean()); move = p.move; memory.moves.add(p.move.name, t); moveBars = 0; groups = p.groups; groupBars = 0; pending = false
     }
 
@@ -226,6 +242,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         barN++; baseBars++; moveBars++; accBars++; groupBars++; colourBars++
         if (e > 68f) loudBars++ else if (e < 45f) loudBars = 0
         if (last.silent || form.now == Section.PRE_DROP || plan != null && dropBeat < 7.5f) return
+        // white comes for a few bars and goes again: as long as it is rare it is an event
+        if (flash) { if (--flashLeft <= 0 || hard < 0.4f) { flash = false; flashRest = 0; tell("flash", "gata") } }
+        else { flashRest++; if (set.white > 0 && hard > 0.75f && flashRest >= 2 + (100 - set.white) / 9) whiten(if (form.now == Section.PEAK || form.now == Section.DROP) 7 else 5) }
         val v = variety(); var done = 0
         if (pending && baseBars >= (if (form.now.calm || form.now == Section.BUILDUP) 2 else 4)) { pending = false
             val new = form.now in ANCHORS || form.now.calm; if (new && set.colour > 20 && colourBars >= 8) changeColours()
@@ -366,20 +385,25 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1
             var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (colours.roles == 0) p.main else p.second
             if (picked.getOrElse(i) { -1 } < 0 && ownPalette == null && named) { val o = if (c == p.main) p.second else p.main; if (wheelFit(wheel, c) < 0.62f && wheelFit(wheel, o) > wheelFit(wheel, c) + 0.1f) c = o }          // a colour the wheel does not have leaves the beam to its neighbour
-            if (picked.getOrElse(i) { -1 } < 0 && plan != null && dropBeat < 2f && whiteNow > 0.35f && hidden) c = 0xFFFFFF
+            // white: at once where it is dark, otherwise in the last half beat of a bar, so that the next one begins with it
+            val free = picked.getOrElse(i) { -1 } < 0 && ownPalette == null; val soon = set.white > 0 && (form.now == Section.PRE_DROP || form.now == Section.BUILDUP && charge > 0.55f)
+            if (free && (flash && (rgb[s] == WHITE || hidden || clock.within(4f) > 0.84f || plan != null) || soon && hidden)) c = WHITE else if (free && rgb[s] == WHITE && soon) c = WHITE
             if (wheel.isNotEmpty()) c = wheel[FixtureDmx.nearest(wheel, c)].rgb
             if (c != rgb[s] && may) { rgb[s] = c; wheelT = WHEEL_S; sinceWheel = 0f } }
         val goboC = profile?.gobos?.size ?: 0; val prismC = profile?.prisms?.size ?: 0
         if (goboFor != base.effectId + move.name) { goboFor = base.effectId + move.name; goboN++ }
-        val optics = HeadOptics.of(base.effectId); val hard = move.wear == 3 && e > 60f && haze          // without haze in the air an open beam is only a dot on the wall
-        val wantGobo = if (goboPick >= 0) goboPick else if (goboC < 2 || hard || plan != null && dropBeat < 4f && optics == HeadOptics.BEAM) 0 else if (optics.gobo || move.wear == 1 || !haze) HeadOptics.pattern(base.effectId, goboN, goboC) else 0
-        val wantPrism = if (prismPick >= 0) prismPick else if (prismC < 2 || move.wear == 1 || e < 38f) 0 else if (move.wear == 2 || plan != null || e > 80f) prismC - 1 else if (optics.prism > 0) min(optics.prism, prismC - 1) else 0
-        if ((wantGobo != gobo || wantPrism != prism) && may && wheelT <= 0f || (goboPick >= 0 && wantGobo != gobo || prismPick >= 0 && wantPrism != prism) && wheelT <= 0f) { gobo = wantGobo; prism = wantPrism; wheelT = max(wheelT, WHEEL_S); sinceWheel = 0f }
+        val optics = HeadOptics.of(base.effectId); val clear = move.wear == 3 && e > 60f && haze          // without haze in the air an open beam is only a dot on the wall
+        val wantGobo = if (goboPick >= 0) goboPick else if (goboC < 2 || clear || flash && rgb[0] == WHITE || plan != null && dropBeat < 4f && optics == HeadOptics.BEAM || hard > 0.6f && !optics.gobo && move.wear != 1 && goboN % 2 == 0) 0          // a pattern takes more than half of the light: a flash has none, and every other strong picture neither
+             else if (optics.gobo || move.wear == 1 || !haze) HeadOptics.pattern(base.effectId, goboN, goboC) else 0
+        val wantPrism = if (prismPick >= 0) prismPick else if (prismC < 2 || move.wear == 1 || e < 38f) 0 else if (move.wear == 2 || plan != null || e > 80f || flash && rgb[0] == WHITE && goboN % 2 == 1) prismC - 1 else if (optics.prism > 0) min(optics.prism, prismC - 1) else 0
+        // all wheels turn in the same dark moment
+        if ((wantGobo != gobo || wantPrism != prism) && may && (wheelT <= 0f || wheelT == WHEEL_S) || (goboPick >= 0 && wantGobo != gobo || prismPick >= 0 && wantPrism != prism) && wheelT <= 0f) { gobo = wantGobo; prism = wantPrism; wheelT = max(wheelT, WHEEL_S); sinceWheel = 0f }
         // ---- how bright: a soft light of their own in the quiet, strokes over a low rest in the strong passages
         val calm = form.now.calm || sense.pulse < 0.3f; val b = clock.pos
         for (i in states.indices) { val h = states[i]; val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val side = if (s == 0) -1f else 1f
-            val own = if (calm) (0.16f + 0.42f * q) * (0.85f + 0.15f * sin(t * 0.8f + 1.7f * s)) else 0.07f + 0.22f * q
-            var v = max(own, headEnv[s] * (0.35f + 0.65f * q)) * heads.move.light(b, side) * top * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
+            // white flashes out of the dark; a colour stays in the room between two strokes
+            val own = if (calm) (0.16f + 0.42f * q) * (0.85f + 0.15f * sin(t * 0.8f + 1.7f * s)) else lerp(0.09f + 0.26f * q, if (white(s)) 0.03f else 0.12f + 0.2f * q, hard)
+            var v = max(own, headEnv[s] * lerp(0.4f + 0.6f * q, 1.1f, hard)) * lerp(heads.move.light(b, side), 1f, 0.6f * hard) * lerp(top, max(top, 1f), hard * min(1f, set.intensity / 50f)) * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
             if (plan != null && dropBeat < 1f) v = max(v, dropSize * envelope(dropT, 0f, 0.12f, 0.5f))
             v = if (wheelT > 0f) 0f else v.coerceIn(0f, 1f); if (!strobeOk) v = min(v, v * beamGuard[s].step(dt, v))
             h.px = heads.x(i); h.py = heads.y(i); h.strobe = 0f; h.speed = 1f; h.rgb = rgb[s]; h.gobo = gobo; h.prism = prism; h.focus = -1f; h.dimmer += (v - h.dimmer) * k
@@ -400,6 +424,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         const val GAP_S = 0.37f
         const val HOLD_S = 0.075f
         const val WHEEL_S = 0.2f
+        const val WHITE = 0xFFFFFF
         val ANCHORS = setOf(Section.CHORUS, Section.DROP, Section.GROOVE, Section.VERSE, Section.BREAKDOWN, Section.PEAK)
         val TURNABLE = setOf(EffectFamily.FALL, EffectFamily.WAVE, EffectFamily.HELIX, EffectFamily.BARS, EffectFamily.CHASE, EffectFamily.SPIN)
     }
