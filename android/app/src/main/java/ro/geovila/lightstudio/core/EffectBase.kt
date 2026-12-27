@@ -82,7 +82,7 @@ class Palette(val id: String, val name: String, stops: IntArray, val cyclic: Boo
         )
         /** The premium palettes, in the order they are offered. */
         val PREMIUM = listOf("liquidgold", "arctic", "midnight", "electric", "forestgreen", "carpsunset", "champagne", "emerald", "purpledream", "fireplace")
-        fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: SongColours.palette(id) ?: ALL[0]
+        fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: LightPalette.byId(id)?.wall ?: SongColours.palette(id) ?: ALL[0]
         fun blend(a: Palette, b: Palette, k: Float): Palette {
             val r = Palette(b.id, b.name, b.stopsRgb, if (k > 0.5f) b.cyclic else a.cyclic)
             for (i in r.lut.indices) r.lut[i] = a.lut[i] + (b.lut[i] - a.lut[i]) * k

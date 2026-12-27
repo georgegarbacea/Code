@@ -211,6 +211,7 @@ class BounceBalls(g: Geometry) : Effect(g) {
         for (col in 0 until N) {
             v[col] -= 1.6f * sdt; y[col] += v[col] * sdt
             if (y[col] < 0f) { y[col] = 0f; v[col] = -v[col] * 0.45f }
+            if (y[col] > 1f) { y[col] = 1f; v[col] = -0.5f * kotlin.math.abs(v[col]) }          // off the ceiling and back: pushed on every beat they used to fly away for good
             c.pal.rgb(g.x[col] + t * 0.03f, tmp)
             for (r in 0 until g.rows) { val k = gauss(g.y[r] - y[col], g.yw(0.025f)); if (k > 0.02f) { val o = buf.idx(col, r); for (ch in 0..2) buf.d[o + ch] = max(buf.d[o + ch], tmp[ch] * k) } }
         }

@@ -250,6 +250,8 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
     private var lastWhole = 0
     private val aimAt = FloatArray(2)
     val currentProgram: MhProgram get() = program
+    /** Somebody else has been leading the heads: from here on they go from where they are. */
+    fun follow() { for (i in 0 until count) { target[i][0] = heads[i].px; target[i][1] = heads[i].py; level[i] = heads[i].dimmer }; ease = 0f }
 
     class Request(
         val mode: Mode, val section: String, val program: MhProgram?,

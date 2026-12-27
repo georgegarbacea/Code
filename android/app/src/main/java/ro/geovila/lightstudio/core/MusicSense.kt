@@ -1,0 +1,338 @@
+package ro.geovila.lightstudio.core
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+
+/** What the analyser measures besides [AudioFeatures]: absolute levels of eight bands and the shape of the spectrum, once per audio hop. */
+class SoundDetail(
+    val bandDb: FloatArray,           // the eight bands of [MusicSense.BANDS_HZ], dBFS
+    val peakDb: Float, val crestDb: Float,          // peak of this hop, and how far it stands above its mean level
+    val centroidHz: Float, val rolloffHz: Float, val flux: Float,
+    val clipped: Boolean, val costUs: Float,
+)
+
+/** Values that stay between two moving percentiles of their own past: 0 = as low as it gets in this music, 1 = as high. */
+class Percentiles(private val low: Float, private val high: Float, private val speed: Float, private val span: Float) {
+    var lo = Float.NaN; private set
+    var hi = Float.NaN; private set
+    fun reset() { lo = Float.NaN; hi = Float.NaN }
+    /** [rate] units a second are what the two marks can move at most. */
+    fun feed(x: Float, dt: Float, eager: Float = 1f) {
+        if (lo.isNaN()) { lo = x - span * 0.6f; hi = x + span * 0.4f; return }
+        val r = speed * dt * eager
+        lo += r * (if (x < lo) low - 1f else low); hi += r * (if (x < hi) high - 1f else high)
+        if (hi - lo < span) { val m = (hi + lo) / 2; lo = m - span / 2; hi = m + span / 2 }
+    }
+    fun of(x: Float) = if (lo.isNaN()) 0f else ((x - lo) / (hi - lo)).coerceIn(0f, 1f)
+}
+
+/**
+ * How strong the music is, on a scale of 0..100 that belongs to this song and this room and not to the volume knob: every
+ * band is measured against its own quiet and loud moments, and what drives people – drums, bass that hits, fullness – counts
+ * for more than loudness.  A ballad turned up stays a ballad.
+ */
+class MusicSense {
+    /** The eight bands against their own past, 0..1. */
+    val band = FloatArray(BANDS); private val marks = Array(BANDS) { Percentiles(0.10f, 0.95f, 7f, 14f) }
+    private val loud = Percentiles(0.12f, 0.92f, 1.6f, 7f)
+    var energy = 0f; private set                     // 0..100, follows the music within a beat or two
+    val level: Int get() = (energy / 10f).toInt().coerceIn(0, 9) + 1
+    /** 0..1: how loud and full this moment is within the song. */
+    var body = 0f; private set
+    var bassNow = 0f; private set; var bassHit = 0f; private set          // strength of the low end, and of its jumps
+    var midNow = 0f; private set; var highNow = 0f; private set
+    /** Drum strokes per beat over the last seconds. */
+    var percussion = 0f; private set
+    var bright = 0f; private set          // spectral centroid, 0 dull .. 1 brilliant
+    /** Is there a drum that carries the beat? */
+    var pulse = 0f; private set
+    /** How much the sound of this second differs from that of the last eight. */
+    var novelty = 0f; private set
+    /** How much the bars of this song are like the ones before: 1 = a loop. */
+    var repetition = 0f; private set
+    val dynamicDb: Float get() = if (loud.lo.isNaN()) 0f else loud.hi - loud.lo
+    var clipping = 0f; private set
+    /** > 0: growing, < 0: calming down (two seconds against eight), and the same over half a minute. */
+    var slope = 0f; private set; var slopeLong = 0f; private set
+    var seconds = 0f; private set          // of music since the last silence
+    /** Is there anything below 120 Hz?  Without it a "stroke of the drum" is only a note that was struck. */
+    var real = false; private set
+    /** A stroke of the drum, in this very step: struck, and with something below 120 Hz in it.  The low end of a stroke is measured a moment after its click. */
+    var stroke = false; private set
+    /** Strokes so far. */
+    var strokes = 0; private set
+    private var clickAge = 9f; private var longHi = Float.NaN; private var longDb = Float.NaN
+    var lowShare = -30f; private set
+    private var full = 0f; private var fastDb = Float.NaN; private var slowDb = Float.NaN; private var fastHi = Float.NaN; private var slowHi = Float.NaN
+    /** 0..1: the sound is climbing – louder, brighter, fuller than in the seconds before: the one honest sign of a drop to come. */
+    var climb = 0f; private set
+    /** Nobody knows in the first minute how big a song will get: something is kept until it has shown it, or has let go. */
+    private var open = 0f
+    fun release() { open = 1f }
+    /** The most of it in the last few seconds. */
+    var climbed = 0f; private set
+
+    private val hist = FloatArray(1200); private val bassH = FloatArray(1200); private var n = 0; private var tick = 0f
+    private val sums = FloatArray(WINDOWS.size)
+    private val short = FloatArray(BANDS); private val long = FloatArray(BANDS)
+    private var kicks = -1; private var snares = -1; private var hats = -1; private var dens = 0f; private var sinceKick = 9f; private var lowSlow = 0f
+    private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
+    private var raw = 0f
+
+    fun reset() { marks.forEach { it.reset() }; loud.reset(); energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f }
+
+    /** Mean energy (0..100) of the last [WINDOWS] [w]. */
+    fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
+
+    fun step(dt: Float, a: AudioFeatures, part: SongPart) {
+        stroke = false
+        if (a.silent) {
+            clickAge = 9f
+            // two seconds are a pause of the song, ten are the end of it: the marks of the next one start afresh
+            energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
+            if (a.silenceS > 8f && seconds > 0f) reset()
+            store(dt); return
+        }
+        seconds += dt
+        val x = a.x
+        for (b in 0 until BANDS) {
+            // what the phone's microphone hardly hears (the lowest octave) is measured against its own range, too
+            val v = if (x != null) { marks[b].feed(x.bandDb[b], dt, if (seconds < 6f) 3f else 1f); marks[b].of(x.bandDb[b]) } else { var s = 0f; for (i in LO[b] until HI[b]) s += a.bands[i]; s / (HI[b] - LO[b]) }
+            band[b] += (v - band[b]) * min(1f, dt * (if (v > band[b]) 40f else 14f))
+        }
+        if (x != null) {
+            var top = -120f; for (b in 0 until BANDS) top = max(top, x.bandDb[b]); val l = max(x.bandDb[0], x.bandDb[1]) - top; lowShare = if (l > lowShare) l else lowShare - 9f * dt; real = lowShare > -12f
+            var f = 0f; for (b in 0 until BANDS) f += smoothstep(-40f, -16f, x.bandDb[b] - top); full += (f / BANDS - full) * min(1f, dt * 2f)
+            val all = a.rmsDb; val hi = max(x.bandDb[6], x.bandDb[7]); if (fastDb.isNaN()) { fastDb = all; slowDb = all; fastHi = hi; slowHi = hi; longHi = hi; longDb = all }
+            fastDb += (all - fastDb) * min(1f, dt * 1.3f); slowDb += (all - slowDb) * min(1f, dt / 6f); fastHi += (hi - fastHi) * min(1f, dt * 1.3f); slowHi += (hi - slowHi) * min(1f, dt / 6f); longHi += (hi - longHi) * min(1f, dt / 20f); longDb += (all - longDb) * min(1f, dt / 20f)
+        } else { real = max(a.bass, a.sub) > 0.25f || a.bands.all { it == 0f }; lowShare = -4f; full = 0.3f + 0.6f * a.energy }
+        // while the drum plays it is a groove that grows, not a climb to a drop
+        val up = if (seconds < 6f) 0f else if (x == null) a.buildup else (0.55f * max(smoothstep(1.2f, 5f, fastHi - slowHi), smoothstep(5f, 11f, fastHi - longHi)) + 0.45f * max(smoothstep(0.6f, 3f, fastDb - slowDb), smoothstep(3f, 7f, fastDb - longDb))) * (1f - 0.75f * pulse) * (if (full > 0.12f) 1f else 0.3f)
+        climb += (max(up, 0.6f * a.buildup * (if (up > 0.1f) 1f else 0.4f)) - climb) * min(1f, dt * (if (up > climb) 0.9f else 0.35f)); climbed = max(climb, climbed - dt / 7f)
+        val low = if (x == null && a.bands.all { it == 0f }) max(a.bass, a.sub) else 0.4f * band[1] + 0.35f * max(band[0], band[1]) + 0.25f * band[2]
+        bassHit = (low - lowSlow).coerceIn(0f, 1f); lowSlow += (low - lowSlow) * min(1f, dt * 9f)
+        bassNow += (low - bassNow) * min(1f, dt * (if (low > bassNow) 30f else 9f)); midNow = (band[3] + band[4]) / 2f; highNow = (band[6] + band[7]) / 2f
+        val db = if (a.loudDb.isNaN()) 20f * log10(0.05f + a.energy) else 0.5f * a.loudDb + 0.5f * a.fullDb
+        loud.feed(db, dt, if (seconds < 10f) 2.5f else 1f)
+        // before the song has shown its range its strength is guessed from the drums and not from the level
+        val known = ((seconds - 6f) / 20f).coerceIn(0f, 1f) * ((loud.hi - loud.lo - 4f) / 4f).coerceIn(0.35f, 1f)
+        val b0 = loud.of(db) * known + 0.55f * (1f - known); body += (b0 - body) * min(1f, dt * 3f)
+
+        if (kicks < 0) { kicks = a.kickCount; snares = a.snareCount; hats = a.hatCount }
+        clickAge = if (a.kickCount != kicks) 0f else clickAge + dt; stroke = clickAge < 0.09f && real; if (stroke) { clickAge = 9f; strokes++ }; val k = if (stroke) 1 else 0; val s = (a.snareCount - snares).coerceIn(0, 2); val h = (a.hatCount - hats).coerceIn(0, 2); kicks = a.kickCount; snares = a.snareCount; hats = a.hatCount
+        dens = dens * exp(-dt / 2.5f) + k + s + 0.5f * h; sinceKick = if (k > 0) 0f else sinceKick + dt
+        val spb = if (a.bpm > 40f) 60f / a.bpm else 0.5f; percussion += (dens / 2.5f * spb - percussion) * min(1f, dt * 2f)
+        pulse += ((if (sinceKick < 2.2f * spb) 1f else 0f) - pulse) * min(1f, dt * (if (sinceKick < 2.2f * spb) 2f else 1.1f))
+        val c = if (x == null) highNow else (ln(max(120f, x.centroidHz) / 200f) / ln(25f)).coerceIn(0f, 1f); bright += (c - bright) * min(1f, dt * 3f)
+        clipping = if (x?.clipped == true) 1f else clipping * exp(-dt)
+
+        val perc = smoothstep(0.7f, 5f, percussion / spb); val tempo = smoothstep(68f, 126f, a.bpm) * (0.5f + 0.5f * smoothstep(1.2f, 3f, percussion / spb))          // a slow song counted twice as fast is still a slow song
+        val prior = when (part) { SongPart.DROP -> 0.95f; SongPart.CHORUS -> 0.84f; SongPart.BUILD -> 0.45f; SongPart.VERSE -> 0.5f; SongPart.BREAK -> 0.2f; SongPart.INTRO -> 0.15f; SongPart.SILENCE -> 0f }
+        // four things, none of them the volume: how loud it is for this song, the drum and its weight, how busy it is, how much of the range is filled
+        val weight = smoothstep(-14f, -3f, lowShare)
+        val own = 0.28f * body * (0.45f + 0.55f * max(pulse, perc)) + 0.32f * pulse * (0.35f + 0.65f * weight) * (0.55f + 0.45f * tempo) * (0.6f + 0.4f * perc) + 0.25f * perc + 0.18f * smoothstep(0.25f, 0.9f, full) + 0.16f * climb
+        val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.5f)).coerceIn(0f, 0.7f + 0.3f * pulse)          // the last third belongs to the drum: a climb without it is still a climb
+        open = max(open, max(smoothstep(15f, 120f, seconds), if (part == SongPart.CHORUS && known > 0.6f) 0.65f else 0f)); val held = 0.7f + 0.3f * open
+        raw += (min(e, held) - raw) * min(1f, dt * (if (e > raw) 2.6f else 1.3f)); energy = 100f * (1.06f * raw).coerceIn(0f, 1f)
+
+        var d = 0f; for (b in 0 until BANDS) { short[b] += (band[b] - short[b]) * min(1f, dt * 1.4f); long[b] += (band[b] - long[b]) * min(1f, dt / 8f); d += abs(short[b] - long[b]) }
+        novelty = (d / BANDS * 3.2f).coerceIn(0f, 1f)
+        for (b in 0 until BANDS) barSum[b] += band[b]; barSum[BANDS] += energy / 100f; barC++
+        if (a.beatCount / 4 != barBeat) { barBeat = a.beatCount / 4; endBar() }
+        store(dt)
+    }
+
+    /** Bars that sound like those one, two, four or eight bars ago. */
+    private fun endBar() {
+        val v = bars[barN % 64]; for (i in v.indices) { v[i] = barSum[i] / max(1, barC); barSum[i] = 0f }; barC = 0; barN++
+        var best = 0f; for (lag in intArrayOf(1, 2, 4, 8)) { if (barN < lag + 5) continue; var d = 0f; for (j in 0..3) { val p = bars[(barN - 1 - j) % 64]; val q = bars[(barN - 1 - j - lag) % 64]; for (i in p.indices) d += abs(p[i] - q[i]) }; best = max(best, 1f - d / (4 * p0) * 5f) }
+        repetition += (best.coerceIn(0f, 1f) - repetition) * 0.35f
+    }
+
+    private fun store(dt: Float) {
+        tick += dt; if (tick < 0.05f) return; tick = min(0.05f, tick - 0.05f)
+        for ((w, ms) in WINDOWS.withIndex()) { val len = ms / 50; sums[w] += energy; if (n >= len) sums[w] -= hist[(n - len + 1200 * 4) % 1200] }
+        hist[n % 1200] = energy; bassH[n % 1200] = bassNow; n++; if (n >= 1200 * 3) n -= 1200          // the ring keeps its place
+        val far = min(1f, n / 160f); slope = ((mean(5) - mean(7)) / 100f * far).coerceIn(-1f, 1f); slopeLong = if (n < 700) 0f else ((mean(7) - mean(9)) / 100f).coerceIn(-1f, 1f)
+    }
+
+    companion object {
+        const val BANDS = 8
+        val BANDS_HZ = floatArrayOf(20f, 60f, 120f, 250f, 500f, 2000f, 4000f, 8000f, 16000f)
+        val BAND_NAMES = listOf("Sub-bas", "Bas", "Bas sus", "Medii jos", "Medii", "Medii sus", "Prezență", "Înalte")
+        /** The windows that are watched at the same time, in milliseconds: from a hit to a whole minute. */
+        val WINDOWS = intArrayOf(50, 100, 250, 500, 1000, 2000, 4000, 8000, 16000, 30000, 60000)
+        private val LO = IntArray(BANDS); private val HI = IntArray(BANDS); private const val p0 = BANDS + 1
+        private fun at(hz: Float) = (NUM_BANDS * ln(max(30f, hz) / 30f) / ln(16000f / 30f)).toInt().coerceIn(0, NUM_BANDS - 1)
+        init { for (b in 0 until BANDS) { LO[b] = at(BANDS_HZ[b]); HI[b] = max(LO[b] + 1, if (b == BANDS - 1) NUM_BANDS else at(BANDS_HZ[b + 1])) } }
+    }
+}
+
+// ------------------------------------------------------------------------------ the bass
+
+enum class BassEvent(val label: String) {
+    SOFT_BASS("bas slab"), NORMAL_KICK("lovitură"), STRONG_KICK("lovitură puternică"), SUPER_KICK("lovitură foarte puternică"), DOUBLE_KICK("lovitură dublă"), BASS_ROLL("rafală de bas"),
+    BASS_ENTRY("intră basul"), BASS_RETURN("se întoarce basul"), BASS_DROP("drop"), SUSTAINED_BASS("bas prelung"), BASS_STOP("se oprește basul"),
+}
+
+/**
+ * Tells one bass from another: every stroke is weighed against the last ones and against the whole song, a bass that hums is
+ * not a stroke, and the first one after a pause is something else than the ten that follow it.
+ */
+class BassSense {
+    var last: BassEvent? = null; private set
+    var lastAt = -99f; private set
+    /** The strength of the last stroke against the usual one, about 1. */
+    var strength = 1f; private set
+    /** Seconds without bass so far; 0 = it is there. */
+    var gone = 0f; private set
+    /** How long the pause was that has just ended. */
+    var pause = 0f; private set
+    var present = false; private set
+    val count = IntArray(BassEvent.entries.size)
+    private val past = FloatArray(48); private var n = 0; private var t = 0f; private var weigh = -1f; private var peak = -99f; private var at = -9f; private val gaps = FloatArray(4) { 9f }
+    private var hadFor = 0f; private var superAt = -99f; private var sustainedAt = -99f; private var doubleAt = -99f; private var rollAt = -99f; private var there = 0f; private var hum = 0f; private var slow = Float.NaN; private var first = 0f
+    /** Several things may be true in one moment; they come one after the other. */
+    private val out = ArrayDeque<BassEvent>()
+
+    fun reset() { n = 0; gone = 0f; present = false; hadFor = 0f; there = 0f; hum = 0f; out.clear(); slow = Float.NaN; weigh = -1f }
+
+    private fun say(e: BassEvent) { out.addLast(e); count[e.ordinal]++ }
+
+    /** [drop]: the analysis (or the map of a learned song) says that this is one; [sensitivity] 0..1, 0.5 = as measured. */
+    fun step(dt: Float, a: AudioFeatures, s: MusicSense, m: MusicMoment, drop: Boolean, sensitivity: Float): BassEvent? {
+        t += dt
+        val spb = if (a.bpm > 40f) 60f / a.bpm else 0.5f; val kick = s.stroke
+        val db = a.x?.let { d -> var p = 0f; for (b in 0..2) p += Math.pow(10.0, d.bandDb[b] / 10.0).toFloat(); 10f * log10(p + 1e-12f) } ?: (20f * log10(0.05f + 0.6f * a.bass + 0.4f * a.sub))
+        if (a.silent) { if (present) { present = false; say(BassEvent.BASS_STOP); gone = 0f }; gone += dt; there = 0f; hum = 0f; if (a.silenceS > 8f) { n = 0; hadFor = 0f }; return take() }
+        slow = if (slow.isNaN()) db else slow + (db - slow) * min(1f, dt / 12f)
+        // is there a bass at all?  strokes, or a low end near its own usual strength
+        val lively = kick || s.bassNow > 0.42f && s.real && !a.breakdown
+        there = if (lively) min(1f, there + (if (kick) 0.5f else dt * 2.5f)) else max(0f, there - dt / (1.1f * max(0.5f, 2f * spb)))
+        if (present) { hadFor += dt; if (there <= 0f) { present = false; gone = 1.1f * max(0.5f, 2f * spb); say(BassEvent.BASS_STOP) } }
+        else { gone += dt; first += dt
+            // nothing but a real stroke (or a strong, lasting bass) ends the pause
+            if (kick || there >= 1f || drop) { pause = gone; present = true; gone = 0f; there = 1f
+                val sure = drop || (m.tension > 0.5f || a.buildup > 0.5f) && pause > 3f && s.seconds > 20f
+                if (pause > 1.6f || drop) say(if (sure) BassEvent.BASS_DROP else if (hadFor < 4f) BassEvent.BASS_ENTRY else BassEvent.BASS_RETURN) } }
+        if (drop && out.none { it == BassEvent.BASS_DROP }) say(BassEvent.BASS_DROP)
+        if (kick) { for (i in 3 downTo 1) gaps[i] = gaps[i - 1]; gaps[0] = t - at; at = t; weigh = 0f; peak = db
+            if (gaps[0] in 0.12f * spb..0.62f * spb && gaps[1] > 0.8f * spb && t - doubleAt > 2f * spb) { doubleAt = t; say(BassEvent.DOUBLE_KICK) }
+            if (gaps.all { it < 0.58f * spb } && t - rollAt > 4f * spb) { rollAt = t; say(BassEvent.BASS_ROLL) } }
+        if (weigh >= 0f) { weigh += dt; peak = max(peak, db)
+            if (weigh > WEIGH_S) { weigh = -1f; val k = min(n, 48)
+                val seen = FloatArray(k) { past[it] }.also { it.sort() }; val mid = if (k < 4) peak else seen[k / 2]; val high = if (k < 12) mid + 3f else seen[(k * 0.95f).toInt().coerceAtMost(k - 1)]
+                past[n++ % 48] = peak; if (n >= 96) n -= 48
+                val d = peak - mid; val q = 1.35f - 0.7f * sensitivity.coerceIn(0f, 1f)          // a sensitive bass needs less to be a strong one
+                strength = Math.pow(10.0, d / 20.0).toFloat().coerceIn(0.3f, 3f)
+                say(if (d > 4.2f * q && peak > high - 0.3f && t - superAt > 6f && k >= 8) BassEvent.SUPER_KICK.also { superAt = t } else if (d > 2f * q) BassEvent.STRONG_KICK else if (d < -4.5f / q) BassEvent.SOFT_BASS else BassEvent.NORMAL_KICK) } }
+        hum += ((if (s.bassNow > 0.5f && t - at > 1.3f * spb) 1f else 0f) - hum) * min(1f, dt * 1.5f)
+        if (hum > 0.75f && t - sustainedAt > 8f) { sustainedAt = t; say(BassEvent.SUSTAINED_BASS) }
+        return take()
+    }
+    val humming: Boolean get() = hum > 0.6f
+    private fun take(): BassEvent? = out.removeFirstOrNull()?.also { last = it; lastAt = t }
+
+    /** So long a stroke is listened to before it is weighed: the rhythm layer has answered it long before. */
+    private companion object { const val WEIGH_S = 0.045f }
+}
+
+// ------------------------------------------------------------------------------ the parts of a song
+
+enum class Section(val label: String, val calm: Boolean = false) {
+    SILENCE("liniște", true), INTRO("intro", true), AMBIENT("ambient", true), VERSE("strofă"), PRE_CHORUS("înainte de refren"), CHORUS("refren"), GROOVE("groove"), BUILDUP("acumulare"), PRE_DROP("înainte de drop"), DROP("drop"),
+    BREAKDOWN("pauză muzicală", true), BRIDGE("punte"), SOLO("solo"), PEAK("vârf"), OUTRO("final", true),
+}
+
+/**
+ * Where the song is, with a probability for every part.  It hears only what has been played so far: what is not sure stays
+ * what it was, and a change needs a bar of agreement – only a drop, a silence and the breath before a drop come at once.
+ */
+class StructureSense {
+    val p = FloatArray(Section.entries.size).also { it[0] = 1f }
+    var now = Section.SILENCE; private set
+    var before = Section.SILENCE; private set
+    /** 0..1: how far the first guess is ahead of the second. */
+    var confidence = 0f; private set
+    var changed = false; private set
+    var beats = 0; private set          // since this part began
+    /** 0..1: how likely the next bars bring a drop. */
+    var dropChance = 0f; private set
+    private var want = Section.SILENCE; private var wantT = 0f; private var t = 0f; private var peakT = 0f; private var wasBuild = 0f; private var lastBeat = 0; private val s = FloatArray(p.size); private var dropAgo = 99f
+
+    fun step(dt: Float, a: AudioFeatures, e: MusicSense, b: BassSense, m: MusicMoment, map: SongCue?, dropped: Boolean) {
+        t += dt; dropAgo += dt; changed = false; val nb = a.beatCount - lastBeat; lastBeat = a.beatCount; if (nb in 1..8) beats += nb
+        val en = e.energy / 100f; val spb = if (a.bpm > 40f) 60f / a.bpm else 0.5f; val quiet = 1f - b01(b.present); val part = m.part; val part0 = { q: SongPart, v: Float -> if (part == q) v else 0f }
+        if (part == SongPart.BUILD || a.buildup > 0.55f) wasBuild = 1f else wasBuild = max(0f, wasBuild - dt / 3f)
+        peakT = if (en > 0.8f) peakT + dt else max(0f, peakT - 2f * dt)
+        // how sure a climb is: a map knows; the ear needs to hear it climb
+        val rises = if (map != null && map.toDrop >= 0f) 1f else smoothstep(0.12f, 0.5f, e.climbed)
+        val soon = if (map != null && map.toDrop >= 0f) map.toDrop < 2f * spb else m.climaxIn in 0f..2.2f && rises > 0.6f && quiet > 0.5f
+        dropChance += ((if (map != null && map.toDrop >= 0f) smoothstep(16f * spb, 2f * spb, map.toDrop) else (0.25f * m.tension + 0.6f * rises + 0.15f * quiet * wasBuild) * (if (quiet > 0.5f) 1f else 0.35f) * (0.35f + 0.65f * rises)) - dropChance) * min(1f, dt * 3f)
+        s.fill(0f)
+        if (a.silent && a.silenceS > 1.5f) s[Section.SILENCE.ordinal] = 3f
+        s[Section.INTRO.ordinal] = part0(SongPart.INTRO, 1.1f) + (if (e.seconds < 25f) 0.25f * quiet else 0f) + (if (part == SongPart.BUILD && b.count[BassEvent.NORMAL_KICK.ordinal] < 4) 0.8f * (1f - rises) else 0f)
+        s[Section.AMBIENT.ordinal] = 0.9f * quiet * smoothstep(0.34f, 0.12f, en) * smoothstep(0.7f, 0.2f, e.percussion) * (if (e.seconds > 15f) 1f else 0.4f)
+        s[Section.VERSE.ordinal] = part0(SongPart.VERSE, 0.95f) + 0.2f * smoothstep(0.75f, 0.45f, en) * (1f - quiet)
+        s[Section.PRE_CHORUS.ordinal] = (if (part == SongPart.VERSE || part == SongPart.BUILD) 0.55f else 0f) + 1.8f * e.slope.coerceIn(0f, 0.3f) * (1f - quiet) + 0.3f * m.tension * (1f - quiet)
+        s[Section.CHORUS.ordinal] = part0(SongPart.CHORUS, 1.05f) + part0(SongPart.DROP, 1f) + 0.2f * smoothstep(0.5f, 0.8f, en)
+        s[Section.GROOVE.ordinal] = (if (part == SongPart.VERSE || part == SongPart.CHORUS) 0.45f else 0f) * e.pulse + 0.75f * smoothstep(0.55f, 0.85f, e.repetition) * e.pulse * smoothstep(0.35f, 0.5f, en) * (if (m.flat) 1f else 0.7f)
+        s[Section.BUILDUP.ordinal] = part0(SongPart.BUILD, 0.15f + 1.05f * rises) + 0.6f * rises * quiet
+        s[Section.PRE_DROP.ordinal] = if (soon && dropAgo > 6f) 1.75f * smoothstep(0.35f, 0.6f, dropChance) else 0f
+        s[Section.DROP.ordinal] = if (dropAgo < 34f * spb && dropAgo < 24f) 1.9f * smoothstep(0.3f, 0.5f, en) else 0f
+        s[Section.BREAKDOWN.ordinal] = part0(SongPart.BREAK, 1.1f) + (if (part == SongPart.BUILD) 0.7f * (1f - rises) else 0f) + (if (a.breakdown) 0.3f else 0f)
+        s[Section.BRIDGE.ordinal] = if (e.seconds > 60f) 0.95f * smoothstep(0.3f, 0.65f, e.novelty) * smoothstep(0.75f, 0.4f, en) + 0.1f else 0f
+        s[Section.SOLO.ordinal] = 0.95f * smoothstep(0.35f, 0.7f, a.noteSure) * smoothstep(1.5f, 0.6f, e.percussion) * smoothstep(0.2f, 0.4f, en)
+        s[Section.PEAK.ordinal] = 1.35f * e.pulse * smoothstep(8f, 20f, peakT) * (if (part == SongPart.CHORUS || part == SongPart.DROP) 1f else 0.3f)
+        s[Section.OUTRO.ordinal] = if (e.seconds > 90f) 5f * (-e.slopeLong - 0.06f).coerceIn(0f, 0.3f) * smoothstep(0.6f, 0.35f, en) else 0f
+        // a map of the song knows better than the ear
+        if (map?.part != null) when (map.part) { SongPart.DROP -> s[Section.DROP.ordinal] += 2f; SongPart.BUILD -> s[Section.BUILDUP.ordinal] += 0.8f; SongPart.BREAK -> s[Section.BREAKDOWN.ordinal] += 0.8f; SongPart.CHORUS -> s[Section.CHORUS.ordinal] += 0.6f; else -> {} }
+        var sum = 0f; for (i in s.indices) { s[i] = exp(4f * s[i]); sum += s[i] }
+        var one = 0; var two = -1; for (i in p.indices) { p[i] += (s[i] / sum - p[i]) * min(1f, dt * 3.5f); if (p[i] > p[one]) one = i }; for (i in p.indices) if (i != one && (two < 0 || p[i] > p[two])) two = i
+        confidence = (p[one] / (p[one] + p[two] + 1e-6f) * 2f - 1f).coerceIn(0f, 1f)
+        val top = Section.entries[one]; if (top != want) { want = top; wantT = 0f } else wantT += dt
+        val dwell = when (want) { Section.DROP, Section.SILENCE -> 0.05f; Section.PRE_DROP -> 0.1f; else -> max(0.8f, 4f * spb * 0.9f) }
+        if (dropped) { if (now != Section.DROP) go(Section.DROP); dropAgo = 0f; want = Section.DROP; for (i in p.indices) p[i] = if (i == Section.DROP.ordinal) 0.8f else 0.2f * p[i] } else if (want != now && wantT > dwell && p[want.ordinal] > p[now.ordinal] + 0.1f) go(want)
+        else if (now == Section.PRE_DROP && beats > 6) go(if (want == Section.PRE_DROP) Section.BUILDUP else want)          // it did not come: back to where we were
+    }
+    private fun go(n: Section) { before = now; now = n; beats = 0; wantT = 0f; changed = true; if (n == Section.DROP) dropAgo = 0f }
+    private fun b01(b: Boolean) = if (b) 1f else 0f
+    fun reset() { p.fill(0f); p[0] = 1f; now = Section.SILENCE; want = now; beats = 0; dropChance = 0f; peakT = 0f; wasBuild = 0f }
+}
+
+// ------------------------------------------------------------------------------ the clock of the music
+
+/**
+ * The time of the song in beats, from a quarter of one to thirty-two bars.  A phrase is counted from where the song itself
+ * began something (a drop, a chorus), so that the eight and sixteen bars of the lights are those of the music.
+ */
+class MusicClock {
+    /** Beats since the show began, running smoothly; ahead of what is heard by the time the light needs. */
+    var pos = 0f; private set
+    var beat = 0; private set; var spb = 0.5f; private set
+    var sure = false; private set
+    private var anchor = 0; private var was = 0f
+    val phase: Float get() = pos - kotlin.math.floor(pos)
+    val inBar: Int get() = Math.floorMod(beat, 4)
+    val bar: Int get() = Math.floorDiv(beat, 4)
+    /** Bars since the phrase began. */
+    val phraseBar: Int get() = Math.floorDiv(beat - anchor, 4)
+    val tick: Boolean get() = kotlin.math.floor(pos) > kotlin.math.floor(was)
+
+    /** [lead] seconds ahead, only where the beat is steady enough to be foreseen. */
+    fun step(a: AudioFeatures, lead: Float, least: Float) {
+        spb = if (a.bpm in 50f..200f) 60f / a.bpm else 0.5f; sure = a.bpm > 0f && a.bpmConfidence >= least && !a.silent
+        was = pos; val p = a.beatCount + a.beatPhase.coerceIn(0f, 0.9999f) + (if (sure) (lead / spb).coerceIn(0f, 0.45f) else 0f)
+        // a small step back of the tracker is not a second beat
+        pos = if (p < pos && pos - p < 0.6f) pos else p; beat = kotlin.math.floor(pos).toInt()
+    }
+    /** The song begins something here: at the start of the bar that is nearest. */
+    fun anchor() { anchor = beat - Math.floorMod(beat, 4) + (if (Math.floorMod(beat, 4) == 3) 4 else 0) }
+    /** True in the frame in which another [n] beats of the phrase begin (0.25, 0.5, 1, 2, 4 … 128). */
+    fun every(n: Float): Boolean = kotlin.math.floor((pos - anchor) / n) != kotlin.math.floor((was - anchor) / n) && pos > was
+    fun within(n: Float): Float { val q = (pos - anchor) / n; return q - kotlin.math.floor(q) }
+}

@@ -17,6 +17,8 @@ class Duo(val id: String, val name: String, val hint: String, val effect: String
 object Duos {
     /** Every sound has its light (see [SyncShow]). */
     const val SYNC = "supersync"
+    /** The lighting director that chooses from all the effects (see [SuperSync2]). */
+    const val SYNC2 = "supersync2"
     /** The one that is a show of its own (see [LevelsShow]). */
     const val LEVELS = "levels"
     /** The same without restraint: the heads, too, flash at full light. */
@@ -29,6 +31,7 @@ object Duos {
     fun flashes(id: String) = id == LEVELS || storms(id)
 
     val ALL = listOf(
+        Duo(SYNC2, "✨ Super Sync 2.0", "Regizorul de lumini: alege din toate efectele, după energia și părțile piesei", "aurora_curtains", "rainbow", look = "show"),
         Duo(SYNC, "🎼 Super Sync", "Fiecare sunet are lumina lui, în tablouri mereu altele", "drum_kit", "rainbow", look = "show"),
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),

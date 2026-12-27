@@ -49,6 +49,7 @@ class AudioFeatures(
     val beats: Int = beatCount,        // every beat counted once, without a gap ([beatCount] skips one in a bar of three)
     val snareCount: Int = 0, val hatCount: Int = 0,      // snares or claps, and cymbals, heard so far
     val note: Int = -1, val noteHeight: Float = 0.5f, val noteSure: Float = 0f,      // the note of the tune: 0..11, how high it lies, how clear it is
+    val x: SoundDetail? = null,          // absolute band levels and the shape of the spectrum, for Super Sync 2.0
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
     val waltz: Boolean get() = meter == 3 && bpm >= 110f
@@ -201,8 +202,20 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         return features
     }
 
+    private val eightLo = IntArray(MusicSense.BANDS) { (MusicSense.BANDS_HZ[it] * nfft / sampleRate).toInt().coerceAtLeast(1) }
+    private val eightHi = IntArray(MusicSense.BANDS) { b -> max(eightLo[b] + 1, (min(MusicSense.BANDS_HZ[b + 1], sampleRate / 2f - 1f) * nfft / sampleRate).toInt()) }
+    private var costUs = 0f
+    private fun detail(chunk: FloatArray, rms: Float, flux: Float, t0: Long): SoundDetail {
+        val eight = FloatArray(MusicSense.BANDS) { b -> var p = 0f; for (k in eightLo[b] until eightHi[b]) p += mag[k] * mag[k]; 10f * log10(p / (nfft * nfft / 8f) + 1e-12f) }
+        var top = 0f; var full = 0; for (v in chunk) { val q = abs(v); if (q > top) top = q; if (q > 0.985f) full++ }
+        var all = 0f; var sum = 0f; for (k in 2..nfft / 2) { val q = mag[k] * mag[k]; all += q; sum += q * k }
+        var part = 0f; var roll = 2; while (roll < nfft / 2 && part < 0.85f * all) { part += mag[roll] * mag[roll]; roll++ }
+        costUs += ((System.nanoTime() - t0) / 1000f - costUs) * 0.05f
+        return SoundDetail(eight, 20f * log10(top + 1e-9f), 20f * log10((top + 1e-9f) / rms), if (all < 1e-9f) 0f else sum / all * sr / nfft, roll.toFloat() * sr / nfft, flux, full >= 3, costUs)
+    }
+
     private fun hop(chunk: FloatArray) {
-        frame++
+        val t0 = System.nanoTime(); frame++
         val fr = frameRate
         System.arraycopy(buf, hop, buf, 0, nfft - hop)
         System.arraycopy(chunk, 0, buf, nfft - hop, hop)
@@ -367,7 +380,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
-            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure,
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, x = detail(chunk, rms, flux, t0),
         )
     }
 

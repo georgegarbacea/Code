@@ -52,6 +52,7 @@ data class ShowState(
     val reactivity: Float = 0.5f, val diversity: Float = 0.5f, val transitions: Float = 0.5f, val complexity: Float = 0.5f, val headsSpeed: Float = 0.5f,
     val smartPalette: Boolean = true,
     val smooth: Float = 0.5f,           // how long one picture takes to become the next: 0 = short, 0.5 = soft, 1 = very long
+    val sync2: Sync2Settings = Sync2Settings(),          // the controls of Super Sync 2.0
 ) {
     /** Every mode follows the music from the room unless "no music" is on. */
     val needsMusic: Boolean get() = !noMusic
@@ -378,6 +379,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
     private var sync = SyncShow(Geometry(cfg.rows))
+    /** Super Sync 2.0: the lighting director (see [SuperSync2]). */
+    var stage2 = SuperSync2(Geometry(cfg.rows), cfg.fixtures.size, seed + 6L); private set
+    private val seed2 = seed + 6L
+    @Volatile var taste = Taste()
     /** The test for [AppConfig.headsOffsetMs]: wall and heads flash together, white, again and again. */
     @Volatile var twin = false
     private var twinT = 0f
@@ -405,7 +410,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
      * The pictures on the wall, oldest first.  While one gives way to the next both keep playing, and a change that comes
      * in the middle of another one simply starts a third layer: nothing is frozen and nothing is cut.
      */
-    private class Layer(val fx: Effect, val transition: Transition, val time: Float, var wait: Float) { var k = 0f }
+    private class Layer(val fx: Effect, val transition: Transition, val time: Float, var wait: Float, val flipX: Boolean = false, val flipY: Boolean = false) { var k = 0f }
+    private var turnedPic = Frame(cfg.rows)
+    /** The same picture mirrored or upside down, for a layer that wants it so. */
+    private fun posed(f: Frame, l: Layer): Frame {
+        if (!l.flipX && !l.flipY) return f
+        for (col in 0 until NUM_PROFILES) { val c = if (l.flipX) geometry.mirror[col] else col; for (r in 0 until f.rows) { val a = turnedPic.idx(col, r); val b = f.idx(c, if (l.flipY) f.rows - 1 - r else r); for (ch in 0..2) turnedPic.d[a + ch] = f.d[b + ch] } }
+        return turnedPic
+    }
     private val layers = ArrayList<Layer>()
     private var curId = ""
     private var speedS = 1f
@@ -458,7 +470,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         coastPh += dt * (if (l.bpm in 50f..200f) l.bpm else 110f) / 60f; while (coastPh >= 1f) { coastPh -= 1f; coastN++ }
         val hit = kotlin.math.exp(-coastPh * 5f)
         return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence,
-            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure)
+            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, x = l.x)
     }
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
@@ -486,14 +498,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         cfg = c
         if (same) {                      // a limit, an address, a head: the picture on the wall goes on
             mapper = Mapper(c); shows = c.userShows
-            if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
+            if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size); stage2 = SuperSync2(geometry, c.fixtures.size, seed2) }
             return
         }
-        geometry = Geometry(c.rows); levels = LevelsShow(geometry); sync = SyncShow(geometry)
+        geometry = Geometry(c.rows); levels = LevelsShow(geometry); sync = SyncShow(geometry); stage2 = SuperSync2(geometry, c.fixtures.size, seed2)
         mapper = Mapper(c)
         ctx = Ctx(geometry)
         layers.clear(); curId = ""
-        mix = Frame(c.rows); prevOut = Frame(c.rows); raw = FloatArray(mix.d.size); ghost = Frame(c.rows); ghostK = 0f; held = Frame(c.rows); soft = Frame(c.rows)
+        mix = Frame(c.rows); prevOut = Frame(c.rows); raw = FloatArray(mix.d.size); ghost = Frame(c.rows); ghostK = 0f; held = Frame(c.rows); soft = Frame(c.rows); turnedPic = Frame(c.rows)
         fx = QuickFxPlayer(geometry); wall = WallPlayer(geometry); shows = c.userShows
         holdK = 0f; accent = null; accentId = ""; accentK = 0f
         if (mh.heads.size != c.fixtures.size) { mh = MovingHeadShow(c.fixtures.size); dance = Choreographer(c.fixtures.size) }
@@ -574,7 +586,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 repeat(3) { l.fx.frame(ctx) }
                 ctx.dt = was; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
             } else if (n > 0) l.k = min(1f, l.k + dt / l.time)
-            val f = l.fx.frame(ctx)
+            val f = posed(l.fx.frame(ctx), l)
             if (n == 0) { for (i in mix.d.indices) mix.d[i] = f.d[i]; continue }
             val k = l.k * l.k * (3f - 2f * l.k)
             if (k <= 0f) continue
@@ -620,6 +632,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val moment = analyst.update(heard, drop, dt).let { m -> if (map?.part == null) m else {
             val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(60f, 200f); val beats = map.toDrop * a.bpm.coerceIn(60f, 200f) / 60f
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
+        val second = st.duo == Duos.SYNC2 && st.mode == Mode.DJ
+        stage2.taste = taste
+        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk)
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue
@@ -672,10 +687,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (st.partyPalette != "auto") palName = st.partyPalette
                 }
             }
-            Mode.DJ -> { director.reset(); effId = if (st.duo == Duos.SYNC) sync.texture else st.djEffect; palName = st.djPalette }
+            Mode.DJ -> { director.reset(); effId = if (second) stage2.base.effectId else if (st.duo == Duos.SYNC) sync.texture else st.djEffect; palName = if (second) (if (st.djPalette == "auto" || st.djPalette == Duos.byId(Duos.SYNC2)!!.palette) stage2.palette.id else st.djPalette) else st.djPalette; if (second) speed = st.speed * stage2.pace }
         }
         // a drop that is known: a second of darkness, then the blow – in the lively party modes only
-        val lively0 = map != null && (st.duo == Duos.SYNC && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
+        val lively0 = map != null && ((st.duo == Duos.SYNC || second) && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
         val inDark = lively0 && map!!.toDrop in 0f..HUSH_S && !a.silent
         val storm = lively0 && map!!.song.storm && (inDark || map.sinceDrop >= 0f && map.part == SongPart.DROP && !a.silent)
         if (lively0 && map!!.dropNow && storm) levels.strike(a.beatPhase)
@@ -689,7 +704,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (rest) { effId = "aurora_curtains"; if (st.partyPalette == "auto") palName = "aurora" }
         // a learned song wears its own colours, unless others were picked by hand; they change on a beat, those of the drop in the dark before it
         val pair = Duos.byId(st.duo)
-        val dress = map?.song?.dress?.takeIf { !a.silent && if (st.mode == Mode.DJ) pair != null && !pair.own && st.djPalette == pair.palette
+        val dress = map?.song?.dress?.takeIf { !a.silent && if (st.mode == Mode.DJ) pair != null && !pair.own && !second && st.djPalette == pair.palette
             else st.partyPalette == "auto" && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft && director.style.id !in SEASONS) }
         if (dress == null) songPal = null
         else { if (songPal == null || beat || drop || inDark) songPal = dress.at(if (inDark) SongPart.DROP else moment.part)
@@ -705,12 +720,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val longer = 2f.pow(2f * st.smooth.coerceIn(0f, 1f) - 1f)          // ½ … 1 … 2
         if (effId != curId && layers.size > 1 && layers.last().k < 0.02f) layers.removeAt(layers.size - 1)      // changed its mind before anything was seen
         if ((effId != curId || layers.isEmpty()) && layers.size < 4) {      // four at once are enough: the next change waits for a free place
-            val how = if (led && !newYear) cue.transition else Transition.FADE
+            val how = if (led && !newYear) cue.transition else if (second && !newYear) stage2.transition else Transition.FADE
             val time = longer * when {
                 show != null -> cue.fadeS / longer                 // a show made by hand says itself how long
                 led && !newYear -> cue.fadeS
                 newYear -> 1f
                 dropFlash -> 0.8f
+                second -> stage2.fadeS / longer
                 st.duo == Duos.SYNC && st.mode == Mode.DJ -> 0.45f / longer          // Super Sync changes its pictures on the beat
                 st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || st.mode == Mode.PARTY && director.style.soft -> 5f
                 st.mode == Mode.PARTY && director.style.smooth -> 3.5f
@@ -718,17 +734,17 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 else -> 2f
             }
             // the new picture plays a moment unseen, so that it arrives full of light and not from an empty wall
-            layers += Layer(info.make(geometry), how, time.coerceAtLeast(0.2f), if (layers.isEmpty()) 0f else if (dropFlash || cue.release && led) 0.05f else 0.25f)
+            layers += Layer(info.make(geometry), how, time.coerceAtLeast(0.2f), if (layers.isEmpty()) 0f else if (dropFlash || cue.release && led || second && stage2.fadeS < 0.3f) 0.05f else 0.25f, second && stage2.flipX, second && stage2.flipY)
             curId = effId
             if (layers.size == 1) layers[0].k = 1f
             if (dropFlash) flashT = FLASH_S
         }
         val pid = if (palName == "auto" || palName.isEmpty()) info.palette else palName
-        if (pid != palId) { palTime = if (songPal != null && pid == songPal!!.id) when (moment.part) { SongPart.DROP -> 0.08f; SongPart.CHORUS -> 0.35f; SongPart.VERSE -> 0.8f; else -> 1.6f } else if (show != null) cue.fadeS.coerceIn(0.5f, 20f) else longer * (if (dropFlash) 0.9f else if (mood == null) 2.4f else if (mood.alwaysOn) 20f else 4f); palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
+        if (pid != palId) { palTime = if (second) (stage2.fadeS * 0.8f).coerceIn(0.15f, 4f) else if (songPal != null && pid == songPal!!.id) when (moment.part) { SongPart.DROP -> 0.08f; SongPart.CHORUS -> 0.35f; SongPart.VERSE -> 0.8f; else -> 1.6f } else if (show != null) cue.fadeS.coerceIn(0.5f, 20f) else longer * (if (dropFlash) 0.9f else if (mood == null) 2.4f else if (mood.alwaysOn) 20f else 4f); palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
         if (palK < 1f) { palK = min(1f, palK + dt / palTime); pal = Palette.blend(palFrom, palTo, palK) } else pal = palTo
 
         // with every phrase the colours of the picture move on: every eight beats when the music is strong, every sixteen else, hardly when it is quiet
-        val party = (st.mode == Mode.PARTY && (if (mood != null) mood.drops && !mood.alwaysOn else show == null && !director.style.soft) || st.mode == Mode.DJ && pair != null && !pair.own && pair.id != Duos.SYNC && !Duos.flashes(pair.id)) && !a.silent && !newYear && pal.cyclic
+        val party = (st.mode == Mode.PARTY && (if (mood != null) mood.drops && !mood.alwaysOn else show == null && !director.style.soft) || st.mode == Mode.DJ && pair != null && !pair.own && pair.id != Duos.SYNC && !second && !Duos.flashes(pair.id)) && !a.silent && !newYear && pal.cyclic
         if (party && beat && Math.floorMod(a.beatCount, if (driveK > 0.7f) 8 else 16) == 0 && driveK > 0.3f && moment.part != SongPart.BUILD && moment.part != SongPart.BREAK) hueTo += 0.21f          // a climb keeps its colours
         hue += (hueTo - hue) * min(1f, dt * (if (driveK > 0.7f) 5f else 1.5f)); if (hue > 1f && hueTo > 1f) { hue -= 1f; hueTo -= 1f }
         if (!party || hue < 0.002f) turned = null else if (turned == null || turnedOf !== pal || kotlin.math.abs(turnedBy - hue) > 0.002f) { turned = pal.turned(hue); turnedOf = pal; turnedBy = hue }
@@ -791,7 +807,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val lit = mood != null && !mute && !mood.alwaysOn && !newYear
         if (lit) glowK = (glowK + (0.33f * ai.cue.level.pow(1.4f) - outAvg) * dt * (if (moment.part == SongPart.DROP) 4f else 1.2f)).coerceIn(0f, 0.5f)
         // a classic party and a pair get it too, but only where the music is strong: there the wall must not stay dim
-        else if (mood == null && show == null && !newYear && !a.silent && driveK > 0.6f && (st.mode == Mode.PARTY && !director.style.soft || st.duo.isNotEmpty() && st.mode == Mode.DJ))
+        else if (mood == null && show == null && !newYear && !a.silent && driveK > 0.6f && (st.mode == Mode.PARTY && !director.style.soft || st.duo.isNotEmpty() && !second && st.mode == Mode.DJ))
             glowK = (glowK + (0.26f - outAvg) * dt * 1.2f).coerceIn(0f, 0.4f)
         else glowK += (0f - glowK) * min(1f, dt * 1.2f)
         if (glowK > 0.01f && info.category != "winamp" && info.id !in BARS) glow(glowK, moment, a, dt)
@@ -907,7 +923,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         }
         // a drop that is known: the heads take their new place and turn their wheels in the dark before it, and are ready for the blow
         val headDrop = if (lively0 && map!!.song.drops.isNotEmpty()) inDark && !wasDark else drop; wasDark = inDark
-        mh.step(dt, a, beat, kick, headDrop, MovingHeadShow.Request(
+        if (stage2.k > 0f) { stage2.drive(dt, mh.heads, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed * (0.75f + 0.5f * st.headsSpeed), it.maxTiltSpeed * (0.75f + 0.5f * st.headsSpeed), it.onFloor, cfg.guardDance && it.backDeg() != null) }, anyProfile, one, if (palPicked) headPal else null,
+            if (byHand) st.headGobo else -1, if (byHand) st.headPrism else -1, if (byHand) st.headRing else -1, cfg.haze, inDark); mh.follow() }
+        else mh.step(dt, a, beat, kick, headDrop, MovingHeadShow.Request(
             mode = if (look != null || paired) Mode.PARTY else st.mode,
             section = look?.section ?: if (st.mode == Mode.PARTY && mood == null && director.style.soft) "calm" else section.ifEmpty { "groove" },     // a soft style keeps the heads slow too
             program = if (st.mode == Mode.DJ) st.djProgram else scene?.program, look = look,
@@ -926,7 +944,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
         pumpWait = if (wall.now != null) 1.5f else max(0f, pumpWait - dt)          // not over a message or a game, nor while the show comes back
         val club = (st.mode == Mode.PARTY && mood == null && show == null && !director.style.soft || paired || mood != null && mood.drops && !mood.alwaysOn) &&
-            !newYear && !a.silent && !breathless && pumpWait <= 0f && levels.k <= 0f && sync.k <= 0f
+            !newYear && !a.silent && !breathless && pumpWait <= 0f && levels.k <= 0f && sync.k <= 0f && stage2.k <= 0f
         val strong = if (club) force else 0f
         pumpK += (strong * 0.52f * (0.5f + st.reactivity).coerceIn(0.5f, 1.3f) - pumpK) * min(1f, dt * 1.5f)
         pumpEnv += min((mh.hitNow.pow(0.55f) - pumpEnv) * min(1f, dt * 24f), dt * 8f)          // up within a tenth of a second: a swell, not a cut; it stays up longer than the heads, so the party is not dark on average
@@ -934,8 +952,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         dusk += ((if (club) 0.75f * (1f - driveK) else 0f) - dusk) * min(1f, dt * 2.5f)
         if (pumpK > 0.01f || dusk > 0.005f) { val g = (1f - pumpK + 1.9f * pumpK * pumpEnv) * (1f - dusk); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * g).coerceIn(0f, 1f) }
         // the pictures of the stage show go over the panels too, on the same beats
-        val together = (club || picked != null && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !newYear && !a.silent && !breathless && pumpWait <= 0f) && levels.k <= 0f && sync.k <= 0f && fx.now == null
+        val together = (club || picked != null && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !newYear && !a.silent && !breathless && pumpWait <= 0f) && levels.k <= 0f && sync.k <= 0f && stage2.k <= 0f && fx.now == null
         stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
+        if (stage2.k > 0f) { stage2.paint(mix, dt); bleach() }          // Super Sync 2.0: strokes, groups and small things over its atmosphere; it has lit the heads already
         if (sync.k > 0f) {                               // Super Sync: the same sounds, the same colour, in the same picture
             sync.paint(mix); bleach()
             for (i in sides.indices) { val h = mh.heads[i]; val s = if (sides[i] < 0) 0 else 1; h.strobe = 0f
@@ -943,7 +962,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (sync.k > 0.5f) h.ring = if (!sync.ring[s]) 0 else if (own) FixtureDmx.fullBright(h.rgb) else if (snow > 0.35f) 0xFFFFFF else sync.rgb }
         }
         // the blow of a drop that was known: both heads at full light, whatever their picture is doing
-        if (lively0 && map!!.sinceDrop in 0f..0.5f && !a.silent && levels.k <= 0f) { val blow = min(1f, kotlin.math.exp(-(map.sinceDrop - 0.15f) * 6f)); for (h in mh.heads) h.dimmer = max(h.dimmer, blow) }
+        if (lively0 && map!!.sinceDrop in 0f..0.5f && !a.silent && levels.k <= 0f && stage2.k <= 0f) { val blow = min(1f, kotlin.math.exp(-(map.sinceDrop - 0.15f) * 6f)); for (h in mh.heads) h.dimmer = max(h.dimmer, blow) }
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
@@ -989,7 +1008,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             universes = mapper.test(tp)
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
-            universes = mapper.map(mix, level * hush * rise)
+            val first = mapper.map(mix, level * hush * rise)
+            universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt)) mapper.map(mix, level * hush * rise) else first
             preview = Frame(mix.rows)
             val k = level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale
             for (i in mix.d.indices) preview.d[i] = mix.d[i] * k

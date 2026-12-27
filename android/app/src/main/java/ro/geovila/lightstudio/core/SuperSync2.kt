@@ -1,0 +1,406 @@
+package ro.geovila.lightstudio.core
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** What the director sees and does in one moment, for the analytics page and for the record of a session. */
+class Sync2View(
+    val t: Float, val bpm: Float, val beatConfidence: Float, val inBar: Int, val phraseBar: Int, val bassEnergy: Int, val bassTransient: Int, val mid: Int, val high: Int, val energy: Int, val trend: Float, val level: Int,
+    val section: Section, val sectionConfidence: Int, val dropChance: Int, val bassEvent: BassEvent?, val bassStrength: Float, val bands: IntArray,
+    val effectId: String, val rhythm: String, val accent: String, val move: HeadMove, val palette: LightPalette, val drop: DropPlan?, val budget: Int, val repetition: Int, val aspects: Map<String, Int>, val flashesHeld: Int,
+    val clipping: Boolean, val analysisUs: Int, val directorUs: Int, val why: String, val whyParts: List<Pair<String, Float>>, val variation: String, val percussion: Float, val novelty: Int, val repeats: Int,
+)
+
+/**
+ * Super Sync 2.0, the lighting director.  It listens in three ways (how strong the music is, what the bass does, which part
+ * of the song this is), chooses with reasons from the whole catalog, and puts the wall together from seven layers:
+ *
+ *  1. the atmosphere: one effect of the catalog in the colours of the evening, for eight bars and more, never started again;
+ *  2. the rhythm: groups of profiles that breathe with the beat;
+ *  3. the strokes of the bass: short figures over it, as strong as the drum was;
+ *  4. the small things: snare, cymbals, the line of a solo;
+ *  5. the ways from one picture to the next, and the climb of a build-up;
+ *  6. what happens once: the drop, the bass that comes back, the bass that stops;
+ *  7. the two heads, whose figures go the way the light on the wall goes.
+ *
+ * It keeps light in reserve before a drop, watches how much the eyes have had, and never lets a half of the wall or a head
+ * flash more than three times in a second.
+ */
+class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
+    /** 0..1: how much of this show is seen. */
+    var k = 0f; private set
+    val sense = MusicSense(); val bass = BassSense(); val form = StructureSense(); val clock = MusicClock(); val memory = VisualMemory(); val budget = VisualBudget()
+    private val colours = ColourDirector(seed); private val selector = EffectSelector(seed + 1); private val shapes = AccentShapes(g); private val small = SyncShapes(g); private val rng = java.util.Random(seed + 2)
+    val heads = HeadChoreographer(count)
+    @Volatile var taste = Taste()
+
+    // ---- the atmosphere
+    var base: EffectCard = EffectCatalog.of("aurora_curtains"); private set
+    var flipX = false; private set; var flipY = false; private set
+    /** How fast the effect runs. */
+    var pace = 1f; private set
+    var fadeS = 2f; private set
+    val transition: Transition get() = base.transitionType
+    val palette: LightPalette get() = colours.now
+    /** Full pictures so far, for the tests. */
+    var changes = 0; private set
+    var why = "încă ascult"; private set; private var whyParts: List<Pair<String, Float>> = emptyList(); private var variation = ""
+    private var baseBars = 0; private var moveBars = 0; private var accBars = 0; private var groupBars = 0; private var colourBars = 99; private var calmBars = 0; private var loudBars = 0; private var barN = 0; private var barT = 0f
+    private var pending = false; private var begun = false; private var move = HeadMove.SLOW_DRIFT
+
+    // ---- the strokes
+    private class Voice(val form: Accent, val born: Float, val size: Float, val white: Float, val role: Int, val life: Float, val n: Int)
+    private val voices = ArrayList<Voice>()
+    var kickForm = Accent.CENTER_OUT; private set; var strongForm = Accent.EXPLOSION; private set
+    var groups = Groups.ALL; private set
+    private var stepN = 0; private var groupK = FloatArray(NUM_PROFILES * g.rows) { 1f }; private var beatEnv = 0f; private var beatAge = 9f
+    private var since = 9f; private var sinceHit = 9f; private var sinceStroke = 9f; private var steady = 0; private var kicked = false; private var strikes = 0; private var snapEnv = 0f; private var snapAge = 9f; private var snapKind = 0; private var snareSeen = -1; private var hatSeen = -1; private var sinceSnare = 9f
+    private val backbeat = FloatArray(4); private val spark = FloatArray(NUM_PROFILES * g.rows); private var line = 0.5f; private var lineK = 0f; private var tuneKind = 0
+    private val headEnv = FloatArray(2); private var share = 0; private var turn = 0; private var strobeOk = false
+
+    // ---- what happens once
+    var plan: DropPlan? = null; private set
+    private var dropT = 99f; private var dropBeat = 0f; private var dropStep = 0; private var lastDrop = -99f; private var dropSize = 1f; private var frozen = 0f; private var opening = 1f; private var charge = 0f; private var hushed = 0f
+    /** 0..1: how much speaks for a drop if the bass came back right now. */
+    var ripe = 0f; private set
+    /** Drops the show has answered, for the tests. */
+    var drops = 0; private set
+
+    // ---- the light
+    var energy = 0; private set
+    private var e = 0f; private var level = 0f; private var top = 1f; private var breath = 1f; private var swell = 0f; private var baseAvg = 0.2f; private var gain = 1f; private var tint = 0f; private var tintHold = 0f; private var whiteNow = 0f
+    private var t = 0f; private val guards = Array(2) { FlashGuard() }; private val out = FloatArray(NUM_PROFILES * g.rows * 3); private var set = Sync2Settings(); private var genre = ShowGenre.AUTO; private var bpm = 0f; private var last = AudioFeatures(); private var costUs = 0f; private var lastEvent: BassEvent? = null
+    private val colMain = FloatArray(3); private val colSecond = FloatArray(3); private val colAccent = FloatArray(3)
+    /** What has happened since it was read last: for the record of a session. */
+    val events = ArrayDeque<String>()
+    private fun tell(kind: String, text: String) { events.addLast("\"$kind\":\"${text.replace("\"", "'")}\""); while (events.size > 60) events.removeFirst() }
+
+    /** The keys of what is on now, for the feedback of the owner. */
+    fun running(): List<String> = listOfNotNull("e:${base.effectId}", "f:${base.effectFamily.name}", "a:${kickForm.name}", "a:${strongForm.name}", "h:${heads.move.name}", "c:${palette.id}", plan?.let { "d:${it.name}" })
+
+    private fun variety() = (set.diversity / 100f + 0.25f * taste.variety).coerceIn(0f, 1f)
+    private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
+
+    /** [heard] = the music, [map] = where a learned song is now; everything the wall and the heads need is ready afterwards. */
+    fun step(dt: Float, on: Boolean, heard: AudioFeatures, m: MusicMoment, drop: Boolean, map: SongCue?, asked: Sync2Settings, strobe: Boolean = false) {
+        val t0 = System.nanoTime()
+        k += ((if (on) 1f else 0f) - k) * min(1f, dt * 4f); if (!on && k < 0.01f) { if (k > 0f || begun) { k = 0f; begun = false; voices.clear(); heads.release(); plan = null }; return }
+        t += dt; set = asked; genre = ShowGenre.byId(set.genre); last = heard; bpm = heard.bpm; strobeOk = strobe
+        sense.step(dt, heard, m.part)
+        val ev = bass.step(dt, heard, sense, m, drop && sense.real, (set.bass / 100f + 0.3f * taste.bass).coerceIn(0f, 1f))
+        val stroke = sense.stroke; sinceStroke = if (stroke) 0f else sinceStroke + dt
+        // is it the drop, or has the bass only come in?  A map knows; otherwise the climb before it, the wait and the song so far have to say so together
+        ripe = 0.7f * smoothstep(0.2f, 0.5f, sense.climbed) + 0.2f * (bass.pause / 8f).coerceAtMost(1f) + (if (sense.seconds > 30f) 0.15f else 0f)
+        val go = !heard.silent && (if (map != null && (map.song.drops.isNotEmpty() || map.part != null)) drop else (ev == BassEvent.BASS_DROP || ev == BassEvent.BASS_RETURN || ev == BassEvent.BASS_ENTRY) && (sinceStroke < 0.2f || sense.bassNow > 0.55f) && sense.lowShare > -7f && ripe > 0.6f && heard.bpmConfidence > 0.15f) && t - lastDrop > 8f
+        form.step(dt, heard, sense, bass, m, map, go); val spb0 = clock.spb
+        clock.step(heard, if (set.beatPrediction) set.audioOffsetMs / 1000f else 0f, set.beatConfidence / 100f)
+        val spb = clock.spb; if (abs(spb - spb0) > 0.02f) steady = max(0, steady - 2)
+        // the scale of the show: the music first, then the kind of music and the slider – a loud ballad stays a ballad
+        val want = (sense.energy * (0.7f + 0.005f * set.intensity) + (if (sense.energy > 6f) genre.lift else 0) - 10f * taste.soft).coerceIn(0f, 100f).let { if (it > 68f && form.now != Section.DROP && form.now != Section.PEAK && form.now != Section.CHORUS) 68f + (it - 68f) * 0.5f else it }.let { if (plan != null) max(it, 72f + 0.2f * set.intensity) else it }          // something is kept for what is still to come
+        e += (want - e) * min(1f, dt * (if (form.now == Section.DROP) 8f else 3f)); energy = e.toInt(); val q = e / 100f
+        top = (0.45f + 0.55f * set.intensity / 60f).coerceIn(0.4f, 1f) * (1f - 0.18f * taste.soft.coerceAtLeast(0f))
+        since += dt; sinceHit += dt; beatAge += dt; snapAge += dt; sinceSnare += dt; dropT += dt
+
+        if (!begun) { begun = true; pending = false; colours.choose(energy, form.now, genre, set.colour, memory, t, taste); memory.colours.add(palette.id, t); changeBase("început"); changeMove(null); changeAccents(); changeGroups() }
+
+        // ---- the parts of the song
+        if (form.changed) { tell("section", "${form.now.name}")
+            if (form.now == Section.DROP) clock.anchor() else if (form.now in ANCHORS) clock.anchor()
+            if (form.now != Section.DROP && form.now != Section.PRE_DROP && !(form.now == Section.SILENCE) && !(form.before == Section.PRE_DROP && form.now == Section.BUILDUP)) pending = true }
+        if (go) letGo(map != null) else ev?.let { react(if (it == BassEvent.BASS_DROP) BassEvent.BASS_RETURN else it) }
+
+        // ---- the strokes: once the drum has been on the beat for a while the light comes with it and not after it
+        if (clock.tick) { steady = if (kicked) min(8, steady + 1) else max(0, steady - 3); kicked = false; val was = Math.floorMod(clock.beat - 1, 4); if (sinceSnare > 0.8f * spb) backbeat[was] *= 0.6f }
+        if (stroke) kicked = true
+        val known = set.beatPrediction && clock.sure && steady >= 4 && bass.present
+        if (!heard.silent && sinceHit > 0.18f && (stroke || clock.tick && known)) strike(spb)
+        val snare = !heard.silent && snareSeen >= 0 && heard.snareCount != snareSeen; snareSeen = heard.snareCount
+        if (snare) { sinceSnare = 0f; val ph = clock.phase; if (ph < 0.25f || ph > 0.75f) { val n = nearBeat(); backbeat[Math.floorMod(n, 4)] = min(1f, backbeat[Math.floorMod(n, 4)] + 0.4f) }; if (snapAge > 0.2f) snap() }
+        if (hatSeen >= 0 && heard.hatCount != hatSeen && !heard.silent && set.complexity > 20) repeat(2 + set.complexity / 18) { val i = rng.nextInt(6); val r = g.rows * 3 / 5 + rng.nextInt(g.rows - g.rows * 3 / 5); val v = 0.5f + 0.5f * rng.nextFloat(); for (c in 0 until NUM_PROFILES) if (g.inner[c] == i) spark[c * g.rows + r] = v }
+        hatSeen = heard.hatCount
+
+        // ---- the bars and the phrases
+        barT += dt
+        if (clock.every(4f) && !heard.silent || barT > max(3f, 5.2f * spb)) { barT = 0f; bar() }
+
+        // ---- the drop and the way to it
+        plan?.let { p -> dropBeat += dt / spb; while (dropStep < p.steps.size && p.steps[dropStep].beat <= dropBeat + 0.02f) { val s = p.steps[dropStep++]; say(s.form, s.size * dropSize, s.white * dropSize, if (dropStep % 2 == 1) 0 else 1, spb); if (s.beat > 0f && s.form != Accent.INVERT) { since = 0f; headEnv.fill(0.9f) } }
+            if (dropBeat > 8f) { plan = null; tell("dropEnd", p.name) } }
+        val sure = map != null && map.toDrop >= 0f; val climbing = form.now == Section.BUILDUP || form.now == Section.PRE_DROP || form.now == Section.PRE_CHORUS && m.tension > 0.5f
+        val wantCharge = if (dropT < 6f || heard.silent) 0f else if (climbing) max(form.dropChance, 0.8f * m.tension) else 0f
+        charge += (wantCharge - charge) * min(1f, dt * (if (wantCharge > charge) 0.9f else 3f))
+        // before a drop that is only guessed the light goes low, but it does not go out
+        val low = if (form.now == Section.PRE_DROP) (if (sure) 0.85f else 0.5f) * (0.5f + set.drop / 200f) else 0f
+        hushed += (low - hushed) * min(1f, dt * (if (low > hushed) 7f else 12f))
+        frozen = if (bass.present || heard.silent) 0f else max(0f, frozen - dt)
+
+        // ---- how much light: in reserve before a drop, breathing after a long strong passage, less when the eyes have had enough
+        val inhale = barN % 16 == 15 && loudBars > 20 && form.now != Section.DROP && !climbing && plan == null
+        breath += ((if (inhale) 0.6f else 1f) - breath) * min(1f, dt * (if (inhale) 2.5f else 8f))
+        swell += ((if (bass.humming) 1f else 0f) - swell) * min(1f, dt * 1.2f)
+        opening += ((if (climbing) 1f - 0.75f * charge else if (frozen > 0f) 0.45f else 1f) - opening) * min(1f, dt * (if (plan != null) 14f else 2f))
+        val aim = (0.09f + 0.42f * q.pow(1.15f) + 0.06f * swell) * top * (1f - 0.5f * charge * (0.4f + 0.6f * set.drop / 100f)) * (1f - hushed) * breath * budget.scale(allowed()) * (if (heard.silent) 0.35f else 1f)
+        level += (aim - level) * min(1f, dt * (if (plan != null && dropBeat < 1f) 20f else if (aim > level) 3f else if (hushed > 0.1f) 8f else 1.6f))
+
+        beatEnv = envelope(beatAge, 0f, HOLD_S, 0.34f * spb); snapEnv *= exp(-dt / spb * 4.5f); whiteNow *= exp(-dt * 3f)
+        val sd = exp(-dt * 8f); for (i in spark.indices) spark[i] *= sd
+        for (i in 0..1) if (since > HOLD_S) headEnv[i] *= exp(-dt / spb * (2.4f + 1.2f * q))
+        line += (heard.noteHeight - line) * min(1f, dt * 12f); lineK += ((if (heard.noteSure > 0.15f && heard.note >= 0 && set.complexity > 25) heard.noteSure * (if (form.now == Section.SOLO) 1.5f else if (form.now.calm) 1f else 0.45f) else 0f).coerceAtMost(1f) - lineK) * min(1f, dt * 4f)
+        voices.removeAll { t - it.born > it.life * 1.6f }
+        val glide = min(1f, dt * (if (plan != null && dropBeat < 1f) 20f else 1.6f)); wear(palette.main, colMain, glide); wear(palette.second, colSecond, glide); wear(palette.accent, colAccent, glide)
+        tintHold = max(0f, tintHold - dt); tint += ((if (base.obeysPalette && tintHold <= 0f) 0f else 1f) - tint) * min(1f, dt / max(0.3f, 0.5f * fadeS)); costUs += ((System.nanoTime() - t0) / 1000f - costUs) * 0.03f
+    }
+
+    private fun wear(rgb: Int, c: FloatArray, k: Float) { val w = eyeGain(rgb); val first = c[0] + c[1] + c[2] == 0f; for (ch in 0..2) { val v = (rgb shr (16 - 8 * ch) and 255) / 255f * w; c[ch] += (v - c[ch]) * (if (first) 1f else k) } }
+    private fun nearBeat() = if (clock.phase > 0.75f) clock.beat + 1 else clock.beat
+    /** The mean light the eyes may get over half a minute of such music. */
+    private fun allowed() = (0.10f + 0.40f * e / 100f) * (0.65f + 0.55f * set.intensity / 100f)
+
+    // ------------------------------------------------------------------------------ the bass answers
+
+    private fun say(f: Accent, size: Float, white: Float, role: Int, spb: Float) {
+        val most = 2 + set.complexity / 30          // a clear picture: a new stroke takes the place of the oldest
+        while (voices.size >= most) voices.removeAt(0)
+        voices += Voice(f, t, size, white, role, f.beats * spb.coerceIn(0.3f, 0.8f), stepN); memory.accents.add(f.name, t); if (white > 0.3f) whiteNow = max(whiteNow, white)
+    }
+
+    private fun strike(spb: Float) {
+        sinceHit = 0f; val full = since > GAP_S; val n = nearBeat(); val first = Math.floorMod(n, 4) == 0; val q = e / 100f
+        if (full) { since = 0f; strikes++; stepN++; beatAge = 0f; turnGroups() }
+        val drive = (set.bass / 55f).coerceIn(0.4f, 1.6f) * genre.bass * (1f + 0.35f * taste.bass)
+        val power = ((0.3f + 0.7f * q) * (0.55f + 0.45f * bass.strength.coerceIn(0.4f, 1.5f)) * (if (first) 1f else 0.86f) * drive * (0.75f + 0.25f * budget.scale(allowed()))).coerceIn(0f, 1f)
+        if (plan != null && dropBeat < 7.5f) { if (full) headEnv.fill(max(headEnv[0], 0.75f)); return }          // the drop has its own strokes
+        // quiet music swells with the bass and is never struck
+        if (full && e > 20f && (e > 52f || Math.floorMod(n, 2) == 0) && form.now != Section.PRE_DROP) {
+            val big = first && (e > 60f && clock.phraseBar % 4 == 0 || bass.last == BassEvent.STRONG_KICK && bass.strength > 1.25f)
+            say(if (big) strongForm else kickForm, 0.35f + 0.6f * power, if (big) 0.15f * power else 0f, if (big) 1 else 0, spb) }
+        if (full) when (share) {
+            0 -> headEnv.fill(power)
+            1 -> { turn = 1 - turn; headEnv[turn] = power; headEnv[1 - turn] = max(headEnv[1 - turn], 0.25f * power) }
+            else -> if (backbeat[Math.floorMod(n, 4)] > 0.5f) { turn = 1 - turn; headEnv[turn] = power } else headEnv.fill(power)
+        }
+        if (full && backbeat[Math.floorMod(n, 4)] > 0.5f) snap()          // the snare is known, too: it does not come late
+    }
+
+    private fun snap() { if (snapAge < 0.2f || form.now == Section.PRE_DROP || set.complexity < 15) return; snapAge = 0f; snapEnv = if (since < 0.06f || since > GAP_S) 0.3f + 0.7f * e / 100f else 0.2f; if (since > GAP_S) { since = 0f; turn = 1 - turn; headEnv[turn] = max(headEnv[turn], 0.4f + 0.5f * e / 100f) } }
+
+    private fun react(ev: BassEvent) {
+        val spb = clock.spb; val q = e / 100f; val free = plan == null; lastEvent = ev
+        if (ev != BassEvent.NORMAL_KICK) tell("bass", ev.name)
+        when (ev) {
+            BassEvent.SUPER_KICK -> if (free && since < 0.2f && e > 25f) { say(strongForm, 0.7f + 0.3f * q, 0.35f * q, 1, spb); headEnv.fill(1f) }
+            BassEvent.STRONG_KICK -> if (free && since < 0.2f && e > 45f && voices.none { it.form == strongForm && t - it.born < 1f }) say(strongForm, 0.45f + 0.4f * q, 0.1f, 1, spb)
+            BassEvent.DOUBLE_KICK -> if (free && e > 30f) say(if (groups == Groups.SIDES) Accent.TRANSFER else Accent.ECHO, 0.4f, 0f, 2, spb)          // small and somewhere else: not a second flash
+            BassEvent.BASS_ROLL -> if (free && e > 30f) say(Accent.REVERSE_WATERFALL, 0.6f, 0f, 1, 2f * spb)
+            BassEvent.BASS_ENTRY -> if (free) { say(Accent.CENTER_OUT, 0.55f + 0.3f * q, 0.1f, 1, 1.5f * spb); headEnv.fill(0.8f); pending = true }
+            BassEvent.BASS_RETURN -> if (free) comeBack()
+            BassEvent.SUSTAINED_BASS -> if (free && e > 25f) say(Accent.MIRROR_WAVE, 0.4f, 0f, 1, 2f * spb)
+            BassEvent.BASS_STOP -> frozen = 3f * spb
+            else -> {}
+        }
+    }
+
+    /** The bass is back after a while: the first stroke is worth more than the ten that follow. */
+    private fun comeBack() { val q = e / 100f; val long = (bass.pause / 6f).coerceIn(0.4f, 1f); since = 0f; beatAge = 0f; say(strongForm, 0.6f + 0.4f * long, 0.45f * long, 1, clock.spb); headEnv.fill(0.7f + 0.3f * max(q, long)); opening = max(opening, 0.9f); if (baseBars >= 4) pending = true; tell("return", "%.1f".format(java.util.Locale.US, bass.pause)) }
+
+    /** The drop: another choreography than the last ones, as big as the time since the last one allows. */
+    private fun letGo(known: Boolean) {
+        val rest = t - lastDrop; lastDrop = t; sense.release(); dropT = 0f; dropBeat = 0f; dropStep = 0; drops++
+        dropSize = ((0.55f + 0.45f * set.drop / 65f) * (1f - 0.35f * exp(-rest / 45f)) * (1f - 0.25f * taste.soft)).coerceIn(0.35f, 1f)
+        val p = pick(DropPlan.entries.map { it to 10f - 30f * memory.drops.recent(it.name, t, 1200f) - 5f * memory.moves.recent(it.move.name, t, 60f) + 5f * taste.of("d:" + it.name) + (if (it.label.endsWith("Impact") && set.colour < 30) -4f else 0f) }, 2.5f, rng)
+        plan = p; memory.drops.add(p.name, t); charge = 0f; hushed = 0f; opening = 1f; since = 0f; beatAge = 0f; e = max(e, 72f + 0.2f * set.intensity); headEnv.fill(1f); voices.clear(); clock.anchor()
+        tell("drop", "${p.name}${if (known) " (știut)" else ""}")
+        if (set.colour > 20 && colourBars >= 8) changeColours()
+        changeBase("drop: ${p.label}", p); heads.begin(p.move, clock.pos, rng.nextBoolean()); move = p.move; memory.moves.add(p.move.name, t); moveBars = 0; groups = p.groups; groupBars = 0; pending = false
+    }
+
+    // ------------------------------------------------------------------------------ the bars
+
+    private fun bar() {
+        barN++; baseBars++; moveBars++; accBars++; groupBars++; colourBars++
+        if (e > 68f) loudBars++ else if (e < 45f) loudBars = 0
+        if (last.silent || form.now == Section.PRE_DROP || plan != null && dropBeat < 7.5f) return
+        val v = variety(); var done = 0
+        if (pending && baseBars >= (if (form.now.calm || form.now == Section.BUILDUP) 2 else 4)) { pending = false
+            val new = form.now in ANCHORS || form.now.calm; if (new && set.colour > 20 && colourBars >= 8) changeColours()
+            changeBase(form.now.label); if (form.now == Section.BUILDUP) changeMove(HeadMove.CENTER_CONVERGENCE.takeIf { memory.moves.recent(it.name, t, 90f) == 0f } ?: HeadMove.FAN_CLOSING) else changeMove(null); changeAccents(); return }
+        // inside a part one or two things move on at a time, at the start of a phrase
+        if (clock.phraseBar % 4 != 0 && clock.sure) { if (e > 60f && groupBars >= 4 && clock.phraseBar % 2 == 0) changeGroups(); return }
+        if (form.now == Section.BUILDUP) return
+        val stay = (genre.bars * lerp(1.45f, 0.75f, v) * (if (e > 75f) 0.75f else if (e < 30f) 1.4f else 1f)).toInt().coerceIn(max(4, base.minimumDuration * 3 / 4), base.maximumDuration)
+        if (baseBars >= stay) { changeBase("frază nouă"); done++ }
+        if (colourBars >= lerp(56f, 20f, set.colour / 100f)) { if (set.colour > 5) changeColours(); done++ }
+        if (done < 2 && moveBars >= (move.bars * lerp(1.5f, 0.85f, v)).toInt().coerceAtLeast(4) || heads.move !in base.compatibleMovingHeadPatterns && moveBars >= 4) { changeMove(null); done++ }
+        if (done < 2 && accBars >= (if (e > 70f) 4 else 8)) { changeAccents(); done++ }
+        if (done < 2 && groupBars >= 4) changeGroups()
+        if (done == 0 && baseBars >= 8 && v > 0.3f) vary()
+    }
+
+    private fun changeColours() { colours.choose(energy, form.now, genre, set.colour, memory, t, taste); memory.colours.add(palette.id, t); colourBars = 0; tell("palette", palette.id) }
+
+    private fun changeBase(reason: String, drop: DropPlan? = null) {
+        val n = Need(max(energy, if (drop != null) 70 else 0), form.now, bpm, lastEvent, sense.pulse, if (drop != null) drop.move else heads.move, genre, set, t, strobeOk, drop != null, drop?.flows ?: emptySet(), barN)
+        val c = selector.choose(n, memory, taste); val own = !base.obeysPalette; base = c.card; memory.play(base, t); baseBars = 0; changes++
+        // the same effect is another picture when it runs the other way round or at another pace
+        val turnable = base.effectFamily in TURNABLE; flipX = base.symmetry < 92 && rng.nextBoolean(); flipY = turnable && variety() > 0.35f && rng.nextInt(3) == 0
+        pace = lerp(0.8f, 1.2f, rng.nextFloat()) * lerp(0.75f, 1.1f, e / 100f); val spb = clock.spb
+        fadeS = if (drop != null) 0.2f else when { e > 72f -> 1.5f * spb; e > 45f -> 3f * spb; else -> (6f * spb).coerceAtLeast(3f) }
+        if (own) tintHold = 1.2f * fadeS          // the picture that leaves keeps to the colours of the evening until it is gone
+        variation = listOfNotNull("oglindit".takeIf { flipX }, "întors".takeIf { flipY }, "viteză ×%.2f".format(java.util.Locale.US, pace)).joinToString(", ")
+        whyParts = c.parts.sortedByDescending { abs(it.second) }
+        why = "$reason: ${base.effectName} – ${c.score.toInt()} puncte din ${c.of} efecte potrivite; energie $energy (optim ${base.optimalEnergy}), ${form.now.label}" + (if (base.compatibleMovingHeadPatterns.contains(n.move)) ", merge cu „${n.move?.label}”" else "") + (memory.plays(base.effectId).let { if (it <= 1) ", prima dată în seara asta" else "" })
+        tell("base", "${base.effectId}|${c.score.toInt()}|$reason")
+        if (drop == null && e > 45f && set.complexity > 25) say(when (transition) { Transition.CENTER_OUT -> Accent.CENTER_OUT; Transition.EDGES_IN -> Accent.OUTSIDE_IN; Transition.RISE -> Accent.REVERSE_WATERFALL; Transition.DISSOLVE -> Accent.MIRROR_WAVE; Transition.FADE -> Accent.TRANSFER }, 0.35f, 0f, 1, 2f * spb)
+    }
+
+    private fun changeMove(asked: HeadMove?) {
+        val still = 1f - (set.movement / 100f + 0.3f * taste.move).coerceIn(0f, 1f)
+        val m = asked ?: pick(HeadMove.entries.filter { energy in it.minimumEnergy - 5..it.maximumEnergy + 5 && it != heads.move }.ifEmpty { listOf(HeadMove.SLOW_DRIFT, HeadMove.STATIC) }.map { h ->
+            var s = 10f - abs(energy - h.optimalEnergy) / 5f + (if (h in base.compatibleMovingHeadPatterns) 7f else 0f) - 12f * memory.moves.recent(h.name, t, 180f) + 4f * taste.of("h:" + h.name)
+            if (h.beats <= 8) s -= 5f * max(0f, still - 0.4f) / 0.6f
+            if (form.now.calm) s += if (h.beats >= 32) 5f else -3f; if (form.now == Section.SOLO && h == HeadMove.SEARCHLIGHT) s += 6f; if (form.now == Section.BUILDUP && (h == HeadMove.CENTER_CONVERGENCE || h == HeadMove.FAN_CLOSING)) s += 8f
+            if ((h == HeadMove.CENTER_CONVERGENCE || h == HeadMove.FAN_CLOSING) && form.now != Section.BUILDUP && form.now != Section.PRE_CHORUS) s -= 5f
+            h to s }, 1.8f + 1.5f * variety(), rng)
+        move = m; heads.begin(m, clock.pos, rng.nextBoolean()); memory.moves.add(m.name, t); moveBars = 0; share = if (e < 40f) 0 else rng.nextInt(3); tell("move", m.name)
+    }
+
+    private fun changeAccents() {
+        fun score(a: Accent) = 10f - abs(energy - a.optimalEnergy) / 5f + (if (a.flow == base.motionDirection) 3f else 0f) - 10f * memory.accents.recent(a.name, t, 90f) + 4f * taste.of("a:" + a.name)
+        fun one(strong: Boolean, not: Accent?) = pick(Accent.entries.filter { it.strong == strong && it != not && it != Accent.INVERT && energy in it.minimumEnergy - 8..it.maximumEnergy + 5 }.ifEmpty { if (strong) listOf(Accent.COLLISION, Accent.SHOCKWAVE) else listOf(Accent.HEARTBEAT, Accent.MIRROR_WAVE) }.map { it to score(it) }, 1.8f + 1.5f * variety(), rng)
+        kickForm = one(false, kickForm); strongForm = one(true, strongForm); snapKind = (snapKind + 1 + rng.nextInt(SyncScene.SNAPS - 1)) % SyncScene.SNAPS; tuneKind = (tuneKind + 1 + rng.nextInt(SyncScene.TUNES - 1)) % SyncScene.TUNES; accBars = 0; tell("accent", "${kickForm.name}|${strongForm.name}")
+    }
+
+    private fun changeGroups() { val all = Groups.entries.filter { it != groups && (e > 45f || it != Groups.THREES && it != Groups.FOURS && it != Groups.SIDES) }; groups = if (e < 30f) Groups.ALL else all[rng.nextInt(all.size)]; groupBars = 0; tell("groups", groups.name) }
+    private fun vary() { pace = (pace * (if (rng.nextBoolean()) 1.15f else 0.87f)).coerceIn(0.6f, 1.4f); colours.turnRoles(); share = (share + 1) % 3 }
+    private fun turnGroups() { for (c in 0 until NUM_PROFILES) for (r in 0 until g.rows) groupK[c * g.rows + r] = shapes.member(groups, c, r, stepN) }
+
+    // ------------------------------------------------------------------------------ the wall
+
+    private val env = FloatArray(8); private val prog = FloatArray(8); private val px = FloatArray(3); private val gate = FloatArray(NUM_PROFILES * g.rows) { 1f }
+
+    /** The picture of the running effect becomes the picture of the show. */
+    fun paint(mix: Frame, dt: Float) {
+        if (k <= 0f) return
+        val t0 = System.nanoTime(); val q = e / 100f; val rows = g.rows; val spb = clock.spb
+        // some effects are thin lines, some a full wall: both are brought to the light this passage should have
+        var avg = 0f; for (i in 0 until NUM_PROFILES * rows) { val o = i * 3; avg += max(mix.d[o], max(mix.d[o + 1], mix.d[o + 2])).coerceIn(0f, 1f) }; avg /= NUM_PROFILES * rows
+        baseAvg += (avg - baseAvg) * min(1f, dt * 1.5f); val wantGain = (level / max(0.03f, baseAvg)).coerceIn(0.12f, 2.1f); gain += (wantGain - gain) * min(1f, dt * (if (plan != null || wantGain < gain) 14f else 5f))
+        val lack = max(0f, 0.85f * level - gain * baseAvg)          // a few stars leave the wall black: the rest comes as a breathing gradient behind them
+        val depth = (if (sense.pulse > 0.3f) (0.12f + 0.5f * q) * sense.pulse * (0.5f + set.bass / 110f) else 0.06f).coerceIn(0f, 0.7f) * (1f - hushed)
+        val rest = if (groups == Groups.ALL) 0.35f else 0.62f          // a group that waits is lower than one that breathes
+        for ((i, v) in voices.withIndex()) if (i < 8) { val u = (t - v.born) / v.life; prog[i] = u; env[i] = v.size * envelope(t - v.born, 0f, HOLD_S + 0.12f * v.life, 0.34f * v.life) * (1f - smoothstep(1f, 1.6f, u)) }
+        val n = min(8, voices.size); val rate = min(1f, dt * 14f); val roles = colours.roles; val ph = t * 0.35f; val climb = charge * (if (plan == null) 1f else 0f)
+        val lineAt = 0.05f + 1.0f * climb
+        for (c in 0 until NUM_PROFILES) { val d = g.dist[c]
+            // before a drop the light gathers at the fireplace, after it the whole wall is there again
+            val open = smoothstep(1.25f, 0.75f, d / max(0.12f, opening * 1.35f)).let { 0.12f + 0.88f * it }
+            for (r in 0 until rows) {
+                val i = c * rows + r; val o = i * 3; val y = g.y[r]
+                for (ch in 0..2) px[ch] = mix.d[o + ch].coerceIn(0f, 1f)
+                var l = max(px[0], max(px[1], px[2]))
+                // an effect that brings its own colours lends its light and its differences, the colours are those of the evening
+                if (tint > 0.004f && l > 0.004f) { val s = satOf(px); val h = if (s < 0.2f) 0f else hueOf(px); val w = if (s < 0.2f) 0.5f * smoothstep(0.55f, 0.95f, l) else 0f; val b = smoothstep(0.35f, 0.65f, 0.5f + 0.5f * sin(2f * PI.toFloat() * h + 1f)) * (if (s < 0.2f) 0f else 1f)
+                    for (ch in 0..2) { val a = colMain[ch] + (colSecond[ch] - colMain[ch]) * b; px[ch] += ((a + (1f - a) * w) * l - px[ch]) * tint } }
+                // grey is only a dirty white: what has no colour takes that of the evening, but for the brightest points
+                else if (l > 0.004f) { val s = satOf(px); if (s < 0.3f) { val w = (1f - s / 0.3f) * (1f - 0.85f * smoothstep(0.62f, 0.97f, l)); for (ch in 0..2) px[ch] += (colMain[ch] * l - px[ch]) * w } }
+                val want = 1f - depth * (1f - (if (groupK[i] > 0f) rest + (1f - rest) * beatEnv else 0f) * groupK[i] - (1f - groupK[i]) * 0.25f)
+                gate[i] += (want - gate[i]) * (if (want > gate[i]) 0.75f else rate)
+                val w0 = gain * gate[i] * open; val back = lack * open * gate[i] * (1.15f - 0.5f * y) * (0.8f + 0.2f * sin(ph + 2.4f * d)); val mixB = 0.5f + 0.5f * sin(0.6f * ph + 1.7f * d + 1.2f * y)
+                // the strokes
+                var a0 = 0f; var a1 = 0f; var a2 = 0f; var white = 0f; var swap = 0f
+                for (j in 0 until n) { val v = voices[j]; if (env[j] < 0.01f) continue; val s = env[j] * shapes.at(v.form, c, r, prog[j].coerceAtMost(1.6f), v.n); if (s < 0.004f) continue
+                    if (v.form == Accent.INVERT) { swap = max(swap, s); continue }; when (v.role) { 0 -> a0 = max(a0, s); 1 -> a1 = max(a1, s); else -> a2 = max(a2, s) }; white = max(white, v.white * s) }
+                // the small things
+                val sn = if (snapEnv > 0.02f) 0.42f * snapEnv * small.snap(snapKind, c, r, snapAge, stepN) else 0f; a1 = max(a1, sn); a2 = max(a2, spark[i] * (0.35f + 0.4f * q))
+                if (lineK > 0.03f) a2 = max(a2, 0.5f * lineK * small.tune(tuneKind, c, r, line, clock.pos))
+                if (climb > 0.05f) a1 = max(a1, climb * 0.75f * gauss(y - lineAt, 0.05f) * (0.55f + 0.45f * beatEnv))          // the climb is a line that rises
+                val hush = 1f - 0.8f * hushed
+                for (ch in 0..2) {
+                    var b = px[ch] * w0; if (swap > 0f) b += (colSecond[ch] * l * w0 * 1.2f - b) * swap
+                    b += back * (colMain[ch] + (colSecond[ch] - colMain[ch]) * mixB * 0.45f)
+                    b = b.coerceIn(0f, 0.92f)
+                    val add = (a0 * colMain[ch] + a1 * colSecond[ch] + a2 * colAccent[ch]) * top * hush; val x = 1f - (1f - b) * (1f - add.coerceIn(0f, 1f))
+                    out[o + ch] = (x + (1f - x) * white * 0.9f).coerceIn(0f, 1f)
+                }
+            } }
+        for (i in out.indices) mix.d[i] += (out[i] - mix.d[i]) * k
+        costUs += ((System.nanoTime() - t0) / 1000f - costUs) * 0.02f
+    }
+
+    /**
+     * Flashes, counted on the light that really leaves each half of the wall: [scale] is what the master, the limits and the
+     * power supply make of the picture.  True = it had to be held back.
+     */
+    fun guard(mix: Frame, scale: Float, dt: Float): Boolean {
+        if (k <= 0f) return false
+        val rows = g.rows; var all = 0f; var held = false
+        for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f; for (i in from until to step 3) { val v = max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])).coerceIn(0f, 1f); lin += v * v }; lin *= scale * scale / (6 * rows)
+            val f = if (strobeOk) 1f else sqrt(guards[s].step(dt, lin)); if (f < 0.999f) { held = true; for (i in from until to) mix.d[i] *= f }; all += lin * f * f / 2f }
+        budget.step(dt, sqrt(all)); return held
+    }
+    private val held get() = guards[0].held + guards[1].held
+
+    // ------------------------------------------------------------------------------ the heads
+
+    private var gobo = 0; private var prism = 0; private val rgb = intArrayOf(0xFFFFFF, 0xFFFFFF); private var wheelT = 0f; private var sinceWheel = 9f; private var goboN = 0; private var goboFor = ""; private val ringOn = BooleanArray(2)
+    private val beamGuard = Array(2) { FlashGuard() }
+
+    /**
+     * Moves, dresses and lights the heads.  [picked] = colours chosen by hand (-1 = the show decides), [goboPick] and [prismPick] as well.
+     * The wheels are motors too: they turn off the beat, not more often than twice in a phrase, and in the dark.
+     */
+    fun drive(dt: Float, states: List<HeadState>, sides: IntArray, limits: List<HeadLimits>, profile: FixtureProfile?, picked: IntArray, ownPalette: Palette?, goboPick: Int, prismPick: Int, ringPick: Int, haze: Boolean, dark: Boolean) {
+        val q = e / 100f; val spb = clock.spb; val moving = (set.movement / 50f).coerceIn(0.15f, 1.7f) * genre.move * (1f + 0.4f * taste.move)
+        val size = ((0.3f + 0.7f * q.pow(0.8f)) * (0.4f + 0.6f * moving)).coerceIn(0.12f, 1f) * (1f - 0.55f * charge * (if (heads.move == HeadMove.CENTER_CONVERGENCE) 0f else 1f)); val speed = ((0.16f + 0.84f * q.pow(0.9f)) * (0.45f + 0.55f * moving)).coerceIn(0.1f, 1f)
+        heads.step(dt, clock.pos, spb, sides, limits, states, size, speed, if (move.beats in 16..31 && e > 70f && set.movement > 35) 2f else 1f, (0.6f * set.motionSmoothing / 100f + 0.4f * (1f - q)).coerceIn(0f, 1f), frozen > 0f || form.now == Section.PRE_DROP || last.silent, set.motionOffsetMs / 1000f)
+        // ---- what they wear
+        sinceWheel += dt; wheelT = max(0f, wheelT - dt); val wheel = profile?.colors.orEmpty(); val hidden = dark || hushed > 0.4f || level < 0.02f
+        val offBeat = clock.phase in 0.4f..0.62f; val may = wheelT <= 0f && (hidden && sinceWheel > 0.3f || sinceWheel > max(1.8f, 4f * spb) && (offBeat || sinceWheel > 9f * spb))
+        val named = wheel.count { it.rgb != 0xFFFFFF } >= 2; val p = palette
+        for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1
+            var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (colours.roles == 0) p.main else p.second
+            if (picked.getOrElse(i) { -1 } < 0 && ownPalette == null && named) { val o = if (c == p.main) p.second else p.main; if (wheelFit(wheel, c) < 0.62f && wheelFit(wheel, o) > wheelFit(wheel, c) + 0.1f) c = o }          // a colour the wheel does not have leaves the beam to its neighbour
+            if (picked.getOrElse(i) { -1 } < 0 && plan != null && dropBeat < 2f && whiteNow > 0.35f && hidden) c = 0xFFFFFF
+            if (wheel.isNotEmpty()) c = wheel[FixtureDmx.nearest(wheel, c)].rgb
+            if (c != rgb[s] && may) { rgb[s] = c; wheelT = WHEEL_S; sinceWheel = 0f } }
+        val goboC = profile?.gobos?.size ?: 0; val prismC = profile?.prisms?.size ?: 0
+        if (goboFor != base.effectId + move.name) { goboFor = base.effectId + move.name; goboN++ }
+        val optics = HeadOptics.of(base.effectId); val hard = move.wear == 3 && e > 60f && haze          // without haze in the air an open beam is only a dot on the wall
+        val wantGobo = if (goboPick >= 0) goboPick else if (goboC < 2 || hard || plan != null && dropBeat < 4f && optics == HeadOptics.BEAM) 0 else if (optics.gobo || move.wear == 1 || !haze) HeadOptics.pattern(base.effectId, goboN, goboC) else 0
+        val wantPrism = if (prismPick >= 0) prismPick else if (prismC < 2 || move.wear == 1 || e < 38f) 0 else if (move.wear == 2 || plan != null || e > 80f) prismC - 1 else if (optics.prism > 0) min(optics.prism, prismC - 1) else 0
+        if ((wantGobo != gobo || wantPrism != prism) && may && wheelT <= 0f || (goboPick >= 0 && wantGobo != gobo || prismPick >= 0 && wantPrism != prism) && wheelT <= 0f) { gobo = wantGobo; prism = wantPrism; wheelT = max(wheelT, WHEEL_S); sinceWheel = 0f }
+        // ---- how bright: a soft light of their own in the quiet, strokes over a low rest in the strong passages
+        val calm = form.now.calm || sense.pulse < 0.3f; val b = clock.pos
+        for (i in states.indices) { val h = states[i]; val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val side = if (s == 0) -1f else 1f
+            val own = if (calm) (0.16f + 0.42f * q) * (0.85f + 0.15f * sin(t * 0.8f + 1.7f * s)) else 0.07f + 0.22f * q
+            var v = max(own, headEnv[s] * (0.35f + 0.65f * q)) * heads.move.light(b, side) * top * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
+            if (plan != null && dropBeat < 1f) v = max(v, dropSize * envelope(dropT, 0f, 0.12f, 0.5f))
+            v = if (wheelT > 0f) 0f else v.coerceIn(0f, 1f); if (!strobeOk) v = min(v, v * beamGuard[s].step(dt, v))
+            h.px = heads.x(i); h.py = heads.y(i); h.strobe = 0f; h.speed = 1f; h.rgb = rgb[s]; h.gobo = gobo; h.prism = prism; h.focus = -1f; h.dimmer += (v - h.dimmer) * k
+            // the ring knows no half light: a quiet companion in the middle passages, with the stroke in the strong ones, out in the dark
+            ringOn[s] = if (e < 14f || hushed > 0.3f || last.silent) false else if (e < 46f || calm) true else headEnv[s] > (if (ringOn[s]) 0.22f else 0.4f)
+            val ring = if (ringPick >= 0) ringPick else if (rgb[s] == 0xFFFFFF && !named) p.main else when (colours.roles) { 2 -> p.accent; 1 -> p.main; else -> p.second }
+            if (k > 0.5f) h.ring = if (ringOn[s] && ring != 0) FixtureDmx.fullBright(ring) else 0 }
+    }
+
+    /** Everything about this moment in one object. */
+    fun view(): Sync2View = Sync2View(t, bpm, last.bpmConfidence, clock.inBar + 1, clock.phraseBar + 1, (100f * sense.bassNow).toInt(), (100f * sense.bassHit).toInt(), (100f * sense.midNow).toInt(), (100f * sense.highNow).toInt(), energy, sense.slope, sense.level,
+        form.now, (100f * form.confidence).toInt(), (100f * form.dropChance).toInt(), bass.last?.takeIf { true }, bass.strength, IntArray(MusicSense.BANDS) { (100f * sense.band[it]).toInt() },
+        base.effectId, "${groups.label}, adâncime ${(100f * (0.12f + 0.5f * e / 100f) * sense.pulse).toInt()} %", if (e > 20f) "${kickForm.label} / ${strongForm.label}" else "fără", heads.move, palette, plan, budget.used(allowed()), memory.score, memory.aspects(), held,
+        sense.clipping > 0.3f, (last.x?.costUs ?: 0f).toInt(), costUs.toInt(), why, whyParts, variation, sense.percussion, (100f * sense.novelty).toInt(), (100f * sense.repetition).toInt())
+
+    private companion object {
+        /** Between two full strokes: never more than three a second. */
+        const val GAP_S = 0.37f
+        const val HOLD_S = 0.075f
+        const val WHEEL_S = 0.2f
+        val ANCHORS = setOf(Section.CHORUS, Section.DROP, Section.GROOVE, Section.VERSE, Section.BREAKDOWN, Section.PEAK)
+        val TURNABLE = setOf(EffectFamily.FALL, EffectFamily.WAVE, EffectFamily.HELIX, EffectFamily.BARS, EffectFamily.CHASE, EffectFamily.SPIN)
+    }
+}
