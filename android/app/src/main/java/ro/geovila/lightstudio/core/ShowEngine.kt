@@ -32,7 +32,10 @@ data class ShowState(
     val headFx: String = "auto",        // the look of the moving heads picked on the Heads page; auto = they follow the party
     val duo: String = "",               // an effect for wall and heads together (see [Duos]); empty = none
     val before: Loudness? = null,       // what the light was set to before Levels MAX turned everything up
-    val headPalette: String = "auto",   // colours of that look; auto = the colours of the wall
+    val headPalette: String = "auto",   // colours of the heads; auto = the colours of the wall
+    val headColor: Int = -1, val headColorR: Int = -1,       // one colour for the left and the right heads; -1 = by the palette above
+    val headGobo: Int = -1, val headPrism: Int = -1,         // pattern and prism picked by hand; -1 = they go with the music
+    val headRing: Int = -1,             // the ring around the lens: -1 = as the beam, 0 = off, otherwise its colour
     val manual: List<HeadManual> = listOf(HeadManual(), HeadManual()),     // per fixture: what the hand console set
     val manualSel: Int = -1,            // the fixture the hand console works on, -1 = all of them
     val partyPalette: String = "auto",  // colours picked by hand for Party / Disco; auto = the style decides
@@ -378,9 +381,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     /** The test for [AppConfig.headsOffsetMs]: wall and heads flash together, white, again and again. */
     @Volatile var twin = false
     private var twinT = 0f
+    /** The heads stand still and shine on the ceiling, so that a colour or a pattern can be looked at and chosen. */
+    @Volatile var pose = false
+    private var poseT = 0f; private var poseOut = 9f
     /** Where a learned song is now, set before every [step]; null = the show listens as always. */
     var song: SongCue? = null
     private var hush = 1f; private var rise = 1f; private var wasDark = false
+    private var songPal: Palette? = null; private var snow = 0f; private var snowT = 0f; private var hue = 0f; private var hueTo = 0f; private var turned: Palette? = null; private var turnedOf: Palette? = null; private var turnedBy = 0f          // the colours of a learned song, and the white of its drop
     private var clubT = 0f                         // the heads stay in the club figures at least this long
     private var mapOf: AppConfig? = null; private var spots: List<Map<RoomPlace, SavedPos>> = emptyList(); private var mapped = false
     /** The map of the room for every head, worked out once for every configuration. */
@@ -496,10 +503,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
 
     private companion object {
         const val FLASH_S = 0.6f
+        /** Styles that are their colours. */
+        val SEASONS = setOf("xmas", "whitexmas", "white", "synth", "galaxy")
         /** Pictures that are nothing but bars on black, on purpose. */
         val BARS = setOf("music_bars", "rainbow_bars", "color_organ", "vu_meter")
     }
 
+    private fun bleach() { if (snow > 0f) for (i in 0 until mix.d.size / 3) { val o = i * 3; val v = max(mix.d[o], max(mix.d[o + 1], mix.d[o + 2])); for (ch in 0..2) mix.d[o + ch] += (v - mix.d[o + ch]) * snow } }
     private var glowT = 0f; private val glowA = FloatArray(3); private val glowB = FloatArray(3)
     /** The light behind the picture: with the beat in the full passages, climbing with the tension before a drop, breathing in the quiet ones. */
     private fun glow(k: Float, m: MusicMoment, a: AudioFeatures, dt: Float) {
@@ -581,6 +591,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     fun step(dt: Float, sound: AudioFeatures, asked: ShowState): EngineFrame {
         clock += dt
         twinT = if (twin) twinT + dt else 0f
+        if (pose) { poseT += dt; poseOut = 0f } else { poseT = 0f; poseOut += dt }
         val st = if (!twin) asked else twinState
         // the statues: the music is paused for a few seconds, which is not the end of the song; the show waits where it was
         if (wall.holding) { thaw = 2.5f; coastPh = lastHeard.beatPhase; coastN = 0 } else thaw -= dt
@@ -661,7 +672,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (st.partyPalette != "auto") palName = st.partyPalette
                 }
             }
-            Mode.DJ -> { director.reset(); effId = st.djEffect; palName = st.djPalette }
+            Mode.DJ -> { director.reset(); effId = if (st.duo == Duos.SYNC) sync.texture else st.djEffect; palName = st.djPalette }
         }
         // a drop that is known: a second of darkness, then the blow – in the lively party modes only
         val lively0 = map != null && (st.duo == Duos.SYNC && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
@@ -676,6 +687,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // a break that is known: the northern lights on the wall and a slow, wide fan of the heads
         val rest = lively0 && st.mode == Mode.PARTY && map!!.part == SongPart.BREAK && !a.silent
         if (rest) { effId = "aurora_curtains"; if (st.partyPalette == "auto") palName = "aurora" }
+        // a learned song wears its own colours, unless others were picked by hand; they change on a beat, those of the drop in the dark before it
+        val pair = Duos.byId(st.duo)
+        val dress = map?.song?.dress?.takeIf { !a.silent && if (st.mode == Mode.DJ) pair != null && !pair.own && st.djPalette == pair.palette
+            else st.partyPalette == "auto" && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft && director.style.id !in SEASONS) }
+        if (dress == null) songPal = null
+        else { if (songPal == null || beat || drop || inDark) songPal = dress.at(if (inDark) SongPart.DROP else moment.part)
+            if (rest || Effects.info(effId).category !in Effects.QUIET) palName = songPal!!.id }
+        if (dress != null && lively0 && !storm && (inDark || map!!.dropNow)) { snow = 1f; snowT = 0f } else { snowT += dt; if (snowT > 0.3f) snow *= kotlin.math.exp(-dt * 1.6f); if (snow < 0.01f || storm) snow = 0f }
         // New Year's Eve: whatever is running, the last seconds before midnight count down on the wall, then fireworks
         newYearCheck += dt
         if (newYearCheck >= 0.25f) { newYearCheck = 0f; newYear = NewYear.active(WallClock.now()) }
@@ -692,6 +711,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 led && !newYear -> cue.fadeS
                 newYear -> 1f
                 dropFlash -> 0.8f
+                st.duo == Duos.SYNC && st.mode == Mode.DJ -> 0.45f / longer          // Super Sync changes its pictures on the beat
                 st.mode == Mode.LOUNGE || st.mode == Mode.CHALET || st.mode == Mode.PARTY && director.style.soft -> 5f
                 st.mode == Mode.PARTY && director.style.smooth -> 3.5f
                 st.mode == Mode.PARTY -> 2.6f
@@ -704,10 +724,16 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             if (dropFlash) flashT = FLASH_S
         }
         val pid = if (palName == "auto" || palName.isEmpty()) info.palette else palName
-        if (pid != palId) { palTime = if (show != null) cue.fadeS.coerceIn(0.5f, 20f) else longer * (if (dropFlash) 0.9f else if (mood == null) 2.4f else if (mood.alwaysOn) 20f else 4f); palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
+        if (pid != palId) { palTime = if (songPal != null && pid == songPal!!.id) when (moment.part) { SongPart.DROP -> 0.08f; SongPart.CHORUS -> 0.35f; SongPart.VERSE -> 0.8f; else -> 1.6f } else if (show != null) cue.fadeS.coerceIn(0.5f, 20f) else longer * (if (dropFlash) 0.9f else if (mood == null) 2.4f else if (mood.alwaysOn) 20f else 4f); palFrom = pal; palTo = Palette.byId(pid); palId = pid; palK = 0f }
         if (palK < 1f) { palK = min(1f, palK + dt / palTime); pal = Palette.blend(palFrom, palTo, palK) } else pal = palTo
 
-        ctx.dt = dt; ctx.a = a; ctx.pal = pal; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
+        // with every phrase the colours of the picture move on: every eight beats when the music is strong, every sixteen else, hardly when it is quiet
+        val party = (st.mode == Mode.PARTY && (if (mood != null) mood.drops && !mood.alwaysOn else show == null && !director.style.soft) || st.mode == Mode.DJ && pair != null && !pair.own && pair.id != Duos.SYNC && !Duos.flashes(pair.id)) && !a.silent && !newYear && pal.cyclic
+        if (party && beat && Math.floorMod(a.beatCount, if (driveK > 0.7f) 8 else 16) == 0 && driveK > 0.3f && moment.part != SongPart.BUILD && moment.part != SongPart.BREAK) hueTo += 0.21f          // a climb keeps its colours
+        hue += (hueTo - hue) * min(1f, dt * (if (driveK > 0.7f) 5f else 1.5f)); if (hue > 1f && hueTo > 1f) { hue -= 1f; hueTo -= 1f }
+        if (!party || hue < 0.002f) turned = null else if (turned == null || turnedOf !== pal || kotlin.math.abs(turnedBy - hue) > 0.002f) { turned = pal.turned(hue); turnedOf = pal; turnedBy = hue }
+        val worn = turned ?: pal
+        ctx.dt = dt; ctx.a = a; ctx.pal = worn; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
         speedS += (speed - speedS) * min(1f, dt * 2f); ctx.intensity = st.intensity; ctx.speed = speedS; ctx.strobeOk = strobeOk
         ctx.tint = kelvinRgb(st.warmKelvin)
         ctx.color = floatArrayOf((st.color shr 16 and 255) / 255f, (st.color shr 8 and 255) / 255f, (st.color and 255) / 255f)
@@ -785,6 +811,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (dipK > 0.004f) { val q = 1f - 0.3f * dipK; for (i in mix.d.indices) mix.d[i] *= q }
         figureK += ((if (scene != null) 0.35f else if (mood != null) 0.6f + 0.5f * st.complexity else 1f) - figureK) * min(1f, dt * 2f)
         dance.paint(mix, geometry, pal, dt, (figureK * (1f - still)).coerceIn(0f, 1f) * (if (fx.now != null) 0.4f else 1f))
+        // the drop of a learned song comes in white, and its colours come out of it
+        bleach()
         // (measured after the figure, which takes light away too)
         var now = 0f; for (v in mix.d) now += v.coerceIn(0f, 1f); outAvg += (now / mix.d.size - outAvg) * min(1f, dt * 2.5f)
         fx.step(mix, pal, dt)
@@ -852,25 +880,28 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         else dance.move(dt, clock, sides, cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed, it.maxTiltSpeed, it.onFloor, cfg.guardDance && it.backDeg() != null) },
             st.headsSpeed * (if (scene != null || mood?.alwaysOn == true) 0.3f else if (mood != null && pace < 1f) 0.7f else 1f), mh.heads)
         // how strong the music is: the part of the song and its energy
-        val force = max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f }, smoothstep(0.45f, 0.8f, a.energy))
+        val force = max(when (moment.part) { SongPart.CHORUS, SongPart.DROP -> 1f; SongPart.BUILD -> 0.6f; SongPart.VERSE -> 0.4f; else -> 0.1f }, smoothstep(0.45f, 0.8f, a.energy)) * (if (a.bpm > 0f) 0.75f + 0.25f * smoothstep(70f, 108f, a.bpm) else 1f) * (0.8f + 0.2f * smoothstep(0.12f, 0.42f, a.energyLong))          // a slow song is a calmer show
         driveK += (force - driveK) * min(1f, dt * (if (force > driveK) 4f else 1.5f))          // it comes up with the music at once and sinks slowly
+        // and so quick the motors go: quiet or slow music glides, strong music strikes
+        val swift = if (st.mode != Mode.PARTY && st.mode != Mode.DJ || a.silent) 1f else 0.38f + 0.62f * smoothstep(0.12f, 0.62f, driveK)
         // a look in a silent room is dark: it need not go on moving either
         headRest += ((if (picked != null && a.silent && a.silenceS > 2f) 1f else 0f) - headRest) * min(1f, dt * 2f)
         // patterns, prism and a deep pulse that go with the wall: for heads on the floor in the party, and for every look and pair
         val rich = look != null || paired || st.mode == Mode.PARTY && cfg.fixtures.any { it.onFloor }
-        val headPal = if (look == null) pal else when {
-            picked != null && st.headPalette != "auto" -> Palette.byId(st.headPalette)
+        val byHand = !cfg.guestMode && (pose || st.mode == Mode.PARTY || st.mode == Mode.DJ || picked != null); val palPicked = byHand && st.headPalette != "auto"
+        val headPal = if (palPicked) Palette.byId(st.headPalette) else if (look == null) worn else when {
             look.palette != "current" -> Palette.byId(look.palette)
-            else -> pal
+            else -> worn
         }
         // the heads wear the colours of the wall, unless another palette was picked for them; shown as the nearest filter they have
         wallLight.read(mix, geometry, dt)
-        val own = picked != null && (st.headPalette != "auto" || picked.palette != "current") || st.mode == Mode.CHALET && look == null
+        val one = IntArray(sides.size) { if (!byHand) -1 else if (sides[it] > 0) st.headColorR else st.headColor }          // one colour, picked for this head
+        val own = palPicked || picked != null && picked.palette != "current" || st.mode == Mode.CHALET && look == null
         levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = storm || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50)
         val flashing = levels.k > 0.5f
-        sync.step(dt, st.duo == Duos.SYNC && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, drop, pal)
-        val wallRgb = if (own && !levels.storming) null else IntArray(cfg.fixtures.size) { i ->
-            val c = if (levels.storming && levels.whiteHeads) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))).let { FixtureDmx.fullBright(it) } else if (sync.k > 0.5f) sync.beam else wallLight.rgb[if (sides[i] < 0) 0 else 1]
+        sync.step(dt, st.duo == Duos.SYNC && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, drop, pal, inDark)
+        val wallRgb = if (own && !levels.storming && one.all { it < 0 }) null else IntArray(cfg.fixtures.size) { i ->
+            val c = if (one[i] >= 0 && !levels.storming) one[i] else if (levels.storming && levels.whiteHeads || snow > 0.35f) 0xFFFFFF else if (flashing) rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))).let { FixtureDmx.fullBright(it) } else if (sync.k > 0.5f) sync.beam else wallLight.rgb[if (sides[i] < 0) 0 else 1]
             val wheel = cfg.profile(cfg.fixtures[i].profileId)?.colors.orEmpty()
             if (wheel.isEmpty()) c else wheel[FixtureDmx.nearest(wheel, c)].rgb
         }
@@ -888,8 +919,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,
             projection = if (look != null) !rich && look.gobo && look.mix.isEmpty() else figure == Choreo.AMBIENT,
-            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed * (0.75f + 0.5f * st.headsSpeed), it.maxTiltSpeed * (0.75f + 0.5f * st.headsSpeed), it.onFloor, cfg.guardDance && it.backDeg() != null) },
-            wall = wallLight, wallRgb = wallRgb,
+            limits = cfg.fixtures.map { HeadLimits(it.panSpanDeg, it.tiltSpanDeg, it.maxPanSpeed * (0.75f + 0.5f * st.headsSpeed) * swift, it.maxTiltSpeed * (0.75f + 0.5f * st.headsSpeed) * swift, it.onFloor, cfg.guardDance && it.backDeg() != null) },
+            figures = if (sync.k > 0.5f) sync.figures else null, cuts = sync.cuts, wall = wallLight, wallRgb = wallRgb, dark = inDark, gobo = if (byHand) st.headGobo else -1, prism = if (byHand) st.headPrism else -1,
             prismCount = anyProfile?.prisms?.size ?: 0, manual = st.manual, positions = cfg.fixtures.map { f -> val prof = cfg.profile(f.profileId); if (cfg.guardDance && f.onFloor && prof != null) f.positions.map { forTheShow(f, prof, it, !deep(f, prof)) } else f.positions }, room = rooms(), mapped = mapped,
         ), sides)
         // like in a club: the whole wall is hit by the same beat as the heads, the deeper the stronger the music is
@@ -906,11 +937,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val together = (club || picked != null && (st.mode == Mode.PARTY || st.mode == Mode.DJ) && !newYear && !a.silent && !breathless && pumpWait <= 0f) && levels.k <= 0f && sync.k <= 0f && fx.now == null
         stageWall.step(dt, 0.85f * driveK, if (together) mh.stage else null); stageWall.paint(mix)
         if (sync.k > 0f) {                               // Super Sync: the same sounds, the same colour, in the same picture
-            sync.paint(mix)
+            sync.paint(mix); bleach()
             for (i in sides.indices) { val h = mh.heads[i]; val s = if (sides[i] < 0) 0 else 1; h.strobe = 0f
                 h.dimmer += ((if (mh.turning) 0f else sync.head[s]) - h.dimmer) * sync.k
-                if (sync.k > 0.5f) h.ring = if (sync.ring[s]) sync.rgb else 0 }
+                if (sync.k > 0.5f) h.ring = if (!sync.ring[s]) 0 else if (own) FixtureDmx.fullBright(h.rgb) else if (snow > 0.35f) 0xFFFFFF else sync.rgb }
         }
+        // the blow of a drop that was known: both heads at full light, whatever their picture is doing
+        if (lively0 && map!!.sinceDrop in 0f..0.5f && !a.silent && levels.k <= 0f) { val blow = min(1f, kotlin.math.exp(-(map.sinceDrop - 0.15f) * 6f)); for (h in mh.heads) h.dimmer = max(h.dimmer, blow) }
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
@@ -920,6 +953,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads
                 if (flashing) h.ring = if (v > 0.25f) (if (levels.storming) (if (filter) FixtureDmx.fullBright(h.rgb) else FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))))) else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
             }
+        }
+        // the ring wears the colour picked for the beam, unless it has got one of its own
+        if (byHand && !levels.storming) for (i in sides.indices) { val h = mh.heads[i]; if (h.ring != 0) h.ring = if (st.headRing >= 0) st.headRing else if (one[i] >= 0) FixtureDmx.fullBright(one[i]) else h.ring }
+        if (pose || poseOut < POSE_DARK_S) for (i in sides.indices) {        // on their way there and back they are dark
+            val h = mh.heads[i]; h.strobe = 0f; if (!pose) { h.dimmer = 0f; h.ring = 0; continue }
+            h.px = 0f; h.py = 0f; h.dimmer = if (poseT < POSE_DARK_S) 0f else 1f
+            h.rgb = if (one[i] >= 0) one[i] else if (own) h.rgb else 0xFFFFFF; h.gobo = max(0, st.headGobo); h.prism = max(0, st.headPrism)
+            h.ring = if (h.dimmer == 0f) 0 else if (st.headRing >= 0) st.headRing else FixtureDmx.fullBright(h.rgb)
         }
         if (twin) {
             val lit = twinT > 2.5f && twinT % TWIN_S < 0.12f
@@ -1058,6 +1099,8 @@ const val EYE_WAIT_S = 0.3f
 const val TWIN_S = 1.2f
 /** What the show is set to during that test: heads at rest, white, everything else out of the way. */
 private val twinState = ShowState(mode = Mode.DJ, djEffect = "color_wash", djPalette = "mono", headFx = "spot", djProgram = MhProgram.HOME, noMusic = true, brightness = 0.8f)
+/** So long the heads are dark while they go to the ceiling to be looked at, and back. */
+const val POSE_DARK_S = 1.2f
 /** The dark before a drop that is known. */
 const val HUSH_S = 1f
 

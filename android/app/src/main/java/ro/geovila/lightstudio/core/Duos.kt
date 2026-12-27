@@ -7,8 +7,9 @@ package ro.geovila.lightstudio.core
 /** The three levels of light as the user had them before a pair turned them up, and what was on then. */
 data class Loudness(val brightness: Float, val heads: Float, val master: Float, val back: ShowState? = null)
 
-class Duo(val id: String, val name: String, val hint: String, val effect: String, val palette: String, val look: String = "auto", val choreo: Choreo = Choreo.NONE) {
-    fun apply(st: ShowState) = st.copy(mode = Mode.DJ, djEffect = effect, djPalette = palette, headFx = look, headPalette = "auto", headsEnabled = true,
+/** [own]: its colours are the effect itself, so a learned song does not put its own on it. */
+class Duo(val id: String, val name: String, val hint: String, val effect: String, val palette: String, val look: String = "auto", val choreo: Choreo = Choreo.NONE, val own: Boolean = false) {
+    fun apply(st: ShowState) = st.copy(mode = Mode.DJ, djEffect = effect, djPalette = palette, headFx = look, headPalette = "auto", headColor = -1, headColorR = -1, headGobo = -1, headPrism = -1, headRing = -1, headsEnabled = true,
         choreo = if (choreo == Choreo.NONE) "auto" else choreo.name, duo = id, blackout = false)
         .let { if (!Duos.storms(id) || st.duo == id) it else it.copy(brightness = 1f, headsLevel = 1f, master = 1f, before = st.before ?: Loudness(st.brightness, st.headsLevel, st.master, st)) }
 }
@@ -28,7 +29,7 @@ object Duos {
     fun flashes(id: String) = id == LEVELS || storms(id)
 
     val ALL = listOf(
-        Duo(SYNC, "🎼 Super Sync", "Fiecare sunet are lumina lui: tobe, bas, melodie, cinele", "drum_kit", "rainbow", look = "show"),
+        Duo(SYNC, "🎼 Super Sync", "Fiecare sunet are lumina lui, în tablouri mereu altele", "drum_kit", "rainbow", look = "show"),
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),
         Duo(COLOR, "🎨 Levels Color", "Ca MAX, cu capetele în culorile panourilor", "club_flash", "neon", look = "show"),
@@ -40,11 +41,11 @@ object Duos {
         Duo("laser", "🔦 Laser", "Raze pe perete și prin cameră", "laser_show", "neon", look = "chase"),
         Duo("vortex", "🌀 Vârtej", "Totul se rotește", "cosmic_vortex", "cosmos", look = "spin"),
         Duo("disco", "🕺 Disco", "Glob de oglinzi și modele rotite", "disco_ball", "disc", look = "gobo"),
-        Duo("fire", "🔥 Foc", "Flăcări care cresc cu basul", "fire", "fire", look = "beat"),
-        Duo("rainbow", "🌈 Curcubeu", "Culorile curg din perete în cameră", "rainbow_waves", "rainbow", look = "circle"),
+        Duo("fire", "🔥 Foc", "Flăcări care cresc cu basul", "fire", "fire", look = "beat", own = true),
+        Duo("rainbow", "🌈 Curcubeu", "Culorile curg din perete în cameră", "rainbow_waves", "rainbow", look = "circle", own = true),
         Duo("pendulum", "⏳ Pendul", "Balans împreună, pe ritm", "neon_tubes", "synth", choreo = Choreo.PENDULUM),
         Duo("eq", "🎚 Egalizator", "Capetele urmăresc lumina de pe perete", "spectrum_sym", "electric", look = "panels"),
-        Duo("aurora", "🌌 Auroră", "Lent și larg, pentru pauze", "aurora_curtains", "aurora", look = "fan"),
+        Duo("aurora", "🌌 Auroră", "Lent și larg, pentru pauze", "aurora_curtains", "aurora", look = "fan", own = true),
         Duo("fireworks", "🎆 Artificii", "Explozii pe perete, salturi prin cameră", "fireworks", "party", look = "jump"),
     )
     fun byId(id: String): Duo? = ALL.firstOrNull { it.id == id }

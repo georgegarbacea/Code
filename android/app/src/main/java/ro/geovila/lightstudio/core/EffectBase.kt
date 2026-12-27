@@ -31,6 +31,9 @@ class Palette(val id: String, val name: String, stops: IntArray, val cyclic: Boo
         return (x * 255f).toInt().coerceIn(0, 255) * 3
     }
 
+    /** The same colours, begun at another place. */
+    fun turned(by: Float): Palette { val p = Palette(id, name, stopsRgb, cyclic); for (i in 0 until 256) { val o = index(i / 255f + by); for (ch in 0..2) p.lut[i * 3 + ch] = lut[o + ch] }; return p }
+
     fun rgb(v: Float, out: FloatArray = FloatArray(3)): FloatArray {
         val i = index(v); out[0] = lut[i]; out[1] = lut[i + 1]; out[2] = lut[i + 2]; return out
     }
@@ -79,7 +82,7 @@ class Palette(val id: String, val name: String, stops: IntArray, val cyclic: Boo
         )
         /** The premium palettes, in the order they are offered. */
         val PREMIUM = listOf("liquidgold", "arctic", "midnight", "electric", "forestgreen", "carpsunset", "champagne", "emerald", "purpledream", "fireplace")
-        fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: ALL[0]
+        fun byId(id: String): Palette = ALL.firstOrNull { it.id == id } ?: SongColours.palette(id) ?: ALL[0]
         fun blend(a: Palette, b: Palette, k: Float): Palette {
             val r = Palette(b.id, b.name, b.stopsRgb, if (k > 0.5f) b.cyclic else a.cyclic)
             for (i in r.lut.indices) r.lut[i] = a.lut[i] + (b.lut[i] - a.lut[i]) * k

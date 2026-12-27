@@ -82,10 +82,10 @@ class GlitchPicturesTest : Monkey() {
     /** Lightning is short, and the light organ does exactly what the music does. */
     private val ACCENTS = setOf("lightning", "color_organ")
     @Test fun noPictureBlinks() { val bad = ArrayList<String>(); val dt = 1f / 60f
-        for (x in Effects.ALL.filter { !it.strobe && it.id != "new_year" }) { val e = ShowEngine(AppConfig(), 5); val st = ShowState(mode = Mode.DJ, djEffect = x.id, brightness = 1f, choreo = "off"); val song = Song(); song.beat = 44f; val past = ArrayDeque<FloatArray>(); var blink = 0f; var cut = 0f; var tb = 0f; var tc = 0f
+        Effects.ALL.filter { !it.strobe && it.id != "new_year" }.parallelStream().forEach { x -> val e = ShowEngine(AppConfig(), 5); val st = ShowState(mode = Mode.DJ, djEffect = x.id, brightness = 1f, choreo = "off"); val song = Song(); song.beat = 44f; val past = ArrayDeque<FloatArray>(); var blink = 0f; var cut = 0f; var tb = 0f; var tc = 0f
             repeat(60 * 34) { i -> val y = e.step(dt, song.step(dt), st).preview.d.copyOf(); past.addLast(y); if (past.size > 5) past.removeFirst()
                 if (past.size == 5 && i > 60) { val s = blink(past[0], past[2], y); val m = jump(past[3], y); if (s > blink) { blink = s; tb = song.beat % 1f }; if (m > cut) { cut = m; tc = song.beat % 1f } } }
-            if (blink > (if (x.id in ACCENTS) 0.09f else 0.04f) || cut > 0.2f) bad += "%-18s clipire %.3f (faza %.2f), salt %.3f (faza %.2f)".format(x.id, blink, tb, cut, tc) }
+            if (blink > (if (x.id in ACCENTS) 0.09f else 0.04f) || cut > 0.2f) synchronized(bad) { bad += "%-18s clipire %.3f (faza %.2f), salt %.3f (faza %.2f)".format(x.id, blink, tb, cut, tc) } }
         println("GL imagini cu clipiri: ${bad.size}"); bad.forEach { println("GL   $it") }; assertTrue(bad.toString(), bad.isEmpty()) }
 }
 class GlitchTest : Monkey() {

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.UiFrame
+import ro.geovila.lightstudio.core.SongColours
 import ro.geovila.lightstudio.core.Choreo
 import ro.geovila.lightstudio.core.ConfigJson
 import ro.geovila.lightstudio.core.Effects
@@ -408,6 +409,7 @@ fun LearnSongCard() {
                 Text("Știu piesa: $playing", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Hint("Dacă dropul nu cade bine, apasă exact când vine: îl mut acolo.")
                 BigButton("Aici e dropul", Modifier.fillMaxWidth(), color = C.violet, height = 56.dp) { ShowController.dropHere() }
+                songs.firstOrNull { it.name == playing }?.let { SongDress(it) }
             }
             !status.live -> Hint("Apasă Start, apoi pot învăța o piesă: o ascult o dată, de la început la sfârșit, și data viitoare știu dinainte când vine dropul.")
             else -> {
@@ -422,6 +424,7 @@ fun LearnSongCard() {
             Text("${s.name} · ${ShowController.songClock(s.seconds)}${if (s.bpm > 0f) " · ${s.bpm.toInt()} BPM" else ""}", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (s.drops.isEmpty()) Hint("Fără drop. Pune piesa și apasă „Aici e dropul”.")
             else for (row in s.drops.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (d in row) FlatButton("${ShowController.songClock(d)} ✕") { ShowController.removeDrop(s.name, d) } }
+            SongDress(s)
             ToggleRow("Levels Color la drop", "Stroboscop rapid, pornește singur", s.storm, warn = s.storm) { v -> if (v) warn = s.name else ShowController.allowStorm(s.name, false) }
             FlatButton("Uită piesa", Modifier.fillMaxWidth()) { forget = s.name }
         }
@@ -431,6 +434,17 @@ fun LearnSongCard() {
         confirmButton = { TextButton({ ShowController.allowStorm(n, true); warn = null }) { Text("Permit", color = C.warn) } }, dismissButton = { TextButton({ warn = null }) { Text("Nu", color = C.muted) } }) }
     forget?.let { n -> AlertDialog({ forget = null }, containerColor = C.surface, title = { Text("Uit piesa „$n”?") },
         confirmButton = { TextButton({ ShowController.forgetLearned(n); forget = null }) { Text("Uită", color = C.danger) } }, dismissButton = { TextButton({ forget = null }) { Text("Nu", color = C.muted) } }) }
+}
+
+/** What a learned song wears: the colours of its verse on the left, those of its chorus on the right. */
+@Composable
+private fun SongDress(s: ro.geovila.lightstudio.core.LearnedSong) {
+    val now = s.dress?.id ?: SongColours.NONE
+    Text("Culorile piesei: strofă → refren", color = C.muted, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (c in SongColours.ALL) Swatch(c.name, (c.verse.toList() + c.chorus.toList()).map { rgbColor(it) }, now == c.id, 96.dp) { ShowController.dressSong(s.name, c.id) }
+        Swatch("Ca efectul", listOf(Color(0xFF2A2F42), Color(0xFF4A5068), Color(0xFF2A2F42)), now == SongColours.NONE, 96.dp) { ShowController.dressSong(s.name, SongColours.NONE) }
+    }
 }
 
 @Composable

@@ -261,9 +261,9 @@ fun PaletteRow(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun Swatch(name: String, colors: List<Color>, selected: Boolean, onClick: () -> Unit) {
+internal fun Swatch(name: String, colors: List<Color>, selected: Boolean, wide: androidx.compose.ui.unit.Dp = 66.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(11.dp)
-    Column(Modifier.width(66.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(wide).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(30.dp).clip(shape).background(Brush.horizontalGradient(colors))
             .border(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else C.border, shape))
         Text(name, color = if (selected) C.text else C.muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

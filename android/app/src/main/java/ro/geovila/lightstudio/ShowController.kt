@@ -51,6 +51,7 @@ import ro.geovila.lightstudio.core.SleepTimer
 import ro.geovila.lightstudio.core.afterMax
 import ro.geovila.lightstudio.core.FrameDelay
 import ro.geovila.lightstudio.core.LearnedSong
+import ro.geovila.lightstudio.core.SongColours
 import ro.geovila.lightstudio.core.SongGuide
 import ro.geovila.lightstudio.core.SongMemory
 import ro.geovila.lightstudio.core.SongPart
@@ -149,7 +150,8 @@ object ShowController {
             choreo = prefs.getString("choreo", "auto")!!, reactivity = prefs.getFloat("reactivity", 0.5f), diversity = prefs.getFloat("diversity", 0.5f),
             transitions = prefs.getFloat("transitions", 0.5f), complexity = prefs.getFloat("complexity", 0.5f), headsSpeed = prefs.getFloat("headsSpeed", 0.5f),
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
-            headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!,
+            headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!, headColor = prefs.getInt("headColor", -1), headColorR = prefs.getInt("headColorR", -1),
+            headGobo = prefs.getInt("headGobo", -1), headPrism = prefs.getInt("headPrism", -1), headRing = prefs.getInt("headRing", -1),
         ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { !Duos.flashes(it.id) }?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
@@ -182,7 +184,7 @@ object ShowController {
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
             .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth)
-            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).putString("duo", s.duo).apply()
+            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).putInt("headColor", s.headColor).putInt("headColorR", s.headColorR).putInt("headGobo", s.headGobo).putInt("headPrism", s.headPrism).putInt("headRing", s.headRing).putString("duo", s.duo).apply()
     }
 
     // ------------------------------------------------------------------ test recording (rhythm and lights, never sound)
@@ -208,6 +210,10 @@ object ShowController {
     val twin = MutableStateFlow(false)
     private var twinUntil = 0L
     fun twinTest(on: Boolean) { if (!initialised) return; twin.value = on && live; twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.twin = twin.value }
+    /** The heads stand still on the ceiling while a colour or a pattern is being picked; it ends by itself. */
+    val pose = MutableStateFlow(false)
+    private var poseUntil = 0L
+    fun poseHeads(on: Boolean) { if (!initialised) return; pose.value = on && live; poseUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.pose = pose.value }
     fun shiftHeads(ms: Int) { twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; editConfig { it.copy(headsOffsetMs = ms.coerceIn(-MOST_OFFSET_MS, MOST_OFFSET_MS)) } }
     const val MOST_OFFSET_MS = 250
     private const val TWIN_MS = 180_000L
@@ -569,7 +575,8 @@ object ShowController {
     private fun endLesson() {
         val s = guide.finish(); learning.value = -1f
         if (s == null) { lesson.value = "Prea puțin: am nevoie de piesa întreagă, cel puțin ${SongGuide.LEAST_S.toInt()} de secunde."; return }
-        writeLearned { l -> l.filter { it.name != s.name } + s.copy(storm = l.firstOrNull { it.name == s.name }?.storm == true) }
+        writeLearned { l -> val was = l.firstOrNull { it.name == s.name }; val rest = l.filter { it.name != s.name }
+            rest + s.copy(storm = was?.storm == true, colours = was?.colours?.ifEmpty { null } ?: SongColours.fresh(rest)) }
         lesson.value = if (s.drops.isEmpty()) "Am învățat „${s.name}”, dar nu am găsit dropul. Pune piesa din nou și apasă „Aici e dropul”." else "Am învățat „${s.name}”: ${if (s.drops.size == 1) "un drop" else "${s.drops.size} dropuri"}, la ${s.drops.joinToString(", ") { songClock(it) }}."
     }
     /** „Aici e dropul”. */
@@ -579,6 +586,7 @@ object ShowController {
     }
     fun removeDrop(name: String, t: Float) = writeLearned { l -> l.map { if (it.name == name) it.withoutDrop(t) else it } }
     fun allowStorm(name: String, on: Boolean) = writeLearned { l -> l.map { if (it.name == name) it.copy(storm = on) else it } }
+    fun dressSong(name: String, colours: String) = writeLearned { l -> l.map { if (it.name == name) it.copy(colours = colours) else it } }
     fun forgetLearned(name: String) = writeLearned { l -> l.filter { it.name != name } }
     fun songClock(t: Float) = "${t.toInt() / 60}:${(t.toInt() % 60).toString().padStart(2, '0')}"
     private fun guideTick(silent: Boolean) {
@@ -778,6 +786,7 @@ object ShowController {
                     autoMatch(l, config.value, System.currentTimeMillis())
                 }
                 if (live) Speaker.poll(app)
+                if (pose.value && (!live || android.os.SystemClock.elapsedRealtime() > poseUntil)) poseHeads(false)
                 if (twin.value && (!live || android.os.SystemClock.elapsedRealtime() > twinUntil)) twinTest(false)
                 sleepTick(); maxTick(); songTick(lastSilent); guideTick(lastSilent)
                 // the Wi-Fi was gone: when it is back the light rises softly instead of jumping into the middle of the show

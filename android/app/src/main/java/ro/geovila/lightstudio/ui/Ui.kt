@@ -134,7 +134,7 @@ fun ToggleRow(label: String, sub: String = "", checked: Boolean, warn: Boolean =
 fun BigButton(label: String, modifier: Modifier = Modifier, brush: Brush? = null, color: Color = C.surface2, textColor: Color = Color.White,
               height: Dp = 54.dp, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    Box(modifier.height(height).clip(shape).then(if (brush != null && enabled) Modifier.background(brush) else Modifier.background(color).border(BorderStroke(1.dp, C.border), shape))
+    Box(modifier.height(height).clip(shape).then(if (brush != null && enabled) Modifier.background(brush) else Modifier.background(if (enabled) color else C.surface2).border(BorderStroke(1.dp, C.border), shape))
         .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Text(label, color = if (enabled) textColor else C.muted, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
     }
@@ -255,12 +255,12 @@ fun WallView(frameOf: () -> UiFrame, modifier: Modifier = Modifier, highlight: I
 
 /** Row of equal segments (tabs). */
 @Composable
-fun <T> SegmentRow(items: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> SegmentRow(items: List<Pair<T, String>>, selected: T, byLength: Boolean = false, onSelect: (T) -> Unit) {
     val shape = RoundedCornerShape(13.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.border, shape).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         for ((v, l) in items) {
             val sel = v == selected
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).then(if (sel) Modifier.background(C.accentCool) else Modifier).clickable { onSelect(v) }.padding(vertical = 9.dp),
+            Box(Modifier.weight(if (byLength) 2f + l.length else 1f).clip(RoundedCornerShape(10.dp)).then(if (sel) Modifier.background(C.accentCool) else Modifier).clickable { onSelect(v) }.padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center) {
                 Text(l, color = if (sel) Color.White else C.muted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }

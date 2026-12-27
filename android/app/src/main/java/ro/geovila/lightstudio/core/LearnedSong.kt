@@ -16,7 +16,10 @@ data class SongPlace(val t: Float, val part: String)
  */
 @Serializable
 data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 0f, val parts: List<SongPlace> = emptyList(), val drops: List<Float> = emptyList(),
-                       val beats: List<Float> = emptyList(), val storm: Boolean = false) {
+                       val beats: List<Float> = emptyList(), val storm: Boolean = false,
+                       val colours: String = "") {          // a set of [SongColours]; empty = one that goes by its name
+    /** What it wears; null = the colours of the effect. */
+    val dress: SongColours? get() = SongColours.of(this)
     val seconds: Float get() = print.size / SongPrinter.RATE
     fun partAt(t: Float): SongPart? = parts.lastOrNull { it.t <= t }?.let { p -> SongPart.entries.firstOrNull { it.name == p.part } }
     /** "The drop is here": the finger comes a little late, the beat tells the exact place; one close by is moved. */

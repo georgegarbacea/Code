@@ -221,12 +221,24 @@ class ScreensTest {
         rule.setContent { GeoVilaTheme { AppRoot() } }
         rule.onNodeWithText("Heads").performClick()
         rule.mainClock.advanceTimeBy(1500)
-        rule.onNodeWithText("🎨  Învață culorile").assertExists()
         shot("14a-heads-sus", 6)
-        rule.onNodeWithText("⭕ Cercuri").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(500)
+        fun tab(t: String) { rule.onNodeWithText(t).performClick(); rule.mainClock.advanceTimeBy(300) }
+        fun tap(t: String) { rule.onNodeWithText(t).performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300) }
+        tab("Mișcări"); tap("Cercuri")
         org.junit.Assert.assertEquals("circle", ShowController.state.value.headFx)
-        shot("14b-heads", 6)
+        shot("14b-heads", 1)
+        // colours: while the filters have no names there is only white; afterwards each head can have its own
+        tab("Culori"); rule.onNodeWithText("🎨  Învață culorile").assertExists(); shot("14g-culori", 1)
+        ShowController.editConfig { c -> c.copy(fixtureProfiles = c.fixtureProfiles.map { p -> if (p.id != ro.geovila.lightstudio.core.SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> listOf("Alb" to 0xFFFFFF, "Roșu" to 0xFF2010, "Verde" to 0x20FF30, "Albastru" to 0x2040FF).getOrNull(i % 4)!!.let { (n, r) -> s.copy(name = n, rgb = r) } }) }) }
+        rule.mainClock.advanceTimeBy(300); rule.onAllNodesWithText("Roșu")[0].performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300)
+        ShowController.state.value.let { assertTrue("$it", it.headColor == 0xFF2010 && it.headColorR == 0xFF2010) }
+        tap("Dreapta"); rule.onAllNodesWithText("Albastru")[0].performScrollTo().performClick(); rule.mainClock.advanceTimeBy(300)
+        ShowController.state.value.let { assertTrue("$it", it.headColor == 0xFF2010 && it.headColorR == 0x2040FF) }; shot("14h-culori", 1)
+        tab("Modele"); tap("7"); tap("Prismă care se rotește")
+        ShowController.state.value.let { assertTrue("$it", it.headGobo == 7 && it.headPrism == 2) }; shot("14i-modele", 1)
+        rule.onNodeWithText("Mișcare: Cercuri · Culoare: Roșu / Albastru · Model: 7").assertExists(); tap("Totul automat")
+        ShowController.state.value.let { assertTrue("$it", it.headFx == "auto" && it.headColor == -1 && it.headColorR == -1 && it.headGobo == -1 && it.headPrism == -1) }
+        tab("Reglaje"); rule.onNodeWithText("CÂT DE DEPARTE SE MIȘCĂ").assertExists(); shot("14j-reglaje", 1)
     }
 
     /** Levels MAX warns first, every time; yes turns everything up, the next choice gives the light back. */
@@ -252,6 +264,7 @@ class ScreensTest {
         rule.onNodeWithText("Aici e dropul").assertExists(); shot("14d-learn", 1)
         ShowController.learning.value = -1f; rule.mainClock.advanceTimeBy(200); rule.onNodeWithText("O piesă învățată").performClick(); rule.waitForIdle()
         rule.onNodeWithText("${ShowController.songClock(song.drops[0])} ✕").assertExists(); shot("14e-learned", 1)
+        rule.onNodeWithText("Ocean și neon").performScrollTo().performClick(); rule.waitForIdle(); assertTrue(ShowController.learned.value[0].colours == "ocean_neon")
         rule.onNodeWithText("Levels Color la drop").performClick(); rule.waitForIdle()
         if (rule.onAllNodesWithText("Permit").fetchSemanticsNodes().isEmpty()) { rule.onNode(androidx.compose.ui.test.isToggleable()).performClick(); rule.waitForIdle() }
         rule.onNodeWithText("epilepsie", substring = true).assertExists(); assertTrue(!ShowController.learned.value[0].storm)
@@ -486,7 +499,7 @@ class ScreensTest {
     /** On the real page the set-up takes the whole place, and gives it back. */
     @Test fun headSetupOnItsPage() {
         headsForSetup(); rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.HeadsScreen() } } }
-        rule.onNodeWithText("🎛 SETAREA CAPETELOR").assertExists(); rule.onNodeWithText("DOAR HEADS").assertExists(); shot("40-heads-pagina", 1)
+        rule.onNodeWithText("Reglaje").performClick(); rule.waitForIdle(); rule.onNodeWithText("🎛 SETAREA CAPETELOR").assertExists(); shot("40-heads-pagina", 1)
     }
     private fun headsForSetup() { prepare(Mode.PARTY, admin = true); ShowController.editConfig { c -> sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = c.dmxNode, autoStart = false)) } }
 }
