@@ -54,6 +54,7 @@ data class ShowState(
     val smartPalette: Boolean = true,
     val smooth: Float = 0.5f,           // how long one picture takes to become the next: 0 = short, 0.5 = soft, 1 = very long
     val sync2: Sync2Settings = Sync2Settings(),          // the controls of Super Sync 2.0
+    val syncMax: Boolean = false,       // it may strike like Levels MAX in the strongest passages: asked about every time, never persisted
 ) {
     /** Every mode follows the music from the room unless "no music" is on. */
     val needsMusic: Boolean get() = !noMusic
@@ -640,7 +641,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
         val second = st.duo == Duos.SYNC2 && st.mode == Mode.DJ
         stage2.taste = taste
-        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk)
+        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode)
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue
@@ -698,8 +699,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // a drop that is known: a second of darkness, then the blow – in the lively party modes only
         val lively0 = map != null && ((st.duo == Duos.SYNC || second) && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
         val inDark = lively0 && map!!.toDrop in 0f..HUSH_S && !a.silent
-        val storm = lively0 && map!!.song.storm && (inDark || map.sinceDrop >= 0f && map.part == SongPart.DROP && !a.silent)
-        if (lively0 && map!!.dropNow && storm) levels.strike(a.beatPhase)
+        val known = lively0 && map!!.song.storm && (inDark || map.sinceDrop >= 0f && map.part == SongPart.DROP && !a.silent)
+        val burst = second && !known && stage2.storm && stage2.k > 0.5f && still < 0.5f && wall.now == null && fx.now == null && !newYear && !st.blackout && !a.silent && !inDark          // Super Sync 2.0 lets the storm loose
+        val storm = known || burst
+        if (known && map!!.dropNow) levels.strike(a.beatPhase) else if (burst && stage2.takeBlow()) levels.strike(a.beatPhase, true)
         hush = if (inDark) max(0f, hush - dt / 0.12f) else if (hush < 1f && map?.dropNow != true) min(1f, hush + dt / 0.1f) else 1f
         // the climb to it starts low and grows, for the wall and for the heads
         val climb = if (lively0 && map!!.part == SongPart.BUILD && map.toDrop >= 0f && !a.silent) (1f - map.toDrop / (16f * 60f / a.bpm.coerceIn(60f, 200f))).coerceIn(0f, 1f) else -1f
@@ -919,7 +922,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         wallLight.read(mix, geometry, dt)
         val one = IntArray(sides.size) { if (!byHand) -1 else if (sides[it] > 0) st.headColorR else st.headColor }          // one colour, picked for this head
         val own = palPicked || picked != null && picked.palette != "current" || st.mode == Mode.CHALET && look == null
-        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = storm || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50)
+        levels.step(dt, storm || Duos.flashes(st.duo) && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, fast = !cfg.guestMode, storm = storm || Duos.storms(st.duo), coloured = known || burst && !stage2.stormWhite || st.duo == Duos.COLOR, quickWall = cfg.ledNode.fps >= 50, push = burst)
         val flashing = levels.k > 0.5f
         sync.step(dt, st.duo == Duos.SYNC && st.mode == Mode.DJ && still < 0.5f && wall.now == null && fx.now == null && !newYear, a, moment, beat, kick, drop, pal, inDark)
         val wallRgb = if (own && !levels.storming && one.all { it < 0 }) null else IntArray(cfg.fixtures.size) { i ->
@@ -973,7 +976,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             levels.paint(mix, pal)
             for (i in sides.indices) { val h = mh.heads[i]; val wheels = if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]; h.dimmer += (v - h.dimmer) * levels.k
                 if (levels.stormy) h.strobe = 0f
-                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = 0 }
+                if (levels.storming) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = if (burst && stage2.stormWide) max(0, (anyProfile?.prisms?.size ?: 0) - 1) else 0 }
                 // a wheel whose colours nobody has named yet stays white: then the ring alone brings the colour of the wall
                 val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads
                 if (flashing) h.ring = if (v > 0.25f) (if (levels.storming) (if (filter) FixtureDmx.fullBright(h.rgb) else FixtureDmx.fullBright(rgbInt(pal.rgb(levels.colourOf(sides[i] > 0))))) else h.ring.takeIf { it != 0 } ?: FixtureDmx.fullBright(h.rgb)) else 0          // the ring strikes with the beam: it lights the whole wall
@@ -1019,7 +1022,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
             val first = mapper.map(mix, level * hush * rise)
-            universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first
+            universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt, levels.stormy && levels.k > 0.02f)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first
             preview = Frame(mix.rows)
             val k = level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale
             for (i in mix.d.indices) preview.d[i] = mix.d[i] * k

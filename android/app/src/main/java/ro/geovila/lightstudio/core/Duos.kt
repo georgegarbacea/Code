@@ -54,9 +54,12 @@ object Duos {
     fun byId(id: String): Duo? = ALL.firstOrNull { it.id == id }
 }
 
+/** Light that flashes fast at full strength may come now: it has a clock, and it needs every frame the heads can take. */
+val ShowState.stormy: Boolean get() = Duos.storms(duo) || syncMax && duo == Duos.SYNC2
+
 /** Choosing another mode, effect, look or figure ends the pair: what it had brought along goes back to automatic. */
 fun ShowState.after(old: ShowState): ShowState {
-    val n = ended(old); val b = n.before ?: return n
+    val n = ended(old).let { if (it.syncMax && it.duo != Duos.SYNC2) it.copy(syncMax = false) else it }; val b = n.before ?: return n
     // Levels MAX is over: the light goes back to where it was, except what was moved by hand meanwhile
     return if (Duos.storms(n.duo)) n else n.copy(before = null, brightness = if (n.brightness == 1f) b.brightness else n.brightness, headsLevel = if (n.headsLevel == 1f) b.heads else n.headsLevel, master = if (n.master == 1f) b.master else n.master)
 }
@@ -64,7 +67,7 @@ fun ShowState.after(old: ShowState): ShowState {
 /** Levels MAX has run its time: on with what was there before it, everything else as it is now. */
 fun ShowState.afterMax(): ShowState {
     val b = before?.back
-    return if (!Duos.storms(duo)) this else if (b == null) copy(duo = "", headFx = "auto", choreo = "auto")
+    return if (syncMax) copy(syncMax = false) else if (!Duos.storms(duo)) this else if (b == null) copy(duo = "", headFx = "auto", choreo = "auto")
         else copy(mode = b.mode, djEffect = b.djEffect, djPalette = b.djPalette, headFx = b.headFx, headPalette = b.headPalette, choreo = b.choreo, duo = b.duo, headsEnabled = b.headsEnabled)
 }
 

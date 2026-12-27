@@ -28,6 +28,8 @@ data class Sync2Settings(
     val intensity: Int = 60, val bass: Int = 55, val movement: Int = 50, val diversity: Int = 65, val colour: Int = 55, val drop: Int = 65, val complexity: Int = 50,
     /** How often the beams of the heads turn white and flash on the beat in strong passages; 0 = never. */
     val white: Int = 50,
+    /** Nobody has to choose a style: the show follows the music from quiet to everything there is; the sliders count only without it. */
+    val auto: Boolean = true,
     val preset: String = "BALANCED", val genre: String = "AUTO",
     /** The light is asked for this much ahead of the beat that is expected (never of one that is not). An estimate until it is measured with a film. */
     val audioOffsetMs: Int = 30,
@@ -35,6 +37,9 @@ data class Sync2Settings(
     val motionOffsetMs: Int = 80,
     val beatPrediction: Boolean = true, val beatConfidence: Int = 35, val motionSmoothing: Int = 50,
 ) {
+    /** What the sliders would be for music of this strength, [w] 0..1. */
+    fun following(w: Float): Sync2Settings { fun m(a: Int, b: Int) = (a + (b - a) * w.coerceIn(0f, 1f)).toInt()
+        return copy(intensity = m(46, 100), bass = m(38, 90), movement = m(22, 100), diversity = m(60, 85), colour = m(40, 80), drop = 100, complexity = m(32, 80), white = m(0, 80)) }
     fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
@@ -43,25 +48,32 @@ enum class Sync2Preset(val label: String, val hint: String, private val v: IntAr
     CHILL("Chill", "Lent și cald, capetele abia se mișcă", intArrayOf(32, 25, 20, 45, 30, 20, 25, 0)), ELEGANT("Elegant", "Mișcări lungi, puține culori", intArrayOf(45, 40, 35, 50, 35, 45, 35, 20)),
     BALANCED("Echilibrat", "Pentru orice petrecere în living", intArrayOf(60, 55, 50, 65, 55, 65, 50, 50)), CLUB("Club", "Bas puternic, capete rapide", intArrayOf(78, 75, 72, 75, 65, 82, 65, 65)),
     FESTIVAL("Festival", "Tot ce se poate, dropuri mari", intArrayOf(95, 88, 90, 90, 85, 100, 85, 80)), CUSTOM("Al tău", "Cum ai pus tu cursoarele", IntArray(0));
-    fun apply(s: Sync2Settings) = if (v.isEmpty()) s.copy(preset = name) else s.copy(intensity = v[0], bass = v[1], movement = v[2], diversity = v[3], colour = v[4], drop = v[5], complexity = v[6], white = v[7], preset = name)
+    fun apply(s: Sync2Settings) = if (v.isEmpty()) s.copy(auto = false, preset = name) else s.copy(auto = false, intensity = v[0], bass = v[1], movement = v[2], diversity = v[3], colour = v[4], drop = v[5], complexity = v[6], white = v[7], preset = name)
 }
 
 // ------------------------------------------------------------------------------ colours
 
 /** Two colours that belong together and a third for the small things: 60 / 30 / 10 of the light. */
-class LightPalette(val id: String, val name: String, val main: Int, val second: Int, val accent: Int, val heat: Float, val from: Int, val to: Int) {
-    /** As the effects take it: a ring on which the main colour has six tenths of the way. */
-    val wall = Palette(id, name, intArrayOf(main, main, main, second, second, second, main, main, accent, main), true)
+class LightPalette(val id: String, val name: String, val main: Int, val second: Int, val accent: Int, val heat: Float, val from: Int, val to: Int, val all: Boolean = false) {
+    /** As the effects take it: a ring on which the main colour has six tenths of the way; with [all] the whole circle. */
+    val wall = Palette(id, name, if (all) IntArray(13) { val c = FloatArray(3); hsv((it % 12) / 12f, 1f, 1f, c); rgbInt(c) } else intArrayOf(main, main, main, second, second, second, main, main, accent, main), true)
     companion object {
+        // every part of the circle is there, for the quiet as for the strong: a red lava lamp is as good as a blue one
         val ALL = listOf(
-            LightPalette("s2_ice", "Albastru de gheață și alb", 0x1E90FF, 0x58D0FF, 0xECF6FF, -1f, 8, 68), LightPalette("s2_violet", "Violet și cyan", 0x7A00FF, 0x00D8FF, 0xFF30E0, -0.3f, 35, 100),
-            LightPalette("s2_red", "Roșu și chihlimbar", 0xFF1000, 0xFF8A00, 0xFFD890, 1f, 35, 100), LightPalette("s2_magenta", "Albastru electric și magenta", 0x0030FF, 0xFF00B8, 0x00D0FF, -0.4f, 45, 100),
-            LightPalette("s2_emerald", "Smarald și auriu", 0x00C850, 0xFFB000, 0xE0FFD0, 0.2f, 25, 85), LightPalette("s2_deep", "Albastru adânc și mov", 0x0818E0, 0x7000E0, 0x00A0FF, -0.8f, 0, 62),
-            LightPalette("s2_warm", "Alb cald și chihlimbar", 0xFFB468, 0xFF7E10, 0xFFECD0, 1f, 0, 48), LightPalette("s2_crimson", "Carmin și alb", 0xE80028, 0xFF3C5A, 0xFFE8E0, 0.8f, 55, 100),
-            LightPalette("s2_turquoise", "Turcoaz și albastru", 0x00D8B0, 0x0058FF, 0xB0FFF0, -0.7f, 10, 78), LightPalette("s2_sunset", "Apus portocaliu și roz", 0xFF5200, 0xFF2080, 0xFFC040, 0.9f, 18, 85),
-            LightPalette("s2_arctic", "Alb arctic și albastru", 0x64B8FF, 0x0048FF, 0xFFFFFF, -0.9f, 30, 100), LightPalette("s2_neon", "Roz neon și violet", 0xFF1090, 0x8000FF, 0x00E0FF, 0.3f, 45, 100),
+            LightPalette("s2_ice", "Albastru de gheață și alb", 0x1E90FF, 0x58D0FF, 0xECF6FF, -1f, 5, 85), LightPalette("s2_violet", "Violet și cyan", 0x7A00FF, 0x00D8FF, 0xFF30E0, -0.3f, 12, 100),
+            LightPalette("s2_red", "Roșu și chihlimbar", 0xFF1000, 0xFF8A00, 0xFFD890, 1f, 5, 100), LightPalette("s2_magenta", "Albastru electric și magenta", 0x0030FF, 0xFF00B8, 0x00D0FF, -0.4f, 30, 100),
+            LightPalette("s2_emerald", "Smarald și auriu", 0x00C850, 0xFFB000, 0xE0FFD0, 0.2f, 8, 100), LightPalette("s2_deep", "Albastru adânc și mov", 0x0818E0, 0x7000E0, 0x00A0FF, -0.8f, 0, 70),
+            LightPalette("s2_warm", "Alb cald și chihlimbar", 0xFFB468, 0xFF7E10, 0xFFECD0, 1f, 0, 48), LightPalette("s2_crimson", "Carmin și alb", 0xE80028, 0xFF3C5A, 0xFFE8E0, 0.8f, 20, 100),
+            LightPalette("s2_turquoise", "Turcoaz și albastru", 0x00D8B0, 0x0058FF, 0xB0FFF0, -0.7f, 5, 85), LightPalette("s2_sunset", "Apus portocaliu și roz", 0xFF5200, 0xFF2080, 0xFFC040, 0.9f, 5, 100),
+            LightPalette("s2_arctic", "Alb arctic și albastru", 0x64B8FF, 0x0048FF, 0xFFFFFF, -0.9f, 30, 100), LightPalette("s2_neon", "Roz neon și violet", 0xFF1090, 0x8000FF, 0x00E0FF, 0.3f, 25, 100),
+            LightPalette("s2_gold", "Galben și portocaliu", 0xFFC000, 0xFF5A00, 0xFFF0B0, 0.8f, 5, 100), LightPalette("s2_lime", "Verde lime și galben", 0x70FF00, 0xFFD000, 0xF0FFC0, 0.3f, 25, 100),
+            LightPalette("s2_fire", "Roșu și albastru", 0xFF1400, 0x0048FF, 0xFFE0E0, 0.3f, 35, 100), LightPalette("s2_orange", "Portocaliu și azur", 0xFF6A00, 0x0080FF, 0xFFE0B0, 0.4f, 8, 100),
+            LightPalette("s2_rose", "Roz și galben", 0xFF2878, 0xFFC400, 0xFFE4F0, 0.6f, 5, 100), LightPalette("s2_forest", "Verde și cyan", 0x00E838, 0x00B8FF, 0xE0FFE8, -0.3f, 15, 100),
+            LightPalette("s2_flag", "Roșu, galben și albastru", 0xFF1818, 0xFFC800, 0x0050FF, 0.5f, 25, 100), LightPalette("s2_all", "Toate culorile", 0xFF2000, 0x0070FF, 0xFFFFFF, 0f, 0, 100, true),
         )
         fun byId(id: String) = ALL.firstOrNull { it.id == id }
+        /** Which sixth of the circle: red, orange and yellow, green, cyan, blue, violet and pink; -1 = white. */
+        fun part(rgb: Int): Int { val c = floatArrayOf((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f); if (satOf(c) < 0.45f) return -1; val h = hueOf(c) * 360f; return when { h < 16f || h >= 346f -> 0; h < 72f -> 1; h < 160f -> 2; h < 200f -> 3; h < 255f -> 4; else -> 5 } }
     }
 }
 
@@ -80,20 +92,24 @@ fun wheelFit(wheel: List<WheelSlot>, rgb: Int): Float {
 /** Chooses the colours of a passage: they stay for a phrase or more, their temperature goes with the music, and none comes back soon. */
 class ColourDirector(seed: Long) {
     private val rng = java.util.Random(seed)
-    var now = LightPalette.byId("s2_turquoise")!!; private set
+    var now = LightPalette.ALL[rng.nextInt(LightPalette.ALL.size)]; private set
+    /** How much of each sixth of the circle there has been lately: what has not been seen is owed. */
+    private val had = FloatArray(6)
     /** Who wears what in this phrase: 0 = wall and beam alike, 1 = the beam in the second colour, 2 = the ring against both. */
     var roles = 0; private set
     fun choose(energy: Int, section: Section, genre: ShowGenre, colour: Int, memory: VisualMemory, t: Float, taste: Taste): LightPalette {
         val wants = when { section == Section.DROP || section == Section.PEAK -> 0.3f; section.calm -> -0.4f; energy > 75 -> 0.4f; else -> 0f }
         val liked = genre.colours.split(' ')
         val points = LightPalette.ALL.filter { it.id != now.id }.map { p ->
-            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 2f * abs(p.heat - wants) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
+            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 3.2f * (if (p.all) had.average().toFloat() else owned(p)) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
             // few colours: neighbours of the last one; many: rather something else
             val far = abs(hueOf(floatArrayOf((p.main shr 16 and 255) / 255f, (p.main shr 8 and 255) / 255f, (p.main and 255) / 255f)) - hueOf(floatArrayOf((now.main shr 16 and 255) / 255f, (now.main shr 8 and 255) / 255f, (now.main and 255) / 255f))).let { min(it, 1f - it) } * 2f
             s += (colour - 45) / 100f * 6f * far; p to s }
-        now = pick(points, 2.2f, rng); roles = if (colour < 25) 0 else (roles + 1 + rng.nextInt(2)) % 3
+        now = pick(points, 1.8f, rng); for (i in had.indices) had[i] *= 0.72f; if (now.all) for (i in had.indices) had[i] += 0.17f else { LightPalette.part(now.main).let { if (it >= 0) had[it] += 0.6f }; LightPalette.part(now.second).let { if (it >= 0) had[it] += 0.4f } }
+        roles = if (colour < 25) 0 else (roles + 1 + rng.nextInt(2)) % 3
         return now
     }
+    private fun owned(p: LightPalette): Float = (LightPalette.part(p.main).let { if (it < 0) 0.3f else 0.6f * had[it] } + LightPalette.part(p.second).let { if (it < 0) 0.2f else 0.4f * had[it] })
     fun turnRoles() { roles = (roles + 1) % 3 }
 }
 
@@ -140,7 +156,7 @@ class Seen(private val keep: Int) {
 
 /** Remembers what the eye has had: whole pictures, strokes, movements, colours, directions. */
 class VisualMemory {
-    val effects = Seen(10); val accents = Seen(20); val moves = Seen(10); val colours = Seen(5); val flows = Seen(10); val drops = Seen(5)
+    val effects = Seen(10); val accents = Seen(20); val moves = Seen(10); val colours = Seen(8); val flows = Seen(10); val drops = Seen(5)
     private val plays = HashMap<String, Int>()
     fun play(c: EffectCard, t: Float) { effects.add(c.effectId, t); flows.add(c.motionDirection.name, t); plays[c.effectId] = (plays[c.effectId] ?: 0) + 1; total++ }
     fun plays(id: String) = plays[id] ?: 0

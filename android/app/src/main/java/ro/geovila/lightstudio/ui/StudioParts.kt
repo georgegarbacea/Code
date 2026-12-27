@@ -202,9 +202,10 @@ fun DuoCards(grid: Boolean = false) {
     // the pair that needs the map of the room is offered once there is one
     val duos = ro.geovila.lightstudio.core.Duos.ALL.filter { it.look != "room" || ro.geovila.lightstudio.core.roomReady(cfg) }
     var ask by remember { mutableStateOf<ro.geovila.lightstudio.core.Duo?>(null) }
+    val sync = rememberSyncStart(run = false)
     @Composable fun card(d: ro.geovila.lightstudio.core.Duo, m: Modifier) =
         MoodCard(d.name, d.hint, listOf(d.palette), st.duo == d.id && !st.blackout, m) {
-            if (ro.geovila.lightstudio.core.Duos.flashes(d.id) && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
+            if (d.id == ro.geovila.lightstudio.core.Duos.SYNC2) sync() else if (ro.geovila.lightstudio.core.Duos.flashes(d.id) && st.duo != d.id) ask = d else ShowController.setState { d.apply(it) }
         }
     val left by ShowController.maxLeft.collectAsState()
     if (ro.geovila.lightstudio.core.Duos.storms(st.duo) && left > 0) Hint("${ro.geovila.lightstudio.core.Duos.byId(st.duo)?.name} se oprește singur în $left min.", warn = true)

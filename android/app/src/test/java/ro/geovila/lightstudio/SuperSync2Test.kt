@@ -42,7 +42,7 @@ class SuperSync2Test {
         val cfg = installedConfig().let { b -> b.copy(fixtureProfiles = b.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = names[i - 1]) }) }) }
         val song = { LabSong("long party", 126.0, listOf(LabPart("quiet", 32, pad = 0.04f, tune = 0.05f), LabPart("party", 192, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f))) }
         val runs = listOf(50, 0).parallelStream().map { w ->
-            val s = song(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(white = w)); val buf = FloatArray(735)
+            val s = song(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(auto = false, white = w)); val buf = FloatArray(735)
             var white = 0; var colour = 0; var goboInFlash = 0; var beat = -1; var top = 0f; var least = 9f; var quiet = 0f; val tops = ArrayList<Float>(); val rests = ArrayList<Float>(); var phrases = 0; var was = false
             for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val a = an.process(buf); val f = e.step(ReplayLab.DT, a, st); val t = k / 60f; val v = f.heads.maxOf { it.dimmer }
                 if (t in 6f..14f) quiet = maxOf(quiet, v); if (t < 24f) continue
@@ -52,6 +52,60 @@ class SuperSync2Test {
             assertTrue("beats with full light ${tops.count { it > 0.8f }} of ${tops.size}", tops.count { it > 0.8f } > 0.8f * tops.size); assertTrue("dark between them ${rests.average()}", rests.average() < 0.3f); assertTrue("quiet music, quiet beams: $quiet", quiet < 0.55f)
             if (w > 0) { assertTrue("white $white of ${white + colour}", white > 0.12f * (white + colour) && white < 0.6f * (white + colour)); assertTrue("$phrases times", phrases >= 2); assertTrue("$goboInFlash", goboInFlash < 0.1f * white) } else assertEquals("never", 0, white)
             tops.average() }.toList(); assertEquals(2, runs.size)
+    }
+
+    /** The rule of the owner: strong and fast music = much light and much movement, slow music = little light and slow movement. */
+    @Test fun strongIsMuchSlowIsLittle() {
+        fun song(bpm: Double, strong: Boolean) = LabSong("$bpm", bpm, listOf(LabPart("start", 16, pad = 0.05f, tune = 0.06f), if (strong) LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f) else LabPart("all", (bpm * 0.9).toInt() / 4 * 4, kick = 0.3f, snare = 0.08f, hats = 0.03f, bass = 0.08f, pad = 0.07f, tune = 0.12f, pattern = floatArrayOf(0f, 2f))))
+        val got = listOf(66.0 to false, 76.0 to false, 104.0 to true, 128.0 to true).parallelStream().map { (bpm, strong) -> val s = song(bpm, strong); val cfg = installedConfig(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val buf = FloatArray(735)
+            var way = 0f; var light = 0f; var beam = 0f; var n = 0; val px = FloatArray(2); val py = FloatArray(2); val from = 16 * 60 / bpm + 16
+            for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st)
+                if (k / 60f > from) { n++; light += f.preview.d.average().toFloat(); beam += f.heads.maxOf { it.dimmer }; f.heads.forEachIndexed { i, h -> way += kotlin.math.hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) / 2f } }; f.heads.forEachIndexed { i, h -> px[i] = h.px; py[i] = h.py } }
+            floatArrayOf(light / n, beam / n, way / n * 60f) }.toList()
+        println("SYNC rule (light, beam, °/s): ${got.map { it.toList() }}")
+        for (slow in got.take(2)) for (fast in got.drop(2)) { assertTrue("light ${slow[0]} ${fast[0]}", fast[0] > 1.5f * slow[0]); assertTrue("beams ${slow[1]} ${fast[1]}", fast[1] > 1.4f * slow[1]); assertTrue("movement ${slow[2]} ${fast[2]}", slow[2] < 40f && fast[2] > 85f) }
+    }
+
+    /** Quiet music: a few soft lights on a dark wall that wander and never jump; the heads hardly glow. With the drum they are gone. */
+    @Test fun quietIsSoft() {
+        val s = LabSong("quiet, then party", 100.0, listOf(LabPart("quiet", 120, pad = 0.05f, tune = 0.06f), LabPart("party", 64, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f)))
+        val e = ShowEngine(installedConfig(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = true); val buf = FloatArray(735); var was = FloatArray(0); var jump = 0f; val mean = ArrayList<Float>(); val dark = ArrayList<Float>(); val best = ArrayList<Float>(); val heads = ArrayList<Float>(); val places = HashSet<Int>(); var late = 0f; var rings = 0
+        for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = k / 60f; if (t > 90f) late = maxOf(late, e.stage2.lull)
+            if (t in 12f..70f) { val d = f.preview.d; val v = FloatArray(d.size / 3) { maxOf(d[it * 3], d[it * 3 + 1], d[it * 3 + 2]) }; if (was.size == v.size) jump = maxOf(jump, v.indices.maxOf { kotlin.math.abs(v[it] - was[it]) }); was = v
+                mean += v.average().toFloat(); dark += v.count { it < 0.12f }.toFloat() / v.size; best += v.max(); heads += f.heads.maxOf { it.dimmer }; places += v.indices.maxByOrNull { v[it] }!! / 6; if (f.heads.any { it.ring != 0 }) rings++ } }
+        println("SYNC soft: mean ${mean.average()} brightest ${best.average()} (least ${best.min()}) dark ${dark.average()} jump $jump heads ${heads.max()} places ${places.size} rings $rings, later $late")
+        assertTrue("dim: ${mean.average()}", mean.average() in 0.03..0.22); assertTrue("a few lights: ${dark.average()}", dark.average() > 0.35); assertTrue("but always some: ${best.min()}", best.min() > 0.12f); assertTrue("nothing jumps: $jump", jump < 0.06f)
+        // six pictures, each of them dim, slow and never the same twice in a row
+        val q = QuietLight(Geometry(35), 3L); val seen = ArrayList<QuietLight.Kind>(); val lit = HashMap<QuietLight.Kind, ArrayList<Float>>(); var step = 0f; var last = FloatArray(0)
+        for (k in 0 until 60 * 600) { q.step(1f / 60f, 0.2f, if (k / 90 % 3 == 0) k / 90 % 12 else -1, 1f); if (seen.lastOrNull() != q.kind) seen += q.kind
+            if (last.isNotEmpty()) step = maxOf(step, q.light.indices.maxOf { kotlin.math.abs(q.light[it] - last[it]) }); last = q.light.copyOf(); if (k % 30 == 0) lit.getOrPut(q.kind) { ArrayList() } += q.light.count { it > 0.15f }.toFloat() / q.light.size }
+        println("SYNC pictures $seen lit ${lit.map { it.key.name + " %.2f".format(it.value.average()) }} step $step")
+        assertEquals(QuietLight.Kind.entries.toSet(), seen.toSet()); assertTrue("$seen", (2 until seen.size).all { seen[it] != seen[it - 2] }); assertTrue("$step", step < 0.03f); for ((k, v) in lit) assertTrue("$k: ${v.average()}", v.average() in 0.08..0.6)
+        assertTrue("the heads only glow: ${heads.max()}", heads.max() < 0.25f); assertTrue("everywhere: ${places.size}", places.size > 15); assertTrue("with the drum it is gone: $late", late < 0.1f)
+    }
+
+    /** Nobody chooses a style, and the strongest passages are Levels MAX – but only where it was allowed, never in the quiet, never for guests, and not for ever. */
+    @Test fun atItsStrongest() {
+        class Run(val storm: Float, val quietStorm: Int, val fast: Int, val travel: Float, val calmTravel: Float, val eyes: Int, val speed: Float, val white: Int, val top: Float)
+        val song = { LabSong("long party", 126.0, listOf(LabPart("quiet", 32, pad = 0.04f, tune = 0.05f), LabPart("party", 192, kick = 0.9f, snare = 0.25f, hats = 0.12f, bass = 0.3f, pad = 0.09f, tune = 0.15f), LabPart("rest", 32, pad = 0.04f, tune = 0.05f))) }
+        fun run(max: Boolean, guest: Boolean = false): Run { val s = song(); val cfg = installedConfig().copy(guestMode = guest); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735)
+            var storm = 0; var quiet = 0; var n = 0; var calmN = 0; val ups = ArrayDeque<Int>(); var fast = 0; var up = false; var eyes = 0; var way = 0f; var calmWay = 0f; var speed = 0f; var white = 0; var top = 0f; val px = FloatArray(2); val py = FloatArray(2)
+            for (k in 0 until (s.seconds * 60).toInt() - 60) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = k / 60f; val strong = t in 25f..104f
+                var d = 0f; f.heads.forEachIndexed { i, h -> val fx = cfg.fixtures[i]; val a = (h.px - px[i]) * fx.panSpanDeg; val b = (h.py - py[i]) * fx.tiltSpanDeg; if (k > 60) { d += kotlin.math.hypot(a, b) / 2f; speed = maxOf(speed, kotlin.math.abs(a) * 60f, kotlin.math.abs(b) * 60f) }; px[i] = h.px; py[i] = h.py
+                    if (h.dimmer > 0.02f && inTheEyes(fx, cfg.profile(fx.profileId)!!, h.px, h.py)) eyes++ }
+                if (strong) { n++; way += d; if (e.stage2.storm) storm++; if (f.heads[0].rgb == 0xFFFFFF) white++ } else if (t < 14f) { calmN++; calmWay += d; if (e.stage2.storm) quiet++ }
+                val v = f.heads.maxOf { it.dimmer }; top = maxOf(top, v); if (v > 0.5f && !up) { up = true; ups.addLast(k) } else if (v < 0.2f) up = false; while (ups.isNotEmpty() && k - ups.first() > 60) ups.removeFirst(); fast = maxOf(fast, ups.size) }
+            return Run(storm.toFloat() / n, quiet, fast, way / n * 60f, calmWay / calmN * 60f, eyes, speed, white, top) }
+        val (no, yes, guest) = listOf({ run(false) }, { run(true) }, { run(true, true) }).parallelStream().map { it() }.toList()
+        println("SYNC max: storm ${yes.storm} flashes ${yes.fast} travel ${yes.travel} calm ${yes.calmTravel} fastest ${yes.speed}; without: flashes ${no.fast} travel ${no.travel} calm ${no.calmTravel}; guest: ${guest.storm} ${guest.fast}")
+        assertTrue("storm ${yes.storm}", yes.storm in 0.4f..0.95f); assertEquals("none in the quiet", 0, yes.quietStorm); assertTrue("as fast as Levels MAX: ${yes.fast}", yes.fast in 5..18); assertTrue(yes.top > 0.95f)
+        assertEquals("nobody allowed it", 0f, no.storm); assertTrue("${no.fast} flashes in a second", no.fast <= 3); assertEquals("not for guests", 0f, guest.storm); assertTrue("${guest.fast}", guest.fast <= 3)
+        for (x in listOf(no, yes)) { assertTrue("strong music moves them: ${x.travel}", x.travel > 80f && x.travel > 4f * x.calmTravel); assertEquals("light in somebody's eyes", 0, x.eyes); assertTrue("motors: ${x.speed}", x.speed < 325f) }
+        // it ends with the show, with another effect, and after its time – then the show goes on without it
+        val st = ReplayLab.state().copy(syncMax = true); assertTrue(st.stormy); assertTrue(!ReplayLab.state().stormy); assertTrue(!st.copy(duo = "", mode = Mode.PARTY).after(st).syncMax); assertTrue(st.copy(brightness = 0.5f).after(st).syncMax)
+        val over = st.afterMax(); assertTrue(!over.syncMax); assertEquals(Duos.SYNC2, over.duo); val c = MaxClock(); assertTrue(!c.over(0, st.stormy, true, 60)); assertTrue(!c.over(3_599_000, st.stormy, true, 60)); assertTrue(c.over(3_600_000, st.stormy, true, 60))
+        // the sliders of nobody: little for the quiet, everything for the strong
+        val lo = Sync2Settings().following(0f); val hi = Sync2Settings().following(1f); assertTrue(lo.movement < 30 && lo.white == 0 && hi.movement == 100 && hi.intensity == 100); assertEquals(hi, hi.checked()); assertTrue(Sync2Settings().auto)
     }
 
     /** The old one is still there, and nothing of the new one touches it. */
@@ -64,7 +118,7 @@ class SuperSync2Test {
 
 /** What must never happen, with everything turned up. */
 class SuperSync2SafetyTest {
-    private val wild = Sync2Settings(intensity = 100, bass = 100, movement = 100, diversity = 100, colour = 100, drop = 100, complexity = 100, preset = "CUSTOM", audioOffsetMs = 150, motionOffsetMs = 300, motionSmoothing = 0)
+    private val wild = Sync2Settings(auto = false, intensity = 100, bass = 100, movement = 100, diversity = 100, colour = 100, drop = 100, complexity = 100, preset = "CUSTOM", audioOffsetMs = 150, motionOffsetMs = 300, motionSmoothing = 0)
     private val greedy = Taste(mapOf("a:EXPLOSION" to 1f, "h:FAN_OPENING" to 1f, "d:BIG_BANG" to 1f), move = 1f, bass = 1f, variety = 1f, soft = -1f, votes = 99)
 
     @Test fun everythingAtMost() {
@@ -84,7 +138,8 @@ class SuperSync2SafetyTest {
         val r = Room(); repeat(15 * 60) { r.play() }; var most = 0f; repeat(120) { most = maxOf(most, r.light(r.play())) }; assertTrue("it was playing: $most", most > 0.05f)
         val none = AudioFeatures(silent = true); var f = r.play(); repeat(5 * 60) { f = r.e.step(ReplayLab.DT, none, r.st) }
         println("SYNC silence: wall ${r.light(f)} beams ${r.beams(f)} of $most"); assertTrue("the wall ${r.light(f)}", r.light(f) < 0.35f * most && r.light(f) < 0.05f); assertTrue("the beams ${r.beams(f)}", r.beams(f) < 0.05f)
-        var back = 0f; repeat(6 * 60) { back = maxOf(back, r.light(r.play())) }; assertTrue("it is back: $back", back > 0.4f * most)
+        val off = r.light(f); var back = 0f; repeat(6 * 60) { back = maxOf(back, r.light(r.play())) }; assertTrue("the quiet part is back: $back", back > 0.02f && back > 5f * off)
+        repeat(18 * 60) { back = maxOf(back, r.light(r.play())) }; assertTrue("and the drop after it: $back", back > 1.5f * most)
     }
 
     /** The button „Blackout” does not wait for the end of a figure. */
@@ -117,7 +172,9 @@ class SuperSync2EveningTest {
     @Test fun aWholeEvening() {
         val v = ReplayLab.evening(ReplayLab.programme(14, 3)); val n = v.effects.groupingBy { it.second }.eachCount(); val gaps = v.effects.groupBy({ it.second }, { it.first }).values.flatMap { t -> t.zipWithNext { a, b -> b - a } }
         println("SYNC evening ${(v.seconds / 60).toInt()} min: ${n.size} effects, ${v.moves.map { it.second }.distinct().size} moves, ${v.palettes.distinct().size} palettes, ${v.accents.size} accents, ${v.plans.distinct().size} of ${v.plans.size} drops differ, repetition ${v.scores.average().toInt()}, most ${n.values.max()}x, nearest ${gaps.minOrNull()?.toInt()} s")
-        assertTrue("${n.size} effects", n.size >= 70); assertTrue("moves", v.moves.map { it.second }.distinct().size >= 20); assertTrue("palettes", v.palettes.distinct().size >= 10); assertTrue("accents", v.accents.size >= 18)
+        assertTrue("${n.size} effects", n.size >= 70); assertTrue("moves", v.moves.map { it.second }.distinct().size >= 20); assertTrue("palettes ${v.palettes.distinct().size}", v.palettes.distinct().size >= 16)
+        val parts = v.palettes.map { LightPalette.byId(it)!! }.flatMap { p -> if (p.all) (0..5).toList() else listOf(LightPalette.part(p.main), LightPalette.part(p.second)) }.filter { it >= 0 }.groupingBy { it }.eachCount(); println("SYNC parts of the circle ${parts.toSortedMap()} in ${v.palettes.size} palettes, one after another ${v.palettes.take(24)}")
+        assertTrue("every colour has its turn: $parts", (0..5).all { (parts[it] ?: 0) >= 0.08f * parts.values.sum() } && parts.values.max() < 0.3f * parts.values.sum()); assertTrue("accents", v.accents.size >= 18)
         assertTrue("one effect ${n.values.max()} times", n.values.max() <= 5); assertTrue("it came again after ${gaps.min()} s", gaps.min() > 45f); assertTrue("two drops alike in a row", v.plans.zipWithNext().none { (a, b) -> a == b })
         assertTrue("every choice says why", v.whys.all { it.length > 12 }); assertTrue("repetition ${v.scores.average()}", v.scores.average() < 40)
     }

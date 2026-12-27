@@ -58,6 +58,7 @@ class SyncScreensTest {
     @Test fun oneTapFromTheFirstPage() {
         prepare(); rule.setContent { GeoVilaTheme { AppRoot() } }; shot("70-sync-usa", 2)
         rule.onAllNodesWithText("SUPER SYNC 2.0").onFirst().performScrollTo(); rule.onAllNodesWithText("Pornește").onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("epilepsie", substring = true).assertExists(); assertTrue(!ShowController.state.value.syncMax); shot("70b-sync-intrebare"); rule.onNodeWithText("Da, la maxim").performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.syncMax)
         assertEquals(Duos.SYNC2, ShowController.state.value.duo); assertEquals(Mode.DJ, ShowController.state.value.mode)
         rule.onNodeWithText("Super Sync 2.0").assertExists()
         Thread.sleep(1500); assertNotNull("the page has nothing to show", ShowController.frame.value.sync2)
@@ -65,12 +66,19 @@ class SyncScreensTest {
 
     @Test fun show() {
         prepare(); page(0); shot("71-sync-show", 14)
+        // nothing to choose: it follows the music, and the fast flashes are asked about
+        assertTrue(ShowController.state.value.sync2.auto); rule.onNodeWithText("Festival").assertDoesNotExist()
+        rule.onNodeWithText("⚡ La maxim în părțile puternice: oprit").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("Fără clipiri rapide").performClick(); rule.waitForIdle(); assertTrue(!ShowController.state.value.syncMax)
+        rule.onNodeWithText("⚡ La maxim în părțile puternice: oprit").performClick(); rule.waitForIdle(); rule.onNodeWithText("Da, la maxim").performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.syncMax)
+        rule.onNodeWithText("⚡ La maxim în părțile puternice: pornit").performClick(); rule.waitForIdle(); assertTrue(!ShowController.state.value.syncMax)
+        rule.onNodeWithText("Vreau eu alt stil sau alte reglaje").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Festival").performScrollTo().performClick(); rule.waitForIdle()
-        assertEquals("FESTIVAL", ShowController.state.value.sync2.preset); assertTrue(ShowController.state.value.sync2.movement > 80)
+        assertEquals("FESTIVAL", ShowController.state.value.sync2.preset); assertTrue(ShowController.state.value.sync2.movement > 80); assertTrue(!ShowController.state.value.sync2.auto)
         val was = ShowController.taste.value.votes
         rule.onNodeWithText(Feedback.LIKE.label).performScrollTo().performClick(); rule.waitForIdle(); assertEquals(was + 1, ShowController.taste.value.votes)
         rule.onNodeWithText("Ce muzică pui?".uppercase()).performScrollTo(); shot("72-sync-reglaje")
         rule.onNodeWithText("Lounge").performScrollTo().performClick(); assertEquals("LOUNGE", ShowController.state.value.sync2.genre)
+        rule.onNodeWithText("Înapoi la automat").performScrollTo().performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.sync2.auto)
         ShowController.forgetTaste(); assertEquals(0, ShowController.taste.value.votes)
     }
 

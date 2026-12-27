@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.installedConfig
+import ro.geovila.lightstudio.core.stormy
 import ro.geovila.lightstudio.core.Duos
 import ro.geovila.lightstudio.core.after
 import ro.geovila.lightstudio.core.ArtNet
@@ -231,7 +232,9 @@ object ShowController {
     private fun feedbackFile() = File(app.filesDir, "feedback.jsonl")
     fun forgetTaste() { keepTaste(Taste()); learnedPen.execute { try { feedbackFile().delete() } catch (_: Exception) {} } }
     /** Super Sync 2.0 in one tap, with the settings it had. */
-    fun superSync2() = setState { st -> if (st.duo == Duos.SYNC2 && st.mode == Mode.DJ && !st.blackout) st else Duos.byId(Duos.SYNC2)!!.apply(st).copy(noMusic = false) }
+    /** [max] = everybody in the room knows that it may flash fast where the music is strongest. */
+    fun superSync2(max: Boolean = false) = setState { st -> (if (st.duo == Duos.SYNC2 && st.mode == Mode.DJ && !st.blackout) st else Duos.byId(Duos.SYNC2)!!.apply(st).copy(noMusic = false)).copy(syncMax = max) }
+    fun syncMax(on: Boolean) = setState { it.copy(syncMax = on && it.duo == Duos.SYNC2) }
     inline fun editSync2(crossinline block: (Sync2Settings) -> Sync2Settings) = setState { it.copy(sync2 = block(it.sync2).checked()) }
 
     // ---- the diary of a session, with white flashes at the beginning by which a film can be laid over it
@@ -616,7 +619,7 @@ object ShowController {
     val maxLeft = MutableStateFlow(0)
     private fun maxTick() {
         val now = android.os.SystemClock.elapsedRealtime(); val minutes = config.value.safety.maxMinutes
-        if (maxClock.over(now, Duos.storms(state.value.duo), live, minutes)) Handler(Looper.getMainLooper()).post { setState { it.afterMax() } }
+        if (maxClock.over(now, state.value.stormy, live, minutes)) Handler(Looper.getMainLooper()).post { setState { it.afterMax() } }
         maxLeft.value = maxClock.left(now, minutes)
     }
     private fun sleepTick() {
@@ -981,7 +984,7 @@ object ShowController {
                         l.queueFrame(dest, engine.mapper.universes, wallOut)
                     }
                 }
-                val dmxInt = 1f / (if (fr.storm || Duos.storms(st.duo)) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
+                val dmxInt = 1f / (if (fr.storm || st.stormy) maxOf(cfg.dmxNode.fps, 40) else cfg.dmxNode.fps);          // 40 is what DMX itself can carry
                 dmxAcc = minOf(dmxAcc + dt, 2f * dmxInt)
                 if (dmx != null && cfg.dmxNode.ip.isNotBlank() && dmxAcc >= dmxInt - 0.004f) {
                     dmxAcc = (dmxAcc - dmxInt).coerceAtLeast(0f)

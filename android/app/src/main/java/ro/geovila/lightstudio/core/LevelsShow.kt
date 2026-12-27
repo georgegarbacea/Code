@@ -60,10 +60,10 @@ class LevelsShow(private val g: Geometry) {
     private fun left(col: Int) = col < NUM_PROFILES / 2
 
     /** The drop of a song that is known by heart: the first blow, white, in this very frame – the dark before it was used to get ready. */
-    fun strike(phase: Float) { k = 1f; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f }
+    fun strike(phase: Float, ready: Boolean = false) { k = 1f; if (ready) { worn = -1f; wornFor = 1f }; beats = 0; n = 0; figure = Figure.ALL; white = 1f; lowFor = 0f; bassAge = 0f; since = 9f; lastTick = -1; whiteHeads = true; early = phase > 0.5f }
     private var early = false
 
-    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true) {
+    fun step(dt: Float, on: Boolean, a: AudioFeatures, m: MusicMoment, beat: Boolean, kick: Boolean, fast: Boolean = false, storm: Boolean = false, coloured: Boolean = false, quickWall: Boolean = true, push: Boolean = false) {
         k += ((if (on) 1f else 0f) - k) * min(1f, dt * 5f); if (!on && k < 0.01f) { k = 0f; stormy = false; return }
         if (on) { stormy = storm && fast; inColour = stormy && coloured }
         t += dt; since += dt; bassAge += dt
@@ -72,6 +72,7 @@ class LevelsShow(private val g: Geometry) {
         val was = stage
         stage = when {
             a.silent -> Stage.LOW
+            push -> Stage.PEAK          // somebody else has decided that now is the time
             !climbing && (m.part == SongPart.BREAK || m.part == SongPart.INTRO || a.breakdown) && a.energy < 0.4f -> Stage.LOW
             // the storm goes on over loud music in which the bass cannot be heard for a while: the beat carries it
             bassAge > 2.2f && !(stormy && a.energy > 0.42f && a.bpm > 0f) -> if (climbing) Stage.CLIMB else Stage.LOW
