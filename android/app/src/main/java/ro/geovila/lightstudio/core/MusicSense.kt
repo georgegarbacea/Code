@@ -81,9 +81,9 @@ class MusicSense {
     private val short = FloatArray(BANDS); private val long = FloatArray(BANDS)
     private var kicks = -1; private var snares = -1; private var hats = -1; private var dens = 0f; private var sinceKick = 9f; private var lowSlow = 0f
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
-    private var raw = 0f
+    private var raw = 0f; private var trust = 1f
 
-    fun reset() { marks.forEach { it.reset() }; loud.reset(); energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f }
+    fun reset() { marks.forEach { it.reset() }; loud.reset(); energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -134,8 +134,10 @@ class MusicSense {
         val prior = when (part) { SongPart.DROP -> 0.95f; SongPart.CHORUS -> 0.84f; SongPart.BUILD -> 0.45f; SongPart.VERSE -> 0.5f; SongPart.BREAK -> 0.2f; SongPart.INTRO -> 0.15f; SongPart.SILENCE -> 0f }
         // four things, none of them the volume: how loud it is for this song, the drum and its weight, how busy it is, how much of the range is filled
         val weight = smoothstep(-14f, -3f, lowShare)
+        // applause, voices, a tap that runs: loud and busy, but no beat that anybody could count
+        trust += ((smoothstep(0.10f, 0.30f, a.bpmConfidence)) - trust) * min(1f, dt / (if (a.bpmConfidence > 0.2f) 1.5f else 5f)); val song = 0.34f + 0.36f * trust
         val own = 0.28f * body * (0.45f + 0.55f * max(pulse, perc)) + 0.32f * pulse * (0.35f + 0.65f * weight) * (0.55f + 0.45f * tempo) * (0.6f + 0.4f * perc) + 0.25f * perc + 0.18f * smoothstep(0.25f, 0.9f, full) + 0.16f * climb
-        val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.5f)).coerceIn(0f, 0.7f + 0.3f * pulse)          // the last third belongs to the drum: a climb without it is still a climb
+        val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.5f)).coerceIn(0f, song + 0.3f * pulse * trust)          // the last third belongs to the drum: a climb without it is still a climb
         open = max(open, max(smoothstep(15f, 120f, seconds), if (part == SongPart.CHORUS && known > 0.6f) 0.65f else 0f)); val held = 0.7f + 0.3f * open
         raw += (min(e, held) - raw) * min(1f, dt * (if (e > raw) 2.6f else 1.3f)); energy = 100f * (1.06f * raw).coerceIn(0f, 1f)
 

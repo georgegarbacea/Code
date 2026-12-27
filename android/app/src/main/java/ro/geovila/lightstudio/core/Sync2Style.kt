@@ -222,3 +222,16 @@ class EffectSelector(seed: Long) {
     }
     fun reset() = lastBar.clear()
 }
+
+/**
+ * How long the light is on its way from the loudspeaker, added up from what is known (block of sound, frames a second) and
+ * what is only assumed (buffers of the phone, Wi-Fi, motors).  An estimate for the screen; the truth is on a film.
+ */
+object LatencyGuess {
+    private const val HOP = 512f / 44.1f; private const val PHONE = 25f; private const val WINDOW = 15f; private const val FRAME = 8f; private const val WIFI = 6f; private const val DMX_FRAME = 23f; const val MOTOR = 80f
+    /** Light that answers a sound nobody could expect. */
+    fun wall(ledFps: Int) = (HOP + PHONE + WINDOW + FRAME + 500f / ledFps.coerceAtLeast(1) + WIFI).toInt()
+    fun heads(dmxFps: Int) = (HOP + PHONE + WINDOW + FRAME + 500f / dmxFps.coerceAtLeast(1) + WIFI + DMX_FRAME).toInt()
+    /** What is left of it on a beat that is expected: the light leaves [lead] milliseconds before it. The clock itself runs late by what the ear needs. */
+    fun expected(all: Int, lead: Int) = all - lead
+}

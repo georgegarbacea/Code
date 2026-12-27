@@ -51,9 +51,10 @@ data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 
 
         /**
          * The map, drawn when the song is over and both its past and its future are known.  [loud] = dB, [bass] = 0..1, one
-         * value for every step of [print]; [marks] = drops shown by hand while it played.
+         * value for every step of [print]; [marks] = drops shown by hand while it played, [heard] = drops the show played by ear:
+         * after a long climb nothing is missing before the drop, so the map alone does not see it.
          */
-        fun of(name: String, print: List<Int>, loud: List<Float>, bass: List<Float>, beats: List<Float>, bpm: Float, marks: List<Float> = emptyList()): LearnedSong {
+        fun of(name: String, print: List<Int>, loud: List<Float>, bass: List<Float>, beats: List<Float>, bpm: Float, marks: List<Float> = emptyList(), heard: List<Float> = emptyList()): LearnedSong {
             val n = minOf(print.size, loud.size, bass.size); val r = SongPrinter.RATE
             // fullness: loudness, and the bass on top of it, which is what a drop brings back
             val e = FloatArray(n) { max(loud[it], -70f) + 10f * bass[it] }; val sum = FloatArray(n + 1); for (i in 0 until n) sum[i + 1] = sum[i] + e[i]
@@ -61,7 +62,7 @@ data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 
             val low = FloatArray(n + 1); for (i in 0 until n) low[i + 1] = low[i] + bass[i]
             fun mean(s: FloatArray, a: Int, b: Int): Float { val x = a.coerceIn(0, n); val y = b.coerceIn(0, n); return if (y <= x) s[min(n, x)] - s[max(0, min(n, x) - 1)] else (s[y] - s[x]) / (y - x) }
             val plain = LearnedSong(name, print.take(n), bpm, emptyList(), emptyList(), beats)
-            fun marked(s: LearnedSong) = marks.fold(s) { a, m -> a.withDrop(m) }
+            fun marked(s: LearnedSong) = heard.fold(marks.fold(s) { a, m -> a.withDrop(m) }) { a, h -> if (a.drops.any { abs(it - h) < 12f }) a else a.withDrop(h) }
             if (n < 300) return marked(plain)
             val calm = FloatArray(n) { mean(sum, it - 10, it + 10) }; val sorted = calm.copyOf().also { it.sort() }
             val lo = sorted[n / 10]; val hi = sorted[n - 1 - n / 8]; val span = hi - lo
@@ -100,11 +101,12 @@ class SongGuide {
     @Volatile var songs: List<LearnedSong> = emptyList()
         set(v) { synchronized(this) { field = v; on?.let { o -> on = v.firstOrNull { it.name == o.name && it.print.size == o.print.size } } } }
     private val ear = SongPrinter()
+    private val between = List(3) { SongPrinter(phase = 0.025f * (it + 1)) }          // the same music between the steps: a place in a loop is told from the next round only when both prints are taken at the same moments
     private var on: LearnedSong? = null; private var t = 0f; private var fixT = 0f; private var bad = 0; private var off = 0
     private var fired = -1f; private var lastPart: SongPart? = null; private var kicks = 0; private var quiet = 0f
     // ---- learning
     private var book: SongPrinter? = null; private var name = ""
-    private val loud = ArrayList<Float>(); private val bass = ArrayList<Float>(); private val beats = ArrayList<Float>(); private val marks = ArrayList<Float>()
+    private val loud = ArrayList<Float>(); private val bass = ArrayList<Float>(); private val beats = ArrayList<Float>(); private val marks = ArrayList<Float>(); private val heard = ArrayList<Float>()
     private var beatN = -1; private var learnT = 0f; private var hush = 0f; private val tempos = ArrayList<Float>()
     /** Seconds heard of the song that is being learned; -1 = none is, 0 = it waits for the music. */
     val learning: Float @Synchronized get() = if (book == null) -1f else if (loud.isEmpty()) 0f else learnT
@@ -112,19 +114,22 @@ class SongGuide {
     val at: Float get() = t
 
     @Synchronized fun learn(n: String) { cancel(); name = n; book = SongPrinter(LONGEST, true); on = null; hush = 0f; learnT = 0f }
-    @Synchronized fun cancel() { book = null; loud.clear(); bass.clear(); beats.clear(); marks.clear(); tempos.clear(); beatN = -1 }
+    @Synchronized fun cancel() { book = null; loud.clear(); bass.clear(); beats.clear(); marks.clear(); heard.clear(); tempos.clear(); beatN = -1 }
     /** The song is over: its map, or null if too little was heard. */
     fun finish(): LearnedSong? {
         val draw: () -> LearnedSong = synchronized(this) {
             val p = book?.all().orEmpty(); val end = min(p.size, loud.size) - (hush * SongPrinter.RATE).toInt()
             if (end < LEAST_S * SongPrinter.RATE) { cancel(); return null }
-            val n = name; val l = loud.take(end); val b = bass.take(end); val bt = beats.filter { it < end / SongPrinter.RATE }; val m = marks.toList(); val tp = tempos.sorted()
-            cancel(); { LearnedSong.of(n, p.take(end), l, b, bt, if (tp.isEmpty()) 0f else tp[tp.size / 2], m) }
+            val n = name; val l = loud.take(end); val b = bass.take(end); val bt = beats.filter { it < end / SongPrinter.RATE }; val m = marks.toList(); val h = heard.toList(); val tp = tempos.sorted()
+            cancel(); { LearnedSong.of(n, p.take(end), l, b, bt, if (tp.isEmpty()) 0f else tp[tp.size / 2], m, h) }
         }
         return draw()
     }
     /** The drop is now: while learning it is noted, in a known song it is put on the map (the new map is returned). */
     @Synchronized fun dropHere(): LearnedSong? { if (book != null) { if (learnT > 1f) marks += learnT; return null }; return on?.withDrop(t) }
+
+    /** The show has just played a drop by ear: for the map of the song being learned. */
+    @Synchronized fun dropHeard() { if (book != null && learnT > 1f) heard += learnT }
 
     /** True once: the song being learned has ended by itself. */
     @Synchronized fun ended() = book != null && learnT > LEAST_S && (hush > 4f || learnT > LONGEST / SongPrinter.RATE - 2f)
@@ -139,7 +144,7 @@ class SongGuide {
             return null
         }
         if (songs.isEmpty()) return null
-        val ticked = ear.feed(a, dt); val kick = a.kickCount != kicks; kicks = a.kickCount
+        val ticked = ear.feed(a, dt); if (on == null) for (b in between) b.feed(a, dt); val kick = a.kickCount != kicks; kicks = a.kickCount
         val s = on ?: return null
         t += dt; quiet = if (a.silent) quiet + dt else 0f
         if (quiet > 4f || t > s.seconds + 1f) { lose(); return null }
@@ -169,19 +174,22 @@ class SongGuide {
 
     /** Looks for the last seconds in every learned song; not on the engine's thread.  True = found one. */
     fun search(): Boolean {
-        val q: IntArray; val long: IntArray; val list: List<LearnedSong>; val stamp: Long
-        synchronized(this) { if (on != null || book != null || songs.isEmpty()) return false; q = ear.last(SongPrinter.QUERY) ?: return false; long = ear.last(min(300, (ear.seconds * SongPrinter.RATE).toInt())) ?: q; list = songs; stamp = ear.total }
+        val q: IntArray; val long: List<IntArray>; val late: List<Float>; val list: List<LearnedSong>; val stamp: Long
+        synchronized(this) { if (on != null || book != null || songs.isEmpty()) return false; q = ear.last(SongPrinter.QUERY) ?: return false; val all = listOf(ear) + between; long = all.map { e -> e.last(min(600, (e.seconds * SongPrinter.RATE + 0.5f).toInt())) ?: IntArray(0) }; late = all.map { it.since }; list = songs; stamp = ear.total }
         class Hit(val s: LearnedSong, val o: Int, val d: Float)
         val hits = ArrayList<Hit>()
         for (s in list) { val p = s.print.toIntArray(); for (o in 0..p.size - q.size) { val d = SongPrinter.at(q, p, o, SongPrinter.MATCH + 0.04f); if (d < SongPrinter.MATCH + 0.04f) hits += Hit(s, o, d) } }
         val top = hits.minByOrNull { it.d } ?: return false; if (top.d > SongPrinter.MATCH) return false
         // the same loop comes back in many songs: of the places that fit, the one whose past fits as well
-        fun past(h: Hit): Float { val n = min(long.size, h.o + q.size); return SongPrinter.at(long.copyOfRange(long.size - n, long.size), h.s.print, h.o + q.size - n) }
-        val fit = hits.filter { it.d < top.d + 0.05f }.map { it to past(it) }.sortedBy { it.second }; val (h, d) = fit[0]
-        val rival = fit.firstOrNull { it.first.s !== h.s || abs(it.first.o - h.o) > 20 }
-        if (rival != null && rival.second < d + 0.02f && long.size < 250) return false                // not sure yet: listen on
+        class Fit(val s: LearnedSong, val end: Int, val by: Int, val d: Float)
+        fun past(h: Hit): Fit { var best = Fit(h.s, h.o + q.size, 0, 1f)
+            for ((i, l) in long.withIndex()) if (l.size >= q.size) for (k in -1..1) { val end = h.o + q.size + k; val n = min(l.size, end); val d = SongPrinter.at(l.copyOfRange(l.size - n, l.size), h.s.print, end - n); if (d < best.d) best = Fit(h.s, end, i, d) }
+            return best }
+        val fit = hits.filter { it.d < top.d + 0.1f }.map { past(it) }.sortedBy { it.d }; val h = fit[0]; val d = h.d
+        val rival = fit.firstOrNull { it.s !== h.s || abs(it.end - h.end) > 20 }
+        if (rival != null && rival.d < d + (if (long[0].size < 160) 0.05f else 0.02f) && long[0].size < 450) return false                // not sure yet: listen on, meanwhile the show goes by ear
         synchronized(this) { if (on != null || book != null || songs.none { it === h.s }) return false
-            on = h.s; t = (h.o + q.size + (ear.total - stamp)) / SongPrinter.RATE; fixT = 0f; bad = 0; off = 0; lastPart = null
+            on = h.s; t = (h.end + (ear.total - stamp)) / SongPrinter.RATE + late[h.by]; fixT = 0f; bad = 0; off = 0; lastPart = null
             fired = h.s.drops.lastOrNull { it < t - 0.2f } ?: -1f }
         return true
     }

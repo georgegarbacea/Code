@@ -1,5 +1,6 @@
 package ro.geovila.lightstudio.core
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -374,17 +375,22 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     var mapper = Mapper(cfg); private set
     private val director = PartyDirector(seed - 12)
     var mh = MovingHeadShow(cfg.fixtures.size); private set
+    private var tiltWas = FloatArray(0)             // where the tilt of each head was told to go in the frame before, for Super Sync 2.0
     private var eyeT = FloatArray(0)                // per head: still dark after it has passed the height of the eyes
     private var headRest = 0f; private var driveK = 0f; private var dusk = 0f
     private var pumpEnv = 0f; private var pumpK = 0f; private var pumpWait = 0f
     private var levels = LevelsShow(Geometry(cfg.rows))
-    private var sync = SyncShow(Geometry(cfg.rows))
+    var sync = SyncShow(Geometry(cfg.rows))
     /** Super Sync 2.0: the lighting director (see [SuperSync2]). */
     var stage2 = SuperSync2(Geometry(cfg.rows), cfg.fixtures.size, seed + 6L); private set
     private val seed2 = seed + 6L
     @Volatile var taste = Taste()
     /** The test for [AppConfig.headsOffsetMs]: wall and heads flash together, white, again and again. */
     @Volatile var twin = false
+    /** The flashes of [twin] (and of [marking]) follow a clock from outside – the clicks of the phone; null = their own. */
+    @Volatile var blink: Boolean? = null
+    /** The mark at the beginning of a recorded session: dark, and white as long as [blink] says so; the heads stay where they are. */
+    @Volatile var marking = false
     private var twinT = 0f
     /** The heads stand still and shine on the ceiling, so that a colour or a pattern can be looked at and chosen. */
     @Volatile var pose = false
@@ -875,7 +881,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         // a quick effect may rise over a softly lit room, up to the level chosen for the whole installation
         val lift = if (wall.now == null && (fx.now == null || fx.now == QuickFx.FREEZE)) bright else max(bright, st.brightness)
         val target = if (st.blackout) 0f else lift * master
-        level += (target - level) * min(1f, dt * (if (st.blackout || fx.now != null || wall.now != null) 6f else 3f))
+        level += (target - level) * min(1f, dt * (if (st.blackout) 18f else if (fx.now != null || wall.now != null) 6f else 3f))
         if (st.blackout && level < 0.01f) level = 0f
         if (storm && hush == 0f) level = target          // nobody sees it: the blow comes at full strength
 
@@ -981,14 +987,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             h.rgb = if (one[i] >= 0) one[i] else if (own) h.rgb else 0xFFFFFF; h.gobo = max(0, st.headGobo); h.prism = max(0, st.headPrism)
             h.ring = if (h.dimmer == 0f) 0 else if (st.headRing >= 0) st.headRing else FixtureDmx.fullBright(h.rgb)
         }
-        if (twin) {
-            val lit = twinT > 2.5f && twinT % TWIN_S < 0.12f
+        if (twin || marking) {
+            val lit = blink ?: (twinT > 2.5f && twinT % TWIN_S < 0.12f)
             mix.d.fill(if (lit) 1f else 0f)
             for (h in mh.heads) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0; h.strobe = 0f; h.dimmer = if (lit) 1f else 0f; h.ring = if (lit) 0xFFFFFF else 0 }
         }
         if (hush < 0.5f) for (h in mh.heads) h.ring = 0          // the ring knows no half light: in the dark before a drop it is out
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
-        if (eyeT.size != cfg.fixtures.size) eyeT = FloatArray(cfg.fixtures.size)
+        if (eyeT.size != cfg.fixtures.size) { eyeT = FloatArray(cfg.fixtures.size); tiltWas = FloatArray(cfg.fixtures.size) { Float.NaN } }
         cfg.fixtures.forEachIndexed { i, fx ->
             val h = mh.heads[i]; val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
             if (cfg.guardDance && fx.onFloor && prof.kind == "head" && mh.currentProgram != MhProgram.MANUAL) {
@@ -996,6 +1002,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (!deep(fx, prof)) h.py *= frontScale(fx, prof, h.px, h.py)
                 else if (atTheDancers(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S + dt
             }
+            // what the guard asks for can be quicker than the motor: then the order goes as fast as it can follow, and the beam is dark until it is there
+            if (stage2.k > 0f && prof.kind == "head" && !tiltWas[i].isNaN()) { val step = fx.maxTiltSpeed.coerceAtLeast(20f) * dt / max(1f, fx.tiltSpanDeg); val got = tiltWas[i] + (h.py - tiltWas[i]).coerceIn(-step, step)
+                if (abs(h.py - got) * fx.tiltSpanDeg > 2f) eyeT[i] = max(eyeT[i], 2.5f * dt); h.py = got }
+            tiltWas[i] = h.py
             if (inTheEyes(fx, prof, h.px, h.py)) eyeT[i] = EYE_WAIT_S else eyeT[i] = max(0f, eyeT[i] - dt)
             if (eyeT[i] > 0f) h.dimmer = 0f
         }
@@ -1009,7 +1019,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
             val first = mapper.map(mix, level * hush * rise)
-            universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt)) mapper.map(mix, level * hush * rise) else first
+            universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first
             preview = Frame(mix.rows)
             val k = level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale
             for (i in mix.d.indices) preview.d[i] = mix.d[i] * k

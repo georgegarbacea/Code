@@ -104,7 +104,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         // the scale of the show: the music first, then the kind of music and the slider – a loud ballad stays a ballad
         val want = (sense.energy * (0.7f + 0.005f * set.intensity) + (if (sense.energy > 6f) genre.lift else 0) - 10f * taste.soft).coerceIn(0f, 100f).let { if (it > 68f && form.now != Section.DROP && form.now != Section.PEAK && form.now != Section.CHORUS) 68f + (it - 68f) * 0.5f else it }.let { if (plan != null) max(it, 72f + 0.2f * set.intensity) else it }          // something is kept for what is still to come
         e += (want - e) * min(1f, dt * (if (form.now == Section.DROP) 8f else 3f)); energy = e.toInt(); val q = e / 100f
-        top = (0.45f + 0.55f * set.intensity / 60f).coerceIn(0.4f, 1f) * (1f - 0.18f * taste.soft.coerceAtLeast(0f))
+        top = (0.45f + 0.55f * set.intensity / 60f).coerceIn(0.4f, 1.25f) * (1f - 0.18f * taste.soft.coerceAtLeast(0f))
         since += dt; sinceHit += dt; beatAge += dt; snapAge += dt; sinceSnare += dt; dropT += dt
 
         if (!begun) { begun = true; pending = false; colours.choose(energy, form.now, genre, set.colour, memory, t, taste); memory.colours.add(palette.id, t); changeBase("început"); changeMove(null); changeAccents(); changeGroups() }
@@ -263,7 +263,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val still = 1f - (set.movement / 100f + 0.3f * taste.move).coerceIn(0f, 1f)
         val m = asked ?: pick(HeadMove.entries.filter { energy in it.minimumEnergy - 5..it.maximumEnergy + 5 && it != heads.move }.ifEmpty { listOf(HeadMove.SLOW_DRIFT, HeadMove.STATIC) }.map { h ->
             var s = 10f - abs(energy - h.optimalEnergy) / 5f + (if (h in base.compatibleMovingHeadPatterns) 7f else 0f) - 12f * memory.moves.recent(h.name, t, 180f) + 4f * taste.of("h:" + h.name)
-            if (h.beats <= 8) s -= 5f * max(0f, still - 0.4f) / 0.6f
+            if (h.beats <= 8) s += -5f * max(0f, still - 0.4f) / 0.6f + (if (e > 45f) 5f * max(0f, 0.4f - still) / 0.4f else 0f)
             if (form.now.calm) s += if (h.beats >= 32) 5f else -3f; if (form.now == Section.SOLO && h == HeadMove.SEARCHLIGHT) s += 6f; if (form.now == Section.BUILDUP && (h == HeadMove.CENTER_CONVERGENCE || h == HeadMove.FAN_CLOSING)) s += 8f
             if ((h == HeadMove.CENTER_CONVERGENCE || h == HeadMove.FAN_CLOSING) && form.now != Section.BUILDUP && form.now != Section.PRE_CHORUS) s -= 5f
             h to s }, 1.8f + 1.5f * variety(), rng)
@@ -340,7 +340,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     fun guard(mix: Frame, scale: Float, dt: Float): Boolean {
         if (k <= 0f) return false
         val rows = g.rows; var all = 0f; var held = false
-        for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f; for (i in from until to step 3) { val v = max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])).coerceIn(0f, 1f); lin += v * v }; lin *= scale * scale / (6 * rows)
+        for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f; for (i in from until to step 3) { val v = (max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])) * scale).coerceIn(0f, 1f); lin += v * v }; lin /= 6 * rows
             val f = if (strobeOk) 1f else sqrt(guards[s].step(dt, lin)); if (f < 0.999f) { held = true; for (i in from until to) mix.d[i] *= f }; all += lin * f * f / 2f }
         budget.step(dt, sqrt(all)); return held
     }
@@ -357,8 +357,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
      */
     fun drive(dt: Float, states: List<HeadState>, sides: IntArray, limits: List<HeadLimits>, profile: FixtureProfile?, picked: IntArray, ownPalette: Palette?, goboPick: Int, prismPick: Int, ringPick: Int, haze: Boolean, dark: Boolean) {
         val q = e / 100f; val spb = clock.spb; val moving = (set.movement / 50f).coerceIn(0.15f, 1.7f) * genre.move * (1f + 0.4f * taste.move)
-        val size = ((0.3f + 0.7f * q.pow(0.8f)) * (0.4f + 0.6f * moving)).coerceIn(0.12f, 1f) * (1f - 0.55f * charge * (if (heads.move == HeadMove.CENTER_CONVERGENCE) 0f else 1f)); val speed = ((0.16f + 0.84f * q.pow(0.9f)) * (0.45f + 0.55f * moving)).coerceIn(0.1f, 1f)
-        heads.step(dt, clock.pos, spb, sides, limits, states, size, speed, if (move.beats in 16..31 && e > 70f && set.movement > 35) 2f else 1f, (0.6f * set.motionSmoothing / 100f + 0.4f * (1f - q)).coerceIn(0f, 1f), frozen > 0f || form.now == Section.PRE_DROP || last.silent, set.motionOffsetMs / 1000f)
+        val size = ((0.3f + 0.7f * q.pow(0.8f)) * (0.2f + 0.8f * moving)).coerceIn(0.08f, 1f) * (1f - 0.55f * charge * (if (heads.move == HeadMove.CENTER_CONVERGENCE) 0f else 1f)); val speed = ((0.16f + 0.84f * q.pow(0.9f)) * (0.3f + 0.7f * moving)).coerceIn(0.08f, 1f)
+        heads.step(dt, clock.pos, spb, sides, limits, states, size, speed, if (move.beats in 16..31 && e > 90f - 0.4f * set.movement && set.movement > 35 || move.beats in 6..15 && set.movement > 65 && e > 55f && taste.move > -0.3f) 2f else 1f, (0.6f * set.motionSmoothing / 100f + 0.4f * (1f - q)).coerceIn(0f, 1f), frozen > 0f || form.now == Section.PRE_DROP || last.silent, set.motionOffsetMs / 1000f)
         // ---- what they wear
         sinceWheel += dt; wheelT = max(0f, wheelT - dt); val wheel = profile?.colors.orEmpty(); val hidden = dark || hushed > 0.4f || level < 0.02f
         val offBeat = clock.phase in 0.4f..0.62f; val may = wheelT <= 0f && (hidden && sinceWheel > 0.3f || sinceWheel > max(1.8f, 4f * spb) && (offBeat || sinceWheel > 9f * spb))

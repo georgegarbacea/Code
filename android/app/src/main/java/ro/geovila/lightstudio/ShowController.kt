@@ -38,6 +38,13 @@ import ro.geovila.lightstudio.core.UserScene
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
 import ro.geovila.lightstudio.core.TestRecorder
+import ro.geovila.lightstudio.core.Feedback
+import ro.geovila.lightstudio.core.SongFileReader
+import ro.geovila.lightstudio.core.SongReport
+import ro.geovila.lightstudio.core.Sync2Settings
+import ro.geovila.lightstudio.core.Sync2View
+import ro.geovila.lightstudio.core.SyncTrace
+import ro.geovila.lightstudio.core.Taste
 import ro.geovila.lightstudio.core.ShowState
 import ro.geovila.lightstudio.core.AiDirector
 import ro.geovila.lightstudio.core.Choreo
@@ -81,6 +88,7 @@ class UiFrame(
     val moment: MusicMoment = MusicMoment(), val choreo: Choreo = Choreo.NONE, val stage: String = "", val effectId: String = "", val paletteId: String = "",
     val quick: QuickFx? = null, val play: PlayInfo? = null,
     val song: String = "", val songPart: SongPart? = null, val songAt: Float = 0f, val toDrop: Float = -1f,      // a learned song that is playing, seconds
+    val sync2: Sync2View? = null,                        // what the director of Super Sync 2.0 hears and why it does what it does
 )
 
 data class LinkStatus(
@@ -152,11 +160,14 @@ object ShowController {
             smartPalette = prefs.getBoolean("smartPalette", true), smooth = prefs.getFloat("smooth", 0.5f),
             headFx = prefs.getString("headFx", "auto")!!, headPalette = prefs.getString("headPalette", "auto")!!, headColor = prefs.getInt("headColor", -1), headColorR = prefs.getInt("headColorR", -1),
             headGobo = prefs.getInt("headGobo", -1), headPrism = prefs.getInt("headPrism", -1), headRing = prefs.getInt("headRing", -1),
+            sync2 = try { prefs.getString("sync2", null)?.let { ConfigJson.decodeFromString(Sync2Settings.serializer(), it).checked() } ?: Sync2Settings() } catch (_: Exception) { Sync2Settings() },
         ).let { st -> if (st.mode == Mode.DJ) Duos.byId(prefs.getString("duo", "")!!)?.takeIf { !Duos.flashes(it.id) }?.apply(st) ?: st else st }
         songs = try { File(app.filesDir, "music_memory.json").takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(SongMemory.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         songCount.value = songs.size
         learned.value = try { learnedFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(ListSerializer(LearnedSong.serializer()), it.readText()) } ?: emptyList() } catch (_: Exception) { emptyList() }
         guide.songs = learned.value
+        taste.value = try { tasteFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(Taste.serializer(), it.readText()) } ?: Taste() } catch (_: Exception) { Taste() }
+        engine.taste = taste.value
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
         recallAdmin()
         initialised = true
@@ -184,7 +195,7 @@ object ShowController {
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
             .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth)
-            .putString("headFx", s.headFx).putString("headPalette", s.headPalette).putInt("headColor", s.headColor).putInt("headColorR", s.headColorR).putInt("headGobo", s.headGobo).putInt("headPrism", s.headPrism).putInt("headRing", s.headRing).putString("duo", s.duo).apply()
+            .putString("sync2", ConfigJson.encodeToString(Sync2Settings.serializer(), s.sync2)).putString("headFx", s.headFx).putString("headPalette", s.headPalette).putInt("headColor", s.headColor).putInt("headColorR", s.headColorR).putInt("headGobo", s.headGobo).putInt("headPrism", s.headPrism).putInt("headRing", s.headRing).putString("duo", s.duo).apply()
     }
 
     // ------------------------------------------------------------------ test recording (rhythm and lights, never sound)
@@ -204,18 +215,106 @@ object ShowController {
     fun stopRecording() { recorder?.stop(); endRecording() }
     private fun endRecording() { val r = recorder ?: return; recorder = null; AudioAnalyzer.tap = null; recordLeft.value = 0; recording.value = r.text() }
 
+    // ------------------------------------------------------------------ Super Sync 2.0
+    /** What the owner liked; only on this phone. */
+    val taste = MutableStateFlow(Taste())
+    private fun tasteFile() = File(app.filesDir, "taste.json")
+    private fun keepTaste(t: Taste) { taste.value = t; if (initialised) engine.taste = t; learnedPen.execute { try { tasteFile().writeText(ConfigJson.encodeToString(Taste.serializer(), t)) } catch (_: Exception) {} } }
+    /** One of the buttons under the show: it counts for what is running in this moment. */
+    fun feedback(f: Feedback) {
+        if (!initialised) return
+        val on = engine.stage2.running(); keepTaste(taste.value.after(f, on)); trace?.user(f.name)
+        // with the music it was said about, on this phone only; the last few hundred
+        val v = lastView; val line = "{\"at\":${System.currentTimeMillis() / 1000},\"said\":\"${f.name}\",\"energy\":${v?.energy ?: -1},\"section\":\"${v?.section?.name ?: ""}\",\"bpm\":${v?.bpm?.toInt() ?: 0},\"bass\":\"${v?.bassEvent?.name ?: ""}\",\"on\":\"${on.joinToString(" ")}\"}\n"
+        learnedPen.execute { try { val l = feedbackFile(); if (l.length() > 60_000) l.writeText(l.readLines().takeLast(150).joinToString("\n", postfix = "\n")); l.appendText(line) } catch (_: Exception) {} }
+    }
+    private fun feedbackFile() = File(app.filesDir, "feedback.jsonl")
+    fun forgetTaste() { keepTaste(Taste()); learnedPen.execute { try { feedbackFile().delete() } catch (_: Exception) {} } }
+    /** Super Sync 2.0 in one tap, with the settings it had. */
+    fun superSync2() = setState { st -> if (st.duo == Duos.SYNC2 && st.mode == Mode.DJ && !st.blackout) st else Duos.byId(Duos.SYNC2)!!.apply(st).copy(noMusic = false) }
+    inline fun editSync2(crossinline block: (Sync2Settings) -> Sync2Settings) = setState { it.copy(sync2 = block(it.sync2).checked()) }
+
+    // ---- the diary of a session, with white flashes at the beginning by which a film can be laid over it
+    @Volatile private var trace: SyncTrace? = null
+    /** Seconds recorded so far; -1 = not recording. */
+    val traceAt = MutableStateFlow(-1)
+    /** The finished diary, ready to be sent. */
+    val traceFile = MutableStateFlow<File?>(null)
+    @Volatile private var clicks: ClickTrack? = null
+    private var markSeen = 0; private var markDue = 0; private var lastView: Sync2View? = null; private var viewN = 0
+    fun startTrace() {
+        if (!initialised || !live || trace != null) return
+        val dir = File(app.filesDir, "sync").also { it.mkdirs() }; val f = File(dir, "sesiune.jsonl")
+        val w = try { f.bufferedWriter() } catch (_: Exception) { return }
+        traceFile.value = null; markSeen = 0; markDue = 0; twinTest(false)
+        val pen = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "sync-trace").also { it.isDaemon = true } }
+        val tr = SyncTrace({ line -> try { pen.execute { try { w.write(line); w.write("\n") } catch (_: Exception) {} } } catch (_: Exception) {} }, BuildConfig.VERSION_NAME,
+            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.ROOT).format(java.util.Date()), config.value, state.value)
+        tracePen = { pen.execute { try { w.close() } catch (_: Exception) {}; traceFile.value = f }; pen.shutdown() }
+        clicks?.stop(); clicks = ClickTrack(MARKS).also { it.start() }; engine.blink = false; engine.marking = true
+        trace = tr; traceAt.value = 0
+    }
+    private var tracePen: (() -> Unit)? = null
+    fun stopTrace() { trace?.stop() }
+    private fun endTrace() { trace = null; traceAt.value = -1; if (engine.marking) { engine.marking = false; engine.blink = null; clicks?.stop(); clicks = null }; tracePen?.invoke(); tracePen = null }
+
+    /** The clicks of the phone say when the light has to be there; called on the show thread before each frame. */
+    private fun clickTick(now: Long) {
+        val c = clicks ?: return
+        engine.blink = c.lit(now)
+        if (engine.marking) {
+            val n = c.count(now); if (n != markSeen) { markSeen = n; markDue = n }
+            if (c.over(now)) { engine.marking = false; engine.blink = null; c.stop(); clicks = null }
+        }
+    }
+
+    /** Light and click together, from the phone's own loudspeaker, for a film: what the film shows between them is the way of the light. */
+    val clickTest = MutableStateFlow(false)
+    fun filmTest(on: Boolean) {
+        if (!initialised || trace != null) return
+        twinTest(on)
+        if (on && live) { clickTest.value = true; engine.blink = false; clicks = ClickTrack(0).also { it.start() } }
+    }
+
+    // ---- a song from a file of the owner's
+    /** 0..100 while a file is being read, -1 = none is. */
+    val songReading = MutableStateFlow(-1)
+    val songReport = MutableStateFlow<SongReport?>(null)
+    val songError = MutableStateFlow("")
+    @Volatile private var songStop = false
+    fun readSong(uri: android.net.Uri) {
+        if (!initialised || songReading.value >= 0) return
+        songReading.value = 0; songError.value = ""; songReport.value = null; songStop = false
+        Thread({
+            try {
+                val name = SongDecoder.nameOf(app, uri).take(40).ifEmpty { nextSongName() }; var reader: SongFileReader? = null
+                SongDecoder.decode(app, uri, { songStop }, { songReading.value = it }) { pcm, n, rate -> (reader ?: SongFileReader(name, rate, state.value.sync2, config.value).also { reader = it }).feed(pcm, n) }
+                val r = reader?.finish()
+                if (songStop) songError.value = "" else if (r == null) songError.value = "Nu am găsit sunet în fișier."
+                else {
+                    songReport.value = r
+                    r.song?.let { s -> writeLearned { l -> val was = l.firstOrNull { it.name == s.name }; val rest = l.filter { it.name != s.name }; rest + s.copy(storm = was?.storm == true, colours = was?.colours?.ifEmpty { null } ?: SongColours.fresh(rest)) } }
+                }
+            } catch (e: Exception) { songError.value = "Nu pot citi fișierul: ${e.message ?: e.javaClass.simpleName}" }
+            finally { songReading.value = -1 }
+        }, "song-file").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+    }
+    fun cancelSong() { songStop = true }
+
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
 
     /** Wall and heads flash together, white, so that the owner sees which of them is late (see [AppConfig.headsOffsetMs]). */
     val twin = MutableStateFlow(false)
     private var twinUntil = 0L
-    fun twinTest(on: Boolean) { if (!initialised) return; twin.value = on && live; twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.twin = twin.value }
+    fun twinTest(on: Boolean) { if (!initialised || trace != null) return; clicks?.stop(); clicks = null; engine.blink = null; clickTest.value = false; twin.value = on && live; twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.twin = twin.value }
     /** The heads stand still on the ceiling while a colour or a pattern is being picked; it ends by itself. */
     val pose = MutableStateFlow(false)
     private var poseUntil = 0L
     fun poseHeads(on: Boolean) { if (!initialised) return; pose.value = on && live; poseUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; engine.pose = pose.value }
     fun shiftHeads(ms: Int) { twinUntil = android.os.SystemClock.elapsedRealtime() + TWIN_MS; editConfig { it.copy(headsOffsetMs = ms.coerceIn(-MOST_OFFSET_MS, MOST_OFFSET_MS)) } }
     const val MOST_OFFSET_MS = 250
+    /** White flashes at the beginning of a recorded session. */
+    private const val MARKS = 4
     private const val TWIN_MS = 180_000L
 
     // ------------------------------------------------------------------ admin PIN
@@ -550,6 +649,7 @@ object ShowController {
     }
     // ---- „Învață piesa”: songs listened to once from the beginning to the end; the show then knows what comes next
     private val guide = SongGuide()
+    private var dropsPlayed = 0
     val learned = MutableStateFlow<List<LearnedSong>>(emptyList())
     /** Seconds heard of the song being learned; 0 = waiting for the music, -1 = none. */
     val learning = MutableStateFlow(-1f)
@@ -842,7 +942,20 @@ object ShowController {
             // before START the screen is only a preview: music modes are shown on the inner tempo
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val song = if (live && !stEff.noMusic) guide.step(mic, dt) else null
+            clickTick(now)
+            val made = System.nanoTime()
             val fr = synchronized(lock) { engine.song = song; safeStep(dt, mic, stEff) }
+            engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) guide.dropHeard() } }          // a song that is being learned gets the drop on its map
+            val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f
+            val view = if (!directed || !uiVisible && trace == null) null else if (viewN++ % 6 == 0 || lastView == null) engine.stage2.view() else lastView      // ten times a second is enough to read
+            lastView = view
+            trace?.let { tr ->
+                val said = ArrayList<String>(); while (engine.stage2.events.isNotEmpty()) said += engine.stage2.events.removeFirst()
+                tr.frame(dt, mic, fr, view, st, cfg, said, (System.nanoTime() - made) / 1e6f, ledFps, dmxFps, link?.sendErrors?.toInt() ?: 0, link?.lastError ?: "")
+                if (markDue > 0) { tr.mark(markDue, clicks?.heard == true); markDue = 0 }
+                if (traceAt.value != tr.t.toInt()) traceAt.value = tr.t.toInt()
+                if (tr.done || !live) { tr.stop(); endTrace() }
+            }
             val a = fr.audio
             playTick(fr.play, mic)
             recorder?.let { r -> r.frame(dt, mic, fr, st, ledFps, link?.sendErrors?.toInt() ?: 0); recordLeft.value = if (r.done) 0 else kotlin.math.ceil(r.left).toInt(); if (r.done) endRecording() }
@@ -890,6 +1003,7 @@ object ShowController {
                 beatCount = a.beatCount, powerW = fr.powerW, standby = fr.standby, limited = fr.safetyLimited, silent = a.silent, t = (now / 1_000_000_000.0 % 100000.0).toFloat(), micDb = mic.rmsDb, gateDb = mic.gateDb, learning = mic.learning, micSilent = mic.silent,
                 beatPhase = a.beatPhase, dmx = fr.dmx, moment = fr.moment, choreo = fr.choreo, stage = fr.stage, effectId = fr.effectId, paletteId = fr.paletteId, quick = fr.quick, play = fr.play,
                 song = song?.song?.name ?: "", songPart = song?.part, songAt = song?.t ?: 0f, toDrop = song?.toDrop ?: -1f,
+                sync2 = view,
             )
             // nothing to do when the screen is off and the show is not live: stop the thread
             if (!live && !uiVisible) { if (idleSince == 0L) idleSince = ms else if (ms - idleSince > 3000) {

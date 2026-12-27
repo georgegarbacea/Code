@@ -178,7 +178,8 @@ class Mapper(val cfg: AppConfig) {
     }
 
     /** Map a rendered frame. [level] is the master brightness 0..1. Returns one byte array per [universes] entry. */
-    fun map(frame: Frame, level: Float): Array<ByteArray> {
+    /** [most] = the scale is not to be greater than this: a picture that was made darker on purpose does not get the light back. */
+    fun map(frame: Frame, level: Float, most: Float = 1f): Array<ByteArray> {
         val out = blank()
         val gamma = cfg.safety.gamma
         val master = level.coerceIn(0f, 1f) * cfg.safety.maxLedBrightness; val top = cfg.safety.maxLedBrightness.pow(gamma)
@@ -211,7 +212,7 @@ class Mapper(val cfg: AppConfig) {
             lin += a
         }
         val limit = cfg.safety.powerLimitW
-        val scale = if (limit > 0 && power > limit) limit / power else 1f
+        val scale = minOf(most, if (limit > 0 && power > limit) limit / power else 1f)
         lastScale = scale
         lastPowerW = power * scale
         segments.forEachIndexed { si, s ->

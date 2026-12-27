@@ -158,15 +158,17 @@ data class SongMemory(val name: String, val print: List<Int>, val effect: String
  * bits: does the step from one band to the next grow or shrink against the moment before?  That pattern survives volume,
  * room and equaliser; eight seconds of it are looked for in the remembered songs.
  */
-class SongPrinter(longest: Int = LONGEST, private val keep: Boolean = false) {
+class SongPrinter(longest: Int = LONGEST, private val keep: Boolean = false, phase: Float = 0f) {          // [phase] = seconds its steps come later than those of another
     private val slow = FloatArray(NUM_BANDS); private val before = Array(3) { FloatArray(NUM_BANDS) }; private var n = 0
-    private var acc = 0f; private var first = true
+    private var acc = -phase; private var first = true
+    /** Seconds since the last step. */
+    val since: Float get() = acc
     private val buf = IntArray(longest); private var size = 0
     val seconds: Float get() = size / RATE
     /** Steps since the beginning, also those that have fallen out. */
     var total = 0L; private set
 
-    @Synchronized fun reset() { size = 0; n = 0; acc = 0f; first = true }
+    @Synchronized fun reset() { size = 0; n = 0; first = true }
     @Synchronized fun all(): List<Int> = buf.take(size)
     @Synchronized fun last(k: Int): IntArray? = if (size < k) null else buf.copyOfRange(size - k, size)
 
@@ -177,7 +179,7 @@ class SongPrinter(longest: Int = LONGEST, private val keep: Boolean = false) {
         for (i in 0 until NUM_BANDS) slow[i] += (a.bands[i] - slow[i]) * k
         acc += dt
         if (acc < 1f / RATE) return false
-        acc -= 1f / RATE; if (acc > 1f / RATE) acc = 0f
+        acc -= 1f / RATE; if (acc > 1f / RATE) acc %= 1f / RATE
         val old = before[n % 3]                              // three steps ago
         val more = n >= 3
         if (more) {

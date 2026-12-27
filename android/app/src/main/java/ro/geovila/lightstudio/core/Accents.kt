@@ -108,15 +108,17 @@ fun envelope(age: Float, attack: Float, hold: Float, release: Float): Float = wh
  * times within any second and not once more, whatever layers happened to come together.
  */
 class FlashGuard(private val most: Int = 3) {
-    private val times = ArrayDeque<Float>(); private var lo = 0f; private var hi = 0f; private var up = false; private var slow = false; private var from = 0f; private var clock = 0f
+    private val times = ArrayDeque<Float>(); private var lo = 0f; private var hi = 0f; private var up = false; private var slow = false; private var from = 0f; private var ref = 0f; private var clock = 0f
     var held = 0; private set
     /** How much of the wanted mean light [lum] may be shown now, 0..1. */
     fun step(dt: Float, lum: Float): Float {
         clock += dt; while (times.isNotEmpty() && clock - times.first() > 1.06f) times.removeFirst()
         var v = lum
-        if (!up) { if (v > lo + STEP) { if (times.size >= most) { v = lo + STEP * 0.95f; held++ } else { up = true; hi = v; from = lo; slow = true; times.addLast(clock) } } else lo = min(lo, v) }
+        if (!up) { if (v > lo + STEP) { if (times.size >= most) { v = lo + STEP * 0.95f; held++ } else { up = true; hi = v; from = lo; ref = v; slow = true; times.addLast(clock) } } else lo = min(lo, v) }
         else { hi = max(hi, v)
             if (slow && times.isNotEmpty()) { times[times.size - 1] = clock; if (v > from + 0.055f) slow = false }          // a slow brightening counts from where it can be seen
+            // light that climbs in steps is one flash, and it is as young as its last step
+            ref = min(ref, v); if (v > ref + 0.9f * STEP) { ref = v; if (times.isNotEmpty()) times[times.size - 1] = clock }
             if (v < hi - STEP) { up = false; lo = v } }
         return if (lum <= 1e-4f) 1f else v / lum
     }

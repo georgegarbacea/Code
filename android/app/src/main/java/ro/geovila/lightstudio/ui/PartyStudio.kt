@@ -108,7 +108,7 @@ fun rememberStarter(): Starter {
  * away in "Avansat", and nothing technical lives here: addresses, channels and limits are in Settings, behind the PIN.
  */
 @Composable
-fun PartyStudioScreen(onFun: () -> Unit = {}) {
+fun PartyStudioScreen(onFun: () -> Unit = {}, onSync: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by ShowController.state.collectAsState()
     val cfg by ShowController.config.collectAsState()
@@ -153,6 +153,7 @@ fun PartyStudioScreen(onFun: () -> Unit = {}) {
                     RoomView({ frameS.value }, cfg.headsWall, cfg.fixtures.map { it.side }, height = if (wide) 150.dp else 72.dp, floor = cfg.fixtures.map { it.onFloor }, pans = cfg.fixtures.map { it.panSpanDeg })
                 }
                 @Composable fun moods() {
+                    SyncCard(onSync)
                     SectionTitle("Atmosferă")
                     MoodGrid()
                     if (cfg.fixtures.isNotEmpty()) { SectionTitle("Panouri + Heads împreună"); DuoCards() }

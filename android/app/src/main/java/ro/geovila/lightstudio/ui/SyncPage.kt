@@ -1,0 +1,351 @@
+package ro.geovila.lightstudio.ui
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ro.geovila.lightstudio.ShowController
+import ro.geovila.lightstudio.core.AppConfig
+import ro.geovila.lightstudio.core.Duos
+import ro.geovila.lightstudio.core.Effects
+import ro.geovila.lightstudio.core.Feedback
+import ro.geovila.lightstudio.core.LatencyGuess
+import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.ShowGenre
+import ro.geovila.lightstudio.core.ShowState
+import ro.geovila.lightstudio.core.SongReport
+import ro.geovila.lightstudio.core.Sync2Preset
+import ro.geovila.lightstudio.core.Sync2Settings
+import ro.geovila.lightstudio.core.Sync2View
+
+private val SOFT = Color(0xFF232838)
+private val LEVELS = listOf("liniște", "emoțional", "chill", "încălzire", "groove", "dans", "club", "energie mare", "drop", "vârf de festival")
+internal fun ShowState.onSync2() = mode == Mode.DJ && duo == Duos.SYNC2 && !blackout
+private fun signed(v: Float) = (if (v > 0f) "+" else "") + "%.0f".format(v)
+
+/** The door to Super Sync 2.0 on the other pages: one tap starts everything, the next one opens its page. */
+@Composable
+fun SyncCard(onOpen: () -> Unit) {
+    val st by ShowController.state.collectAsState(); val status by ShowController.status.collectAsState(); val starter = rememberStarter()
+    val frameS = ShowController.frame.collectAsState(); val on = st.onSync2()
+    val line by remember { derivedStateOf { frameS.value.sync2?.let { "${it.section.label} · energie ${it.energy / 5 * 5}" } } }
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(Color(0xFF2A1F5C), Color(0xFF13283F)))).border(1.dp, if (on) C.cyan else C.violet.copy(alpha = 0.6f), shape).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("SUPER SYNC 2.0", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(if (on) line ?: "Merge" else "Regizorul de lumini: panouri și capete, după piesă", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (on && status.live) Text("›", color = Color.White, fontSize = 24.sp)
+        else Chip("Pornește", true) { ShowController.superSync2(); if (!status.live) starter.start(); onOpen() }
+    }
+}
+
+private enum class SyncTab(val label: String) { SHOW("Show"), WHY("De ce?"), TEST("Probe"), MORE("Avansat") }
+
+/** Super Sync 2.0 on a page of its own: what it hears, how it should be, why it does what it does, and the tools to measure it. */
+@Composable
+fun SyncScreen(first: Int = 0, onBack: () -> Unit) {
+    val ctx = LocalContext.current; val view = LocalView.current
+    val st by ShowController.state.collectAsState(); val cfg by ShowController.config.collectAsState(); val status by ShowController.status.collectAsState(); val other by ShowController.otherController.collectAsState()
+    val frameS = ShowController.frame.collectAsState(); val starter = rememberStarter()
+    var tab by rememberSaveable { mutableStateOf(SyncTab.entries[first]) }; val scroll = remember(tab) { ScrollState(0) }
+    DisposableEffect(Unit) { val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { view.keepScreenOn = was } }
+    Column(Modifier.fillMaxSize()) {
+        Hero(wallHeight = 104.dp, logo = 0f)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Chip("←", false) { onBack() }
+                Text("Super Sync 2.0", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                StatusDot(when { !status.live && other != null -> "Altă persoană"; !status.live -> "Oprit"; !status.wifi -> "Fără Wi-Fi"; cfg.ledNode.enabled && !status.ledOnline -> "LED nu răspunde"; st.blackout -> "Stins"; else -> "În direct" },
+                    if (status.live && status.wifi && (!cfg.ledNode.enabled || status.ledOnline)) C.ok else if (status.live) C.warn else C.muted)
+            }
+            LivePanel { frameS.value.sync2 }
+            SegmentRow(SyncTab.entries.map { it to it.label }, tab) { tab = it }
+            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (status.live && st.onSync2() && st.noMusic) Hint("E ales «Fără muzică»: luminile merg pe ritmul aplicației, nu pe piesă.", warn = true)
+                when (tab) {
+                    SyncTab.SHOW -> ShowTab(st)
+                    SyncTab.WHY -> WhyTab(cfg) { frameS.value.sync2 }
+                    SyncTab.TEST -> { TracePanel(status.live && st.onSync2()); FilmPanel(status.live); SongFilePanel() }
+                    SyncTab.MORE -> MoreTab(st, cfg)
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!status.live || !st.onSync2()) BigButton(if (!status.live && other != null) "Preia luminile" else "▶  Pornește Super Sync", Modifier.weight(1f), brush = C.accentCool, height = 50.dp) { ShowController.superSync2(); if (!status.live) starter.start() }
+                if (status.live) {
+                    BigButton("Stop", Modifier.weight(if (st.onSync2()) 1f else 0.5f), color = C.surface2, height = 50.dp) { ShowController.requestStop(ctx) }
+                    if (!st.blackout) BigButton("Blackout", Modifier.weight(if (st.onSync2()) 1.3f else 0.6f), color = Color(0xFF3A1D28), height = 50.dp) { ShowController.blackout(true) }
+                }
+            }
+        }
+    }
+}
+
+/** Energy as a number and as the line of the last minute, the part of the song, and how near a drop is. */
+@Composable
+private fun LivePanel(viewOf: () -> Sync2View?) {
+    val v by remember { derivedStateOf { viewOf() } }
+    val past = remember { FloatArray(TRAIL) { -1f } }; var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { past[n % TRAIL] = viewOf()?.energy?.toFloat() ?: -1f; n++; kotlinx.coroutines.delay(400) } }
+    val shape = RoundedCornerShape(18.dp); val s = v; val a = s?.let { rgbColor(it.palette.main) } ?: C.violet; val b = s?.let { rgbColor(it.palette.second) } ?: C.cyan
+    Row(Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.border, shape).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(78.dp)) {
+            Text(s?.energy?.toString() ?: "–", color = C.text, fontSize = 34.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(if (s == null) "energie" else LEVELS[s.level - 1], color = C.muted, fontSize = 10.5.sp, lineHeight = 12.sp, maxLines = 2)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(s?.section?.label?.replaceFirstChar { it.uppercase() } ?: "Aștept muzica", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(if (s != null && s.bpm > 0f) "${s.bpm.toInt()} BPM" else "", color = C.muted, fontSize = 13.sp, maxLines = 1)
+            }
+            Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+                n.let { now -> val step = size.width / (TRAIL - 1); val line = Path(); val fill = Path(); var open = false; var x0 = 0f
+                    for (i in 0 until TRAIL) { val e = past[(now + i) % TRAIL]; val x = i * step; val y = size.height * (1f - 0.96f * e.coerceIn(0f, 100f) / 100f)
+                        if (e < 0f) { if (open) { fill.lineTo(x - step, size.height); fill.lineTo(x0, size.height); fill.close() }; open = false }
+                        else if (!open) { line.moveTo(x, y); fill.moveTo(x, y); x0 = x; open = true } else { line.lineTo(x, y); fill.lineTo(x, y) } }
+                    if (open) { fill.lineTo(size.width, size.height); fill.lineTo(x0, size.height); fill.close() }
+                    drawLine(SOFT, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                    drawPath(fill, Brush.verticalGradient(listOf(a.copy(alpha = 0.55f), a.copy(alpha = 0.05f)))); drawPath(line, Brush.horizontalGradient(listOf(a, b)), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)) }
+            }
+            Bar("Drop", (s?.dropChance ?: 0) / 100f, if (s == null) "" else if (s.drop != null) "acum: ${s.drop.label}" else "${s.dropChance} %", C.pink)
+        }
+    }
+}
+private const val TRAIL = 150
+
+@Composable
+private fun Bar(label: String, v: Float, text: String, color: Color, wide: Int = 0) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = C.muted, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1, modifier = if (wide > 0) Modifier.width(wide.dp) else Modifier)
+        Canvas(Modifier.weight(1f).height(6.dp)) { val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+            drawRoundRect(SOFT, cornerRadius = r); if (v > 0.01f) drawRoundRect(color, size = androidx.compose.ui.geometry.Size(size.width * v.coerceIn(0f, 1f), size.height), cornerRadius = r) }
+        Text(text, color = C.text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+// ------------------------------------------------------------------------------------------ how it should be
+@Composable
+private fun ShowTab(st: ShowState) {
+    val s = st.sync2; var said by remember { mutableStateOf<Feedback?>(null) }
+    for (row in Sync2Preset.entries.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in row) { val on = s.preset == p.name; val shape = RoundedCornerShape(14.dp)
+            Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) Color(0xFF1C1B33) else C.surface).border(if (on) 1.5.dp else 1.dp, if (on) C.violet else SOFT, shape).clickable { ShowController.editSync2 { p.apply(it) } }.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                Text(p.label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(p.hint, color = C.muted, fontSize = 10.5.sp, lineHeight = 13.sp) } }
+    }
+    Panel("Cum ți se pare acum?") {
+        for (row in Feedback.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in row) FlatButton(f.label, Modifier.weight(1f), selected = said == f) { ShowController.feedback(f); said = f } }
+        LaunchedEffect(said) { if (said != null) { kotlinx.coroutines.delay(1500); said = null } }
+        Hint(if (said != null) "Am notat. Se schimbă treptat." else "Regizorul ține minte, pe acest telefon, și se schimbă puțin câte puțin.")
+    }
+    Panel("Reglaje") {
+        @Composable fun slide(label: String, v: Int, set: (Sync2Settings, Int) -> Sync2Settings) = LabeledSlider(label, v.toFloat(), 0f..100f, "$v") { x -> ShowController.editSync2 { set(it, Math.round(x)).copy(preset = Sync2Preset.CUSTOM.name) } }
+        slide("Intensitatea showului", s.intensity) { o, v -> o.copy(intensity = v) }
+        slide("Cât de mult contează basul", s.bass) { o, v -> o.copy(bass = v) }
+        slide("Mișcarea capetelor", s.movement) { o, v -> o.copy(movement = v) }
+        slide("Varietatea efectelor", s.diversity) { o, v -> o.copy(diversity = v) }
+        slide("Schimbarea culorilor", s.colour) { o, v -> o.copy(colour = v) }
+        slide("Puterea dropului", s.drop) { o, v -> o.copy(drop = v) }
+        slide("Cât de încărcat e showul", s.complexity) { o, v -> o.copy(complexity = v) }
+    }
+    Panel("Ce muzică pui?") {
+        ChipGroup(ShowGenre.entries.map { it.name to it.label }, s.genre) { g -> ShowController.editSync2 { it.copy(genre = g) } }
+        Hint("Aplicația nu ghicește genul. Pe «Automat» se ia numai după tempo, tobe și tărie.")
+    }
+}
+
+// ------------------------------------------------------------------------------------------ why
+@Composable
+private fun WhyTab(cfg: AppConfig, viewOf: () -> Sync2View?) {
+    val now by remember { derivedStateOf { viewOf() } }; val status by ShowController.status.collectAsState()
+    val v = now ?: run { Panel("Super Sync Analytics") { Hint("Pornește Super Sync și muzica: aici se vede, în timp real, ce aude și ce hotărăște.") }; return }
+    Panel("De ce acest efect?") {
+        Text(Effects.info(v.effectId).name, color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(v.why, color = C.text, fontSize = 13.sp, lineHeight = 18.sp)
+        if (v.whyParts.isNotEmpty()) { Text("Punctele lui, față de celelalte efecte", color = C.muted, fontSize = 11.5.sp)
+            for ((name, p) in v.whyParts.sortedByDescending { kotlin.math.abs(it.second) }.take(8)) Bar(name, kotlin.math.abs(p) / 20f, signed(p), if (p < 0f) C.danger else C.violet, 88) }
+    }
+    Panel("Ce se vede acum") {
+        Fact("Fond", Effects.info(v.effectId).name); Fact("Ritm", v.rhythm); Fact("Accente", v.accent); Fact("Capete", v.move.label)
+        Fact("Culori", v.palette.name); Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) { for ((c, w) in listOf(v.palette.main to 6f, v.palette.second to 3f, v.palette.accent to 1f)) Box(Modifier.weight(w).fillMaxHeight().background(rgbColor(c))) }
+        Bar("Buget de lumină", v.budget / 100f, "${v.budget} %", if (v.budget > 90) C.warn else C.ok, 100); Bar("Repetiție", v.repetition / 100f, "${v.repetition} %", if (v.repetition > 45) C.warn else C.ok, 100)
+        Text(v.aspects.entries.joinToString(" · ") { "${it.key} ${it.value}" }, color = C.muted, fontSize = 11.5.sp)
+    }
+    Panel("Ce aude") {
+        Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+            for ((i, b) in v.bands.withIndex()) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.fillMaxWidth().height(38.dp)) { val h = size.height * (0.04f + 0.96f * b.coerceIn(0, 100) / 100f); drawRect(if (i < 3) C.pink else if (i < 5) C.violet else C.cyan, Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h)) }
+                Text(BANDS.getOrElse(i) { "" }, color = C.muted, fontSize = 8.5.sp, maxLines = 1, softWrap = false) } }
+        Fact("Tempo", if (v.bpm > 0f) "${v.bpm.toInt()} BPM, sigur ${(100 * v.beatConfidence).toInt()} %" else "încă nu știu"); Fact("Bătaia", "${v.inBar} din măsură · măsura ${v.phraseBar} din frază")
+        Fact("Partea piesei", "${v.section.label}, sigur ${v.sectionConfidence} %"); Fact("Energie", "${v.energy} (${if (v.trend > 0.6f) "crește" else if (v.trend < -0.6f) "scade" else "constantă"})")
+        Fact("Bas", "${v.bassEnergy} · lovitură ${v.bassTransient}"); Fact("Medii / înalte", "${v.mid} / ${v.high}"); Fact("Ultimul eveniment", v.bassEvent?.label ?: "–")
+        if (v.clipping) Hint("Sunetul e prea tare pentru microfon: îndepărtează telefonul de boxă.", warn = true)
+    }
+    Panel("Viteza") {
+        Fact("Comenzi panouri", "%.0f pe secundă".format(status.ledFps)); Fact("Comenzi capete", "%.0f pe secundă".format(status.dmxFps)); Fact("Calcul", "sunet ${v.analysisUs} µs · regie ${v.directorUs} µs")
+        val w = LatencyGuess.wall(cfg.ledNode.fps); val h = LatencyGuess.heads(cfg.dmxNode.fps)
+        Fact("Întârziere, sunet neașteptat", "≈ $w ms panouri · ≈ $h ms capete"); Hint("Estimări din calcul, nu măsurători. Pe bătăile așteptate lumina pleacă mai devreme. Adevărul îl arată filmul, din «Probe».")
+        if (v.flashesHeld > 0) Fact("Fulgerări oprite pentru siguranță", "${v.flashesHeld}")
+    }
+}
+private val BANDS = listOf("sub", "bas", "bas sus", "medii j.", "medii", "medii s.", "prezență", "aer")
+
+@Composable
+private fun Fact(name: String, value: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(name, color = C.muted, fontSize = 12.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(0.42f)); Text(value, color = C.text, fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.58f))
+}
+
+// ------------------------------------------------------------------------------------------ tests
+/** „Record sync test”: the diary of the show, for a film made at the same time. */
+@Composable
+private fun TracePanel(ready: Boolean) {
+    val ctx = LocalContext.current; val at by ShowController.traceAt.collectAsState(); val file by ShowController.traceFile.collectAsState(); var msg by remember { mutableStateOf("") }
+    Panel("Înregistrează proba de sincron") {
+        if (at >= 0) {
+            Text(if (at < 7) "Clipesc alb, pentru film…" else "Înregistrez… ${ShowController.songClock(at.toFloat())}", color = C.ok, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Hint("Filmează cu alt telefon panourile și capetele, de la început până la sfârșit. Se oprește singură după 15 minute.")
+            BigButton("Gata", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { ShowController.stopTrace() }
+        } else {
+            Hint("1. Pornește filmarea pe alt telefon.  2. Apasă butonul: luminile clipesc alb de câteva ori.  3. Lasă piesa să cânte.  4. Trimite fișierul și filmul. În fișier sunt ritmul, deciziile și comenzile, fără sunet.")
+            BigButton("⏺  Începe proba", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp, enabled = ready) { msg = ""; ShowController.startTrace() }
+            if (!ready) Hint("Pornește întâi Super Sync.")
+            file?.let { f -> FlatButton("Trimite fișierul (${f.length() / 1024 + 1} KB)", Modifier.fillMaxWidth()) { msg = if (shareTrace(ctx, f)) "" else "Nu am putut pregăti fișierul (trebuie Android 10 sau mai nou)." } }
+        }
+        if (msg.isNotEmpty()) Hint(msg, warn = true)
+    }
+}
+
+@Composable
+private fun FilmPanel(live: Boolean) {
+    val on by ShowController.clickTest.collectAsState(); val cfg by ShowController.config.collectAsState()
+    DisposableEffect(Unit) { onDispose { if (ShowController.clickTest.value) ShowController.filmTest(false) } }
+    Panel("Cât întârzie lumina?") {
+        Hint(if (on) "Clic și lumină albă, în aceeași clipă, cam o dată pe secundă. Filmează 15 secunde cu încetinitorul (240 de cadre), cu telefonul acesta lângă tine: ce se vede între clic și lumină este drumul luminii."
+            else "Telefonul face un clic și cere luminilor să se aprindă exact atunci. Un film arată cu cât întârzie panourile și cu cât capetele. Oprește boxa Bluetooth înainte: clicul trebuie să iasă din telefon.")
+        BigButton(if (on) "Oprește" else "⏱  Pornește clicul și lumina", Modifier.fillMaxWidth(), color = if (on) C.surface2 else C.violet, height = 48.dp, enabled = live || on) { ShowController.filmTest(!on) }
+        if (on) Offsets(cfg) else if (!live) Hint("Apasă întâi Pornește.")
+    }
+}
+
+/** Which of the two waits for the other; only the difference counts, so one of them is always at zero. */
+@Composable
+private fun Offsets(cfg: AppConfig) {
+    val ms = cfg.headsOffsetMs; val most = ShowController.MOST_OFFSET_MS.toFloat()
+    LabeledSlider("Panourile așteaptă", ms.coerceAtLeast(0).toFloat(), 0f..most, "${ms.coerceAtLeast(0)} ms") { v -> ShowController.shiftHeads(Math.round(v / 5f) * 5) }
+    LabeledSlider("Capetele așteaptă", (-ms).coerceAtLeast(0).toFloat(), 0f..most, "${(-ms).coerceAtLeast(0)} ms") { v -> ShowController.shiftHeads(-Math.round(v / 5f) * 5) }
+}
+
+/** A song from the phone, read in a few seconds: where its drops are, and what the director would do. */
+@Composable
+private fun SongFilePanel() {
+    val p by ShowController.songReading.collectAsState(); val r by ShowController.songReport.collectAsState(); val bad by ShowController.songError.collectAsState()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) ShowController.readSong(u) }
+    Panel("Analizează o piesă din telefon") {
+        if (p >= 0) { Text("Citesc piesa… $p %", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); FlatButton("Renunț", Modifier.fillMaxWidth()) { ShowController.cancelSong() } }
+        else {
+            Hint("Alege un fișier audio al tău (MP3, M4A, FLAC, WAV). Aplicația îi face harta: tempo, părți, dropuri. Când piesa cântă în cameră, o recunoaște și pregătește dropul. Fișierul nu e copiat și nu pleacă nicăieri.")
+            BigButton("🎵  Alege piesa", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { try { pick.launch(arrayOf("audio/*")) } catch (_: Exception) {} }
+        }
+        r?.let { SongResult(it) }
+        if (bad.isNotEmpty()) Hint(bad, warn = true)
+    }
+}
+
+@Composable
+internal fun SongResult(r: SongReport) {
+    Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+        if (r.energy.isEmpty()) return@Canvas
+        val w = size.width / r.energy.size
+        for ((i, e) in r.energy.withIndex()) { val h = size.height * (0.04f + 0.96f * e / 100f); drawRect(androidx.compose.ui.graphics.lerp(C.cyan, C.pink, e / 100f), Offset(i * w + 1.dp.toPx(), size.height - h), androidx.compose.ui.geometry.Size((w - 2.dp.toPx()).coerceAtLeast(1f), h)) }
+        for (d in r.song?.drops ?: r.drops) { val x = size.width * d / (r.energy.size * 15f).coerceAtLeast(1f); drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx()) }
+    }
+    Hint("Coloanele: energia la fiecare 15 secunde. Linia albă: dropul.")
+    Text(r.text(), color = C.text, fontSize = 12.5.sp, lineHeight = 17.sp)
+}
+
+// ------------------------------------------------------------------------------------------ for those who measure
+@Composable
+private fun MoreTab(st: ShowState, cfg: AppConfig) {
+    val s = st.sync2; val taste by ShowController.taste.collectAsState(); var ask by remember { mutableStateOf(false) }
+    @Composable fun slide(label: String, v: Int, to: Float, unit: String, step: Int, set: (Sync2Settings, Int) -> Sync2Settings) = LabeledSlider(label, v.toFloat(), 0f..to, "$v$unit") { x -> ShowController.editSync2 { set(it, Math.round(x / step) * step) } }
+    Panel("Timpii") {
+        slide("Lumina pornește înaintea bătăii", s.audioOffsetMs, 150f, " ms", 5) { o, v -> o.copy(audioOffsetMs = v) }
+        Offsets(cfg)
+        slide("Motoarele pornesc mai devreme", s.motionOffsetMs, 300f, " ms", 10) { o, v -> o.copy(motionOffsetMs = v) }
+        Hint("Valorile de pornire sunt estimări. Schimbă-le după un film, nu după ureche.")
+    }
+    Panel("Bătaia") {
+        ToggleRow("Prezice bătaia", "Oprit = lumina răspunde numai după ce aude", s.beatPrediction) { v -> ShowController.editSync2 { it.copy(beatPrediction = v) } }
+        slide("Cât de sigur trebuie să fie", s.beatConfidence, 100f, " %", 5) { o, v -> o.copy(beatConfidence = v) }
+        slide("Mișcare lină a capetelor", s.motionSmoothing, 100f, "", 5) { o, v -> o.copy(motionSmoothing = v) }
+        FlatButton("Valorile de la început", Modifier.fillMaxWidth()) { val d = Sync2Settings(); ShowController.editSync2 { it.copy(audioOffsetMs = d.audioOffsetMs, motionOffsetMs = d.motionOffsetMs, beatPrediction = d.beatPrediction, beatConfidence = d.beatConfidence, motionSmoothing = d.motionSmoothing) }; ShowController.shiftHeads(0) }
+    }
+    Panel("Ce a învățat de la tine") {
+        Hint(if (taste.votes == 0) "Încă nimic. Butoanele de pe pagina «Show» îl învață." else "${taste.votes} ${if (taste.votes == 1) "răspuns" else "răspunsuri"}. Nu schimbă niciodată limitele de siguranță.")
+        if (taste.votes > 0) FlatButton("Uită tot ce a învățat", Modifier.fillMaxWidth()) { ask = true }
+    }
+    Panel("Super Sync-ul de dinainte") {
+        Hint("Versiunea 3 a rămas în aplicație, neschimbată.")
+        FlatButton("🎼 Treci la Super Sync 3", Modifier.fillMaxWidth(), selected = st.duo == Duos.SYNC) { ShowController.setState { Duos.byId(Duos.SYNC)!!.apply(it) } }
+    }
+    if (ask) androidx.compose.material3.AlertDialog({ ask = false }, containerColor = C.surface, title = { Text("Uit ce am învățat?") },
+        confirmButton = { androidx.compose.material3.TextButton({ ShowController.forgetTaste(); ask = false }) { Text("Uită", color = C.danger) } }, dismissButton = { androidx.compose.material3.TextButton({ ask = false }) { Text("Nu", color = C.muted) } })
+}
+
+/** The diary goes among the downloads of the phone, then Android's own "send" sheet opens. */
+private fun shareTrace(ctx: android.content.Context, f: java.io.File): Boolean = try {
+    if (android.os.Build.VERSION.SDK_INT < 29) false else {
+        val name = "GeoVila-sincron-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.ROOT).format(java.util.Date(f.lastModified())) + ".jsonl"
+        val v = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream"); put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS) }
+        val u = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+        ctx.contentResolver.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Trimite proba de sincron").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    }
+} catch (_: Exception) { false }
