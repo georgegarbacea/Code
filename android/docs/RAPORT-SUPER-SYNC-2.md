@@ -10,25 +10,25 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 15 | 14 | 319 / 172 | 61 | 1.1 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 30 ms (+24) | 27 ms | 3 / 3 | 11 | 13 | 11 | 319 / 170 | 62 | 1.7 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | 16 ms | 3 / 2 | 7 | 8 | 9 | 139 / 161 | 8 | 1.1 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 10 | 22 | 320 / 172 | 129 | 1.4 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 9 | 17 | 319 / 171 | 117 | 1.0 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 31 ms (-32) | 31 ms | 3 / 2 | 7 | 10 | 13 | 319 / 171 | 111 | 1.0 ms |
-| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-27) | 29 ms | 3 / 3 | 8 | 10 | 20 | 319 / 172 | 117 | 1.2 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 25 ms (-26) | 25 ms | 3 / 3 | 11 | 12 | 13 | 319 / 259 | 106 | 1.4 ms |
-| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 14 | 319 / 171 | 102 | 1.1 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 12 | 14 | 319 / 171 | 89 | 1.0 ms |
-| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 9 | 7 | 24 | 26 / 163 | 2 | 1.1 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 16 | 16 | 319 / 172 | 84 | 1.1 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 3 | 0 | 2 / 20 | 0 | 1.0 ms |
-| applause | – | – | 0 din 0 | – | – | 0 / 0 | 6 | 6 | 0 | 46 / 20 | 1 | 1.1 ms |
-| talking | – | – | 0 din 0 | – | – | 3 / 2 | 7 | 7 | 0 | 319 / 146 | 7 | 0.8 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-24) | 25 ms | 3 / 3 | 8 | 10 | 10 | 319 / 172 | 125 | 1.1 ms |
-| long climb 126 | 96 % | 99 % | 1 din 1 | 35 ms (-33) | 33 ms | 3 / 3 | 21 | 18 | 18 | 319 / 172 | 72 | 1.3 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 15 | 17 | 196 / 165 | 17 | 1.0 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 26 ms (+17) | 24 ms | 3 / 3 | 11 | 12 | 11 | 289 / 159 | 26 | 1.1 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 33 ms (+33) | 33 ms | 3 / 1 | 7 | 8 | 10 | 43 / 19 | 7 | 1.4 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 9 | 23 | 166 / 68 | 31 | 1.3 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 7 | 6 | 18 | 152 / 86 | 19 | 1.5 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 7 | 19 | 66 / 45 | 9 | 1.4 ms |
+| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 10 | 18 | 166 / 67 | 19 | 1.6 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 28 ms | 3 / 3 | 9 | 10 | 15 | 59 / 260 | 9 | 1.6 ms |
+| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 8 | 16 | 210 / 172 | 31 | 1.0 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 19 | 166 / 43 | 23 | 1.2 ms |
+| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 9 | 6 | 25 | 23 / 19 | 5 | 1.4 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 173 | 18 | 1.7 ms |
+| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 3 | 0 | 22 / 20 | 2 | 1.2 ms |
+| applause | – | – | 0 din 0 | – | – | 1 / 0 | 6 | 5 | 0 | 25 / 20 | 5 | 1.7 ms |
+| talking | – | – | 0 din 0 | – | – | 2 / 1 | 7 | 7 | 0 | 30 / 20 | 7 | 1.5 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 28 ms (-27) | 28 ms | 3 / 3 | 8 | 9 | 12 | 59 / 23 | 8 | 1.4 ms |
+| long climb 126 | 96 % | 99 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 24 | 16 | 18 | 285 / 172 | 22 | 1.5 ms |
 
-Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 84 99 85 92 99 99 42 16 58 99 99 74
+Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
 
 Cum se citește:
 
@@ -40,23 +40,23 @@ Cum se citește:
 
 | | |
 |---|---|
-| Efecte diferite | 97 |
-| Mișcări ale capetelor | 28 din 28 |
+| Efecte diferite | 99 |
+| Mișcări ale capetelor | 27 din 28 |
 | Palete | 19 din 20 |
 | Accente | 26 |
 | Feluri de drop | 10 în 22 de dropuri, niciodată același de două ori la rând |
-| Cel mai des folosit efect | de 4 ori |
-| Cel mai repede a revenit un efect | după 146 de secunde |
-| Scorul de repetiție (0 = nimic la fel) | 12 din 100 |
+| Cel mai des folosit efect | de 5 ori |
+| Cel mai repede a revenit un efect | după 88 de secunde |
+| Scorul de repetiție (0 = nimic la fel) | 13 din 100 |
 
 ### Presetările (câte trei piese fiecare)
 
 | | Mișcarea capetelor | Lumina panourilor |
 |---|---|---|
-| Chill | 20 °/s | 0,28 |
-| Echilibrat | 37 °/s | 0,40 |
-| Club | 105 °/s | 0,47 |
-| Festival | 101 °/s | 0,51 |
+| Chill | 25 °/s | 0,32 |
+| Echilibrat | 26 °/s | 0,38 |
+| Club | 73 °/s | 0,42 |
+| Festival | 97 °/s | 0,42 |
 
 ### Siguranța, cu toate cursoarele la maxim și cu reglaje greșite dinadins
 
@@ -375,7 +375,7 @@ Pornește de la două filme de la cabană și de la analiza lor, câte un rând 
 | la întâmplare, «La maxim» | – | 58–61 % | 52–53 % | 67 % | 66–67 % |
 | **Piesa lentă cu voce**: panourile răspund la | 10 % | 29–31 % | 32–34 % | 98 % | 99 % |
 | la întâmplare | 12 % | 26–28 % | 22–23 % | 54–55 % | 54–56 % |
-| panourile sau capetele | – | 46–51 % | 50–51 % | 99 % | 99 % |
+| panourile sau capetele | – | 46–51 % | 50–51 % | 98–99 % | 99–100 % |
 | Clipiri pe secundă, cel mult, pe fiecare jumătate de perete și pe cap (fără «La maxim») | – | 3 | 3 | 3 | 3 |
 
 Coloana «Film» arată lumina văzută de telefon pe panourile adevărate, cu versiunea instalată atunci. Nu se poate pune cifră lângă cifră cu simularea: telefonul își schimbă singur expunerea și vede numai o parte din perete.
@@ -421,13 +421,13 @@ Coloana «Film» arată lumina văzută de telefon pe panourile adevărate, cu v
 * La prima ascultare aplicația nu are de unde ști că basul se întoarce. La 72,8 s lumina sare de la jumătate la 79–83 % chiar pe lovitură, la 102,3 s de la vreo 18 la vreo 50 %. La 131,9 s prima lovitură primește numai o treaptă, iar lumina plină vine cu o bătaie mai târziu. La piesa știută toate trei cad pe lovitură, la 81–84 %, după o clipă de întuneric.
 * În al doilea crescendo (până la secunda 132) lumina nu urcă la prima ascultare, ci scade puțin. Când piesa e știută, urcă.
 * În pauza de după secunda 100 lumina scade la jumătate la prima ascultare. La piesa știută rămâne sus, fiindcă pauza duce spre drop, și se stinge numai în ultima jumătate de secundă dinaintea lui.
-* În 4.8.0 razele mergeau chiar mai repede când energia era mică. Acum e invers.
+* În Sandstorm, razele din 4.8.0 mergeau chiar mai repede când energia era mică. Acum e invers. La piesa lentă viteza nu urmează energia: rămâne mică tot timpul (în medie 3–5°/s).
 
 ### Mișcarea capetelor, mai fină
 
 Mișcarea mare obosește la o petrecere lungă. Acum mișcarea e pe trei trepte, care trec lin una în alta:
 
-* **Ritm slab și mediu:** capul plutește încet pe tavan, cu 4–9 grade pe secundă, fără opriri și fără smucituri. În rază se învârte un model, ca o floare, prin prisma rotitoare a capului. Între lovituri rămâne o lumină mică, ca floarea să se vadă tot timpul (aprinsă 88–96 % din timp). Un model rămâne cel puțin un sfert de minut; când se schimbă, lumina scade, discurile se mută în întuneric și lumina revine.
+* **Ritm slab și mediu:** capul plutește încet pe tavan, cu 4–9 grade pe secundă, fără opriri și fără smucituri. În rază se învârte un model, ca o floare, prin prisma rotitoare a capului. Între lovituri rămâne o lumină mică, ca floarea să se vadă tot timpul (aprinsă 86–95 % din timp); loviturile florii sunt mai blânde decât la ritm puternic. Un model rămâne cel puțin un sfert de minut; când se schimbă, lumina scade, discurile se mută în întuneric și lumina revine.
 * **Ritm puternic:** se mișcă și capul, în medie cu 15–22 de grade pe secundă.
 * **După albul de la drop:** razele se deschid larg câteva secunde.
 

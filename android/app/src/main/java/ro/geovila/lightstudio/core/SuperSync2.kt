@@ -742,7 +742,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             var v = max(own, headEnv[s] * lerp(0.4f + 0.6f * q, 1.1f, hard) * (1f - 0.85f * lull)) * lerp(heads.move.light(b, side), 1f, 0.6f * hard) * lerp(top, max(top, 1f), hard * min(1f, set.intensity / 50f)) * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
             if (plan != null && dropBeat < 1f) v = max(v, dropSize * envelope(dropT, 0f, 0.6f * spb, 0.25f)) else if (surgeT < 0.6f * spb) v = 1f else v = lerp(v, min(v, 1.15f) * lerp(0.62f, 1.05f, sense.boom), max(hard, smoothstep(34f, 55f, e)))          // the full light belongs to the heaviest bass
             // a picture that turns is looked at: between two strokes a part of its light stays, and its strokes are softer, so that the strong rhythm keeps the greater light
-            if (poise > 0f && !lift) v = max(v * (1f - 0.4f * poise), 0.08f * poise * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f))
+            if (poise > 0f && !lift) v = max(v * (1f - 0.45f * poise), 0.1f * poise * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f))
             // in a crescendo they grow with the wall, and on every stroke of it
             if (climbK > 0.01f && plan == null) { val n = if (crescendo < 0.4f || !fast) 1f else if (crescendo < 0.72f) 2f else 4f; val u = (clock.pos * n - (if (racing || !fast) 0f else 0.5f * s)).let { it - floor(it) }; v = lerp(v, lerp(0.2f, 1f, crescendo) * min(top, 1f) * (0.45f + 0.55f * (1f - u) * (1f - u)) * (1f - hushed), climbK) }
             val more = HeadOptics.flower(poise, gobo, prism)
