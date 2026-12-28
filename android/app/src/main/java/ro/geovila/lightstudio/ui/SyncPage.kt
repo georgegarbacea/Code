@@ -138,7 +138,7 @@ fun SyncScreen(first: Int = 0, onBack: () -> Unit) {
                     SyncTab.SHOW -> ShowTab(st, status.live)
                     SyncTab.WHY -> WhyTab(cfg) { frameS.value.sync2 }
                     SyncTab.TEST -> { TracePanel(status.live && st.onSync2()); FilmPanel(status.live); SongFilePanel() }
-                    SyncTab.MORE -> MoreTab(st, cfg)
+                    SyncTab.MORE -> { Styles(st, status.live); MoreTab(st, cfg) }
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -195,48 +195,62 @@ private fun Bar(label: String, v: Float, text: String, color: Color, wide: Int =
     }
 }
 
+/** The one number everything follows: how strongly the music is beating right now. */
+@Composable
+private fun RhythmLine() {
+    val frameS = ShowController.frame.collectAsState(); val f by remember { derivedStateOf { frameS.value.sync2?.force ?: 0 } }
+    Bar("Ritmul muzicii", f / 100f, if (f < 12) "lin" else if (f < 40) "domol" else if (f < 75) "viu" else "puternic", if (f < 40) C.cyan else if (f < 75) C.violet else C.pink, 96)
+}
+
 /** When the ear is wrong about a song: one tap, and the phone knows better the next time it is played. */
 @Composable
 private fun SongPace() {
     val frameS = ShowController.frame.collectAsState(); val now by remember { derivedStateOf { frameS.value.sync2?.wish ?: 0 } }; val soft by remember { derivedStateOf { frameS.value.sync2?.soft == true } }
-    Text("Piesa care cântă acum", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     SegmentRow(listOf(-1 to "🐢 Mai lin", 0 to "Automat", 1 to "🔥 Mai alert"), now) { ShowController.songPace(it) }
-    Hint(when { now < 0 -> "Mișcare lentă la piesa asta."; now > 0 -> "Ritm de club la piesa asta."; soft -> "O aud ca piesă blândă: lumina merge după voce și acorduri."; else -> "O aud ca piesă de dans: lumina merge după tobe." } +
+    Hint(when { now < 0 -> "Mișcare lentă la piesa asta."; now > 0 -> "Ritm de club la piesa asta."; soft -> "Ritmul e slab acum: mișcare lentă, lumina merge după voce și acorduri."; else -> "Ritmul e puternic acum: lumina și capetele merg după tobe." } +
         (if (now != 0 && ShowController.config.value.syncMemory) " Țin minte și data viitoare." else if (now == 0) " Dacă nu se potrivește, alege tu." else ""))
 }
 
 // ------------------------------------------------------------------------------------------ how it should be
 @Composable
 private fun ShowTab(st: ShowState, live: Boolean) {
-    val s = st.sync2; var said by remember { mutableStateOf<Feedback?>(null) }; var ask by remember { mutableStateOf(false) }; val left by ShowController.maxLeft.collectAsState(); var more by rememberSaveable { mutableStateOf(false) }
+    val s = st.sync2; var said by remember { mutableStateOf<Feedback?>(null) }; var ask by remember { mutableStateOf(false) }; val left by ShowController.maxLeft.collectAsState()
     if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true) }, { ask = false }) { ask = false }
     Panel(if (s.auto) "Merge singur după muzică" else "Stil ales: ${Sync2Preset.entries.firstOrNull { it.name == s.preset }?.label ?: "Al tău"}") {
-        if (s.auto) Hint("Nu ai nimic de ales. Piesă liniștită: câteva lumini difuze care se plimbă încet, ca într-o lampă cu lavă. Cu cât ritmul e mai puternic, cu atât mai multă lumină, mișcare și culoare.")
+        if (s.auto) Hint("Nu ai nimic de ales. Ritm slab: mișcare lentă și lumină mică, la panouri și la capete. Ritm puternic: mișcare multă și lumină multă. Se schimbă singur, și în mijlocul piesei.")
         else FlatButton("Înapoi la automat", Modifier.fillMaxWidth()) { ShowController.editSync2 { it.copy(auto = true) } }
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
+            if (live) RhythmLine()
             if (live) MindLine()
-            if (live) SongPace()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
             Hint("Albul vine doar la dropurile mari, vreo 4 secunde: capetele stau nemișcate, drept în sus, și clipesc. În rest se plimbă colorat pe tavan. Cu cele două cursoare alegi cât să se vadă capetele, ca să nu acopere panourile.")
         }
     }
-    @Composable fun styles() { for (row in Sync2Preset.entries.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (p in row) { val on = !s.auto && s.preset == p.name; val shape = RoundedCornerShape(14.dp)
-            Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) Color(0xFF1C1B33) else C.surface).border(if (on) 1.5.dp else 1.dp, if (on) C.violet else SOFT, shape).clickable { ShowController.editSync2 { p.apply(it) } }.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                Text(p.label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(p.hint, color = C.muted, fontSize = 10.5.sp, lineHeight = 13.sp) } }
-    } }
     Panel("Cum ți se pare acum?") {
         for (row in Feedback.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in row) FlatButton(f.label, Modifier.weight(1f), selected = said == f) { ShowController.feedback(f); said = f } }
         LaunchedEffect(said) { if (said != null) { kotlinx.coroutines.delay(1500); said = null } }
         Hint(if (said != null) "Am notat. Se schimbă treptat." else "Regizorul ține minte, pe acest telefon, și se schimbă puțin câte puțin.")
     }
-    FlatButton(if (more) "Ascunde stilurile și reglajele" else "Vreau eu alt stil sau alte reglaje", Modifier.fillMaxWidth(), selected = more) { more = !more }
-    if (!more) return
-    styles()
+}
+
+/** For whoever wants it differently from what the music asks for: one song, a style, or every slider by hand. */
+@Composable
+private fun Styles(st: ShowState, live: Boolean) {
+    val s = st.sync2
+    if (live && st.onSync2() && !ShowController.config.value.guestMode) Panel("Piesa care cântă acum") { SongPace() }
+    Panel("Stiluri") {
+        Hint("Nu ai nevoie de ele: pe automat, lumina merge după ritm. Sunt aici dacă vrei tu altfel.")
+        for (row in Sync2Preset.entries.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in row) { val on = !s.auto && s.preset == p.name; val shape = RoundedCornerShape(14.dp)
+            Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) Color(0xFF1C1B33) else C.surface).border(if (on) 1.5.dp else 1.dp, if (on) C.violet else SOFT, shape).clickable { ShowController.editSync2 { p.apply(it) } }.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                Text(p.label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(p.hint, color = C.muted, fontSize = 10.5.sp, lineHeight = 13.sp) } }
+        }
+        if (!s.auto) FlatButton("Înapoi la automat", Modifier.fillMaxWidth()) { ShowController.editSync2 { it.copy(auto = true) } }
+    }
     Panel("Reglaje") {
         if (s.auto) Hint("Acum merge pe automat. Dacă muți un cursor, contează cursoarele.")
         @Composable fun slide(label: String, v: Int, set: (Sync2Settings, Int) -> Sync2Settings) = LabeledSlider(label, v.toFloat(), 0f..100f, "$v") { x -> ShowController.editSync2 { set(it, Math.round(x)).copy(auto = false, preset = Sync2Preset.CUSTOM.name) } }

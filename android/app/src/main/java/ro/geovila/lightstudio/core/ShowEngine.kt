@@ -764,7 +764,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (!party || hue < 0.002f) turned = null else if (turned == null || turnedOf !== pal || kotlin.math.abs(turnedBy - hue) > 0.002f) { turned = pal.turned(hue); turnedOf = pal; turnedBy = hue }
         val worn = turned ?: pal
         ctx.dt = dt; ctx.a = a; ctx.pal = worn; ctx.beat = beat; ctx.kick = kick; ctx.drop = drop
-        speedS += (speed - speedS) * min(1f, dt * 2f); ctx.intensity = st.intensity; ctx.speed = speedS; ctx.strobeOk = strobeOk
+        speedS += (speed - speedS) * min(1f, dt * 2f); ctx.intensity = st.intensity; ctx.speed = speedS * (if (second) stage2.push else 1f); ctx.strobeOk = strobeOk
         ctx.tint = kelvinRgb(st.warmKelvin)
         ctx.color = floatArrayOf((st.color shr 16 and 255) / 255f, (st.color shr 8 and 255) / 255f, (st.color and 255) / 255f)
 

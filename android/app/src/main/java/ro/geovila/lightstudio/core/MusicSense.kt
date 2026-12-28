@@ -43,6 +43,8 @@ class MusicSense {
     val level: Int get() = (energy / 10f).toInt().coerceIn(0, 9) + 1
     /** 0..1: how loud and full this moment is within the song. */
     var body = 0f; private set
+    /** How full the low end has been for the last two seconds: how wide things go, whatever their speed. */
+    var width = 0f; private set
     var bassNow = 0f; private set; var bassHit = 0f; private set          // strength of the low end, and of its jumps
     var midNow = 0f; private set; var highNow = 0f; private set
     /** Drum strokes per beat over the last seconds. */
@@ -98,6 +100,11 @@ class MusicSense {
      * that plays along freely, as under a singer, does.
      */
     var drive = 0f; private set
+    /**
+     * 0..1: how strongly the rhythm drives in these two or three seconds: 0 = a voice, a piano, a quiet drum; 1 = the full drum
+     * of a club.  No kind of song is guessed for it, and it goes up and down with the verses and choruses of the same one.
+     */
+    var force = 0f; private set
     /** How far the bass stands above the voices and the instruments, in dB. */
     var heavy = 0f; private set
     private var lowTop = -120f; private var midDb = -120f
@@ -110,9 +117,9 @@ class MusicSense {
     private val short = FloatArray(BANDS); private val long = FloatArray(BANDS)
     private var kicks = -1; private var snares = -1; private var hats = -1; private var dens = 0f; private var sinceKick = 9f; private var lowSlow = 0f
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
-    private var raw = 0f; private var trust = 1f
+    private var raw = 0f; private var trust = 1f; private var faith = 1f
 
-    fun reset() { marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -122,7 +129,7 @@ class MusicSense {
         if (a.silent) {
             clickAge = 9f
             // two seconds are a pause of the song, ten are the end of it: the marks of the next one start afresh
-            voice *= exp(-dt * 2f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
+            force *= exp(-dt * 2f); width *= exp(-dt * 2f); voice *= exp(-dt * 2f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
             if (a.silenceS > 8f && seconds > 0f) reset()
             store(dt); return
         }
@@ -175,6 +182,11 @@ class MusicSense {
         // notes without a drum are quiet music, however full they sound; and a song that has only just begun does not climb, it begins
         val drum = max(pulse, perc)
         val own = 0.28f * body * (0.3f + 0.7f * drum) + 0.32f * pulse * (0.35f + 0.65f * weight) * (0.55f + 0.45f * tempo) * (0.6f + 0.4f * perc) + 0.25f * perc + 0.18f * smoothstep(0.25f, 0.9f, full) * (0.5f + 0.5f * drum) + 0.16f * climb * smoothstep(12f, 45f, seconds)
+        // the same strokes drive more when they come back exactly than when somebody plays along with a singer; and what cannot be counted at all, as applause, is no rhythm
+        val strokes = if (a.strokes.isNaN()) 30f * pulse * smoothstep(1f, 2.6f, percussion / spb) else a.strokes
+        val exact = lerp(1f, lerp(0.7f, 1.1f, smoothstep(0.07f, 0.17f, steadyK)), smoothstep(5f, 9f, seconds)); val u = ((strokes * exact - FORCE_LOW) / (FORCE_FULL - FORCE_LOW)).coerceIn(0f, 1f)
+        width += (max(bassNow, boom) - width) * min(1f, dt / 0.7f); faith += (sureBeat - faith) * min(1f, dt / (if (sureBeat > faith) 1f else 3f))
+        val f = (0.5f * u + 0.5f * u * u * (3f - 2f * u)) * lerp(0.12f, 1f, smoothstep(0.1f, 0.45f, faith)); force += (f - force) * min(1f, dt / (if (f > force) 0.3f else 0.6f))
         val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.35f)).coerceIn(0f, song + 0.3f * pulse * trust)          // the last third belongs to the drum: a climb without it is still a climb
         open = max(open, max(smoothstep(15f, 120f, seconds), if (part == SongPart.CHORUS && known > 0.6f) 0.65f else 0f)); val held = 0.7f + 0.3f * open
         raw += (min(e, held) - raw) * min(1f, dt * (if (e > raw) 2.6f else 1.3f)); energy = 100f * (1.06f * raw).coerceIn(0f, 1f)
@@ -252,6 +264,8 @@ class MusicSense {
         /** So much more bass than before is another part of the song. */
         const val SURGE_DB = 4.5f
         const val LASTING_S = 3f
+        /** What [ForceEar] measures where a rhythm begins to drive, and where it drives with all it has; from the films of the house. */
+        const val FORCE_LOW = 5f; const val FORCE_FULL = 29f
         val BANDS_HZ = floatArrayOf(20f, 60f, 120f, 250f, 500f, 2000f, 4000f, 8000f, 16000f)
         val BAND_NAMES = listOf("Sub-bas", "Bas", "Bas sus", "Medii jos", "Medii", "Medii sus", "Prezență", "Înalte")
         /** The windows that are watched at the same time, in milliseconds: from a hit to a whole minute. */

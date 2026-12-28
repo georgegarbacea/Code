@@ -80,6 +80,46 @@ class BlowEar(sr: Int, hop: Int, private val nfft: Int) {
         private const val DEEP = 0.6f }
 }
 
+/**
+ * How strongly the rhythm drives, now: every stroke of the last two or three seconds with its weight, whatever the song is
+ * called.  A stroke is a jump of the level within a thirtieth of a second, in decibels – so it means the same loud or soft,
+ * near the loudspeaker or far from it.  The low drum leads: where it comes only now and then, as in a ballad, all the claps
+ * and cymbals between its strokes do not make the song a quick one.
+ */
+class ForceEar(private val fr: Float) {
+    /** Weight of the strokes a second: about 5 under a singer with a piano, 10 with a quiet drum, 20 and more in a club. */
+    var rate = 0f; private set
+    private val db = Array(4) { FloatArray(5) }; private val low = FloatArray(5); private val mid = FloatArray(5); private var n = 0
+    /** Low strokes a second. */
+    var often = 0f; private set
+    private var sum = 0f; private var small = 0f; private var count = 0f; private var age = 0f; private var share = -30f; private var lowS = 0f; private var midS = 0f; private var sinceLow = 9f; private var sinceMid = 9f; private var gap = 0.6f
+    private fun p(b: FloatArray, f: Int, t: Int): Float { var s = 0.0; for (i in f..t) s += Math.pow(10.0, b[i] / 10.0); return s.toFloat() }
+
+    /** [b] = the eight bands of [MusicSense.BANDS_HZ] in dB, once per hop. */
+    fun feed(b: FloatArray, silent: Boolean) {
+        val dt = 1f / fr; sinceLow += dt; sinceMid += dt
+        if (silent) { n = 0; age = 0f; val c = kotlin.math.exp(-dt / 0.4f); sum *= c; small *= c; count *= c; rate *= c; often *= c; share = -30f; return }
+        val now = db[n % 4]; val l = p(b, 0, 1); val m = p(b, 2, 4)
+        for ((i, v) in floatArrayOf(l, p(b, 2, 3), p(b, 4, 4), p(b, 5, 5), p(b, 6, 7)).withIndex()) now[i] = 10f * kotlin.math.log10(v + 1e-8f)
+        val k = min(1f, dt / 0.06f); lowS += (l - lowS) * k; midS += (m - midS) * k; val s = 10f * kotlin.math.log10((lowS + 1e-9f) / (midS + 1e-9f)); share = if (s > share) s else share - 24f * dt
+        for (i in 4 downTo 1) { low[i] = low[i - 1]; mid[i] = mid[i - 1] }
+        val was = db[(n + 1) % 4]; if (n >= 3) { low[0] = max(0f, now[0] - was[0]); var q = 0f; for (i in 1..4) q += max(0f, now[i] - was[i]); mid[0] = q / 4f } else { low[0] = 0f; mid[0] = 0f }
+        n++; if (n > 4000) n -= 2000; age += dt
+        if (n > 8) {
+            // over a bass that hums on, the drum lifts the low end by a few decibels only: then its click has to say it, too
+            val j = low[2] + (if (low[2] > 2.2f) 0.8f * max(mid[1], max(mid[2], mid[3])) else 0f)
+            if (j > 6f && low[2] >= low.max() && sinceLow > 0.12f && share > -8f) { if (sinceLow < 2.5f) gap += (sinceLow.coerceAtLeast(0.2f) - gap) * 0.2f; sinceLow = 0f; sum += min(max(low[2], 0.85f * j), 16f) - 4f; count += 1f }
+            if (mid[2] > 4f && mid[2] >= mid.max() && sinceMid > 0.12f) { sinceMid = 0f; small += 0.6f * (min(mid[2], 12f) - 2f) }
+        }
+        // the low drum has stopped: that is heard at once, whoever sings on, and not only when the last strokes have been forgotten
+        val gone = sinceLow > max(0.95f, 2.2f * gap); if (gone) age = max(0f, age - 4f * dt); val c = kotlin.math.exp(-dt / (if (gone) 0.45f else TAU)); sum *= c; small *= c; count *= c
+        val per = 1f / (TAU * (1f - kotlin.math.exp(-max(age, 1.6f) / TAU))); often += (count * per - often) * min(1f, dt / 0.3f)
+        // two strokes a second drive more than twice as much as one
+        rate += (((sum + small * smoothstep(0.6f, 1.5f, often)) * (0.55f + 0.45f * smoothstep(0.7f, 1.9f, often)) * per).coerceAtMost(TOP) - rate) * min(1f, dt / 0.3f)
+    }
+    private companion object { const val TAU = 2.2f; const val TOP = 40f }
+}
+
 /** A blow in sixteen bits: how hard all of it, its low, its middle and its high part were, in halves. */
 object BlowKind {
     private fun q(v: Float) = (v * 2f + 0.5f).toInt().coerceIn(0, 15)

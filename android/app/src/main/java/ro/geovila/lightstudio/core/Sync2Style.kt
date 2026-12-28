@@ -202,7 +202,7 @@ class VisualBudget {
 // ------------------------------------------------------------------------------ the choice
 
 /** What is needed now. */
-class Need(val energy: Int, val section: Section, val bpm: Float, val event: BassEvent?, val pulse: Float, val move: HeadMove?, val genre: ShowGenre, val settings: Sync2Settings, val t: Float, val strobeOk: Boolean, val forDrop: Boolean = false, val likes: Set<Flow> = emptySet(), val bar: Int = 0, val slow: Float = 0f)
+class Need(val energy: Int, val section: Section, val bpm: Float, val event: BassEvent?, val pulse: Float, val move: HeadMove?, val genre: ShowGenre, val settings: Sync2Settings, val t: Float, val strobeOk: Boolean, val forDrop: Boolean = false, val likes: Set<Flow> = emptySet(), val bar: Int = 0, val slow: Float = 0f, val force: Float = 1f - slow)
 
 class Choice(val card: EffectCard, val score: Float, val parts: List<Pair<String, Float>>, val of: Int)
 
@@ -235,6 +235,10 @@ class EffectSelector(seed: Long) {
         minus += 0.12f * max(0, abs(c.visualComplexity - (20 + 7 * n.settings.complexity / 10)) - 30)
         if (c.flashes > 3 && !n.strobeOk) minus += 6f; if (c.performanceCost > 350) minus += 8f; if (c.brightness > 60 && n.energy < 45) minus += 6f
         if (minus > 0f) out += "repetare" to -minus
+        // the picture moves as the rhythm does: a strolling one for a voice and a piano, a quick one for a full drum
+        out += "ritm" to 14f * (1f - abs(c.motionSpeed - (12f + 76f * n.force)) / 45f).coerceAtLeast(-0.6f)
+        // and it is as full: a plain one alone with a voice, a rich one when everything plays
+        out += "detaliu" to 6f * (1f - abs(c.visualComplexity - (24f + 46f * (0.65f * n.force + 0.35f * n.energy / 100f))) / 40f).coerceAtLeast(-0.6f)
         // a slow song wants what moves slowly and does not jump, however loud it is
         if (n.slow > 0.05f) { val hasty = 0.6f * max(0, c.motionSpeed - 35) + 0.25f * max(0, c.swing - 45); if (hasty > 0f) out += "prea alert" to -n.slow * hasty
             if (c.effectFamily == EffectFamily.BLOCKS || c.effectFamily == EffectFamily.PULSE && c.effectId !in TENDER || c.effectId in LOUD) out += "de club" to -24f * n.slow }
