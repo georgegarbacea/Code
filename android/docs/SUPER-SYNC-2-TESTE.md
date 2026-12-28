@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.6.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 4.7.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -18,6 +18,9 @@ că vor fi clipiri rapide, nu sunt copii sau adolescenți în cameră și nimeni
 |---|---|---|
 | Fără muzică | lumină aproape stinsă după câteva secunde | rămâne tare |
 | Piesă lentă | perete aproape întunecat, câteva lumini difuze care se plimbă încet; capetele abia luminează | bătăi, salturi de lumină, capete care aleargă |
+| Piesă blândă, cântată liber (de exemplu cea din film) | de la început la sfârșit mișcare lentă; lumina crește și scade cu vocea, culoarea se schimbă cam odată cu acordul | capete care aleargă, rafale: apasă «🐢 Mai lin» și scrie-mi piesa și minutul |
+| Muzică de club, prima dată | pornește lin și prinde viteză în 15–25 de secunde; a doua oară pornește direct | după o jumătate de minut e tot lentă: apasă «🔥 Mai alert» și scrie-mi piesa |
+| ☀️ Zi, cu lumină afară (aplicația pornește pe 🌙 Noapte, Ziua o alegi tu) | panourile și capetele se văd clar mai tare decât pe 🌙 Noapte, în aceleași culori | nu se vede nicio diferență, sau culorile sunt altele |
 | Ritm puternic, cu «Da, la maxim» | clipiri scurte pe bătaie, în culorile panourilor; din când în când o rafală; capetele se plimbă pe tavan și aproape stau pe bătaie | clipește pe lângă ritm, rămâne aprins între lovituri, alb pe peretele cu televizorul, raza ajunge prea departe pe tavan (mută *Heads → Reglaje → «Se opresc mai devreme pe tavan cu»*) sau acoperă panourile (mută «Cât de tare bate culoarea capetelor») |
 | Drop mare | vreo 4 secunde amândouă capetele stau nemișcate, drept în sus, și clipesc alb; panourile se văd în continuare | albul se vede cât capetele încă se mișcă; albul acoperă panourile (mută «Cât de tare bate albul capetelor») |
 | Refren / drop | lumină mare, mișcare largă, puțin întuneric chiar înainte de drop | arată ca strofa |

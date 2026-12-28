@@ -378,6 +378,10 @@ class ScreensTest {
         rule.waitForIdle()
         assertTrue(ShowController.state.value.let { it.mode == Mode.LOUNGE && it.loungeScene == "carp_embers" })
         shot("21-guest-mode", 5)
+        // it begins with the night; a guest may say that it is day
+        assertTrue(!ShowController.state.value.day)
+        rule.onNodeWithText("☀️  Zi: lumini mai tari").performScrollTo().performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.day); shot("21b-guest-zi", 2)
+        rule.onNodeWithText("🌙  Noapte").performClick(); rule.waitForIdle(); assertTrue(!ShowController.state.value.day)
         rule.onNodeWithText("Setări").performClick()
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("Deschide setările").assertExists()

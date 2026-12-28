@@ -206,6 +206,10 @@ class Need(val energy: Int, val section: Section, val bpm: Float, val event: Bas
 
 class Choice(val card: EffectCard, val score: Float, val parts: List<Pair<String, Float>>, val of: Int)
 
+/** Pulses that breathe rather than strike, and pictures of other families that belong to a club: what a soft song may and may not have. */
+private val TENDER = setOf("breath", "heartbeat", "heart_pulse", "vertical_pulse", "music_pulse")
+private val LOUD = setOf("winamp_bars", "winamp_fire", "lasers", "laser_show", "stage_beams", "bass_explosion", "supernova", "fireworks", "kick_columns", "beat_sweep", "confetti", "streamers")
+
 /** Weighs every effect of the catalog for this very moment, 0..100, and takes one of the best – not always the first. */
 class EffectSelector(seed: Long) {
     private val rng = java.util.Random(seed)
@@ -232,7 +236,8 @@ class EffectSelector(seed: Long) {
         if (c.flashes > 3 && !n.strobeOk) minus += 6f; if (c.performanceCost > 350) minus += 8f; if (c.brightness > 60 && n.energy < 45) minus += 6f
         if (minus > 0f) out += "repetare" to -minus
         // a slow song wants what moves slowly and does not jump, however loud it is
-        if (n.slow > 0.05f) { val hasty = 0.6f * max(0, c.motionSpeed - 35) + 0.25f * max(0, c.swing - 45); if (hasty > 0f) out += "prea alert" to -n.slow * hasty }
+        if (n.slow > 0.05f) { val hasty = 0.6f * max(0, c.motionSpeed - 35) + 0.25f * max(0, c.swing - 45); if (hasty > 0f) out += "prea alert" to -n.slow * hasty
+            if (c.effectFamily == EffectFamily.BLOCKS || c.effectFamily == EffectFamily.PULSE && c.effectId !in TENDER || c.effectId in LOUD) out += "de club" to -24f * n.slow }
         // what has hardly been seen this evening gets its chance, as long as it fits
         val rare = (-6f * variety * memory.ahead(c.effectId)).coerceIn(-14f, 8f) + 4f * variety * (if (memory.plays(c.effectId) == 0) 1f else 0f); if (abs(rare) > 0.3f) out += (if (rare > 0f) "rar folosit" else "des folosit") to rare
         if (n.forDrop) out += "drop" to (if (c.canBeDropEffect) 14f else -6f)

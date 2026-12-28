@@ -51,6 +51,8 @@ class AudioFeatures(
     val note: Int = -1, val noteHeight: Float = 0.5f, val noteSure: Float = 0f,      // the note of the tune: 0..11, how high it lies, how clear it is
     val groove: Int = Groove.BASIC, val grooveDense: Int = Groove.FULL, val grooveForce: FloatArray = Groove.EVEN, val quick: Boolean = false,          // on which sixteenths of the bar this song strikes, and how hard, see [Groove]
     val blows: Int = 0, val blowHard: Float = 0f, val blowAt: Float = 0f, val blowWhat: Int = 0,          // its blows as they come, see [BlowEar]
+    val chord: Int = -1, val chordN: Int = 0,          // the harmony: 0..11 major, 12..23 minor, -1 = none; how often it has changed
+    val regular: Float = 1f,             // how exactly the drum below comes back beat after beat, see [BeatTracker.regular]
     val x: SoundDetail? = null,          // absolute band levels and the shape of the spectrum, for Super Sync 2.0
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
@@ -379,11 +381,11 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         features = AudioFeatures(
             t = frame / fr, level = levelS, bass = bass, sub = sub, mid = mid, high = high,
             bands = bandsS.copyOf(), peaks = bandsPk.copyOf(), waveform = wf, onset = onset, bpm = rhythm.bpm,
-            bpmConfidence = rhythm.confidence, beatPhase = rhythm.phase, beatCount = rhythm.beatCount, kickCount = kickCount,
+            bpmConfidence = rhythm.confidence, regular = rhythm.regular, beatPhase = rhythm.phase, beatCount = rhythm.beatCount, kickCount = kickCount,
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
-            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, x = detail(chunk, rms, flux, t0),
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, chord = tune.chord.now, chordN = tune.chord.changes, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, x = detail(chunk, rms, flux, t0),
         )
     }
 

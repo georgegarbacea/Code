@@ -54,6 +54,7 @@ data class ShowState(
     val smartPalette: Boolean = true,
     val smooth: Float = 0.5f,           // how long one picture takes to become the next: 0 = short, 0.5 = soft, 1 = very long
     val sync2: Sync2Settings = Sync2Settings(),          // the controls of Super Sync 2.0
+    val day: Boolean = false,           // the room is in daylight: everything as bright and as full of colour as the panels can
     val syncMax: Boolean = false,       // it may strike like Levels MAX in the strongest passages: asked about every time, never persisted
 ) {
     /** Every mode follows the music from the room unless "no music" is on. */
@@ -478,12 +479,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
     private fun coast(l: AudioFeatures, dt: Float): AudioFeatures {
         coastPh += dt * (if (l.bpm in 50f..200f) l.bpm else 110f) / 60f; while (coastPh >= 1f) { coastPh -= 1f; coastN++ }
         val hit = kotlin.math.exp(-coastPh * 5f)
-        return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence,
-            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, groove = l.groove, grooveDense = l.grooveDense, grooveForce = l.grooveForce, quick = l.quick, blows = l.blows, blowHard = l.blowHard, blowAt = l.blowAt, blowWhat = l.blowWhat, x = l.x)
+        return AudioFeatures(t = l.t, level = l.level, bass = l.bass * (0.6f + 0.4f * hit), sub = l.sub * hit, mid = l.mid, high = l.high, bands = l.bands, peaks = l.peaks, waveform = l.waveform, onset = hit * 0.5f, bpm = l.bpm, bpmConfidence = l.bpmConfidence, regular = l.regular,
+            beatPhase = coastPh, beatCount = l.beatCount + coastN, kickCount = l.kickCount + coastN, dropCount = l.dropCount, energy = l.energy, energyLong = l.energyLong, silent = false, rmsDb = l.rmsDb, gateDb = l.gateDb, loudDb = l.loudDb, fullDb = l.fullDb, meter = l.meter, beats = l.beats + coastN, snareCount = l.snareCount, hatCount = l.hatCount, note = l.note, noteHeight = l.noteHeight, noteSure = l.noteSure, chord = l.chord, chordN = l.chordN, groove = l.groove, grooveDense = l.grooveDense, grooveForce = l.grooveForce, quick = l.quick, blows = l.blows, blowHard = l.blowHard, blowAt = l.blowAt, blowWhat = l.blowWhat, x = l.x)
     }
     /** 0..1 from the sleep timer: wall and heads go down together. */
     @Volatile var dim = 1f
     private var intro = 1f
+    /** 0 = the room is dark, 1 = daylight; it changes within a second. */
+    private var dayK = 0f; private val daylight = Daylight(cfg.rows); private var dayBeam = Array(0) { FlashGuard() }
     /** After a lost connection the light does not jump back: quick effects are forgotten and it rises softly. */
     fun softStart() { intro = 0f; fx.cancel(); wall.cancel(); holdK = 0f }
     private var dance = Choreographer(cfg.fixtures.size)
@@ -885,7 +888,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         val master = st.master.coerceIn(0f, 1f) * calmDown
         // a quick effect may rise over a softly lit room, up to the level chosen for the whole installation
         val lift = if (wall.now == null && (fx.now == null || fx.now == QuickFx.FREEZE)) bright else max(bright, st.brightness)
-        val target = if (st.blackout) 0f else lift * master
+        dayK += ((if (st.day) 1f else 0f) - dayK) * min(1f, dt * 2f)
+        val target = if (st.blackout) 0f else Daylight.level(lift.coerceIn(0f, 1f), dayK) * master
         level += (target - level) * min(1f, dt * (if (st.blackout) 18f else if (fx.now != null || wall.now != null) 6f else 3f))
         if (st.blackout && level < 0.01f) level = 0f
         if (storm && hush == 0f) level = target          // nobody sees it: the blow comes at full strength
@@ -1001,6 +1005,9 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             for (h in mh.heads) { h.rgb = 0xFFFFFF; h.gobo = 0; h.prism = 0; h.strobe = 0f; h.dimmer = if (lit) 1f else 0f; h.ring = if (lit) 0xFFFFFF else 0 }
         }
         if (hush < 0.5f) for (h in mh.heads) h.ring = 0          // the ring knows no half light: in the dark before a drop it is out
+        // by day the beams are lifted with the wall; what keeps them out of the eyes and soft over the room comes after it, and so does the rule of three flashes
+        if (dayK > 0.003f && !pose && !twin && !marking) { if (dayBeam.size != mh.heads.size) dayBeam = Array(mh.heads.size) { FlashGuard() }
+            mh.heads.forEachIndexed { i, h -> val v = Daylight.beam(h.dimmer, dayK); h.dimmer = if (strobeOk || levels.stormy && levels.k > 0.02f) v else min(v, v * dayBeam[i].step(dt, v)) } }
         // the motors are a little behind the orders: after the height of the eyes the light waits until the head is surely past it
         if (eyeT.size != cfg.fixtures.size) { eyeT = FloatArray(cfg.fixtures.size); tiltWas = FloatArray(cfg.fixtures.size) { Float.NaN } }
         cfg.fixtures.forEachIndexed { i, fx ->
@@ -1027,6 +1034,8 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             universes = mapper.test(tp)
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
+            if (dayK > 0.003f && !twin && !marking) { daylight.paint(mix, dayK, soft = levels.stormy && levels.k > 0.02f)
+                if (stage2.k <= 0f && !strobeOk && !(levels.stormy && levels.k > 0.02f)) daylight.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt) }
             val first = mapper.map(mix, level * hush * rise)
             universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt, levels.stormy && levels.k > 0.02f)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first
             preview = Frame(mix.rows)
@@ -1035,7 +1044,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         }
         val dmx = ByteArray(512)
         val headsOn = st.headsEnabled && !st.blackout && tp == null
-        val headsMaster = (if (storm) 1f else st.headsLevel) * master * hush * rise
+        val headsMaster = (if (storm) 1f else Daylight.level(st.headsLevel.coerceIn(0f, 1f), dayK)) * master * hush * rise
         cfg.fixtures.forEachIndexed { i, fx ->
             val prof = cfg.profile(fx.profileId) ?: return@forEachIndexed
             if (headsOn) FixtureDmx.encode(fx, prof, mh.heads[i], dmx, levels.stormy || strobeOk || look?.strobe == true && cfg.safety.strobeAllowed, headsMaster, cfg.safety.maxHeadDimmer)

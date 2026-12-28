@@ -132,6 +132,7 @@ fun SyncScreen(first: Int = 0, onBack: () -> Unit) {
             LivePanel { frameS.value.sync2 }
             SegmentRow(SyncTab.entries.map { it to it.label }, tab) { tab = it }
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (tab == SyncTab.SHOW) DayNight(st)
                 if (status.live && st.onSync2() && st.noMusic) Hint("E ales «Fără muzică»: luminile merg pe ritmul aplicației, nu pe piesă.", warn = true)
                 when (tab) {
                     SyncTab.SHOW -> ShowTab(st, status.live)
@@ -194,6 +195,16 @@ private fun Bar(label: String, v: Float, text: String, color: Color, wide: Int =
     }
 }
 
+/** When the ear is wrong about a song: one tap, and the phone knows better the next time it is played. */
+@Composable
+private fun SongPace() {
+    val frameS = ShowController.frame.collectAsState(); val now by remember { derivedStateOf { frameS.value.sync2?.wish ?: 0 } }; val soft by remember { derivedStateOf { frameS.value.sync2?.soft == true } }
+    Text("Piesa care cântă acum", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    SegmentRow(listOf(-1 to "🐢 Mai lin", 0 to "Automat", 1 to "🔥 Mai alert"), now) { ShowController.songPace(it) }
+    Hint(when { now < 0 -> "Mișcare lentă la piesa asta."; now > 0 -> "Ritm de club la piesa asta."; soft -> "O aud ca piesă blândă: lumina merge după voce și acorduri."; else -> "O aud ca piesă de dans: lumina merge după tobe." } +
+        (if (now != 0 && ShowController.config.value.syncMemory) " Țin minte și data viitoare." else if (now == 0) " Dacă nu se potrivește, alege tu." else ""))
+}
+
 // ------------------------------------------------------------------------------------------ how it should be
 @Composable
 private fun ShowTab(st: ShowState, live: Boolean) {
@@ -205,6 +216,7 @@ private fun ShowTab(st: ShowState, live: Boolean) {
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
             if (live) MindLine()
+            if (live) SongPace()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }

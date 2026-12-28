@@ -92,6 +92,18 @@ class SyncScreensTest {
         ShowController.forgetTaste(); assertEquals(0, ShowController.taste.value.votes)
     }
 
+    /** Two things only the people in the room know: is it day, and does this song want more or less. */
+    @Test fun dayAndPace() {
+        prepare(); assertTrue("it begins with the night", !ShowController.state.value.day); ShowController.goLive(); page(0); shot("71b-sync-piesa", 6)
+        rule.onNodeWithText("☀️  Zi: lumini mai tari").performScrollTo().performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.day); shot("71c-sync-zi", 2)
+        rule.onNodeWithText("🌙  Noapte").performClick(); rule.waitForIdle(); assertTrue(!ShowController.state.value.day)
+        fun wish(w: Int) { var n = 0; while (ShowController.frame.value.sync2?.wish != w && n++ < 100) Thread.sleep(30); assertEquals(w, ShowController.frame.value.sync2?.wish); rule.mainClock.advanceTimeBy(300); rule.waitForIdle() }
+        rule.onNodeWithText("🐢 Mai lin").performScrollTo().performClick(); wish(-1); rule.onNodeWithText("Mișcare lentă la piesa asta.", substring = true).assertExists()
+        rule.onNodeWithText("🔥 Mai alert").performClick(); wish(1); rule.onNodeWithText("Ritm de club la piesa asta.", substring = true).assertExists(); shot("71d-sync-alert")
+        rule.onNodeWithText("Automat").performClick(); wish(0)
+        ShowController.setState { it.copy(day = true) }; ShowController.stopLive(); assertTrue("and the next evening, too", !ShowController.state.value.day)
+    }
+
     @Test fun why() {
         prepare(); page(1); shot("73-sync-dece", 14)
         rule.onNodeWithText("Ce aude".uppercase()).performScrollTo(); shot("74-sync-aude"); rule.onNodeWithText("Comenzi capete").performScrollTo(); shot("75-sync-viteza")

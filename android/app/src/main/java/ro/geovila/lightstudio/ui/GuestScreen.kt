@@ -87,6 +87,7 @@ fun GuestScreen(onFun: () -> Unit = {}) {
                     }
                     FunButton(onOpen = onFun)
                     if (status.live && st.mode == Mode.PARTY && status.mic == "telefon: fără acord") FlatButton("Permite muzica din telefon", Modifier.fillMaxWidth()) { ShowController.requestPhoneAudio() }
+                    DayNight(st)
                     LabeledSlider("Cât de tare luminează", st.brightness, 0.1f..1f, "${(st.brightness * 100).toInt()}%") { v -> ShowController.setState { it.copy(brightness = v) } }
                     FlatButton(if (left >= 0) "Se sting singure în $left min" else "Stinge-le singure mai târziu", Modifier.fillMaxWidth()) { sleep = true }
                     Spacer(Modifier.height(4.dp))

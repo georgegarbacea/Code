@@ -112,6 +112,8 @@ class NoteEar(sr: Int) {
     private val by = (sr / 5512.5f).roundToInt().coerceAtLeast(1); private val rate = sr / by.toFloat()
     private val fir = FloatArray(6 * by) { i -> val x = i - (6 * by - 1) / 2.0; val s = if (kotlin.math.abs(x) < 1e-6) 1.0 else sin(PI * x * 0.8 / by) / (PI * x * 0.8 / by); (s * (0.54 - 0.46 * cos(2 * PI * i / (6 * by - 1)))).toFloat() }
         .also { f -> val s = f.sum(); for (i in f.indices) f[i] /= s }
+    /** What is played under the tune. */
+    val chord = ChordEar(rate)
     private val raw = FloatArray(fir.size); private var rawAt = 0; private var skip = 0
     private val ring = FloatArray(N); private var at = 0; private var fresh = 0
     private val fft = Fft(N); private val re = FloatArray(N); private val im = FloatArray(N)
@@ -124,8 +126,9 @@ class NoteEar(sr: Int) {
             raw[rawAt] = v; rawAt = (rawAt + 1) % raw.size
             if (++skip < by) continue
             skip = 0; var s = 0f; for (i in fir.indices) s += fir[i] * raw[(rawAt + i) % raw.size]
-            ring[at] = s; at = (at + 1) % N; fresh++
+            ring[at] = s; at = (at + 1) % N; fresh++; chord.add(s)
         }
+        chord.look(silent)
         if (fresh < rate * 0.045f) return
         fresh = 0
         if (silent) { sure = 0f; score.fill(0f); held = 0; candidate = -1; return }
@@ -153,4 +156,45 @@ class NoteEar(sr: Int) {
     }
 
     private companion object { const val N = 1024; const val NOTES = 37; const val LOW = 220f }
+}
+
+/**
+ * Hears the harmony: which major or minor chord the instruments play now.  A window of three quarters of a second tells the
+ * notes of the low and middle octaves apart; all octaves are laid on top of each other and compared with the 24 chords.
+ * Good enough to know when the harmony moves on and that it has come back, which is all the colours need.
+ */
+class ChordEar(private val rate: Float) {
+    /** 0..11 = C major … B major, 12..23 = the minor ones, -1 = none yet. */
+    var now = -1; private set
+    /** How often it has changed. */
+    var changes = 0; private set
+
+    private val ring = FloatArray(N); private var at = 0; private var fresh = 0; private var fed = 0
+    private val fft = Fft(N); private val re = FloatArray(N); private val im = FloatArray(N); private val win = FloatArray(N) { (0.5 - 0.5 * cos(2 * PI * it / N)).toFloat() }
+    private val from = (100f * N / rate).toInt() + 1; private val to = min(N / 2 - 1, (1100f * N / rate).toInt())
+    private val pitch = FloatArray(to + 1) { if (it < from) 0f else 12f * (kotlin.math.ln(it * rate / N / 440f) / kotlin.math.ln(2f)) + 69f }
+    private val part = IntArray(to + 1) { Math.floorMod(pitch[it].roundToInt(), 12) }
+    private val weight = FloatArray(to + 1) { if (it < from) 0f else { val d = (pitch[it] - pitch[it].roundToInt()) / 0.25f; kotlin.math.exp(-d * d) / sqrt(it * rate / N / 200f) } }
+    private val chroma = FloatArray(12); private val look = FloatArray(12); private val score = FloatArray(24); private var hold = 0; private val mag = FloatArray(to + 1)
+
+    fun add(v: Float) { ring[at] = v; at = (at + 1) % N; fresh++; if (fed < N) fed++ }
+
+    fun look(silent: Boolean) {
+        if (fresh < rate / 8f) return
+        fresh = 0
+        if (silent) { fed = 0; chroma.fill(0f); score.fill(0f); hold = 0; now = -1; return }
+        if (fed < N) return
+        for (i in 0 until N) { re[i] = ring[(at + i) % N] * win[i]; im[i] = 0f }
+        fft.transform(re, im); var top = 1e-9f; for (i in from..to) { mag[i] = sqrt(re[i] * re[i] + im[i] * im[i]); top = max(top, mag[i]) }
+        look.fill(0f); for (i in from..to) look[part[i]] += mag[i] / top * weight[i]
+        var l = 0f; for (v in look) l += v * v; l = sqrt(l) + 1e-9f; var mean = 0f
+        for (i in 0..11) { chroma[i] += (look[i] / l - chroma[i]) * 0.35f; mean += chroma[i] / 12f }
+        l = 0f; for (i in 0..11) { look[i] = chroma[i] - 0.6f * mean; l += look[i] * look[i] }; l = sqrt(l) + 1e-9f
+        var best = 0
+        for (c in 0..23) { val r = c % 12; val v = (look[r] + 0.8f * look[(r + (if (c < 12) 4 else 3)) % 12] + 0.9f * look[(r + 7) % 12]) / l / FIT; score[c] += (v - score[c]) * 0.5f; if (score[c] > score[best]) best = c }
+        // another one must be clearly better twice in a row
+        if (now < 0 || best != now && score[best] > score[now] + 0.05f) hold++ else hold = 0
+        if (hold >= 2) { hold = 0; now = best; changes++ }
+    }
+    private companion object { const val N = 4096; const val FIT = 1.565f }
 }

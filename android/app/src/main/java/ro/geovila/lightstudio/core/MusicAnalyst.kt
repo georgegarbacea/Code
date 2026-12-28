@@ -197,10 +197,10 @@ class ReactiveShaper {
         return AudioFeatures(
             t = a.t, level = s(0, a.level), bass = s(1, a.bass), sub = s(2, a.sub), mid = s(3, a.mid), high = s(4, a.high),
             bands = FloatArray(NUM_BANDS) { s(5 + it, a.bands[it]) }, peaks = a.peaks, waveform = a.waveform, onset = (a.onset * g).coerceIn(0f, 1f),
-            bpm = a.bpm, bpmConfidence = a.bpmConfidence, beatPhase = a.beatPhase, beatCount = a.beatCount, kickCount = a.kickCount, dropCount = a.dropCount,
+            bpm = a.bpm, bpmConfidence = a.bpmConfidence, regular = a.regular, beatPhase = a.beatPhase, beatCount = a.beatCount, kickCount = a.kickCount, dropCount = a.dropCount,
             energy = a.energy, energyLong = a.energyLong, buildup = a.buildup, breakdown = a.breakdown, silent = a.silent, silenceS = a.silenceS,
             rmsDb = a.rmsDb, gateDb = a.gateDb, learning = a.learning, loudDb = a.loudDb, fullDb = a.fullDb, meter = a.meter, beats = a.beats,
-            snareCount = a.snareCount, hatCount = a.hatCount, note = a.note, noteHeight = a.noteHeight, noteSure = a.noteSure, groove = a.groove, grooveDense = a.grooveDense, grooveForce = a.grooveForce, quick = a.quick, blows = a.blows, blowHard = a.blowHard, blowAt = a.blowAt, blowWhat = a.blowWhat, x = a.x,
+            snareCount = a.snareCount, hatCount = a.hatCount, note = a.note, noteHeight = a.noteHeight, noteSure = a.noteSure, chord = a.chord, chordN = a.chordN, groove = a.groove, grooveDense = a.grooveDense, grooveForce = a.grooveForce, quick = a.quick, blows = a.blows, blowHard = a.blowHard, blowAt = a.blowAt, blowWhat = a.blowWhat, x = a.x,
         )
     }
 }

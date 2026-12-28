@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.6.0)
+# Super Sync 2.0 – raport de performanță (4.7.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -10,25 +10,25 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-33) | 33 ms | 3 / 3 | 14 | 15 | 16 | 319 / 173 | 87 | 1.0 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 30 ms (+18) | 27 ms | 3 / 3 | 10 | 12 | 12 | 319 / 172 | 61 | 1.0 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | 16 ms | 3 / 3 | 9 | 10 | 9 | 316 / 156 | 16 | 1.0 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 12 | 20 | 320 / 170 | 142 | 1.0 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 2 / 2 | 7 | 7 | 18 | 319 / 171 | 101 | 0.9 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 31 ms (-32) | 31 ms | 3 / 2 | 7 | 8 | 15 | 319 / 170 | 114 | 0.9 ms |
-| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 29 ms | 3 / 3 | 8 | 10 | 18 | 319 / 162 | 129 | 0.9 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 8 | 11 | 14 | 319 / 259 | 108 | 0.9 ms |
-| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 13 | 319 / 172 | 116 | 0.9 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 7 | 10 | 21 | 319 / 171 | 88 | 0.8 ms |
-| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 11 | 7 | 11 | 55 / 161 | 3 | 0.8 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 16 | 19 | 319 / 172 | 87 | 1.0 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 55 / 23 | 3 | 0.7 ms |
-| applause | – | – | 0 din 0 | – | – | 2 / 1 | 6 | 6 | 0 | 214 / 50 | 31 | 0.9 ms |
-| talking | – | – | 0 din 0 | – | – | 2 / 3 | 7 | 8 | 0 | 184 / 60 | 17 | 1.0 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 7 | 9 | 15 | 319 / 164 | 135 | 0.8 ms |
-| long climb 126 | 96 % | 99 % | 1 din 1 | 33 ms (-33) | 33 ms | 3 / 3 | 23 | 17 | 20 | 319 / 172 | 75 | 1.0 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-31) | 33 ms | 3 / 3 | 13 | 14 | 15 | 320 / 173 | 76 | 1.1 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 28 ms (+22) | 27 ms | 3 / 3 | 9 | 12 | 12 | 319 / 168 | 58 | 1.4 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | – | 2 / 1 | 7 | 6 | 14 | 44 / 162 | 3 | 1.3 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 22 | 320 / 172 | 139 | 1.4 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 6 | 6 | 13 | 319 / 170 | 88 | 1.2 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 31 ms (-32) | 31 ms | 3 / 3 | 6 | 6 | 15 | 319 / 163 | 67 | 1.3 ms |
+| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 29 ms | 3 / 3 | 7 | 7 | 17 | 319 / 172 | 111 | 1.2 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 8 | 9 | 15 | 319 / 260 | 95 | 1.4 ms |
+| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 8 | 9 | 12 | 319 / 172 | 99 | 1.2 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 6 | 8 | 20 | 319 / 171 | 66 | 1.1 ms |
+| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 9 | 7 | 18 | 30 / 162 | 2 | 1.2 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 14 | 15 | 319 / 172 | 87 | 1.3 ms |
+| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 29 / 22 | 1 | 0.9 ms |
+| applause | – | – | 0 din 0 | – | – | 1 / 1 | 6 | 6 | 0 | 51 / 22 | 2 | 1.2 ms |
+| talking | – | – | 0 din 0 | – | – | 3 / 1 | 7 | 7 | 0 | 179 / 57 | 17 | 1.2 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-24) | 25 ms | 3 / 3 | 7 | 8 | 10 | 319 / 171 | 116 | 1.2 ms |
+| long climb 126 | 96 % | 99 % | 1 din 1 | 33 ms (-33) | 33 ms | 3 / 3 | 21 | 19 | 14 | 319 / 173 | 62 | 1.4 ms |
 
-Energia piesei cu urcare lungă, la fiecare 15 secunde: 14 19 24 37 40 29 85 99 85 92 99 99 44 18 60 99 99 73
+Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 30 33 24 81 99 85 92 99 99 44 18 60 99 99 73
 
 Cum se citește:
 
@@ -40,23 +40,23 @@ Cum se citește:
 
 | | |
 |---|---|
-| Efecte diferite | 99 |
+| Efecte diferite | 95 |
 | Mișcări ale capetelor | 28 din 28 |
 | Palete | 19 din 20 |
 | Accente | 27 |
 | Feluri de drop | 10 în 17 dropuri, niciodată același de două ori la rând |
 | Cel mai des folosit efect | de 3 ori |
-| Cel mai repede a revenit un efect | după 71 de secunde |
+| Cel mai repede a revenit un efect | după 87 de secunde |
 | Scorul de repetiție (0 = nimic la fel) | 15 din 100 |
 
 ### Presetările (câte trei piese fiecare)
 
 | | Mișcarea capetelor | Lumina panourilor |
 |---|---|---|
-| Chill | 22 °/s | 0,28 |
+| Chill | 19 °/s | 0,29 |
 | Echilibrat | 36 °/s | 0,40 |
-| Club | 103 °/s | 0,46 |
-| Festival | 113 °/s | 0,49 |
+| Club | 94 °/s | 0,45 |
+| Festival | 106 °/s | 0,50 |
 
 ### Siguranța, cu toate cursoarele la maxim și cu reglaje greșite dinadins
 
@@ -297,3 +297,33 @@ După proba de la cabană cu 4.5.1: la o piesă lentă (exemplul dat: «Always R
 * **Fără repetiții:** în vreo 18 minute de piese lente, una după alta, au fost 68 de tablouri, din care 53 diferite; un tablou stă de regulă 15–25 de secunde. Pasajele liniștite au douăsprezece tablouri difuze în loc de șase.
 * **Ce nu e sigur:** piesa adevărată nu a fost ascultată aici. Tempoul are nevoie de 10–15 secunde de tobă ca să fie sigur; într-o piesă unde pianul sau chitara ciupește tare fiecare jumătate de bătaie poate dura până la un minut, iar până atunci mișcarea e doar mai blândă, nu lentă de tot. La 80–96 de bătăi pe minut trecerea spre «lent» e treptată.
 * **Programele cu stil ales de mână** (Chill, Club, Festival) nu au regula de piesă lentă, dar au tempoul corect.
+
+## 13. Lumina se îmbină cu melodia, ziua și noaptea (4.7.0)
+
+După filmul de la cabană cu 4.6.0 (3 minute și 14 secunde, ziua, cu «Always Remember Us This Way» cântată întreagă). Sunetul filmului a trecut prin aplicație, cadru cu cadru; nimic din el nu e în depozit. **Tot în simulare**, cu acordul «La maxim» dat:
+
+| Piesa din film, de la început la sfârșit | 4.6.0 | 4.7.0 |
+|---|---|---|
+| Capetele, în medie pe 10 secunde | 1–81°/s, de regulă 40–80 | 2–18°/s |
+| Rafale de clipiri | circa 95 de secunde din 190 | deloc |
+| Dropuri crezute din greșeală | 1 | 0 |
+| Lumina panourilor urmează vocea (1 = întocmai, 0 = deloc) | 0,09–0,13 | 0,49 |
+| Lumina capetelor urmează vocea | 0,10–0,14 | 0,54–0,58 |
+| Salturi bruște de lumină pe panouri, în toată piesa | 929–965 | 35–64 |
+
+**Ce s-a aflat din piesă.** Trupa cântă după voce, nu după metronom: la muzica de club toba mare revine la fel la fiecare bătaie (asemănare 0,10–0,35 la începutul filmelor de la cabană), aici aproape deloc (sub 0,10 după primele secunde). Tempoul numărat sare de aceea între 65, 130 și 190. Acordurile se schimbă cam la 3,7 secunde (La minor, Fa, Do, Sol).
+
+* **Viteza se câștigă.** Orice piesă începe lin. Trece la jocul de club numai dacă toba revine exact, are greutate în bas și ține câteva secunde; o tobă care vine cam o dată pe secundă trebuie să fie și mai grea. La prima ascultare durează 15–25 de secunde pe filmele cu muzică de club, după care capetele și rafalele sunt ca în 4.6.0. O piesă ținută minte știe de la început ce este.
+* **La piesele blânde** lumina panourilor și a capetelor crește și scade cu vocea; culoarea se așază după acord; capetele și schimbările de tablou merg pe măsura lentă. Pe un cântec de probă cu acorduri știute, acordul e auzit corect în 83 % din timp. În pasajele cu «câteva lumini difuze» panourile urmează vocea mai puțin decât capetele.
+* **«Mai lin / Automat / Mai alert»** pentru piesa care cântă; se ține minte odată cu ea.
+* **Ziua / noaptea.** Aplicația pornește mereu pe «Noapte»; «Zi» se alege cu mâna și ține până la oprirea luminilor. Măsurat în simulare, cu cursoarele la locul lor obișnuit:
+
+| De la noapte la zi | Super Sync 2.0 | Party | Lounge | Chalet |
+|---|---|---|---|---|
+| Lumina care pleacă din panouri | × 1,6 | × 4,0 | × 4,8 | × 1,8 |
+| Locuri aproape stinse pe panouri | 20 % → 1 % | 49 % → 14 % | 31 % → 0 % | 0 % |
+| Lumina capetelor, în medie | 0,17 → 0,33 | 0,23 → 0,40 | 0,17 → 0,38 | stinse |
+| Capetele la loviturile cele mai tari | 0,56 → 1,00 | 0,75 → 1,00 | 0,20 → 0,41 | – |
+
+  Rămân ca noaptea: limita de putere (240 W; cel mult 91 W în aceste probe), cel mult trei clipiri pe secundă fără acordul «La maxim», capetele stinse când trec prin dreptul ochilor și mai slabe peste cameră. La Super Sync câștigul panourilor e mai mic fiindcă ele sunt deja aproape de maxim.
+* **Ce nu e sigur.** Nimic nu a fost văzut pe panourile adevărate; cât ajută «Zi» la voi în cameră se vede numai acolo. «San Francisco» nu a putut fi încercată, pentru că nu există înregistrare. O piesă rapidă cu tobă cântată liber poate fi crezută blândă: de asta există «Mai alert».

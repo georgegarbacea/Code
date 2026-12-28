@@ -68,6 +68,7 @@ import ro.geovila.lightstudio.core.ShowStep
 import ro.geovila.lightstudio.core.SongPart
 import ro.geovila.lightstudio.core.Transition
 import ro.geovila.lightstudio.core.UserShow
+import ro.geovila.lightstudio.core.ShowState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -540,3 +541,7 @@ private fun EffectDialog(selected: String, onClose: () -> Unit, onPick: (String)
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) { ButtonGrid(Effects.ALL.filter { it.category == cat && !it.strobe }.map { it.id to it.name }, selected) { onPick(it) } }
         } }, confirmButton = {}, dismissButton = { TextButton(onClose) { Text("Închide") } })
 }
+
+/** Is the room bright or dark?  By day the panels and the heads need all their light to be seen at all.  It begins with the night; the day is chosen by hand, until the lights are stopped. */
+@Composable
+internal fun DayNight(st: ShowState) = SegmentRow(listOf(true to "☀️  Zi: lumini mai tari", false to "🌙  Noapte"), st.day) { d -> ShowController.setState { it.copy(day = d) } }

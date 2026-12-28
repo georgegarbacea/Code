@@ -52,13 +52,21 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     private var down = -1; private var threes = 0; private val votes = FloatArray(4)
     private val now = FloatArray(SHAPE); private val before = FloatArray(SHAPE); private var judged = true
 
+    /**
+     * 0..1: how exactly the drum below comes back, beat after beat, whatever tempo is believed: 0.25 and more where a machine
+     * or a tight band plays for dancing, next to nothing where somebody sings and the band follows.  Looked for on its own
+     * because a wrong tempo must not hide it.
+     */
+    var regular = 0f; private set
+    private val lowAc = FloatArray((fr * 60f / 90f * 4f).toInt() + 4)
+
     /** What the recorder keeps of the last hop: low, mid, high. */
     val last = FloatArray(3)
     /** How much the last hop stood out from the noise of the music. */
     var blow = 0f; private set
 
     fun feed(low: Float, mid: Float, high: Float, shape: FloatArray, silent: Boolean) {
-        frame++; quiet = if (silent) quiet + 1 else 0
+        frame++; quiet = if (silent) quiet + 1 else 0; filled = if (quiet > fr) 0 else filled + 1
         last[0] = low; last[1] = mid; last[2] = high
         val x = FloatArray(3); val src = last; val k = 1f / (4f * fr)
         for (i in 0..2) {
@@ -101,6 +109,18 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     private fun ac(lag: Int, m: Float): Float = cache.getOrPut(lag) {
         if (lag >= n) 0f else { var s = 0f; for (j in 0 until n - lag) s += (at0(j) - m) * (at0(j + lag) - m); s * n / (n - lag) * 0.5f + s * 0.5f }
     }
+    /** The best of all dance tempos: the mean of how alike the bass is one, two, three and four beats later. */
+    private fun drum() {
+        // only what has really been heard: the silence before the first note would look like something that comes back
+        val m = minOf(n, filled); if (m < fr * 4.5f) { regular = 0f; return }
+        val x = FloatArray(m) { lowE[((pos - 1 - it) % n + n) % n] }; val y = FloatArray(m); val w = fr.toInt(); var s = 0f; var from = 0; var to = 0
+        for (i in 0 until m) { while (to < minOf(m, i + w + 1)) s += x[to++]; while (from < i - w) s -= x[from++]; y[i] = (x[max(0, i - 1)] + x[i] + x[minOf(m - 1, i + 1)]) / 3f - s / (to - from) }
+        for (l in lowAc.indices) { var v = 0f; for (j in 0 until m - l) v += y[j] * y[j + l]; lowAc[l] = if (l == 0) v else v * (n - l) / n * m / (m - l) }
+        var best = 0f; val a0 = lowAc[0] + 1e-6f; var lag = fr * 60f / 182f
+        while (lag <= fr * 60f / 90f) { var v = 0f; for (k in 1..4) { val l = (lag * k + 0.5f).toInt(); v += max(lowAc[l], max(lowAc[l - 1], lowAc[l + 1])) }; if (v > best) best = v; lag += 0.4f }
+        regular = (best / 4f / a0).coerceIn(0f, 1f)
+    }
+    private var filled = 0
     private fun at0(k: Int) = env[((pos - 1 - k) % n + n) % n]
     private fun acAt(lag: Float, m: Float): Float { val l = floor(lag).toInt(); val w = lag - l; return ac(l, m) * (1 - w) + ac(l + 1, m) * w }
 
@@ -108,7 +128,8 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         var mx = 0f; var m = 0f
         for (v in env) { mx = max(mx, v); m += v }
         m /= n
-        if (mx <= 1e-6f || quiet > fr) { confidence *= 0.9f; return }
+        if (mx <= 1e-6f || quiet > fr) { confidence *= 0.9f; regular *= 0.9f; return }
+        drum()
         cache.clear()
         val a0 = ac(0, m); if (a0 <= 0f) return
         var best = 0; var bs = -1f; var bv = 0f

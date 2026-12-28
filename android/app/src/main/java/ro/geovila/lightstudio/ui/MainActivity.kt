@@ -297,6 +297,7 @@ fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}, onSync: () -
                         BigButton("Mergi fără muzică", Modifier.weight(1f), height = 44.dp) { ShowController.setState { it.copy(noMusic = true) } }
                     }
                 }
+                DayNight(st)
                 SyncCard(onSync)
                 if (st.mode != Mode.DJ || djTab == "set") FunButton(onOpen = onFun)
                 if (cfg.fixtures.isNotEmpty()) Panel("Panouri + Heads împreună") { DuoCards() }

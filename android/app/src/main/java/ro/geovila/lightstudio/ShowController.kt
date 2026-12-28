@@ -226,6 +226,8 @@ object ShowController {
     private fun tasteFile() = File(app.filesDir, "taste.json")
     private fun keepTaste(t: Taste) { taste.value = t; if (initialised) engine.taste = t; learnedPen.execute { try { tasteFile().writeText(ConfigJson.encodeToString(Taste.serializer(), t)) } catch (_: Exception) {} } }
     /** One of the buttons under the show: it counts for what is running in this moment. */
+    /** The song that plays now should be softer (-1), stronger (1) or as it sounds (0); with the memory on it stays so for this song. */
+    fun songPace(w: Int) { engine.stage2.wish = w; if (config.value.syncMemory) keeper.wish(w) }
     fun feedback(f: Feedback) {
         if (!initialised) return
         val on = engine.stage2.running(); keepTaste(taste.value.after(f, on)); trace?.user(f.name)
@@ -415,6 +417,7 @@ object ShowController {
     fun stopLive(blackout: Boolean = true) {
         if (!live) return
         live = false; ledSeen = false; ledGoneAt = 0L; ledBackAt = 0L
+        setState { it.copy(day = false) }          // every evening begins with the lights of the evening; somebody has to say that it is day
         stopMic()
         dropProjection()
         presence?.let { pr -> Thread({ pr.announce(false, startedAt) }, "presence-bye").start() }
@@ -971,6 +974,7 @@ object ShowController {
             clickTick(now)
             val made = System.nanoTime()
             val fr = synchronized(lock) { engine.song = song; engine.score = score; safeStep(dt, mic, stEff) }
+            if (score != null || live) keeper.mood(engine.stage2.sense.drive, dt)
             engine.stage2.arrivals.let { if (it != arrivalsPlayed) { arrivalsPlayed = it; if (live) keeper.dropHeard(MusicSense.LASTING_S) } }          // where the bass comes with all its weight the next time is a drop
             engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) { guide.dropHeard(); keeper.dropHeard() } } }          // a song that is being learned gets the drop on its map
             val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f
