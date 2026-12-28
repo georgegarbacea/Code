@@ -82,8 +82,9 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 1. Pune o piesă cu bas clar (de exemplu Sandstorm). Filmează un minut cu panourile și capetele în cadru, cu sunetul pornit. Lasă piesa să se termine.
 2. Pune **aceeași piesă a doua oară**. Când scrie «Știu piesa», filmează din nou același minut. Trimite-mi amândouă filmele.
 3. Ce trebuie să vezi: la fiecare lovitură de bas cresc deodată tot peretele și amândouă capetele, iar desenul merge mai departe. Înainte de drop peretele se umple, capetele urcă și bara de pe pagina *Show* scrie «Crescendo».
-4. Pune o piesă lentă cu voce: lumina trebuie să respire moale cu basul, iar capetele să se plimbe încet.
-5. Dacă ți se pare mai rău decât înainte: *Avansat → Bătaia → «Motorul nou de sincronizare»* oprit = ca în 4.8. Pune aceeași piesă și compară.
+4. Pune o piesă lentă cu voce: lumina trebuie să respire moale cu basul, capetele să plutească încet, iar în rază să se învârtă un model. Uită-te dacă modelul chiar se învârte și dacă viteza e plăcută: pe capul adevărat nu a fost văzut încă.
+   Mută cursorul *Show → «Mișcarea capetelor»* și notează unde îți place mai mult.
+5. Dacă ți se pare mai rău decât înainte: *Avansat → Bătaia → «Motorul nou de sincronizare»* oprit și cursorul «Mișcarea capetelor» la capăt = ca în 4.8. Pune aceeași piesă și compară.
 
 ## 4. Benchmark: Eric Prydz – Opus
 

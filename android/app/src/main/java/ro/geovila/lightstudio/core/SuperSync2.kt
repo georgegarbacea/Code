@@ -741,8 +741,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             val own = if (calm) (0.16f + 0.42f * q) * (0.85f + 0.15f * sin(t * 0.8f + 1.7f * s)) else lerp(0.09f + 0.26f * q, if (sharp()) 0f else 0.12f + 0.2f * q, hard).let { lerp(it, 0.04f + 0.09f * (0.5f + 0.5f * sin(0.45f * t + PI.toFloat() * s)), lull) }          // in the quiet one of them glows faintly, then the other
             var v = max(own, headEnv[s] * lerp(0.4f + 0.6f * q, 1.1f, hard) * (1f - 0.85f * lull)) * lerp(heads.move.light(b, side), 1f, 0.6f * hard) * lerp(top, max(top, 1f), hard * min(1f, set.intensity / 50f)) * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
             if (plan != null && dropBeat < 1f) v = max(v, dropSize * envelope(dropT, 0f, 0.6f * spb, 0.25f)) else if (surgeT < 0.6f * spb) v = 1f else v = lerp(v, min(v, 1.15f) * lerp(0.62f, 1.05f, sense.boom), max(hard, smoothstep(34f, 55f, e)))          // the full light belongs to the heaviest bass
-            // a picture that turns is looked at: between two strokes a part of its light stays
-            if (poise > 0f && !lift) v = max(v, poise * (0.13f + 0.15f * q) * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (1f - 0.5f * lull) * (if (last.silent) 0.3f else 1f))
+            // a picture that turns is looked at: between two strokes a part of its light stays, and its strokes are softer, so that the strong rhythm keeps the greater light
+            if (poise > 0f && !lift) v = max(v * (1f - 0.4f * poise), 0.08f * poise * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f))
             // in a crescendo they grow with the wall, and on every stroke of it
             if (climbK > 0.01f && plan == null) { val n = if (crescendo < 0.4f || !fast) 1f else if (crescendo < 0.72f) 2f else 4f; val u = (clock.pos * n - (if (racing || !fast) 0f else 0.5f * s)).let { it - floor(it) }; v = lerp(v, lerp(0.2f, 1f, crescendo) * min(top, 1f) * (0.45f + 0.55f * (1f - u) * (1f - u)) * (1f - hushed), climbK) }
             val more = HeadOptics.flower(poise, gobo, prism)

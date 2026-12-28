@@ -368,14 +368,14 @@ Pornește de la două filme de la cabană și de la analiza lor, câte un rând 
 
 | | Film | 4.8.0, prima dată | 4.8.0, piesă știută | 4.9.0, prima dată | 4.9.0, piesă știută |
 |---|---|---|---|---|---|
-| **Sandstorm**: panourile răspund la | 71 % | 80–82 % | 75–81 % | 99–100 % | 99 % |
-| la întâmplare | 55 % | 49 % | 47–51 % | 57–59 % | 56–57 % |
+| **Sandstorm**: panourile răspund la | 71 % | 80–82 % | 75–81 % | 100 % | 99 % |
+| la întâmplare | 55 % | 49 % | 47–51 % | 58–59 % | 56 % |
 | panourile sau capetele | – | 87–88 % | 87–89 % | 100 % | 99 % |
-| cu acordul «La maxim», panourile | – | 82–86 % | 86 % | 94–95 % | 96 % |
-| la întâmplare, «La maxim» | – | 58–61 % | 52–53 % | 67 % | 67–68 % |
-| **Piesa lentă cu voce**: panourile răspund la | 10 % | 29–31 % | 32–34 % | 98 % | 99–100 % |
-| la întâmplare | 12 % | 26–28 % | 22–23 % | 51–55 % | 56–57 % |
-| panourile sau capetele | – | 46–51 % | 50–51 % | 99 % | 100 % |
+| cu acordul «La maxim», panourile | – | 82–86 % | 86 % | 95 % | 96 % |
+| la întâmplare, «La maxim» | – | 58–61 % | 52–53 % | 67 % | 66–67 % |
+| **Piesa lentă cu voce**: panourile răspund la | 10 % | 29–31 % | 32–34 % | 98 % | 99 % |
+| la întâmplare | 12 % | 26–28 % | 22–23 % | 54–55 % | 54–56 % |
+| panourile sau capetele | – | 46–51 % | 50–51 % | 99 % | 99 % |
 | Clipiri pe secundă, cel mult, pe fiecare jumătate de perete și pe cap (fără «La maxim») | – | 3 | 3 | 3 | 3 |
 
 Coloana «Film» arată lumina văzută de telefon pe panourile adevărate, cu versiunea instalată atunci. Nu se poate pune cifră lângă cifră cu simularea: telefonul își schimbă singur expunerea și vede numai o parte din perete.
@@ -404,23 +404,49 @@ Coloana «Film» arată lumina văzută de telefon pe panourile adevărate, cu v
 * **Zece figuri comune.** Fiecare din cele 28 de mișcări ale capetelor ține de una din ele: panourile luminează unde e figura, iar capetele fac din aceleași numere pan și tilt, fiecare cu reglajul lui.
 * **Lumina, drumul capetelor și viteza efectelor** cresc lin cu energia (puterile 1,2, 1,5 și 1,7), fără genuri și fără trepte.
 * **Crescendo**, după auz sau din harta piesei: peretele se umple în patru feluri, capetele urcă pe tavan, totul se întețește; la o piesă știută, ultima bătaie dinaintea dropului e întunecată.
-* **Întoarcerea:** *Avansat → «Motorul nou de sincronizare»* oprit = motorul din 4.8. Verificat pe aceleași două sunete: panourile răspund la 76–81 % din loviturile din Sandstorm și la 28–34 % din cele ale piesei lente, adică la fel ca 4.8.0.
+* **Întoarcerea:** *Avansat → Bătaia → «Motorul nou de sincronizare»* oprit = motorul din 4.8; pentru mișcarea de atunci a capetelor se mută și cursorul lor la capăt. Verificat pe aceleași două sunete: panourile răspund la 76–81 % din loviturile din Sandstorm și la 28–34 % din cele ale piesei lente, adică la fel ca 4.8.0.
 
 ### Celelalte cifre, pe Sandstorm
 
 | | Film | 4.8.0, prima dată | 4.8.0, piesă știută | 4.9.0, prima dată | 4.9.0, piesă știută |
 |---|---|---|---|---|---|
-| Cât de strâns ține lumina de bătaie, în părțile puternice (1 = mereu în același loc al bătăii) | 0,26 | 0,64 | 0,55 | 0,89 | 0,91 |
-| Lumina urmează energia (corelație) | 0,23 | 0,34–0,51 | 0,24–0,26 | 0,49–0,51 | 0,55–0,60 |
-| Viteza capetelor urmează energia (corelație) | – | 0,01–0,10 | 0,01–0,08 | 0,08–0,10 | 0,26–0,32 |
-| Întoarcerea basului la 72,8, 102,3 și 131,9 s: lumina ajunge la jumătate după (ms; minus = înainte) | 70, −100, 260 | 110, 449, 540 | −70, −10, 560 | 70, 460, 305 | −20, −20, −20 |
-| Crescendo: lumina din ultimele secunde dinaintea dropurilor de la 72 și 132 s, față de cele dinaintea lor | ×0,87, ×1,10 | ×0,57, ×0,47 | ×0,32, ×0,55 | ×1,78, ×0,89 | ×2,19, ×2,38 |
-| Pauza de după secunda 100, față de partea puternică | ×0,81 | ×0,72 | ×0,65 | ×0,50 | ×1,15 |
-| Capetele, jumătate din timp sub | – | 43–45°/s | 42–49°/s | 57–64°/s | 59–60°/s |
+| Cât de strâns ține lumina de bătaie, în părțile puternice (1 = mereu în același loc al bătăii) | 0,26 | 0,64 | 0,55 | 0,88 | 0,91 |
+| Lumina urmează energia (corelație) | 0,23 | 0,34–0,51 | 0,24–0,26 | 0,47–0,49 | 0,53–0,61 |
+| Viteza razelor urmează energia (corelație) | – | −0,14 | −0,11 | 0,35 | 0,28 |
+| Viteza razelor când energia e mică / mare | – | 60 / 50°/s | 58 / 49°/s | 10 / 18°/s | 10 / 18°/s |
+| Întoarcerea basului la 72,8, 102,3 și 131,9 s: lumina ajunge la jumătate după (ms; minus = înainte) | 70, −100, 260 | 110, 449, 540 | −70, −10, 560 | 60, 40, 540 | −20, −20, −20 |
+| Crescendo: lumina din ultimele secunde dinaintea dropurilor de la 72 și 132 s, față de cele dinaintea lor | ×0,87, ×1,10 | ×0,57, ×0,47 | ×0,32, ×0,55 | ×1,59, ×0,76 | ×2,02, ×2,70 |
+| Pauza de după secunda 100, față de partea puternică | ×0,81 | ×0,72 | ×0,65 | ×0,51 | ×1,14 |
 
-* La prima ascultare aplicația nu are de unde ști că basul se întoarce: prima lovitură primește o treaptă mică, iar lumina plină vine cu o bătaie mai târziu. La piesa știută toate trei cad pe lovitură, la lumină plină, după o bătaie de întuneric.
+* La prima ascultare aplicația nu are de unde ști că basul se întoarce. La 72,8 s lumina sare de la jumătate la 79–83 % chiar pe lovitură, la 102,3 s de la vreo 18 la vreo 50 %. La 131,9 s prima lovitură primește numai o treaptă, iar lumina plină vine cu o bătaie mai târziu. La piesa știută toate trei cad pe lovitură, la 81–84 %, după o clipă de întuneric.
+* În al doilea crescendo (până la secunda 132) lumina nu urcă la prima ascultare, ci scade puțin. Când piesa e știută, urcă.
 * În pauza de după secunda 100 lumina scade la jumătate la prima ascultare. La piesa știută rămâne sus, fiindcă pauza duce spre drop, și se stinge numai în ultima jumătate de secundă dinaintea lui.
-* Mișcarea capetelor la piesa lentă a rămas cea din 4.8: jumătate din timp sub 3–4 grade pe secundă.
+* În 4.8.0 razele mergeau chiar mai repede când energia era mică. Acum e invers.
+
+### Mișcarea capetelor, mai fină
+
+Mișcarea mare obosește la o petrecere lungă. Acum mișcarea e pe trei trepte, care trec lin una în alta:
+
+* **Ritm slab și mediu:** capul plutește încet pe tavan, cu 4–9 grade pe secundă, fără opriri și fără smucituri. În rază se învârte un model, ca o floare, prin prisma rotitoare a capului. Între lovituri rămâne o lumină mică, ca floarea să se vadă tot timpul (aprinsă 88–96 % din timp). Un model rămâne cel puțin un sfert de minut; când se schimbă, lumina scade, discurile se mută în întuneric și lumina revine.
+* **Ritm puternic:** se mișcă și capul, în medie cu 15–22 de grade pe secundă.
+* **După albul de la drop:** razele se deschid larg câteva secunde.
+
+Măsurat pe drumul adevărat al luminii (nu al motorului), într-o cameră cu harta făcută ca la cabană:
+
+| | 4.8.0 | 4.9.0 |
+|---|---|---|
+| **Sandstorm**: drumul razei pe minut | 3160–3260° | 860–1030° |
+| jumătate din timp sub / 95 % din timp sub | 33 / 170–174°/s | 7–8 / 53–65°/s |
+| cea mai mare viteză | 292–313°/s | 197–236°/s |
+| întoarceri bruște pe minut | 67–71 | 3–6 |
+| **Piesa lentă**: drumul razei pe minut | 419–437° | 281–282° |
+| 95 % din timp sub | 35–36°/s | 11–12°/s |
+| **Filmul cu Super Sync (4.4)**: drumul razei pe minut | 3620–3825° | 784–1075° |
+| întoarceri bruște pe minut | 78–86 | 3 |
+
+Cursorul *Show → «Mișcarea capetelor»* pornește de la 35. La 0 capetele abia se mișcă, la 100 merg prin toată camera, ca în 4.8.
+
+Prisma nu a fost văzută rotindu-se pe capul adevărat; viteza ei vine din tabelul tipărit al capului (canalul 10, valorile 128–255).
 
 ### Pe alte înregistrări
 
@@ -428,20 +454,20 @@ Urechea pentru bas a fost reglată numai pe cele două filme. Cinci înregistră
 
 | | Lovituri | 4.8.0, prima dată / știută | la întâmplare | 4.9.0, prima dată / știută | la întâmplare |
 |---|---|---|---|---|---|
-| Filmul cu «Levels MAX» (4.4), 122 s | 219 | 75 / 68 % | 46 / 41 % | 90 / 92 % | 57 / 64 % |
-| Filmul cu Super Sync (4.4), 121 s | 208 | 75 / 70 % | 50 / 48 % | 98 / 97 % | 68 / 71 % |
-| Piesa cu drop, 84 s | 154 | 69 / 67 % | 45 / 51 % | 98 / 96 % | 63 / 68 % |
-| Filmul 4.5, 91 s | 151 | 58 / 56 % | 47 / 43 % | 97 / 99 % | 88 / 89 % |
+| Filmul cu «Levels MAX» (4.4), 122 s | 219 | 75 / 68 % | 46 / 41 % | 89 / 89 % | 60 / 61 % |
+| Filmul cu Super Sync (4.4), 121 s | 208 | 75 / 70 % | 50 / 48 % | 98 / 96 % | 67 / 71 % |
+| Piesa cu drop, 84 s | 154 | 69 / 67 % | 45 / 51 % | 98 / 97 % | 61 / 63 % |
+| Filmul 4.5, 91 s | 151 | 58 / 56 % | 47 / 43 % | 95 / 99 % | 87 / 90 % |
 | Piesa cântată liber, 194 s | 154 | 34 / 21 % | 20 / 17 % | 96 / 98 % | 46 / 46 % |
 
 La filmul 4.5 cifra «la întâmplare» e mare, fiindcă piesa are aproape patru lovituri de bas pe secundă: între două lovituri numărate mai e aproape mereu una.
 
 ### Unde nu e 100 % și de ce
 
-* **În Sandstorm lipsesc cel mult 2 lovituri din 187.** La secunda 10 peretele e deja luminat de lovitura de dinainte, venită cu 130 de milisecunde mai devreme. La secunda 128, în plin crescendo, lumina e deja sus. O dată, la secunda 91, au răspuns numai capetele.
-* **În piesa lentă lipsesc cel mult 4 din 167.** La secundele 33, 73, 83, 88 și 111 basul e o notă ținută, care nu crește: nu e nicio lovitură de auzit. Lista ia tot ce e mai tare în fiecare 300 de milisecunde și spune ea însăși că poate cuprinde și zgomot. La 48 și 135 tocmai trecuse alta.
-* **«La maxim»** clipește și între lovituri, deci uneori lumina e deja sus sau tocmai în întuneric: panourile răspund la 94–96 %, panourile sau capetele la 98–99 %.
-* **100 % în simulare nu înseamnă 100 % în cameră.** Pragul e mic, iar în locuri alese la întâmplare lumina crește și ea în 51–59 % din cazuri, fiindcă se mișcă mult. În piesa lentă urechea aude 467 de lovituri în 185 de secunde, așa că între două lovituri din listă mai e adesea una adevărată.
+* **În Sandstorm lipsesc cel mult 2 lovituri din 187.** La secunda 10 peretele e deja luminat de lovitura de dinainte, venită cu 130 de milisecunde mai devreme. La secunda 128, în plin crescendo, lumina e deja sus.
+* **În piesa lentă lipsesc cel mult 4 din 167.** La secundele 33, 73, 83 și 88 basul e o notă ținută, care nu crește: nu e nicio lovitură de auzit. Lista ia tot ce e mai tare în fiecare 300 de milisecunde și spune ea însăși că poate cuprinde și zgomot. La 48, 104 și 111 lumina e încă sus de la lovitura de dinainte.
+* **«La maxim»** clipește și între lovituri, deci uneori lumina e deja sus sau tocmai în întuneric: panourile răspund la 95–96 %, panourile sau capetele la 99 %.
+* **100 % în simulare nu înseamnă 100 % în cameră.** Pragul e mic, iar în locuri alese la întâmplare lumina crește și ea în 54–59 % din cazuri, fiindcă se mișcă mult. În piesa lentă urechea aude 467 de lovituri în 185 de secunde, așa că între două lovituri din listă mai e adesea una adevărată.
 * **Limita de 3 clipiri pe secundă** e pentru oameni și nu a fost schimbată.
 
 ### Întârzierile
@@ -462,7 +488,7 @@ Fișierul propunea −160, −160 și +80 ms pentru trei părți ale piesei. Nu 
 | 8. Coregrafii comune | nou: zece |
 | 9. Test cu datele reale | făcut, în simulare, plus cinci înregistrări mai vechi |
 | 10. Simulator | făcut, ca pagină separată: 4.8 lângă 4.9, 3D și din față, 0,25×, 0,5×, 1× |
-| 11. Siguranță | neschimbată: limite și zone interzise, 3 clipiri pe secundă, stroboscopul numai cu acord la fiecare pornire |
+| 11. Siguranță | limitele și zonele interzise neschimbate; cel mult 3 clipiri pe secundă, numărate acum în două feluri (după culoarea cea mai tare și după luminozitatea văzută de ochi); stroboscopul numai cu acord la fiecare pornire |
 | 12. Implementare | făcută; motorul vechi a rămas la un comutator distanță |
 
 **Ce nu e sigur.** Nimic din 4.9.0 nu a fost văzut pe panourile și capetele adevărate. Cât de tare se simte impactul în cameră, cât întârzie capetele și dacă figurile comune se citesc ca atare se află numai acolo.
