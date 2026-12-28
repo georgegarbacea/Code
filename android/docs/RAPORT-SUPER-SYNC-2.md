@@ -11,7 +11,7 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | club 126.0 | 100 % | 99 % | 2 din 2 | 33 ms (-33) | 33 ms | 3 / 3 | 14 | 15 | 16 | 319 / 173 | 87 | 1.1 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 30 ms (+22) | 27 ms | 3 / 3 | 10 | 12 | 10 | 319 / 170 | 58 | 1.1 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 30 ms (+22) | 27 ms | 3 / 3 | 10 | 12 | 10 | 319 / 170 | 58 | 1.2 ms |
 | slow ballad 72 | 100 % | 100 % | 0 din 0 | 16 ms (+17) | 16 ms | 3 / 3 | 8 | 9 | 15 | 316 / 156 | 19 | 1.1 ms |
 | fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 11 | 12 | 20 | 320 / 170 | 142 | 1.2 ms |
 | strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 2 / 2 | 7 | 7 | 18 | 319 / 171 | 101 | 1.0 ms |
@@ -20,12 +20,12 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 | pauses | 98 % | 98 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 8 | 11 | 14 | 319 / 259 | 108 | 1.2 ms |
 | rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 13 | 319 / 172 | 116 | 0.7 ms |
 | false drop | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 7 | 10 | 21 | 319 / 171 | 88 | 0.9 ms |
-| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 11 | 9 | 10 | 63 / 162 | 4 | 0.9 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 16 | 19 | 319 / 172 | 87 | 1.2 ms |
+| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 11 | 9 | 10 | 63 / 162 | 4 | 1.1 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 33 ms (-31) | 33 ms | 3 / 3 | 14 | 16 | 19 | 319 / 172 | 87 | 1.0 ms |
 | noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 59 / 23 | 4 | 1.0 ms |
 | applause | – | – | 0 din 0 | – | – | 2 / 1 | 6 | 6 | 0 | 173 / 57 | 22 | 1.1 ms |
-| talking | – | – | 0 din 0 | – | – | 3 / 3 | 7 | 9 | 0 | 285 / 74 | 18 | 1.1 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 7 | 9 | 15 | 319 / 164 | 135 | 1.0 ms |
+| talking | – | – | 0 din 0 | – | – | 3 / 3 | 7 | 9 | 0 | 285 / 74 | 18 | 0.9 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 25 ms (-25) | 25 ms | 3 / 3 | 7 | 9 | 15 | 319 / 164 | 135 | 1.1 ms |
 | long climb 126 | 96 % | 99 % | 1 din 1 | 33 ms (-33) | 33 ms | 3 / 3 | 23 | 17 | 20 | 319 / 172 | 75 | 1.2 ms |
 
 Energia piesei cu urcare lungă, la fiecare 15 secunde: 14 19 24 37 40 29 85 99 85 92 99 99 44 18 60 99 99 73
