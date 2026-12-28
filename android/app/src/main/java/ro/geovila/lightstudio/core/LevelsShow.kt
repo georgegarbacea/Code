@@ -112,14 +112,14 @@ class LevelsShow(private val g: Geometry) {
         }
         if (!inColour) { whiteHeads = stormy; twoColours = false } else {
             // a wheel needs a fifth of a second: it turns at the end of two bars, and the darkness makes the next blow stronger
-            val turn = beats % 8 == 7 && a.beatPhase > 1f - (0.22f * (if (a.bpm in 60f..200f) a.pulseBpm else 120f) / 60f).coerceIn(0.2f, 0.7f)
+            val turn = beats % 8 == 7 && a.beatPhase > 1f - (0.22f * (if (a.bpm in 48f..200f) a.pulseBpm else 120f) / 60f).coerceIn(0.2f, 0.7f)
             if (stage == Stage.LOW || stage == Stage.CLIMB) whiteHeads = true          // ready for the bass to come back
             else if (turn) { whiteHeads = whiteBars(beats + 1); headColour = (hue + 0.29f) % 1f; twoColours = nextFigure(beats + 1).let { it == Figure.SIDES || it == Figure.COLUMNS } }
         }
         val wear = if (whiteHeads) -1f else headColour + (if (twoColours) 2f else 0f)
         if (!storming || wear != worn) { worn = wear; wornFor = 0f } else wornFor += dt
         // the bass itself where it can be heard, the beat where a wall of sound hides it
-        val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 120f
+        val bpm = if (a.bpm in 48f..200f) a.pulseBpm else 120f
         // sixteenths; eighths where sixteenths would be too fast for the wall
         val fine = if (stormy && quickWall) (if (bpm / 60f * 8f <= STORM_A_SECOND) 8 else if (bpm / 60f * 6f <= STORM_A_SECOND) 6 else 4) else if (bpm / 60f * 4f <= MOST_A_SECOND) 4 else 2
         val most = if (stormy && quickWall) STORM_A_SECOND else MOST_A_SECOND

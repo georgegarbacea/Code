@@ -13,7 +13,6 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 import ro.geovila.lightstudio.core.Mode
-import java.io.File
 
 /** From the microphone to the file: the whole app hears a song twice (three times as fast as it is, so that nobody waits). */
 @RunWith(RobolectricTestRunner::class)
@@ -38,7 +37,7 @@ class MemoryLoopTest {
         fun wait(s: Float, what: () -> Boolean): Boolean { val end = System.nanoTime() + (s * 1e9).toLong(); while (System.nanoTime() < end) { if (what()) return true; Thread.sleep(50) }; return what() }
         fun must(name: String, s: Float, what: () -> Boolean) { val ok = wait(s, what); assertTrue("$name: ${ShowController.songMind.value}, microphone ${ShowController.status.value.mic}, ${k / 44100f} s heard", ok) }
         must("it is on the tape", 12f) { ShowController.songMind.value.taped > 5f }
-        must("kept once it is over", 30f) { ShowController.songMind.value.count == 1 }; val dir = File(app.filesDir, "scores")
+        must("kept once it is over", 30f) { ShowController.songMind.value.count == 1 }; val dir = ShowController.scoreDir()
         must("on the phone", 3f) { dir.listFiles().orEmpty().any { it.name.endsWith(".score") } }
         must("known again", 20f) { ShowController.songMind.value.times > 0 }; println("SYNC loop known again ${(k - first.size - 2 * rest) / 44100f} s into it")
         ShowController.stopLive(false); must("the show is over, it is heard twice", 5f) { ShowController.songMind.value.let { it.times == 0 && it.count == 1 } }

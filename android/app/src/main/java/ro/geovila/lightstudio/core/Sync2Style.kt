@@ -202,7 +202,7 @@ class VisualBudget {
 // ------------------------------------------------------------------------------ the choice
 
 /** What is needed now. */
-class Need(val energy: Int, val section: Section, val bpm: Float, val event: BassEvent?, val pulse: Float, val move: HeadMove?, val genre: ShowGenre, val settings: Sync2Settings, val t: Float, val strobeOk: Boolean, val forDrop: Boolean = false, val likes: Set<Flow> = emptySet(), val bar: Int = 0)
+class Need(val energy: Int, val section: Section, val bpm: Float, val event: BassEvent?, val pulse: Float, val move: HeadMove?, val genre: ShowGenre, val settings: Sync2Settings, val t: Float, val strobeOk: Boolean, val forDrop: Boolean = false, val likes: Set<Flow> = emptySet(), val bar: Int = 0, val slow: Float = 0f)
 
 class Choice(val card: EffectCard, val score: Float, val parts: List<Pair<String, Float>>, val of: Int)
 
@@ -215,7 +215,7 @@ class EffectSelector(seed: Long) {
         val far = abs(n.energy - c.optimalEnergy); val half = max(12, (c.maximumEnergy - c.minimumEnergy) / 2)
         val variety = (n.settings.diversity / 100f + 0.25f * taste.variety).coerceIn(0f, 1f)
         val section = if (n.section in c.suitableMusicSections) 1f else if (n.section == Section.SOLO || n.section == Section.PRE_DROP || n.section == Section.BRIDGE) 0.5f else 0.15f
-        val tempo = if (n.bpm <= 0f) 0.6f else { val b = if (n.bpm in c.minimumBPM.toFloat()..c.maximumBPM.toFloat()) 1f else 0.4f; b * (1f - 0.5f * abs(c.motionSpeed / 100f - (0.15f + 0.75f * n.energy / 100f)).coerceAtMost(1f)) }
+        val tempo = if (n.bpm <= 0f) 0.6f else { val b = if (n.bpm in c.minimumBPM.toFloat()..c.maximumBPM.toFloat()) 1f else 0.4f; b * (1f - 0.5f * abs(c.motionSpeed / 100f - (0.15f + 0.75f * n.energy / 100f) * (1f - 0.6f * n.slow)).coerceAtMost(1f)) }
         val answer = 0.6f * (1f - abs(c.beatAnswer / 100f - 0.75f * n.pulse).coerceIn(0f, 1f)) + 0.4f * (if (n.event == null) 0.5f else if (n.event in c.suitableAudioEvents) 1f else 0f)
         // everything can wear the colours of the evening; what was drawn in two tones wears them best
         val colour = (if (c.obeysPalette) 1f else 0.6f) * when (c.colorBehavior) { ColourUse.MONO, ColourUse.DUO -> 1f; ColourUse.MULTI -> 0.9f; ColourUse.PALE -> 0.7f; ColourUse.RAINBOW -> 0.75f }
@@ -231,6 +231,8 @@ class EffectSelector(seed: Long) {
         minus += 0.12f * max(0, abs(c.visualComplexity - (20 + 7 * n.settings.complexity / 10)) - 30)
         if (c.flashes > 3 && !n.strobeOk) minus += 6f; if (c.performanceCost > 350) minus += 8f; if (c.brightness > 60 && n.energy < 45) minus += 6f
         if (minus > 0f) out += "repetare" to -minus
+        // a slow song wants what moves slowly and does not jump, however loud it is
+        if (n.slow > 0.05f) { val hasty = 0.6f * max(0, c.motionSpeed - 35) + 0.25f * max(0, c.swing - 45); if (hasty > 0f) out += "prea alert" to -n.slow * hasty }
         // what has hardly been seen this evening gets its chance, as long as it fits
         val rare = (-6f * variety * memory.ahead(c.effectId)).coerceIn(-14f, 8f) + 4f * variety * (if (memory.plays(c.effectId) == 0) 1f else 0f); if (abs(rare) > 0.3f) out += (if (rare > 0f) "rar folosit" else "des folosit") to rare
         if (n.forDrop) out += "drop" to (if (c.canBeDropEffect) 14f else -6f)

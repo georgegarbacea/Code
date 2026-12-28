@@ -13,7 +13,8 @@ import kotlin.math.sin
  * little.  Several pictures take turns and melt into each other, so that a quiet evening is not one lamp for two hours.
  */
 class QuietLight(private val g: Geometry, seed: Long) {
-    enum class Kind(val label: String) { LAVA("Lampă cu lavă"), FIREFLIES("Licurici"), TIDE("Maree"), CLOUDS("Nori"), EMBERS("Jar"), COLUMNS("Coloane care respiră") }
+    enum class Kind(val label: String) { LAVA("Lampă cu lavă"), FIREFLIES("Licurici"), TIDE("Maree"), CLOUDS("Nori"), EMBERS("Jar"), COLUMNS("Coloane care respiră"),
+        CURTAINS("Perdele de auroră"), MOON("Lună care trece"), SILK("Mătase"), CANDLES("Lumânări"), SNOW("Fulgi rari"), RINGS("Cercuri pe apă") }
     private class Drop(var x: Float, var phase: Float, var pace: Float, var r: Float, var lean: Float, var tone: Float)
     private class Glint(val x: Float, val y: Float, val life: Float, val size: Float, val way: Float, val tone: Float) { var age = 0f; val up get() = sin(PI.toFloat() * age / life).let { it * it } }
     private val rng = java.util.Random(seed); private val n = NUM_PROFILES * g.rows
@@ -29,7 +30,7 @@ class QuietLight(private val g: Geometry, seed: Long) {
     private fun home(d: Drop, i: Int) { d.x = (i + 0.15f + 0.7f * rng.nextFloat()) / DROPS; d.pace = 2f * PI.toFloat() / (17f + 13f * rng.nextFloat()); d.r = 0.13f + 0.08f * rng.nextFloat(); d.lean = 0.05f * (rng.nextFloat() - 0.5f); d.tone = rng.nextFloat() }
 
     /** Another picture, one that has not been there for the longest time or nearly so. */
-    fun turn() { if (fade < 1f) return; old = kind; shown.addLast(kind); while (shown.size > 3) shown.removeFirst(); kind = Kind.entries.filter { it !in shown }.let { it[rng.nextInt(it.size)] }; fade = 0f; age = 0f; stay = 35f + 25f * rng.nextFloat() }
+    fun turn() { if (fade < 1f) return; old = kind; shown.addLast(kind); while (shown.size > Kind.entries.size - 4) shown.removeFirst(); kind = Kind.entries.filter { it !in shown }.let { it[rng.nextInt(it.size)] }; fade = 0f; age = 0f; stay = 35f + 25f * rng.nextFloat() }
 
     /** [bass] 0..1 and [heard] = the note that sounds (-1 = none); [pace] 1 = as slow as it should be. */
     fun step(dt: Float, bass: Float, heard: Int, pace: Float) {
@@ -63,10 +64,20 @@ class QuietLight(private val g: Geometry, seed: Long) {
                 v = 0.8f * (1f - exp(-1.3f * s)) }
             Kind.EMBERS -> { val b = 0.5f + 0.5f * sin(0.55f * t + 2.7f * c) * sin(0.31f * t + 1.3f * c); val h = 0.10f + 0.16f * b + 0.05f * swell; v = (0.45f + 0.5f * b) * exp(-y * y / (2f * h * h)); hue = (0.2f + y).coerceIn(0f, 1f) }
             Kind.COLUMNS -> { val b = sin(0.27f * t + 2.1f * g.inner[c] + (if (g.side[c] > 0) 1.1f else 0f)); val up = smoothstep(0.45f, 1f, b); v = 0.8f * up * exp(-(y - 0.45f) * (y - 0.45f) / (2f * 0.27f * 0.27f)); hue = 0.5f + 0.5f * sin(0.11f * t + c) }
+            Kind.CURTAINS -> { val w = smoothstep(0.35f, 1f, 0.5f + 0.5f * sin(7f * x + 0.17f * t + 1.4f * sin(0.07f * t))); val h = 0.6f + 0.12f * sin(0.21f * t + 4f * x); val dy = (y - h) / (if (y > h) 0.17f else 0.3f); v = 0.75f * w * (1f + 0.2f * swell) * exp(-0.5f * dy * dy); hue = smoothstep(0.3f, 0.85f, y) }
+            // while the moon is behind the fireplace its small companion is out at the edge
+            Kind.MOON -> { val r = 0.24f * (1f + 0.2f * swell); val dx = (x - 0.5f - 0.42f * sin(0.1f * t)) * g.aspect; val dy = y - 0.55f - 0.22f * sin(0.137f * t + 1f); val d2 = dx * dx + dy * dy
+                val ex = (x - 0.5f - 0.44f * cos(0.1f * t)) * g.aspect; val ey = y - 0.5f - 0.2f * cos(0.119f * t); val small = 0.6f * exp(-(ex * ex + ey * ey) / (2f * 0.15f * 0.15f)); val big = 0.85f * exp(-d2 / (2f * r * r)); v = big + small + 0.17f * exp(-d2 / 0.7f); hue = max(smoothstep(0.1f, 0.7f, d2) * 0.6f, small / (big + small + 0.05f)) }
+            Kind.SILK -> { val b = 0.5f + 0.5f * sin(2f * PI.toFloat() * (1.3f * x + 0.55f * y - 0.033f * t) + 0.8f * sin(0.13f * t + 3f * y)); v = 0.7f * smoothstep(0.55f, 1f, b) * (1f + 0.2f * swell); hue = 0.5f + 0.5f * sin(0.09f * t + 3f * x) }
+            Kind.CANDLES -> if ((g.inner[c] + (if (g.side[c] > 0) 1 else 0)) % 2 == 0) { val f = 0.8f + 0.12f * sin(1.7f * t + 2.3f * c) + 0.08f * sin(2.9f * t + 1.1f * c); val h = (0.11f + 0.03f * g.inner[c]) * (0.8f + 0.25f * f + 0.2f * swell); val dy = (y - 0.16f) / (if (y > 0.16f) 1.5f * h else h); v = 0.85f * f * exp(-0.5f * dy * dy); hue = (0.1f + 1.4f * y).coerceIn(0f, 1f) } else { v = 0.08f * exp(-y / 0.2f); hue = 0.3f }
+            Kind.SNOW -> { var s = 0f; var u = 0f; for (j in 0 until FLAKES) { val p = (0.021f + 0.006f * (j % 4)) * t + 0.618f * j; val lap = kotlin.math.floor(p); val at = 0.7548777f * j + 0.5698403f * lap; val dx = (x - (at - kotlin.math.floor(at)) - 0.03f * sin(0.5f * t + j)) * g.aspect; val dy = y - 1.3f + 1.6f * (p - lap); val b = exp(-dx * dx / (2f * 0.17f * 0.17f) - dy * dy / (2f * 0.085f * 0.085f)); s += b; u += b * (j % 3) / 2f }
+                v = 0.8f * min(1f, s); hue = if (s > 1e-4f) u / s else 0.5f }
+            Kind.RINGS -> { val dx = (x - 0.5f) * g.aspect; val dy = y - 0.35f; val d = kotlin.math.sqrt(dx * dx + dy * dy); var s = 0f; var u = 0f; for (j in 0..1) { val p = 0.036f * t + 0.5f * j; val r = (p - kotlin.math.floor(p)); val q = (d - 1.7f * r) / 0.17f; val b = 0.85f * smoothstep(0f, 0.12f, r) * smoothstep(1f, 0.6f, r) * exp(-0.5f * q * q); s += b; u += b * j }
+                v = min(1f, s) * (1f + 0.2f * swell); hue = if (s > 1e-4f) u / s else 0.5f }
         }
     }
     private fun height(d: Drop) = 0.5f - 0.78f * cos(d.phase)
     private fun free(home: Int, me: Int): Boolean { val x = (home + 0.5f) / DROPS; return drops.withIndex().none { (i, d) -> i != me && abs(d.x - x) < 0.5f / DROPS && height(d) > OUT } }
 
-    private companion object { const val DROPS = 5; const val OUT = -0.2f; const val WIDE = 1.9f; const val FADE_S = 5f }
+    private companion object { const val DROPS = 5; const val FLAKES = 11; const val OUT = -0.2f; const val WIDE = 1.9f; const val FADE_S = 5f }
 }

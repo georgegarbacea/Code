@@ -69,6 +69,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         if (silent) x.fill(0f)
         blow = x[0] + 0.8f * x[1] + 0.4f * x[2]; env[pos] = blow; side[pos] = x[0] + 0.4f * x[1] + 0.05f * x[2]
         lowE[pos] = x[0]; midE[pos] = x[1]; pos = (pos + 1) % n
+        drumTop = max(drumTop * (1f - 1f / (60f * fr)), dev[0])
         if (frame - lastTempo >= fr * 0.5f) { lastTempo = frame; tempo() }
         if (period <= 0f) return
         if (frame - lastAlign >= fr * 0.25f) { lastAlign = frame; align() }
@@ -132,10 +133,14 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
             var d = 0f
             if (hb in 1..179) { val y0 = hist[hb - 1]; val y1 = hist[hb]; val y2 = hist[hb + 1]; d = ((y0 - y2) / (2f * (y0 - 2f * y1 + y2) + 1e-9f)).coerceIn(-0.5f, 0.5f) }
             val raw = 60f + hb + d
-            // a slow song counted twice too fast (every second "beat" is empty) is counted slowly
-            if (raw > 126f) { val e = every(fr * 60f / raw); thin = (thin + (if (e < 0.5f) 1 else if (e > 0.62f) -1 else 0)).coerceIn(-6, 6) } else { thin = 0; half = false }
+            // the four places of a bar at the quick count, looked at only while there is a drum: a pause says nothing about the tempo
+            val fast = if (raw < 88f) 2f * raw else raw; val drum = dev[0] > 0.25f * drumTop
+            if (fast !in 104f..176f) { lone = 0f; looks = 0; ballad = false } else if (drum) {
+                val v = places(fr * 60f / fast); lone += (v - lone) * max(0.07f, 1f / ++looks); if (looks >= 8) { if (lone > 0.56f) ballad = true else if (lone < 0.3f) ballad = false } }
+            // a slow song counted twice too fast (every second "beat" is empty, and no snare answers there) is counted slowly
+            if (raw > 126f) { val e = every(fr * 60f / raw); thin = (thin + (if (e < 0.5f && !(fast in 104f..176f && drum && answered)) 1 else if (e > 0.62f || answered) -1 else 0)).coerceIn(-6, 6) } else { thin = 0; half = false }
             if (thin >= 5) half = true else if (thin <= -5) half = false
-            val nb = if (half) raw / 2f else raw
+            val nb = if (half || ballad && raw >= 88f) raw / 2f else raw
             val leap = bpm == 0f || abs(nb / bpm - 1f) > 0.06f
             bpm = if (leap) nb else bpm + (nb - bpm) * 0.5f
             period = fr * 60f / bpm
@@ -145,6 +150,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     }
 
     private var thin = 0; private var half = false
+    private var lone = 0f; private var looks = 0; private var ballad = false; private var answered = false; private var drumTop = 0f
     /** The best grid of period [p]: how strong are its weaker beats against its stronger ones, every second one compared? */
     private fun every(p: Float): Float {
         var best = -1f; var a = 0f; var b = 0f
@@ -155,6 +161,26 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         }
         return b / max(1e-3f, a)
     }
+
+    /**
+     * 0..1: how much speaks for a slow song that is counted twice too fast although nothing in it is empty – eighths on the
+     * piano, a busy drum.  Of the four places of such a "bar" one pair is the louder one in the middle region.  In dance
+     * music and rock that is the snare on two and four, and both of them are alike in the bass; in a slow song it is the
+     * first beat and the snare, and only one of them has a kick.  Where no pair is louder, any two opposite places that
+     * differ will do.  [answered] afterwards: the snare comes on two and four of the quick count, so that is right.
+     */
+    private fun places(p: Float): Float {
+        var best = -1f; var from = 0
+        for (k in 0 until p.toInt()) { var x = 0f; var j = 0; while (k + j * p < n - 3) { x += near(side, k + j * p); j++ }; if (x > best) { best = x; from = k } }
+        val m = FloatArray(4); val l = FloatArray(4); val c = IntArray(4); var j = 0
+        while (from + j * p < n - 3) { val q = j % 4; m[q] += near(midE, from + j * p); l[q] += near(lowE, from + j * p); c[q]++; j++ }
+        answered = false; if (c[3] < 2) return 0f
+        for (q in 0..3) { m[q] /= c[q].toFloat(); l[q] /= c[q].toFloat() }
+        val a = if (m[0] + m[2] >= m[1] + m[3]) 0 else 1; val top = l.max(); if (top < 1.5f) return 0f
+        val other = (m[1 - a] + m[3 - a]) / max(1e-3f, m[a] + m[a + 2]); val one = abs(l[a] - l[a + 2]) / top; answered = other < 0.75f && one < 0.25f
+        return if (other < 0.84f) one else max(one, abs(l[1 - a] - l[3 - a]) / top)
+    }
+    private fun near(a: FloatArray, ago: Float): Float = max(at(a, ago - 1f), max(at(a, ago), at(a, ago + 1f)))
 
     private fun forget() { seen = 0; down = -1; threes = 0; votes.fill(0f) }
 

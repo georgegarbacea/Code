@@ -307,7 +307,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val whole = floor(phase).toInt()
         val beat = heard || rq.look != null && a.silent && whole != lastWhole
         lastWhole = whole
-        val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 110f
+        val bpm = if (a.bpm in 48f..200f) a.pulseBpm else 110f
         val disco = rq.feel == "disco"
         val sync = rq.feel == "sync"        // figures as in disco, but locked to the beat: the turning points fall on the beats
         val reactive = rq.feel == "reactive"

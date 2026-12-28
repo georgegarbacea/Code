@@ -669,7 +669,7 @@ object ShowController {
     data class SongMind(val count: Int = 0, val hours: Float = 0f, val times: Int = 0, val taped: Float = 0f)
     val songMind = MutableStateFlow(SongMind())
     private val keeper = ScoreKeeper()
-    private fun scoreDir() = File(app.filesDir, "scores").also { it.mkdirs() }
+    internal fun scoreDir() = File(app.filesDir, "scores").also { it.mkdirs() }
     internal fun loadScores() {
         keeper.onSave = { s -> learnedPen.execute { try { val f = File(scoreDir(), "${s.id}.score"); val t = File(scoreDir(), "${s.id}.tmp"); t.writeBytes(s.bytes()); if (!t.renameTo(f)) { f.writeBytes(t.readBytes()); t.delete() } } catch (_: Exception) {} } }
         keeper.onDrop = { id -> learnedPen.execute { try { File(scoreDir(), "$id.score").delete() } catch (_: Exception) {} } }

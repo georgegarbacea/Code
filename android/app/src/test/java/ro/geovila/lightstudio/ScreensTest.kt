@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -277,12 +278,12 @@ class ScreensTest {
         prepare(Mode.PARTY, admin = false); ShowController.editConfig { it.copy(headsOffsetMs = 0) }
         rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { androidx.compose.foundation.layout.Column(Modifier.padding(14.dp)) { ro.geovila.lightstudio.ui.TogetherPanel() } } } }
         rule.onNodeWithText("⏱  Pornește proba").assertExists()
-        // without a running show the test is switched off once a second
-        repeat(2) { ShowController.twin.value = true; rule.mainClock.advanceTimeBy(200); rule.waitForIdle(); rule.onNodeWithText("Panourile").performClick(); rule.waitForIdle() }; ShowController.twin.value = true; rule.mainClock.advanceTimeBy(50); rule.waitForIdle(); assertTrue("${ShowController.config.value.headsOffsetMs}", ShowController.config.value.headsOffsetMs == 40)
-        rule.onNodeWithText("Panourile așteaptă 40 ms", substring = true).assertExists(); shot("14f-together", 0)
-        repeat(3) { ShowController.twin.value = true; rule.mainClock.advanceTimeBy(50); rule.waitForIdle(); rule.onNodeWithText("Capetele").performClick(); rule.waitForIdle() }; ShowController.twin.value = true; rule.mainClock.advanceTimeBy(50); rule.waitForIdle()
-       ; assertTrue(ShowController.config.value.headsOffsetMs == -20)
-        rule.onNodeWithText("Clipesc odată ✓").performClick(); rule.waitForIdle(); assertTrue(!ShowController.twin.value)
+        // without a running show the test is switched off once a second, maybe just before the finger comes down: then it is tried again
+        fun on(what: () -> Unit) { var last: Throwable? = null; repeat(20) { ShowController.twin.value = true; rule.mainClock.advanceTimeBy(100); rule.waitForIdle(); try { what(); rule.waitForIdle(); return } catch (e: AssertionError) { last = e } }; throw last!! }
+        for (ms in listOf(20, 40)) { on { rule.onNodeWithText("Panourile").performClick() }; assertEquals(ms, ShowController.config.value.headsOffsetMs) }
+        on { rule.onNodeWithText("Panourile așteaptă 40 ms", substring = true).assertExists() }; shot("14f-together", 0)
+        for (ms in listOf(20, 0, -20)) { on { rule.onNodeWithText("Capetele").performClick() }; assertEquals(ms, ShowController.config.value.headsOffsetMs) }
+        on { rule.onNodeWithText("Clipesc odată ✓").performClick() }; assertTrue(!ShowController.twin.value)
         ShowController.editConfig { it.copy(headsOffsetMs = 0) }
     }
 

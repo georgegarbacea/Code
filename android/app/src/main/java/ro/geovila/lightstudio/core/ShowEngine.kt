@@ -640,7 +640,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         lastBeat = a.beatCount; lastKick = a.kickCount; lastDrop = a.dropCount
         val strobeOk = st.strobe && cfg.safety.strobeAllowed
         val moment = analyst.update(heard, drop, dt).let { m -> if (map?.part == null) m else {
-            val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(60f, 200f); val beats = map.toDrop * a.bpm.coerceIn(60f, 200f) / 60f
+            val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(48f, 200f); val beats = map.toDrop * a.bpm.coerceIn(48f, 200f) / 60f
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
         stage2.taste = taste
         stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner })
@@ -707,7 +707,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (known && map!!.dropNow) levels.strike(a.beatPhase) else if (burst && stage2.takeBlow()) levels.strike(a.beatPhase, true)
         hush = if (inDark) max(0f, hush - dt / 0.12f) else if (hush < 1f && map?.dropNow != true) min(1f, hush + dt / 0.1f) else 1f
         // the climb to it starts low and grows, for the wall and for the heads
-        val climb = if (lively0 && map!!.part == SongPart.BUILD && map.toDrop >= 0f && !a.silent) (1f - map.toDrop / (16f * 60f / a.bpm.coerceIn(60f, 200f))).coerceIn(0f, 1f) else -1f
+        val climb = if (lively0 && map!!.part == SongPart.BUILD && map.toDrop >= 0f && !a.silent) (1f - map.toDrop / (16f * 60f / a.bpm.coerceIn(48f, 200f))).coerceIn(0f, 1f) else -1f
         rise = if (map?.dropNow == true) 1f else { val want = if (climb < 0f) 1f else 0.4f + 0.6f * climb; rise + (want - rise) * min(1f, dt * 2f) }
         if (storm) bright = 1f
         // a break that is known: the northern lights on the wall and a slow, wide fan of the heads

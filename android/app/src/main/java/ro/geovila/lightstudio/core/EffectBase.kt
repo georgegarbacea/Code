@@ -122,7 +122,7 @@ class Ctx(
     var color: FloatArray = floatArrayOf(1f, 0.55f, 0.2f),
     var tint: FloatArray = floatArrayOf(1f, 0.75f, 0.5f),
 ) {
-    val bpm: Float get() = if (a.bpm in 60f..200f) a.bpm else 120f
+    val bpm: Float get() = if (a.bpm in 48f..200f) a.bpm else 120f
 }
 
 abstract class Effect(val g: Geometry, seed: Int = 1) {

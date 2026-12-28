@@ -75,9 +75,9 @@ class SuperSync2Test {
                 mean += v.average().toFloat(); dark += v.count { it < 0.12f }.toFloat() / v.size; best += v.max(); heads += f.heads.maxOf { it.dimmer }; places += v.indices.maxByOrNull { v[it] }!! / 6; if (f.heads.any { it.ring != 0 }) rings++ } }
         println("SYNC soft: mean ${mean.average()} brightest ${best.average()} (least ${best.min()}) dark ${dark.average()} jump $jump heads ${heads.max()} places ${places.size} rings $rings, later $late")
         assertTrue("dim: ${mean.average()}", mean.average() in 0.03..0.22); assertTrue("a few lights: ${dark.average()}", dark.average() > 0.35); assertTrue("but always some: ${best.min()}", best.min() > 0.12f); assertTrue("nothing jumps: $jump", jump < 0.06f)
-        // six pictures, each of them dim, slow and never the same twice in a row
+        // twelve pictures, each of them dim, slow and never the same twice in a row
         val q = QuietLight(Geometry(35), 3L); val seen = ArrayList<QuietLight.Kind>(); val lit = HashMap<QuietLight.Kind, ArrayList<Float>>(); var step = 0f; var last = FloatArray(0)
-        for (k in 0 until 60 * 600) { q.step(1f / 60f, 0.2f, if (k / 90 % 3 == 0) k / 90 % 12 else -1, 1f); if (seen.lastOrNull() != q.kind) seen += q.kind
+        for (k in 0 until 60 * 1500) { q.step(1f / 60f, 0.2f, if (k / 90 % 3 == 0) k / 90 % 12 else -1, 1f); if (seen.lastOrNull() != q.kind) seen += q.kind
             if (last.isNotEmpty()) step = maxOf(step, q.light.indices.maxOf { kotlin.math.abs(q.light[it] - last[it]) }); last = q.light.copyOf(); if (k % 30 == 0) lit.getOrPut(q.kind) { ArrayList() } += q.light.count { it > 0.15f }.toFloat() / q.light.size }
         println("SYNC pictures $seen lit ${lit.map { it.key.name + " %.2f".format(it.value.average()) }} step $step")
         assertEquals(QuietLight.Kind.entries.toSet(), seen.toSet()); assertTrue("$seen", (2 until seen.size).all { seen[it] != seen[it - 2] }); assertTrue("$step", step < 0.03f); for ((k, v) in lit) assertTrue("$k: ${v.average()}", v.average() in 0.08..0.6)
@@ -203,8 +203,8 @@ class SuperSync2OwnerTest {
         // which figure comes is chance: the way of the motors is that of three evenings
         val way = listOf(Taste(), t).flatMap { x -> (18..20).map { x to it } }.parallelStream().map { (x, seed) -> ReplayLab.run(ReplayLab.club(), seed = seed, taste = x).travel }.toList(); val free = way.take(3).average() + two[0].travel / 3; val less = way.drop(3).average() + two[1].travel / 3
         println("SYNC travel free $free, after \"too much\" $less, one by one $way"); assertTrue("less movement: $less $free", less < free)
-        val songs = ReplayLab.programme(6, 8); val fav = Taste(mapOf("e:jellyfish" to 1f)); val hate = Taste(mapOf("e:jellyfish" to -1f)); val r = listOf(fav, hate).parallelStream().map { x -> (1..3L).sumOf { seed -> ReplayLab.evening(ReplayLab.programme(6, 8), seed = seed, taste = x).effects.count { it.second == "jellyfish" } } }.toList()
-        println("SYNC liked ${r[0]}x, disliked ${r[1]}x of ${songs.size} songs three times"); assertTrue("$r", r[0] >= r[1])
+        val songs = ReplayLab.programme(6, 8); val some = listOf("jellyfish", "checker", "freq_waves", "rainbow_waves", "lava", "center_eq"); val fav = Taste(some.associate { "e:$it" to 1f }); val hate = Taste(some.associate { "e:$it" to -1f }); val r = listOf(fav, hate).parallelStream().map { x -> (1..3L).sumOf { seed -> ReplayLab.evening(ReplayLab.programme(6, 8), seed = seed, taste = x).effects.count { it.second in some } } }.toList()
+        println("SYNC liked ${r[0]}x, disliked ${r[1]}x of ${songs.size} songs three times"); assertTrue("$r", r[0] > r[1])
     }
 
     /** The kinds of music the owner can name change the evening; the app never says it recognised one. */

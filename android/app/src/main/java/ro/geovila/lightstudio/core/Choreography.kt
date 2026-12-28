@@ -80,7 +80,7 @@ class Choreographer(private val count: Int) {
 
     /** One step of the clock: pulled gently onto the song's own beats, running freely when there are none. */
     fun tick(a: AudioFeatures, dt: Float, tempo: Float, stop: Boolean) {
-        val bpm = if (a.bpm in 60f..200f) a.pulseBpm else 96f
+        val bpm = if (a.bpm in 48f..200f) a.pulseBpm else 96f
         hold += ((if (stop) 1f else 0f) - hold) * min(1f, dt * (if (stop) 9f else 14f))
         b += dt * bpm / 60f * tempo * (1f - hold)
         if (!a.silent && a.bpm > 0f && !stop) {
