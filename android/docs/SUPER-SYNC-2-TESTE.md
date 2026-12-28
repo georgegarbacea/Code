@@ -18,7 +18,7 @@ că vor fi clipiri rapide, nu sunt copii sau adolescenți în cameră și nimeni
 |---|---|---|
 | Fără muzică | lumină aproape stinsă după câteva secunde | rămâne tare |
 | Piesă lentă | perete aproape întunecat, câteva lumini difuze care se plimbă încet; capetele abia luminează | bătăi, salturi de lumină, capete care aleargă |
-| Ritm puternic, cu «Da, la maxim» | clipiri scurte pe bătaie, în culorile panourilor; din când în când o rafală; capetele se plimbă pe tavan și aproape stau pe bătaie | clipește pe lângă ritm, rămâne aprins între lovituri, alb pe peretele cu televizorul, raza ajunge prea departe pe tavan (mută «Cu cât se opresc înainte de locurile arătate») sau acoperă panourile (mută «Cât de tare bate culoarea capetelor») |
+| Ritm puternic, cu «Da, la maxim» | clipiri scurte pe bătaie, în culorile panourilor; din când în când o rafală; capetele se plimbă pe tavan și aproape stau pe bătaie | clipește pe lângă ritm, rămâne aprins între lovituri, alb pe peretele cu televizorul, raza ajunge prea departe pe tavan (mută *Heads → Reglaje → «Se opresc mai devreme pe tavan cu»*) sau acoperă panourile (mută «Cât de tare bate culoarea capetelor») |
 | Drop mare | vreo 4 secunde amândouă capetele stau nemișcate, drept în sus, și clipesc alb; panourile se văd în continuare | albul se vede cât capetele încă se mișcă; albul acoperă panourile (mută «Cât de tare bate albul capetelor») |
 | Refren / drop | lumină mare, mișcare largă, puțin întuneric chiar înainte de drop | arată ca strofa |
 | Cinci minute la rând | nu recunoști aceeași imagine de două ori | se repetă |

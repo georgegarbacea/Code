@@ -500,8 +500,8 @@ class ScreensTest {
         headsForSetup(); rule.setContent { GeoVilaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { ro.geovila.lightstudio.ui.HeadsScreen() } } }
         rule.onNodeWithText("Reglaje").performClick(); rule.waitForIdle(); rule.onNodeWithText("🎛 SETAREA CAPETELOR").assertExists(); shot("40-heads-pagina", 1)
         // how far over the ceiling: a metre before the places that were shown, unless somebody wants it otherwise
-        assertTrue(ShowController.config.value.guardDance); rule.onNodeWithText("Cu cât se opresc înainte de locurile arătate").performScrollTo(); rule.onNodeWithText("circa 1,0 m").assertExists(); shot("41-heads-tavan", 1)
-        ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { it.copy(ceilingShort = 0f) }) }; rule.waitForIdle(); rule.onNodeWithText("deloc").assertExists()
+        assertTrue(ShowController.config.value.guardDance); rule.onNodeWithText("Se opresc mai devreme pe tavan cu").assertExists(); rule.onNodeWithText("1,0 m").performScrollTo(); shot("41-heads-tavan", 1)
+        ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { it.copy(ceilingShort = 0f) }) }; rule.waitForIdle(); rule.onNodeWithText("0 m").assertExists()
     }
     private fun headsForSetup() { prepare(Mode.PARTY, admin = true); ShowController.editConfig { c -> sanitize(ro.geovila.lightstudio.core.installedConfig().copy(dmxNode = c.dmxNode, autoStart = false)) } }
 }

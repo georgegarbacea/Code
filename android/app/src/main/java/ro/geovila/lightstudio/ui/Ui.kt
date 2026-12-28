@@ -111,7 +111,7 @@ fun <T> ChipGroup(items: List<Pair<T, String>>, selected: T?, colors: ((T) -> Co
 fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, onChange: (Float) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = C.muted, fontSize = 13.sp); Text(text, color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, Modifier.weight(1f).padding(end = 8.dp), color = C.muted, fontSize = 13.sp); Text(text, color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)          // a long label breaks into two lines, the value stays whole
         }
         Slider(value.coerceIn(range), onChange, valueRange = range, modifier = Modifier.height(34.dp),
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = C.violet, inactiveTrackColor = C.surface2))
