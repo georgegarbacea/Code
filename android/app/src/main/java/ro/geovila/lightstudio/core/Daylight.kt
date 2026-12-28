@@ -30,9 +30,9 @@ class Daylight(rows: Int) {
 
     /** The last word on flashes for the shows that do not have it themselves: never more than three a second. */
     fun guard(mix: Frame, scale: Float, dt: Float) {
-        for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f
-            for (i in from until to step 3) { val v = (max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])) * scale).coerceIn(0f, 1f); lin += v * v }
-            val f = sqrt(guards[s].step(dt, lin / (6 * rows))); if (f < 0.999f) for (i in from until to) mix.d[i] *= f }
+        for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f; var eye = 0f
+            for (i in from until to step 3) { val v = (max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])) * scale).coerceIn(0f, 1f); lin += v * v; eye += FlashGuard.looks(mix.d[i] * scale, mix.d[i + 1] * scale, mix.d[i + 2] * scale) }
+            val f = sqrt(guards[s].step(dt, lin / (6 * rows), bright = eye / (6 * rows))); if (f < 0.999f) for (i in from until to) mix.d[i] *= f }
     }
 
     companion object {

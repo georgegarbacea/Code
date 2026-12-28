@@ -21,8 +21,10 @@ class HeadState(
     var focus: Float = -1f,                // 0..1, or -1 = the focus calibrated for this fixture
     var ring: Int = 0,                     // colour of the LED ring, 0 = off
     var speed: Float = 1f,                 // pan / tilt speed, 1 = fastest
+    var turn: Float = -1f,                 // how fast the turning prism goes round, 0..1, or -1 = as its slot says
+    var spin: Float = 0f,                  // how far it has got, in rounds: only for the drawing on the screen, the head does not tell
 ) {
-    fun copy(dimmer: Float = this.dimmer, ring: Int = this.ring) = HeadState(px, py, rgb, gobo, dimmer, strobe, prism, focus, ring, speed)
+    fun copy(dimmer: Float = this.dimmer, ring: Int = this.ring) = HeadState(px, py, rgb, gobo, dimmer, strobe, prism, focus, ring, speed, turn, spin)
 }
 
 enum class MhProgram(val label: String) {
@@ -170,7 +172,8 @@ object FixtureDmx {
             put(dmx, fx, p.white, if (p.red > 0) minOf(r, g, b).roundToInt() else (255f * k).roundToInt())
         }
         if (p.gobos.isNotEmpty()) put(dmx, fx, p.gobo, p.gobos[s.gobo.coerceIn(0, p.gobos.size - 1)].dmx)
-        if (p.prisms.isNotEmpty()) put(dmx, fx, p.prism, p.prisms[s.prism.coerceIn(0, p.prisms.size - 1)].dmx)
+        if (p.prisms.isNotEmpty()) { val slot = p.prisms[s.prism.coerceIn(0, p.prisms.size - 1)].dmx
+            put(dmx, fx, p.prism, if (s.turn >= 0f && p.prismFast > p.prismSlow && slot in p.prismSlow..p.prismFast) (p.prismSlow + (p.prismFast - p.prismSlow) * s.turn.coerceIn(0f, 1f)).roundToInt() else slot) }
         put(dmx, fx, p.focus, ((if (s.focus < 0f) fx.focus else s.focus).coerceIn(0f, 1f) * 255f).roundToInt())
         // the LED ring is decoration: it follows the operator's level, not the beam's dimmer
         val ringOn = s.ring != 0 && m > 0.004f
@@ -528,7 +531,7 @@ round = if (reactive) 1 else if (rq.limits.any { it.tiltSpan > EYES_TO }) 4 else
             h.dimmer = level[i]
             h.strobe = if (rq.strobe && rq.mode != Mode.CHALET && rq.mode != Mode.LOUNGE && flash > 0.6f) 0.6f else 0f
             h.gobo = m?.gobo ?: gobo
-            h.prism = (m?.prism ?: prism).coerceIn(0, maxOf(0, rq.prismCount - 1))
+            h.prism = (m?.prism ?: prism).coerceIn(0, maxOf(0, rq.prismCount - 1)); h.turn = -1f
             h.focus = m?.focus ?: -1f
             h.speed = if (m != null && program == MhProgram.MANUAL) m.speed.coerceIn(0f, 1f) else 1f
             h.rgb = when {

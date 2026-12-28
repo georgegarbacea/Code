@@ -108,6 +108,7 @@ data class FixtureProfile(
     val speedSlowest: Int = 255,        // value of the speed channel for the slowest movement
     val prism: Int = 0,
     val prisms: List<WheelSlot> = emptyList(),   // values of the prism channel; the first one is "no prism"
+    val prismSlow: Int = 0, val prismFast: Int = 0,     // the values between which it turns, slow → fast; 0 = not known, then the slot has the only speed
     val focus: Int = 0,
     val ring: Int = 0,                  // LED ring driven by one channel (fixed colours / programs)…
     val rings: List<WheelSlot> = emptyList(),    // …its values; the first one is "ring off"
@@ -415,7 +416,7 @@ fun soloray100Profile() = FixtureProfile(
     shutterOpen = 0, shutterClosed = 0, strobeSlow = 1, strobeFast = 255,
     colors = listOf(WheelSlot("Alb", 6, 0xFFFFFF)) + List(9) { WheelSlot(SOLORAY_COLOR_PREFIX + (it + 1), 19 + it * 13, 0xFFFFFF) },
     gobos = listOf(WheelSlot("Deschis", 5)) + List(13) { WheelSlot("Model ${it + 1}", 15 + it * 9) },
-    prisms = listOf(WheelSlot("Fără prismă", 3), WheelSlot("Prismă", 60), WheelSlot("Prismă care se rotește", 160)),
+    prisms = listOf(WheelSlot("Fără prismă", 3), WheelSlot("Prismă", 60), WheelSlot("Prismă care se rotește", 160)), prismSlow = PRISM_SLOW, prismFast = PRISM_FAST,
     rings = listOf(
         WheelSlot("Stins", 3, 0x000000), WheelSlot("Roșu", 13, 0xFF0000), WheelSlot("Verde", 24, 0x00FF00), WheelSlot("Albastru", 35, 0x0000FF),
         WheelSlot("Galben", 46, 0xFFFF00), WheelSlot("Magenta", 57, 0xFF00FF), WheelSlot("Cyan", 68, 0x00FFFF), WheelSlot("Alb", 76, 0xFFFFFF),
@@ -425,6 +426,10 @@ fun soloray100Profile() = FixtureProfile(
     verified = true,
     notes = "Din manualul tipărit (13 canale). Culorile 1–9 ale roții nu au nume în manual: se aleg la «Culorile roții».",
 )
+
+/** Channel 10 of the SOLORAY: from 128 on the prism turns, "slow → fast"; a little inside the range the manual gives. */
+const val PRISM_SLOW = 130
+const val PRISM_FAST = 252
 
 /** Name of a colour-wheel slot whose real colour has not been looked at yet. */
 const val SOLORAY_COLOR_PREFIX = "Culoarea "
@@ -521,6 +526,8 @@ fun sanitize(c: AppConfig): AppConfig {
     var profilesList = if (swap) c.fixtureProfiles.filter { it.id != panther!!.id } else c.fixtureProfiles
     // 2.0 shipped the SOLORAY profile without its channel table; once the printed table is known, an empty one is replaced
     profilesList = profilesList.map { if (it.id == SOLORAY_ID && it.pan == 0 && it.tilt == 0 && it.dimmer == 0 && it.shutter == 0) soloray100Profile() else it }
+    // up to 4.8 the table did not say how fast the prism can turn; the rest of it, with the names of the colours, stays as it is
+    profilesList = profilesList.map { if (it.id == SOLORAY_ID && it.prism == 10 && it.prismFast == 0) it.copy(prismSlow = PRISM_SLOW, prismFast = PRISM_FAST) else it }
     for (def in listOf(soloray100Profile(), simHeadProfile(), genericDimmerProfile()))
         if (profilesList.none { it.id == def.id }) profilesList = profilesList + def
     profilesList = profilesList.map { p -> p.copy(channels = p.channels.coerceIn(1, 64), resetHoldS = p.resetHoldS.coerceIn(1f, 15f),

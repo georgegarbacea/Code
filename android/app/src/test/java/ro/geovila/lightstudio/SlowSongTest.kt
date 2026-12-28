@@ -32,8 +32,8 @@ class SlowSongTest {
 
     private class Seen(val slowTempo: Float, val travel: Float, val peak: Float, val wall: Float, val storm: Int, val drops: Int, val white: Int, val pictures: List<String>, val moves: Set<String>, val verse: Float, val band: Float, val beam: Float)
     /** The whole show with it, the storm allowed; [from] = when the listening begins to count. */
-    private fun play(at: (Double) -> Float, seconds: Double, bpm: ClosedFloatingPointRange<Float>, from: Double, part: (Double) -> String): Seen {
-        val cfg = ReplayLab.named(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = true); val buf = FloatArray(735); val px = FloatArray(2); val py = FloatArray(2); var was: FloatArray? = null
+    private fun play(at: (Double) -> Float, seconds: Double, bpm: ClosedFloatingPointRange<Float>, from: Double, set: Sync2Settings = Sync2Settings(), part: (Double) -> String): Seen {
+        val cfg = ReplayLab.named(); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(set).copy(syncMax = true); val buf = FloatArray(735); val px = FloatArray(2); val py = FloatArray(2); var was: FloatArray? = null
         var n = 0; var right = 0; var way = 0f; val fast = ArrayList<Float>(); var wall = 0f; var light = 0f; var storm = 0; var white = 0; val pics = ArrayList<String>(); val moves = HashSet<String>(); var verse = 0f; var verseN = 0; var band = 0f; var bandN = 0; var beam = 0f
         for (k in 0 until (seconds * 60).toInt() - 1) { val t = k / 60.0; for (i in buf.indices) buf[i] = at((k * 735L + i) / 44100.0); val a = an.process(buf); val f = e.step(ReplayLab.DT, a, st); val s = e.stage2
             val d = f.preview.d; val v = FloatArray(d.size / 3) { max(d[it * 3], max(d[it * 3 + 1], d[it * 3 + 2])) }; val mean = v.average().toFloat(); var go = 0f; f.heads.forEachIndexed { i, h -> go = max(go, hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) * 60f); px[i] = h.px; py[i] = h.py }
@@ -44,7 +44,7 @@ class SlowSongTest {
 
     @Test fun aSlowSongStaysSlow() {
         val songs = listOf(ballad("65", 65.0, floatArrayOf(0f, 1.5f, 2f, 3.5f)), ballad("74", 74.0, floatArrayOf(0f, 1.5f, 2f, 3.5f)), ballad("simple 68", 68.0, floatArrayOf(0f, 2f)))
-        val club = ReplayLab.club(); val all = (songs.map { s -> { play(s::at, s.seconds, (s.bpm * 0.97).toFloat()..(s.bpm * 1.03).toFloat(), 20.0) { s.part(it).name } } } + { play(club::at, 62.0, 124f..128f, 30.5) { club.partAt(it).name } }).parallelStream().map { it() }.toList(); val dance = all.last()
+        val club = ReplayLab.club(); val all = (songs.map { s -> { play(s::at, s.seconds, (s.bpm * 0.97).toFloat()..(s.bpm * 1.03).toFloat(), 20.0, if (s.name == "74") ReplayLab.lively else Sync2Settings()) { s.part(it).name } } } + { play(club::at, 62.0, 124f..128f, 30.5, ReplayLab.lively) { club.partAt(it).name } }).parallelStream().map { it() }.toList(); val dance = all.last()
         for ((s, x) in songs.map { it.name }.plus("club").zip(all)) println("SYNC slow song %-10s tempo %.0f%% heads %.0f°/s (99%% under %.0f) wall %.2f storm %d drops %d white %d light %.2f > %.2f beam %.2f moves %d pictures %s".format(java.util.Locale.US, s, 100 * x.slowTempo, x.travel, x.peak, x.wall, x.storm, x.drops, x.white, x.verse, x.band, x.beam, x.moves.size, x.pictures))
         for (x in all.take(3)) {
             assertTrue("counted as slow as it is: ${x.slowTempo}", x.slowTempo > 0.97f)

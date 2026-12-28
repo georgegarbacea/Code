@@ -50,7 +50,7 @@ class SyncScreensTest {
         ShowController.setState { it.copy(mode = Mode.PARTY, duo = "", blackout = false, noMusic = false, sync2 = Sync2Settings()) }
         ShowController.onUiVisible(true)
     }
-    @After fun quiet() { ShowController.demoAudio.value = false; ShowController.setState { it.copy(mode = Mode.CHALET, duo = "") } }
+    @After fun quiet() { ShowController.stopLive(); ShowController.demoAudio.value = false; ShowController.setState { it.copy(mode = Mode.CHALET, duo = "") } }
 
     private fun shot(name: String, seconds: Long = 1) {
         Thread.sleep(seconds * 1000); rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
@@ -94,7 +94,8 @@ class SyncScreensTest {
 
     /** Two things only the people in the room know: is it day, and does this song want more or less. */
     @Test fun dayAndPace() {
-        prepare(); assertTrue("it begins with the night", !ShowController.state.value.day); ShowController.goLive(); page(0); shot("71b-sync-piesa", 6); rule.onNodeWithText("Ritmul muzicii").assertExists()
+        prepare(); assertTrue("it begins with the night", !ShowController.state.value.day); ShowController.goLive(); page(0); shot("71b-sync-piesa", 6)
+        assertTrue("how strongly it beats, or how far a crescendo has got", listOf("Ritmul muzicii", "Crescendo").any { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() })
         rule.onNodeWithText("☀️  Zi: lumini mai tari").performScrollTo().performClick(); rule.waitForIdle(); assertTrue(ShowController.state.value.day); shot("71c-sync-zi", 2)
         rule.onNodeWithText("🌙  Noapte").performClick(); rule.waitForIdle(); assertTrue(!ShowController.state.value.day)
         fun wish(w: Int) { var n = 0; while (ShowController.frame.value.sync2?.wish != w && n++ < 100) Thread.sleep(30); assertEquals(w, ShowController.frame.value.sync2?.wish); rule.mainClock.advanceTimeBy(300); rule.waitForIdle() }

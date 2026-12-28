@@ -53,7 +53,7 @@ class RhythmFlashTest {
     }
 
     @Test fun onTheBlowsOfTheSong() {
-        val (max, no, bare, dim) = listOf({ look(true, ReplayLab.named()) }, { look(false, ReplayLab.named()) }, { look(true, installedConfig()) }, { look(true, installedConfig(), Sync2Settings(headsWhite = 0)) }).parallelStream().map { it() }.toList()
+        val (max, no, bare, dim) = listOf({ look(true, ReplayLab.named(), ReplayLab.lively) }, { look(false, ReplayLab.named(), ReplayLab.lively) }, { look(true, installedConfig()) }, { look(true, installedConfig(), Sync2Settings(headsWhite = 0)) }).parallelStream().map { it() }.toList()
         for ((n, x) in listOf("max" to max, "no" to no, "bare" to bare, "dim" to dim)) println("SYNC flashes $n: kicks ${x.hit}/${x.kicks} off ${x.off} of ${x.ups} fast ${x.fast} coloured ${x.coloured} white ${x.whiteTop} wall dark ${x.wallDark} on ${x.storm} longest ${x.longest} dark ${x.dark} felt ${x.felt} | between: white ${x.restWhite} | moves on the beat ${x.onBeat} between ${x.between}")
         for (x in listOf(max, bare)) { assertTrue("a flash on every beat: ${x.hit} of ${x.kicks}", x.hit >= x.kicks * 0.93f && x.kicks > 60); assertTrue("both heads together only on a beat: ${x.off} of ${x.ups}", x.off < x.ups * 0.2f)
             assertTrue("never more than was said: ${x.fast}", x.fast in 5..LevelsShow.STORM_A_SECOND.toInt()); assertEquals("the wall is never lost", 0, x.wallDark); assertTrue("short: ${x.longest}", x.longest < 0.2f); assertTrue("dark in between: ${x.dark}", x.dark > 0.4f); assertTrue("the beat is felt: ${x.felt}", x.felt > 0.24f) }
@@ -71,7 +71,7 @@ class RhythmFlashTest {
             val e = ShowEngine(ReplayLab.named(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0
             for (k in 0 until x.size / 735) { x.copyInto(buf, 0, k * 735, (k + 1) * 735); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = (k + 1) / 60f; val d = f.preview.d; val half = FloatArray(2); var mean = 0f
                 for (i in d.indices step 3) { val v = maxOf(d[i], d[i + 1], d[i + 2]); half[if (i < d.size / 2) 0 else 1] += v * v; mean += v }; mean /= d.size / 3; if (t > 2f) for (h in 0..1) guards[h].see(t, half[h] / (d.size / 6))
-                val h = f.heads.map { it.dimmer / filterLight(it.rgb) / Sync2Settings().colourLight }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
+                val h = f.heads.map { it.dimmer / filterLight(it.rgb) / Sync2Settings().colourLight / HeadOptics.flower(e.stage2.poise, it.gobo, it.prism) }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
                 if (t in at..at + 1.2f) { first = maxOf(first, h); firstWall = maxOf(firstWall, mean) }
                 if (e.stage2.arrivals != known) { known++; arrived = t - MusicSense.LASTING_S }; drops = e.stage2.drops + e.stage2.surges }
             for (p in 0..1) { head[p] = head[p] / n[p]; wall[p] = wall[p] / n[p] }

@@ -27,6 +27,9 @@ enum class HeadOptics(val gobo: Boolean, val prism: Int, val every: Int) {
             "winamp" -> RAYS; "music", "screen", "signature" -> PATTERN; else -> TEXTURE
         }
 
+        /** How much more light a beam gets while the heads rest ([poise] 0..1): its pattern keeps half of it, and the prism shares what is left among several, so that a flower with it is no brighter than an open beam without. */
+        fun flower(poise: Float, gobo: Int, prism: Int): Float = 1f + poise * ((if (gobo > 0) 0.5f else 0f) + (if (prism > 0) 0.3f else 0f))
+
         /** The [n]-th pattern of a picture: each has three of its own out of the [count] on the wheel (0 is the open beam). */
         fun pattern(effectId: String, n: Int, count: Int): Int =
             if (count < 2) 0 else 1 + Math.floorMod(effectId.hashCode() / 7 + Math.floorMod(n, 3) * 4, count - 1)

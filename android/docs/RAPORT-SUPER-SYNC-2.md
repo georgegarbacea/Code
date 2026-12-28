@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.8.0)
+# Super Sync 2.0 – raport de performanță (4.9.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -359,3 +359,110 @@ Sunetul celor cinci filme de la cabană a trecut prin aplicație, fiecare de dou
 * Cât de tare e toba față de voce nu se poate folosi: prin microfonul telefonului basul unui club cântărește cât o tobă slabă (între -6 și -1 decibeli față de medii). Contează deci cât de des și cât de tăios lovește, nu cât de tare e.
 * O piesă rapidă fără tobă joasă (numai chitară, numai palme) va fi jucată lin. Pentru ea există «Mai alert», în *Avansat*.
 * «San Francisco» tot nu a putut fi încercată: nu există înregistrare.
+
+## 15. Fiecare lovitură de bas, un singur ceas, crescendo (4.9.0)
+
+Pornește de la două filme de la cabană și de la analiza lor, câte un rând la fiecare 20 de milisecunde: șase benzi de sunet, energia, loviturile de bas și lumina văzută pe panourile din dreapta. Filmul 1 e muzică de club (Sandstorm, 166 de secunde, 187 de lovituri de bas), filmul 2 o piesă lentă cu voce (185 de secunde, 167 de lovituri).
+
+**Cum s-a măsurat.** Sunetul din filme a trecut prin 4.8.0 și prin 4.9.0, cadru cu cadru, de două ori la rând: întâi ca piesă nouă, apoi ca piesă ținută minte. **Totul e simulare**, până la culoarea fiecărui pixel și la octeții DMX. O lovitură e «văzută» dacă lumina medie a panourilor crește cu cel puțin 12 % (și cu 0,025 din maxim) între 60 ms înainte și 120 ms după ea. «La întâmplare» este aceeași socoteală în locuri fără lovitură: arată cât s-ar potrivi oricum, fiindcă lumina se mișcă tot timpul. Aplicația nu are în ea niciun timp al acestor piese.
+
+| | Film | 4.8.0, prima dată | 4.8.0, piesă știută | 4.9.0, prima dată | 4.9.0, piesă știută |
+|---|---|---|---|---|---|
+| **Sandstorm**: panourile răspund la | 71 % | 80–82 % | 75–81 % | 99–100 % | 99 % |
+| la întâmplare | 55 % | 49 % | 47–51 % | 57–59 % | 56–57 % |
+| panourile sau capetele | – | 87–88 % | 87–89 % | 100 % | 99 % |
+| cu acordul «La maxim», panourile | – | 82–86 % | 86 % | 94–95 % | 96 % |
+| la întâmplare, «La maxim» | – | 58–61 % | 52–53 % | 67 % | 67–68 % |
+| **Piesa lentă cu voce**: panourile răspund la | 10 % | 29–31 % | 32–34 % | 98 % | 99–100 % |
+| la întâmplare | 12 % | 26–28 % | 22–23 % | 51–55 % | 56–57 % |
+| panourile sau capetele | – | 46–51 % | 50–51 % | 99 % | 100 % |
+| Clipiri pe secundă, cel mult, pe fiecare jumătate de perete și pe cap (fără «La maxim») | – | 3 | 3 | 3 | 3 |
+
+Coloana «Film» arată lumina văzută de telefon pe panourile adevărate, cu versiunea instalată atunci. Nu se poate pune cifră lângă cifră cu simularea: telefonul își schimbă singur expunerea și vede numai o parte din perete.
+
+### Ce era greșit
+
+* **Lumina urma bătaia numărată, nu basul.** După o întoarcere a basului (secundele 70–76 din Sandstorm) bătaia numărată de 4.8.0 cădea pe jumătatea celei adevărate: numai 2 din 8 lovituri erau pe bătaie, acum 7–8 din 8. Pe toată piesa erau 89 %, acum 94 %. La piesa lentă numai vreo jumătate din lovituri cad pe bătaie, așa că restul rămâneau fără răspuns.
+* **La piesa ținută minte, toba mică lua locul basului** când cădeau foarte aproape una de alta.
+* **Dropurile din harta piesei erau alături cu 0,2–0,5 secunde**, fiindcă harta e desenată din tărie, la zecime de secundă.
+* **Piesa lentă nu era ținută minte:** regula care aruncă vorbăria o arunca și pe ea.
+* **Cele trei clipiri permise pe secundă se consumau pe sclipiri mărunte**, iar loviturii de bas nu-i mai rămânea niciuna.
+* **Lumina abia urma tăria piesei**, iar viteza capetelor aproape deloc.
+* **Efectele aveau timpul lor.** Un val de 2,9 secunde, de exemplu, nu se potrivește cu bătaia.
+
+### Ce s-a schimbat
+
+* **O ureche numai pentru bas** (38–150 Hz, măsurat direct în sunet): știe de o lovitură la 15–30 ms după ce a început, la orice volum, pe bătaie sau lângă ea. Un acord ținut, care doar unduiește, nu e bas.
+* **Impactul:** la fiecare lovitură cresc deodată tot peretele și amândouă capetele, pe măsura ei; între lovituri lumina coboară, ca următoarea să se vadă. Efectul nu o ia de la capăt.
+* **Clipirile sunt date celor mai bune lovituri.** Limita rămâne cea veche: cel mult 3 pe secundă pe fiecare jumătate de perete și pe capete. Multe piese au mai multe lovituri de bas decât atât, așa că aplicația alege. La o piesă știută, alegerea e făcută dinainte pentru toată piesa: cele care ies în evidență, iar dacă toate sunt la fel, cele de pe bătaie. La prima ascultare locul bătăilor care urmează e păstrat.
+* **O lovitură fără clipire se vede și ea:** lumina coboară puțin înaintea ei, ca treapta mică pe care o mai are voie să fie văzută. Nu se adaugă nicio clipire.
+* **Când se termină piesa, aplicația se uită înapoi la tot basul ei.** Cât cântă, nu se știe care lovitură va ieși în evidență; după aceea se vede ușor. Așa află și de loviturile scăpate de ureche, de exemplu notele care cresc încet. Se țin minte numai momentele, nu și sunetul.
+* **Dropul** cade pe prima lovitură întreagă de după gol, nu pe cea slabă care duce spre ea, și are mereu o clipire păstrată numai pentru el. Cu opt porniri diferite, toate cele 32 de dropuri din Sandstorm au ieșit la lumină aproape plină chiar pe lovitură.
+* **În piesele blânde lumina crește și scade mai lin:** nicio săritură.
+* **Un singur ceas**, pentru efecte și pentru capete. Merge singur, e tras puțin câte puțin spre locul unde cad loviturile tari și nu merge niciodată înapoi. La o piesă știută îl conduce harta ei.
+* **Efectele au ciclul de 1, 2, 4 … 64 de bătăi** și patru viteze (un sfert, jumătate, normal, dublu); viteza se schimbă numai la început de măsură și efectul continuă de unde era.
+* **Zece figuri comune.** Fiecare din cele 28 de mișcări ale capetelor ține de una din ele: panourile luminează unde e figura, iar capetele fac din aceleași numere pan și tilt, fiecare cu reglajul lui.
+* **Lumina, drumul capetelor și viteza efectelor** cresc lin cu energia (puterile 1,2, 1,5 și 1,7), fără genuri și fără trepte.
+* **Crescendo**, după auz sau din harta piesei: peretele se umple în patru feluri, capetele urcă pe tavan, totul se întețește; la o piesă știută, ultima bătaie dinaintea dropului e întunecată.
+* **Întoarcerea:** *Avansat → «Motorul nou de sincronizare»* oprit = motorul din 4.8. Verificat pe aceleași două sunete: panourile răspund la 76–81 % din loviturile din Sandstorm și la 28–34 % din cele ale piesei lente, adică la fel ca 4.8.0.
+
+### Celelalte cifre, pe Sandstorm
+
+| | Film | 4.8.0, prima dată | 4.8.0, piesă știută | 4.9.0, prima dată | 4.9.0, piesă știută |
+|---|---|---|---|---|---|
+| Cât de strâns ține lumina de bătaie, în părțile puternice (1 = mereu în același loc al bătăii) | 0,26 | 0,64 | 0,55 | 0,89 | 0,91 |
+| Lumina urmează energia (corelație) | 0,23 | 0,34–0,51 | 0,24–0,26 | 0,49–0,51 | 0,55–0,60 |
+| Viteza capetelor urmează energia (corelație) | – | 0,01–0,10 | 0,01–0,08 | 0,08–0,10 | 0,26–0,32 |
+| Întoarcerea basului la 72,8, 102,3 și 131,9 s: lumina ajunge la jumătate după (ms; minus = înainte) | 70, −100, 260 | 110, 449, 540 | −70, −10, 560 | 70, 460, 305 | −20, −20, −20 |
+| Crescendo: lumina din ultimele secunde dinaintea dropurilor de la 72 și 132 s, față de cele dinaintea lor | ×0,87, ×1,10 | ×0,57, ×0,47 | ×0,32, ×0,55 | ×1,78, ×0,89 | ×2,19, ×2,38 |
+| Pauza de după secunda 100, față de partea puternică | ×0,81 | ×0,72 | ×0,65 | ×0,50 | ×1,15 |
+| Capetele, jumătate din timp sub | – | 43–45°/s | 42–49°/s | 57–64°/s | 59–60°/s |
+
+* La prima ascultare aplicația nu are de unde ști că basul se întoarce: prima lovitură primește o treaptă mică, iar lumina plină vine cu o bătaie mai târziu. La piesa știută toate trei cad pe lovitură, la lumină plină, după o bătaie de întuneric.
+* În pauza de după secunda 100 lumina scade la jumătate la prima ascultare. La piesa știută rămâne sus, fiindcă pauza duce spre drop, și se stinge numai în ultima jumătate de secundă dinaintea lui.
+* Mișcarea capetelor la piesa lentă a rămas cea din 4.8: jumătate din timp sub 3–4 grade pe secundă.
+
+### Pe alte înregistrări
+
+Urechea pentru bas a fost reglată numai pe cele două filme. Cinci înregistrări mai vechi de la cabană, cu loviturile găsite după aceeași regulă ca în fișierele de analiză, au fost trecute prin aplicație la sfârșit (la alegerea loviturilor și la privitul înapoi s-au folosit și listele lor de lovituri, ca regula să fie bună în general, nu numai pe două piese):
+
+| | Lovituri | 4.8.0, prima dată / știută | la întâmplare | 4.9.0, prima dată / știută | la întâmplare |
+|---|---|---|---|---|---|
+| Filmul cu «Levels MAX» (4.4), 122 s | 219 | 75 / 68 % | 46 / 41 % | 90 / 92 % | 57 / 64 % |
+| Filmul cu Super Sync (4.4), 121 s | 208 | 75 / 70 % | 50 / 48 % | 98 / 97 % | 68 / 71 % |
+| Piesa cu drop, 84 s | 154 | 69 / 67 % | 45 / 51 % | 98 / 96 % | 63 / 68 % |
+| Filmul 4.5, 91 s | 151 | 58 / 56 % | 47 / 43 % | 97 / 99 % | 88 / 89 % |
+| Piesa cântată liber, 194 s | 154 | 34 / 21 % | 20 / 17 % | 96 / 98 % | 46 / 46 % |
+
+La filmul 4.5 cifra «la întâmplare» e mare, fiindcă piesa are aproape patru lovituri de bas pe secundă: între două lovituri numărate mai e aproape mereu una.
+
+### Unde nu e 100 % și de ce
+
+* **În Sandstorm lipsesc cel mult 2 lovituri din 187.** La secunda 10 peretele e deja luminat de lovitura de dinainte, venită cu 130 de milisecunde mai devreme. La secunda 128, în plin crescendo, lumina e deja sus. O dată, la secunda 91, au răspuns numai capetele.
+* **În piesa lentă lipsesc cel mult 4 din 167.** La secundele 33, 73, 83, 88 și 111 basul e o notă ținută, care nu crește: nu e nicio lovitură de auzit. Lista ia tot ce e mai tare în fiecare 300 de milisecunde și spune ea însăși că poate cuprinde și zgomot. La 48 și 135 tocmai trecuse alta.
+* **«La maxim»** clipește și între lovituri, deci uneori lumina e deja sus sau tocmai în întuneric: panourile răspund la 94–96 %, panourile sau capetele la 98–99 %.
+* **100 % în simulare nu înseamnă 100 % în cameră.** Pragul e mic, iar în locuri alese la întâmplare lumina crește și ea în 51–59 % din cazuri, fiindcă se mișcă mult. În piesa lentă urechea aude 467 de lovituri în 185 de secunde, așa că între două lovituri din listă mai e adesea una adevărată.
+* **Limita de 3 clipiri pe secundă** e pentru oameni și nu a fost schimbată.
+
+### Întârzierile
+
+Fișierul propunea −160, −160 și +80 ms pentru trei părți ale piesei. Nu au fost puse în aplicație: se schimbă semnul de la o parte la alta, deci nu poate fi vorba de o întârziere a aparatelor, ci de efecte care mergeau pe lângă ritm. Întârzierea adevărată se află numai cu clicul și lumina (proba 2 din [probele de la cabană](SUPER-SYNC-2-TESTE.md)).
+
+### Cele 12 puncte cerute
+
+| Punctul | Starea |
+|---|---|
+| 1. Ceas unic | nou: efecte și capete citesc același ceas, care nu merge înapoi |
+| 2. Animații legate de fază | nou: ciclurile măsurate la toate efectele; cele care nu au ciclu (răspund la lovituri sau sunt întâmplătoare) merg pe timpul bătăii |
+| 3. Motor spațial comun | nou: centru, rază, unghi, deschidere, val, sens, lumină, amplitudine; pan și tilt se calculează separat la fiecare cap (existent) |
+| 4. Control continuu | existent din 4.8, acum cu ureche de bas; analiza la 11,6 ms, imaginea la 16,7 ms |
+| 5. Energie continuă | nou: puterile 1,2 / 1,5 / 1,7; lumina medie are ținta de cel mult 0,56 din maxim, ca să rămână loc pentru bas, care trece peste ea; detaliul se alege prin efect |
+| 6. Impactul basului | nou |
+| 7. Mișcare pregătită | existent din 3.19 și 4.0: capul pleacă mai devreme, cu timpul estimat al motorului; nu își schimbă sensul la fiecare lovitură |
+| 8. Coregrafii comune | nou: zece |
+| 9. Test cu datele reale | făcut, în simulare, plus cinci înregistrări mai vechi |
+| 10. Simulator | făcut, ca pagină separată: 4.8 lângă 4.9, 3D și din față, 0,25×, 0,5×, 1× |
+| 11. Siguranță | neschimbată: limite și zone interzise, 3 clipiri pe secundă, stroboscopul numai cu acord la fiecare pornire |
+| 12. Implementare | făcută; motorul vechi a rămas la un comutator distanță |
+
+**Ce nu e sigur.** Nimic din 4.9.0 nu a fost văzut pe panourile și capetele adevărate. Cât de tare se simte impactul în cameră, cât întârzie capetele și dacă figurile comune se citesc ca atare se află numai acolo.

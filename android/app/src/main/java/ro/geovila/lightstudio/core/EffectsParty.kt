@@ -443,7 +443,7 @@ class Tracers(g: Geometry) : Effect(g) {
 class Breath(g: Geometry) : Effect(g) {
     private var ph = 0f; private var lvl = 0f
     override fun render(c: Ctx) {
-        ph = (ph + c.dt / 9f) % 1f
+        ph = (ph + c.flow / 9f) % 1f
         val br = if (ph < 0.44f) 0.5f - 0.5f * cos(ph / 0.44f * PIf) else 0.5f + 0.5f * cos((ph - 0.44f) / 0.56f * PIf)
         lvl += (c.a.level - lvl) * min(1f, c.dt * (if (c.a.level > lvl) 1.2f else 0.5f))
         val h = 0.25f + 0.6f * br + 0.1f * lvl

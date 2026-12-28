@@ -57,6 +57,8 @@ class LabReport(val name: String) {
 /** Plays a song through the whole app – ear, director, wall, heads, DMX – without a phone, a wall or heads. */
 object ReplayLab {
     const val DT = 1f / 60f
+    /** The heads as lively as up to 4.8, with the slider at its end; how the app comes, finely and slowly, is a matter of [FineHeadsTest]. */
+    val lively = Sync2Settings(headsMove = 100)
     fun state(set: Sync2Settings = Sync2Settings()) = Duos.byId(Duos.SYNC2)!!.apply(ShowState(sync2 = set, brightness = 1f))
 
     fun run(song: LabSong, set: Sync2Settings = Sync2Settings(), seed: Int = 17, st: ShowState = state(set), cfg: AppConfig = installedConfig(), pictures: Boolean = false, taste: Taste = Taste()): LabReport =
@@ -66,20 +68,28 @@ object ReplayLab {
     fun named(): AppConfig = installedConfig().let { c -> val seen = intArrayOf(0xFFFFFF, 0xFF1000, 0xFF8A00, 0xFFE000, 0x00D040, 0x00C8FF, 0x0040FF, 0x8000FF, 0xFF30C0, 0xFFFFFF)
         c.copy(fixtureProfiles = c.fixtureProfiles.map { p -> if (p.id != SOLORAY_ID) p else p.copy(colors = p.colors.mapIndexed { i, s -> if (i == 0) s else s.copy(name = "c$i", rgb = seen[i % seen.size]) }) }) }
 
+    /** The living room as it was measured: the wall close behind the heads, the ceiling, the panels, the table and the door; the dancers are spared. */
+    fun mapped(c: AppConfig = named()): AppConfig { val base = measureTilt(c, SOLORAY_ID, 192f).copy(guardDance = true); val p = base.profile(base.fixtures[0].profileId)!!
+        return base.copy(fixtures = base.fixtures.map { f -> val b = f.learnAt(RoomPlace.BACK, p, 270f, 141f); val s = if (b.invertTilt) 1f else -1f
+            listOf(Triple(RoomPlace.CEILING, 10f, 30f), Triple(RoomPlace.PANEL, 25f, 25f), Triple(RoomPlace.TABLE, 45f, 50f), Triple(RoomPlace.DOOR, -35f, 68f)).fold(b) { q, (pl, turn, lean) -> q.learnAt(pl, p, q.panCenterDeg + turn * f.side, q.tiltCenterDeg + s * lean) } }) }
+
+    /** Relative luminance, as the rule about flashes on screens has it: a tenth of it up and down again is one. */
+    fun luminance(r: Float, g: Float, b: Float): Float = 0.2126f * r.coerceIn(0f, 1f).pow(2.2f) + 0.7152f * g.coerceIn(0f, 1f).pow(2.2f) + 0.0722f * b.coerceIn(0f, 1f).pow(2.2f)
+
     fun raw(f: File): FloatArray { val b = f.readBytes(); return FloatArray(b.size / 2) { ((b[2 * it].toInt() and 255) or (b[2 * it + 1].toInt() shl 8)).toShort() / 32768f } }
 
     fun run(name: String, seconds: Double, x: (Double) -> Float, truth: LabSong?, seed: Int, st: ShowState, cfg: AppConfig, pictures: Boolean, taste: Taste, from: Double = 0.0): LabReport {
         val rep = LabReport(name); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val e = ShowEngine(cfg, seed).also { it.taste = taste }; val buf = FloatArray(735); var k = 0L; val end = (seconds * 44100).toLong(); val two = st.duo == Duos.SYNC2
-        val rises = ArrayList<FloatArray>(); val headUp = ArrayList<FloatArray>(); var prev: FloatArray? = null; val beatAt = ArrayList<Float>(); val kickAt = ArrayList<Float>(); var b0 = -1; var k0 = -1; val guards = List(4) { Flash(if (it < 2) 0.05f else 0.2f) }
+        val rises = ArrayList<FloatArray>(); val headUp = ArrayList<FloatArray>(); var prev: FloatArray? = null; val beatAt = ArrayList<Float>(); val kickAt = ArrayList<Float>(); var b0 = -1; var k0 = -1; val guards = List(4) { Flash(if (it < 2) 0.05f else 0.2f) }; val looks = List(2) { Flash(0.1f) }
         val pan = FloatArray(2); val tilt = FloatArray(2); val hd = FloatArray(2); val dir = IntArray(2); var turns = 0; val prof = cfg.profile(cfg.fixtures[0].profileId)!!; var us = 0L; var n = 0; var rep0 = 0f; var repN = 0; var plan: DropPlan? = null; var drops = 0; var last = Section.SILENCE; val fast = FloatArray(2); val low = ArrayList<Float>(); var white = 0f; var lit = 0f; var acc: FloatArray = FloatArray(8)
         while (k + 735 <= end) {
             for (i in buf.indices) buf[i] = x(from + (k + i) / 44100.0); k += 735; val t = k / 44100f; val a = an.process(buf); val t0 = System.nanoTime(); val f = e.step(DT, a, st); val d = System.nanoTime() - t0; n++; if (t > 3f) { us += d; rep.worstUs = max(rep.worstUs, d / 1000f) }
             if (a.beatCount != b0) { if (b0 >= 0) beatAt += t; b0 = a.beatCount }; 
             val kc = if (two) e.stage2.sense.strokes else a.kickCount; if (kc != k0) { if (k0 >= 0) kickAt += t; k0 = kc }
-            val p = f.preview.d; val q = prev; var up = 0f; val half = FloatArray(2); for (i in p.indices step 3) { val v = max(p[i], max(p[i + 1], p[i + 2])); if (q != null) up += max(0f, v * v - max(q[i], max(q[i + 1], q[i + 2])).let { it * it }); half[if (i < p.size / 2) 0 else 1] += v * v; lit += v; if (v > 0.15f && min(p[i], min(p[i + 1], p[i + 2])) > 0.8f * v) white += v }
+            val p = f.preview.d; val q = prev; var up = 0f; val half = FloatArray(2); val seen = FloatArray(2); for (i in p.indices step 3) { seen[if (i < p.size / 2) 0 else 1] += luminance(p[i], p[i + 1], p[i + 2]); val v = max(p[i], max(p[i + 1], p[i + 2])); if (q != null) up += max(0f, v * v - max(q[i], max(q[i + 1], q[i + 2])).let { it * it }); half[if (i < p.size / 2) 0 else 1] += v * v; lit += v; if (v > 0.15f && min(p[i], min(p[i + 1], p[i + 2])) > 0.8f * v) white += v }
             up /= p.size / 3; rises += floatArrayOf(t, up); prev = p.copyOf(); val w = (half[0] + half[1]) / (p.size / 3)
             val hv = f.heads.map { it.dimmer }; headUp += floatArrayOf(t, max(0f, hv[0] - hd[0]) + max(0f, hv.getOrElse(1) { 0f } - hd[1])); hd[0] = hv[0]; hd[1] = hv.getOrElse(1) { 0f }
-            if (t > 2f) { guards[0].see(t, half[0] / (p.size / 6)); guards[1].see(t, half[1] / (p.size / 6)); guards[2].see(t, hd[0]); guards[3].see(t, hd[1]) }
+            if (t > 2f) { guards[0].see(t, half[0] / (p.size / 6)); guards[1].see(t, half[1] / (p.size / 6)); guards[2].see(t, hd[0]); guards[3].see(t, hd[1]); for (h in 0..1) looks[h].see(t, seen[h] / (p.size / 6)) }
             for (i in 0..1) { val fx = cfg.fixtures[i]; val h = f.heads[i]; val (pa, ti) = FixtureDmx.angles(fx, prof, h.px, h.py); if (n > 60) { val vp = (pa - pan[i]) / DT; rep.maxPan = max(rep.maxPan, abs(vp)); rep.maxTilt = max(rep.maxTilt, abs(ti - tilt[i]) / DT); val way = hypot(pa - pan[i], ti - tilt[i]) / 2; rep.travel += way; if (a.energy > 0.55f && a.bass > 0.2f) fast[0] += way; val s = if (vp > 8f) 1 else if (vp < -8f) -1 else 0; if (s != 0) { if (dir[i] != 0 && s != dir[i]) turns++; dir[i] = s } }; pan[i] = pa; tilt[i] = ti
                 if (h.dimmer > 0.01f && (inTheEyes(fx, prof, h.px, h.py) || cfg.guardDance && atTheDancers(fx, prof, h.px, h.py))) rep.inEyes++ }
             rep.ledPackets += f.universes.size; rep.dmxFrames++
@@ -91,7 +101,7 @@ object ReplayLab {
             if (pictures && n % 20 == 0) rep.pictures += t to p.copyOf()
         }
         rep.fastTravel = fast[0] / max(0.1f, fast[1]); if (low.isNotEmpty()) { low.sort(); rep.lowShare = listOf(5, 25, 50, 75, 95).joinToString("/") { "%.0f".format(low[low.size * it / 100]) } }
-        rep.stepUs = us / 1000f / n; rep.repetition = if (repN == 0) 0f else rep0 / repN; rep.flashes = max(guards[0].most(), guards[1].most()); guards.forEach { rep.flashAt += it.worst() }; rep.headFlashes = max(guards[2].most(), guards[3].most()); rep.travel /= n * DT; rep.turnsAMinute = turns / 2f / (n * DT) * 60f; rep.whiteShare = white / max(1f, lit)
+        rep.stepUs = us / 1000f / n; rep.repetition = if (repN == 0) 0f else rep0 / repN; rep.flashes = maxOf(guards[0].most(), guards[1].most(), looks.maxOf { it.most() }); guards.forEach { rep.flashAt += it.worst() }; rep.headFlashes = max(guards[2].most(), guards[3].most()); rep.travel /= n * DT; rep.turnsAMinute = turns / 2f / (n * DT) * 60f; rep.whiteShare = white / max(1f, lit)
         fun List<Float>.near(t: Float) = minOfOrNull { abs(it - t) } ?: 9f
         if (truth != null) { val heardFrom = 8f
             val bs = truth.beats.filter { it > heardFrom && truth.partAt(it.toDouble()).let { p -> p.kick > 0.1f } }; val be = bs.map { beatAt.near(it) }.sorted(); if (be.isNotEmpty()) { rep.beatOk = be.count { it < 0.07f }.toFloat() / be.size; rep.beatErr = be[be.size / 2] }

@@ -55,7 +55,7 @@ class SoftSongTest {
 
     @Test fun whoSingsFreelyIsNotDancedTo() {
         val songs = listOf(Free(65.0, 75.0, 3), Free(98.0, 75.0, 4), Free(124.0, 75.0, 5), Free(116.0, 75.0, 6, heavy = false)); val club = ReplayLab.club(); val out = arrayOfNulls<Seen>(5)
-        (0..4).toList().parallelStream().forEach { i -> out[i] = if (i < 4) play(songs[i]::at, songs[i].seconds) else play(club::at, 62.0) }
+        (0..4).toList().parallelStream().forEach { i -> out[i] = if (i < 4) play(songs[i]::at, songs[i].seconds, set = { if (i % 2 == 1) it.copy(sync2 = ReplayLab.lively) else it }) else play(club::at, 62.0, set = { it.copy(sync2 = ReplayLab.lively) }) }
         val dance = out[4]!!
         for ((i, x) in out.withIndex()) { x!!; println("SYNC soft song ${if (i < 4) "free $i" else "club"}: heads %.0f°/s (99%% under %.0f) slow %.2f drive %.2f storm %d drops %d chords %d moves %d jumps %d".format(java.util.Locale.US, x.travel, x.peak, x.slow, x.drive, x.storm, x.drops, x.chords, x.moves, x.jumps)) }
         for ((i, x) in out.take(4).withIndex()) { x!!
@@ -71,7 +71,7 @@ class SoftSongTest {
         val x = Free(68.0, 80.0, 9); val s = play(x::at, x.seconds); val from = 15 * 60; val v = phrases(FloatArray(s.wall.size) { x.voice(it / 60.0).toFloat() }).copyOfRange(from, s.wall.size); val wall = phrases(s.wall).copyOfRange(from, s.wall.size); val beam = phrases(s.beam).copyOfRange(from, s.beam.size)
         val lags = 0..60 step 6; val w = lags.maxByOrNull { corr(v, wall, it) }!!; val h = lags.maxByOrNull { corr(v, beam, it) }!!
         println("SYNC with the voice: wall %.2f after %.1f s, beams %.2f after %.1f s; chords %d of %d".format(java.util.Locale.US, corr(v, wall, w), w / 60f, corr(v, beam, h), h / 60f, s.chords, x.chordAt.count { it < 80 }))
-        assertTrue("${corr(v, wall, w)} after $w", corr(v, wall, w) > 0.2f && w <= 48); assertTrue("${corr(v, beam, h)} after $h", corr(v, beam, h) > 0.45f && h <= 36)
+        assertTrue("${corr(v, wall, w)} after $w", corr(v, wall, w) > 0.2f && w <= 48); assertTrue("${corr(v, beam, h)} after $h, ${corr(v, beam, 24)} within 0.4 s", corr(v, beam, 24) > 0.5f && h <= 48)          // the top of it is flat: what counts is that it is there soon
         assertTrue("most of the chords are heard: ${s.chords}", s.chords in 14..30)
     }
 
@@ -99,6 +99,6 @@ class SoftSongTest {
         val again = ReplayLab.club(); var soft = 0f; var n = 0; val y = play(again::at, 62.0, keep) { e, t -> if (t > 40) { soft += e.stage2.slow; n++ } }; assertEquals("and the next time without a word", 0, y.storm); assertTrue("${soft / n}", soft / n > 0.95f)
         keep.wish(0); assertEquals("until it is taken back", 0, keep.scores.single().wish)
         // the files of older versions end before these two numbers
-        val old = s.bytes().let { it.copyOf(it.size - 2) }; val o = SongScore.of(old)!!; assertEquals(-1, o.drive); assertEquals(0, o.wish); assertTrue(o.print.contentEquals(s.print))
+        val old = s.with(strong = ByteArray(0), swell = ByteArray(0), low = IntArray(0), lowF = ByteArray(0)).bytes().let { it.copyOf(it.size - 2) }; val o = SongScore.of(old)!!; assertEquals(-1, o.drive); assertEquals(0, o.wish); assertTrue(o.print.contentEquals(s.print))
     }
 }

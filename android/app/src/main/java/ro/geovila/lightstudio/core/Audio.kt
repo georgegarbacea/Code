@@ -55,6 +55,7 @@ class AudioFeatures(
     val regular: Float = 1f,             // how exactly the drum below comes back beat after beat, see [BeatTracker.regular]
     val strokes: Float = Float.NaN,     // how strongly the rhythm drives now, see [ForceEar]; NaN = not measured
     val x: SoundDetail? = null,          // absolute band levels and the shape of the spectrum, for Super Sync 2.0
+    val low: BassNow? = null,            // the strokes of the bass, on the beat or beside it, see [BassEar]
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
     val waltz: Boolean get() = meter == 3 && bpm >= 110f
@@ -145,7 +146,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val shapeLo = IntArray(BeatTracker.SHAPE + 1) { (80.0 * 2.0.pow(it * 4.0 / BeatTracker.SHAPE) * nfft / sr).toInt().coerceAtLeast(2) }     // 80 … 1280 Hz
     private val binBand = IntArray(nfft / 2 + 1)
     private var fullS = -90f
-    private val drums = DrumEar(frameRate); val groove = Groove(); val ear = BlowEar(sampleRate, hop, nfft); private val tune = NoteEar(sr); private val force = ForceEar(frameRate)
+    private val drums = DrumEar(frameRate); val groove = Groove(); val ear = BlowEar(sampleRate, hop, nfft); private val tune = NoteEar(sr); private val force = ForceEar(frameRate); private val bassEar = BassEar(sampleRate)
     private var kickCount = 0
     private var lastKick = -1000
     private var dropCount = 0
@@ -373,7 +374,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         var buildup = ((hNew - hOld) / third * 4f + dens / recent * 1.5f - sub * 0.8f).coerceIn(0f, 1f)
         if (breakdown) buildup = max(buildup, min(1f, lowBass / (fr * 8f)))
 
-        val sound = detail(chunk, rms, flux, t0); force.feed(sound.bandDb, gated)
+        val sound = detail(chunk, rms, flux, t0); force.feed(sound.bandDb, gated); bassEar.feed(chunk, frame / fr, gated)
         val silent = silentFrames > fr * 0.4f
         val wf = FloatArray(64)
         var pk = 1e-6f
@@ -387,7 +388,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
-            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, chord = tune.chord.now, chordN = tune.chord.changes, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, strokes = force.rate, x = sound,
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, chord = tune.chord.now, chordN = tune.chord.changes, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, strokes = force.rate, x = sound, low = bassEar.now,
         )
     }
 

@@ -974,7 +974,7 @@ object ShowController {
             clickTick(now)
             val made = System.nanoTime()
             val fr = synchronized(lock) { engine.song = song; engine.score = score; safeStep(dt, mic, stEff) }
-            if (score != null || live) keeper.mood(engine.stage2.sense.drive, dt)
+            if (score != null || live) engine.stage2.sense.let { keeper.mood(it.drive, dt, it.force, it.rise) }
             engine.stage2.arrivals.let { if (it != arrivalsPlayed) { arrivalsPlayed = it; if (live) keeper.dropHeard(MusicSense.LASTING_S) } }          // where the bass comes with all its weight the next time is a drop
             engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) { guide.dropHeard(); keeper.dropHeard() } } }          // a song that is being learned gets the drop on its map
             val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f

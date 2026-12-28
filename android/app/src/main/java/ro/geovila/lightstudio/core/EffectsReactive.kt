@@ -25,7 +25,7 @@ class MusicPulse(g: Geometry) : Effect(g) {
     override fun render(c: Ctx) {
         val bass = boost(max(c.a.bass, c.a.sub), c.intensity)
         bassS = if (bass > bassS) bass else bassS + (bass - bassS) * min(1f, c.dt * 14f)
-        acc += c.dt
+        acc += c.flow
         while (acc >= 1f / 60f) { acc -= 1f / 60f; hp = (hp + 1) % hist.size; hist[hp] = bassS }
         midS += (boost(c.a.mid, c.intensity) - midS) * min(1f, c.dt * 12f)
         if (c.kick) kickF = 1f

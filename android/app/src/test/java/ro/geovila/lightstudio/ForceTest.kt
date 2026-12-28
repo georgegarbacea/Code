@@ -12,8 +12,8 @@ class ForceTest {
     private class Second(val force: Float, val way: Float, val wall: Float, val light: Float, val lull: Float)
 
     /** Every second of a song: the force of its rhythm, how fast the heads go, and how much the wall changes and shines. */
-    private fun play(s: LabSong, seed: Int = 6): List<Second> {
-        val cfg = ReplayLab.named(); val e = ShowEngine(cfg, seed); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val buf = FloatArray(735); val px = FloatArray(2); val py = FloatArray(2); var was = FloatArray(0); val out = ArrayList<Second>(); val sum = FloatArray(5)
+    private fun play(s: LabSong, seed: Int = 6, set: Sync2Settings = ReplayLab.lively): List<Second> {
+        val cfg = ReplayLab.named(); val e = ShowEngine(cfg, seed); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(set); val buf = FloatArray(735); val px = FloatArray(2); val py = FloatArray(2); var was = FloatArray(0); val out = ArrayList<Second>(); val sum = FloatArray(5)
         for (k in 0 until (s.seconds * 60).toInt() - 1) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st)
             var g = 0f; f.heads.forEachIndexed { i, h -> g = max(g, hypot((h.px - px[i]) * cfg.fixtures[i].panSpanDeg, (h.py - py[i]) * cfg.fixtures[i].tiltSpanDeg) * 60f); px[i] = h.px; py[i] = h.py }
             val d = f.preview.d; val v = FloatArray(d.size / 3) { max(d[it * 3], max(d[it * 3 + 1], d[it * 3 + 2])) }; var c = 0f; if (was.size == v.size) for (i in v.indices) c += abs(v[i] - was[i]) / v.size; was = v

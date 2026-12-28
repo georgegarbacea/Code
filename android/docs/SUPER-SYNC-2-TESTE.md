@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.8.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 4.9.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -74,8 +74,16 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 
 1. *Heads → Setarea capetelor*: la fiecare cap trebuie arătat locul «Spre ușă». Fără el, capul nu știe până unde să meargă.
 2. Pune o piesă cu drop. Unde basul e slab lumina trebuie să fie mai mică; când intră basul, tot peretele și amândouă capetele se aprind deodată.
-3. Pune piesa a doua oară: înainte de drop trebuie să fie o secundă de întuneric.
+3. Pune piesa a doua oară: înainte de drop trebuie să fie o bătaie de întuneric (circa o jumătate de secundă), apoi lumina plină chiar pe lovitură.
 4. Stai pe locul unde se dansează și uită-te spre capete. Dacă raza te prinde în ochi, oprește *Heads → Reglaje → «Tot tavanul, până la locurile arătate»*.
+
+## 3d. Basul și crescendo-ul din 4.9 (10 minute)
+
+1. Pune o piesă cu bas clar (de exemplu Sandstorm). Filmează un minut cu panourile și capetele în cadru, cu sunetul pornit. Lasă piesa să se termine.
+2. Pune **aceeași piesă a doua oară**. Când scrie «Știu piesa», filmează din nou același minut. Trimite-mi amândouă filmele.
+3. Ce trebuie să vezi: la fiecare lovitură de bas cresc deodată tot peretele și amândouă capetele, iar desenul merge mai departe. Înainte de drop peretele se umple, capetele urcă și bara de pe pagina *Show* scrie «Crescendo».
+4. Pune o piesă lentă cu voce: lumina trebuie să respire moale cu basul, iar capetele să se plimbe încet.
+5. Dacă ți se pare mai rău decât înainte: *Avansat → Bătaia → «Motorul nou de sincronizare»* oprit = ca în 4.8. Pune aceeași piesă și compară.
 
 ## 4. Benchmark: Eric Prydz – Opus
 

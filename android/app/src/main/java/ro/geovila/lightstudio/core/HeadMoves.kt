@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -140,6 +141,8 @@ class HeadChoreographer(private val count: Int) {
     fun release() { fresh = true }
     /** The figures of now belong on the ceiling, where a guarded head has the choice: the wall is half a metre behind it and would shine back into the room. */
     var ceiling = false; private set
+    /** So does the figure that is running. */
+    fun overhead() { ceiling = true }
     private var risen = false; private val stay = FloatArray(count)
     /** Seconds all heads have been standing straight up without moving. */
     var upFor = 0f; private set
@@ -147,8 +150,10 @@ class HeadChoreographer(private val count: Int) {
 
     /** [beat] = the clock of the music, [size] 0..1 how far, [hold] = the figure stands still for now, [calm] 0..1 = how softly the motors follow, [lead] = seconds the orders go out early, [brave] 0..1 = speed counts more than the exact figure,
      *  [dance] 0..1 = they go from beat to beat: quick between two beats, nearly still on them, where the light strikes.
+     *  [climb] 0..1 = a crescendo has taken over, [grown] how far it has got, [clockPos] the beats to swing on.
+     *  [fine] 0..1 = without haste, in a crescendo as well: they rise in one long way and hardly swing; [rest] 0..1 = they only glide: the figure runs just as fast as the light of the beams travels [glide] degrees a second, all the way round.
      *  [up] = heads on the floor leave the figure, go straight up as fast as they can and stand there without moving; the figure waits for them. */
-    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f, dance: Float = 0f, up: Boolean = false) {
+    fun step(dt: Float, beat: Float, spb: Float, sides: IntArray, limits: List<HeadLimits>, from: List<HeadState>, size: Float, pace: Float, asked: Float, calm: Float, hold: Boolean, lead: Float, brave: Float = 0f, dance: Float = 0f, up: Boolean = false, climb: Float = 0f, grown: Float = 0f, clockPos: Float = 0f, fine: Float = 0f, rest: Float = 0f, glide: Float = 6f) {
         if (fresh) { fresh = false; for (i in 0 until count) { pos[i][0] = from[i].px; pos[i][1] = from[i].py; vel[i].fill(0f); was[i].fill(Float.NaN) }; clock = 0f; last = Float.NaN }
         danced += (dance.coerceIn(0f, 0.9f) - danced) * min(1f, dt * 2f)
         val ahead = beat + lead / spb * (1f - stopT); val now = ahead - danced * sin(HeadMove.TAU * (ahead - floor(ahead))) / HeadMove.TAU
@@ -161,8 +166,11 @@ class HeadChoreographer(private val count: Int) {
         val most = 0.9f + 0.5f * brave          // the wildest figures may be rounded off a little by the motors
         val half = if (need <= most) 1f else if (need <= 2f * most) 0.5f else if (need <= 4f * most) 0.25f else 0.125f
         slow += (half * quick - slow) * min(1f, dt * 2f)
-        val d = now - last; last = now; clock += (if (d > 0f && d < 8f) d else 0f) * slow * (1f - stopT)
-        val at = clock; var there = up
+        val d = now - last; last = now; val beats = (if (d > 0f && d < 8f) d else 0f) * slow
+        if (rest > 0.01f) { val way = max(travel(clock, size, sides, limits), travel(clock + 0.5f * drift, size, sides, limits)); val want = (glide * spb / max(1f, way)).coerceIn(0.2f, 2.5f); drift += (want - drift) * min(1f, dt * (if (want < drift) 8f else 1f)) } else drift = slow
+        clock += lerp(beats, dt / spb * drift, rest) * (1f - stopT)
+        val at = clock; var there = up; val early = lead / spb * slow * (1f - stopT)
+        for (s in 0..1) { move.at(at - early, if (s == 0) -1f else 1f, spot); figure[2 * s] = (spot[0] * flip * move.amplitude * size).coerceIn(-1f, 1f); figure[2 * s + 1] = (spot[1] * (0.45f + 0.55f * size)).coerceIn(-1f, 1f) }
         for (i in 0 until count) {
             val s = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat(); val lim = limits.getOrElse(i) { HeadLimits(45f, 30f, 160f, 110f, false) }
             move.at(at, s, spot); var x = (spot[0] * flip * move.amplitude * size).coerceIn(-1f, 1f); var y = (spot[1] * (0.45f + 0.55f * size)).coerceIn(-1f, 1f)
@@ -171,18 +179,36 @@ class HeadChoreographer(private val count: Int) {
                 if (lim.onFloor && abs(pos[i][1]) * lim.tiltSpan > UP_LEAN || abs(vel[i][1]) * lim.tiltSpan > 12f || !lim.onFloor && abs(vel[i][0]) * lim.panSpan > 12f) there = false
                 continue }
             if (lim.onFloor) { val p = Choreographer.floorAngles(x, y, lim, down || ceiling && lim.guarded && lim.tiltSpan <= EYES_TO, lim.guarded); x = p.first; y = p.second } else { x *= 0.92f; y *= 0.92f }
-            drive(i, 0, x, dt, lim.maxPan * pace / max(1f, lim.panSpan), calm, lim.panSpan); drive(i, 1, y, dt, lim.maxTilt * pace / max(1f, lim.tiltSpan), calm, lim.tiltSpan)
+            if (climb > 0.01f) {          // a crescendo: from close above them out over the ceiling, wide at first and together at the end, swinging quicker and quicker
+                val n = if (grown < 0.4f) 4f else if (grown < 0.72f) 2f else 1f; val later = smoothstep(0.55f, 0.85f, grown); val swing = lerp(sin(HeadMove.TAU * clockPos / n) * (if (n == 4f) 26f else if (n == 2f) 24f else 18f), 11f * lerp(sin(HeadMove.TAU * clockPos / 16f), sin(HeadMove.TAU * clockPos / 8f), later), fine); val side = s * (34f - 24f * grown)
+                val lean = if (lim.onFloor && lim.guarded) -0.14f - 0.5f * grown else if (lim.onFloor) 0.85f - 0.7f * grown else -0.7f + 1.4f * grown
+                val turn1 = ((side + swing) * (if (lim.onFloor) (lean / 0.3f).coerceIn(-1f, 1f) else 1f) / max(1f, lim.panSpan)).coerceIn(-1f, 1f); x += (turn1 - x) * climb; y += (lean - y) * climb }
+            val pace1 = max(pace, lerp(0.9f, 0.34f, fine) * climb); val calm1 = calm * (1f - climb * (1f - fine))
+            val easy = if (fine > 0.01f) lerp(lerp(400f, 40f, fine), 10f, rest) else 9999f          // a new figure is entered without haste
+            drive(i, 0, x, dt, lim.maxPan * pace1 / max(1f, lim.panSpan), calm1, lim.panSpan, 1.6f * easy); drive(i, 1, y, dt, lim.maxTilt * pace1 / max(1f, lim.tiltSpan), calm1, lim.tiltSpan, easy)
         }
         upFor = if (there) upFor + dt else 0f
     }
 
-    /** A spring that knows where the target is going, inside the speed and the acceleration of the motor. */
-    private fun drive(i: Int, ax: Int, want: Float, dt: Float, top: Float, calm: Float, span: Float) {
+    private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
+    private var drift = 1f; private val from = FloatArray(3); private val to = FloatArray(3)
+    /** How far the light of the livelier head goes within one beat of the figure, in degrees. */
+    private fun travel(at: Float, size: Float, sides: IntArray, limits: List<HeadLimits>): Float { var most = 0f
+        for (i in 0 until min(2, count)) { val s = sides.getOrElse(i) { if (i % 2 == 0) -1 else 1 }.toFloat(); val lim = limits.getOrNull(i) ?: return 10f; point(at, s, size, lim, from); point(at + 0.25f, s, size, lim, to); most = max(most, hypot(hypot(to[0] - from[0], to[1] - from[1]), to[2] - from[2])) }
+        return most * 4f * 180f / PI.toFloat() }
+    /** Where the light goes at a moment of the figure: a direction. */
+    private fun point(at: Float, s: Float, size: Float, lim: HeadLimits, o: FloatArray) {
+        move.at(at, s, spot); val x = (spot[0] * flip * move.amplitude * size).coerceIn(-1f, 1f); val y = (spot[1] * (0.45f + 0.55f * size)).coerceIn(-1f, 1f)
+        val p = if (lim.onFloor) Choreographer.floorAngles(x, y, lim, down || ceiling && lim.guarded && lim.tiltSpan <= EYES_TO, lim.guarded) else x to y
+        val turn = p.first * lim.panSpan * PI.toFloat() / 180f; val lean = p.second * lim.tiltSpan * PI.toFloat() / 180f
+        if (lim.onFloor) { o[0] = sin(lean) * sin(turn); o[1] = sin(lean) * cos(turn); o[2] = cos(lean) } else { o[0] = sin(turn) * cos(lean); o[1] = cos(turn) * cos(lean); o[2] = sin(lean) } }
+    /** A spring that knows where the target is going, inside the speed and the acceleration of the motor; what it is behind it makes up for with [easy] degrees a second at the most. */
+    private fun drive(i: Int, ax: Int, want: Float, dt: Float, top: Float, calm: Float, span: Float, easy: Float = 9999f) {
         val v0 = if (was[i][ax].isNaN()) 0f else ((want - was[i][ax]) / dt).coerceIn(-top, top); was[i][ax] = want
         val w = 16f - 10f * calm; val most = top / (0.10f + 0.22f * calm)          // from rest to full speed in a tenth of a second at the quickest
         val gap = want - pos[i][ax]
         // so fast it may come in and still be able to stop there
-        val wish = (v0 + (w * gap).let { g -> val stop = kotlin.math.sqrt(2f * 0.7f * most * abs(gap)); g.coerceIn(-stop, stop) }).coerceIn(-top, top)
+        val wish = (v0 + (w * gap).let { g -> val stop = kotlin.math.sqrt(2f * 0.7f * most * abs(gap)).coerceAtMost(easy / max(1f, span)); g.coerceIn(-stop, stop) }).coerceIn(-top, top)
         val a = ((wish - vel[i][ax]) / max(dt, 1f / 120f) * min(1f, dt * 30f)).coerceIn(-most, most)
         vel[i][ax] = (vel[i][ax] + a * dt).coerceIn(-top, top); pos[i][ax] = (pos[i][ax] + vel[i][ax] * dt).coerceIn(-1f, 1f)
         fastest = max(fastest, abs(vel[i][ax]) * span); hardest = max(hardest, abs(a) * span)
@@ -190,5 +216,7 @@ class HeadChoreographer(private val count: Int) {
     /** Degrees a second of head [i] now. */
     fun speed(i: Int, lim: HeadLimits) = max(abs(vel[i][0]) * lim.panSpan, abs(vel[i][1]) * lim.tiltSpan)
     private val spot = FloatArray(2)
+    /** Where the figure itself is now, left head and right head (x, y), before the motors and before what is asked for early: the wall is lit from the same numbers. */
+    val figure = FloatArray(4)
     companion object { /** So far from the vertical (degrees) a beam still points straight up. */ const val UP_LEAN = 3f }
 }

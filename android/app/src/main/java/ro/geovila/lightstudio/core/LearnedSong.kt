@@ -17,7 +17,10 @@ data class SongPlace(val t: Float, val part: String)
 @Serializable
 data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 0f, val parts: List<SongPlace> = emptyList(), val drops: List<Float> = emptyList(),
                        val beats: List<Float> = emptyList(), val storm: Boolean = false,
-                       val colours: String = "") {          // a set of [SongColours]; empty = one that goes by its name
+                       /** A set of [SongColours]; empty = one that goes by its name. */
+                       val colours: String = "",
+                       /** Its drops stand on the very stroke of the drum. */
+                       @kotlinx.serialization.Transient val exact: Boolean = false) {
     /** What it wears; null = the colours of the effect. */
     val dress: SongColours? get() = SongColours.of(this)
     val seconds: Float get() = print.size / SongPrinter.RATE
@@ -27,6 +30,8 @@ data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 
         val at = (tapped - TAP_LATE_S).let { t -> beats.minByOrNull { abs(it - t) }?.takeIf { abs(it - t) < 0.4f } ?: t }.coerceIn(0f, seconds)
         return copy(drops = (drops.filter { abs(it - at) > 4f } + at).sorted()).withParts()
     }
+    /** A drop at exactly this moment; one close by is moved. */
+    fun dropAt(t: Float): LearnedSong = copy(drops = (drops.filter { abs(it - t) > 4f } + t).sorted()).withParts()
     fun withoutDrop(t: Float): LearnedSong = copy(drops = drops.filter { abs(it - t) > 0.05f }, parts = parts.map { if (it.part == SongPart.DROP.name && abs(it.t - t) < 0.05f) it.copy(part = SongPart.CHORUS.name) else it })
 
     /** The parts around the drops: what climbs to them, and the drop itself for eight bars at most. */
@@ -62,7 +67,7 @@ data class LearnedSong(val name: String, val print: List<Int>, val bpm: Float = 
             val low = FloatArray(n + 1); for (i in 0 until n) low[i + 1] = low[i] + bass[i]
             fun mean(s: FloatArray, a: Int, b: Int): Float { val x = a.coerceIn(0, n); val y = b.coerceIn(0, n); return if (y <= x) s[min(n, x)] - s[max(0, min(n, x) - 1)] else (s[y] - s[x]) / (y - x) }
             val plain = LearnedSong(name, print.take(n), bpm, emptyList(), emptyList(), beats)
-            fun marked(s: LearnedSong) = heard.fold(marks.fold(s) { a, m -> a.withDrop(m) }) { a, h -> if (a.drops.any { abs(it - h) < 12f }) a else a.withDrop(h) }
+            fun marked(s: LearnedSong) = heard.fold(marks.fold(s) { a, m -> a.withDrop(m) }) { a, h -> if (a.drops.any { abs(it - h) < 12f }) a else a.dropAt(a.beats.minByOrNull { abs(it - h) }?.takeIf { abs(it - h) < 0.15f } ?: h) }          // what the show has heard is not late like a finger
             if (n < 300) return marked(plain)
             val calm = FloatArray(n) { mean(sum, it - 10, it + 10) }; val sorted = calm.copyOf().also { it.sort() }
             val lo = sorted[n / 10]; val hi = sorted[n - 1 - n / 8]; val span = hi - lo
@@ -101,11 +106,11 @@ class SongWalk(from: Float = -1f) {
         val part = s.partAt(t); val changed = part != lastPart; lastPart = part
         val next = s.drops.firstOrNull { it > t - LATE_S && it > fired + 1f }; val to = if (next == null) -1f else next - t
         // the map says when, the drum itself says exactly when
-        val hit = next != null && (to < EARLY_S && kick || to < -0.12f); if (hit) fired = next!!
+        val hit = next != null && if (s.exact) to < AT_S || to < EARLY_S && kick else to < EARLY_S && kick || to < -0.12f; if (hit) fired = next!!
         val since = if (fired >= 0f && t - fired in -1f..60f) max(0f, t - fired) else -1f
         return SongCue(s, t, part, changed, if (hit) -1f else max(to, if (next == null) -1f else 0f), since, hit)
     }
-    private companion object { const val EARLY_S = 0.14f; const val LATE_S = 0.5f }
+    private companion object { const val AT_S = 0.02f; const val EARLY_S = 0.14f; const val LATE_S = 0.5f }
 }
 
 /**

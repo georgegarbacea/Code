@@ -198,8 +198,9 @@ private fun Bar(label: String, v: Float, text: String, color: Color, wide: Int =
 /** The one number everything follows: how strongly the music is beating right now. */
 @Composable
 private fun RhythmLine() {
-    val frameS = ShowController.frame.collectAsState(); val f by remember { derivedStateOf { frameS.value.sync2?.force ?: 0 } }
-    Bar("Ritmul muzicii", f / 100f, if (f < 12) "lin" else if (f < 40) "domol" else if (f < 75) "viu" else "puternic", if (f < 40) C.cyan else if (f < 75) C.violet else C.pink, 96)
+    val frameS = ShowController.frame.collectAsState(); val f by remember { derivedStateOf { frameS.value.sync2?.force ?: 0 } }; val up by remember { derivedStateOf { frameS.value.sync2?.rise ?: 0 } }
+    if (up > 15) Bar("Crescendo", up / 100f, "urcă", C.pink, 96)
+    else Bar("Ritmul muzicii", f / 100f, if (f < 12) "lin" else if (f < 40) "domol" else if (f < 75) "viu" else "puternic", if (f < 40) C.cyan else if (f < 75) C.violet else C.pink, 96)
 }
 
 /** When the ear is wrong about a song: one tap, and the phone knows better the next time it is played. */
@@ -217,13 +218,16 @@ private fun ShowTab(st: ShowState, live: Boolean) {
     val s = st.sync2; var said by remember { mutableStateOf<Feedback?>(null) }; var ask by remember { mutableStateOf(false) }; val left by ShowController.maxLeft.collectAsState()
     if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true) }, { ask = false }) { ask = false }
     Panel(if (s.auto) "Merge singur după muzică" else "Stil ales: ${Sync2Preset.entries.firstOrNull { it.name == s.preset }?.label ?: "Al tău"}") {
-        if (s.auto) Hint("Nu ai nimic de ales. Ritm slab: mișcare lentă și lumină mică, la panouri și la capete. Ritm puternic: mișcare multă și lumină multă. Se schimbă singur, și în mijlocul piesei.")
+        if (s.auto) Hint("Nu ai nimic de ales. Ritm slab: mișcare lentă și lumină mică, la panouri și la capete. Ritm puternic: mai multă mișcare și multă lumină. Se schimbă singur, și în mijlocul piesei.")
         else FlatButton("Înapoi la automat", Modifier.fillMaxWidth()) { ShowController.editSync2 { it.copy(auto = true) } }
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
             if (live) RhythmLine()
             if (live) MindLine()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
+            val far = if (s.auto) s.headsMove else s.movement
+            LabeledSlider("Mișcarea capetelor", far.toFloat(), 0f..100f, if (far < 15) "abia" else if (far < 50) "fină" else if (far < 80) "vie" else "mare") { x -> ShowController.editSync2 { if (it.auto) it.copy(headsMove = Math.round(x)) else it.copy(movement = Math.round(x)) } }
+            Hint("Până pe la jumătate: la ritm slab și mediu capetele plutesc încet și se învârte modelul din rază, ca o floare; la ritm puternic se mișcă și ele, lin, iar la drop mai larg. La capăt: prin toată camera, repede.")
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
             Hint("Albul vine doar la dropurile mari, vreo 4 secunde: capetele stau nemișcate, drept în sus, și clipesc. În rest se plimbă colorat pe tavan. Cu cele două cursoare alegi cât să se vadă capetele, ca să nu acopere panourile.")
@@ -281,7 +285,7 @@ private fun WhyTab(cfg: AppConfig, viewOf: () -> Sync2View?) {
             for ((name, p) in v.whyParts.sortedByDescending { kotlin.math.abs(it.second) }.take(8)) Bar(name, kotlin.math.abs(p) / 20f, signed(p), if (p < 0f) C.danger else C.violet, 88) }
     }
     Panel("Ce se vede acum") {
-        Fact("Fond", Effects.info(v.effectId).name); Fact("Ritm", v.rhythm); Fact("Accente", v.accent); Fact("Capete", v.move.label)
+        Fact("Fond", Effects.info(v.effectId).name); Fact("Ritm", v.rhythm); Fact("Accente", v.accent); Fact("Capete", if (v.flower) "${v.move.label}, lent; se învârte modelul" else v.move.label)
         Fact("Culori", v.palette.name); Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) { for ((c, w) in listOf(v.palette.main to 6f, v.palette.second to 3f, v.palette.accent to 1f)) Box(Modifier.weight(w).fillMaxHeight().background(rgbColor(c))) }
         Bar("Lumină folosită", v.budget / 100f, "${v.budget} %", if (v.budget > 90) C.warn else C.ok, 100); Bar("Repetiție", v.repetition / 100f, "${v.repetition} %", if (v.repetition > 45) C.warn else C.ok, 100)
         Text(v.aspects.entries.joinToString(" · ") { "${it.key} ${it.value}" }, color = C.muted, fontSize = 11.5.sp)
@@ -411,6 +415,7 @@ private fun MoreTab(st: ShowState, cfg: AppConfig) {
         Hint("Valorile de pornire sunt estimări. Schimbă-le după un film, nu după ureche.")
     }
     Panel("Bătaia") {
+        ToggleRow("Motorul nou de sincronizare", if (s.oneClock) "Un singur ceas pentru panouri și capete, lumină la fiecare lovitură de bas" else "Oprit = ca în versiunea 4.8; mișcarea capetelor rămâne după cursorul ei", s.oneClock) { v -> ShowController.editSync2 { it.copy(oneClock = v) } }
         ToggleRow("Prezice bătaia", "Oprit = lumina răspunde numai după ce aude", s.beatPrediction) { v -> ShowController.editSync2 { it.copy(beatPrediction = v) } }
         slide("Cât de sigur trebuie să fie", s.beatConfidence, 100f, " %", 5) { o, v -> o.copy(beatConfidence = v) }
         slide("Mișcare lină a capetelor", s.motionSmoothing, 100f, "", 5) { o, v -> o.copy(motionSmoothing = v) }

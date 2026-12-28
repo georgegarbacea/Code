@@ -105,6 +105,33 @@ class MusicSense {
      * of a club.  No kind of song is guessed for it, and it goes up and down with the verses and choruses of the same one.
      */
     var force = 0f; private set
+    /**
+     * 0..1: how far a crescendo has got, while it is still going on.  It is not simply "louder": a noise or a roll fills the gaps
+     * between the cymbals, or the low drum is taken away and everything else stays – both say that something great is coming.
+     * A pause of the song, where the rest goes as well, is none.
+     */
+    var rise = 0f; private set
+    /** The strongest rhythm of the last half minute: what a crescendo leads back to. */
+    var crest = 0f; private set
+    private val gaps = FloatArray(30); private var gapN = 0; private var hiPow = 0f; private var floorFast = -60f; private var floorSlow = -60f; private val floors = FloatArray(15); private var floorN = 0; private var floorTick = 0f
+    private var upFast = 0f; private var upSlow = 0f; private var riseFor = 0f
+    /** A crescendo by ear, see [rise]. */
+    private fun swellUp(dt: Float, x: SoundDetail) {
+        val hi = Math.pow(10.0, x.bandDb[6] / 10.0).toFloat() + Math.pow(10.0, x.bandDb[7] / 10.0).toFloat(); hiPow += (hi - hiPow) * min(1f, dt / 0.02f)
+        gaps[gapN++ % gaps.size] = 10f * log10(hiPow + 1e-9f); var low = 99f; for (i in 0 until min(gapN, gaps.size)) low = min(low, gaps[i])
+        var up = 0f; for (b in 3 until BANDS) up += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); val upDb = 10f * log10(up + 1e-9f)
+        if (seconds < 1.5f) { floorFast = low; floorSlow = low; upFast = upDb; upSlow = upDb; floors.fill(low); return }
+        floorFast += (low - floorFast) * min(1f, dt / 0.4f); floorTick += dt; if (floorTick >= 0.1f) { floorTick = 0f; floors[floorN++ % floors.size] = floorFast }
+        // what is only a cymbal, a word or a clap is gone after a second: it has to stay
+        val stays = floors.min() - floorSlow; floorSlow += (floorFast - floorSlow) * min(1f, dt / (if (rise > 0.1f && floorFast > floorSlow) 24f else 9f))
+        upFast += (upDb - upFast) * min(1f, dt / 0.8f); upSlow += (upDb - upSlow) * min(1f, dt / 8f)
+        crest = max(force, crest - dt / 45f)
+        val noise = smoothstep(2.5f, 6f, stays); val gone = smoothstep(0.6f, 0.25f, force / max(0.05f, crest)) * smoothstep(0.4f, 0.7f, crest) * smoothstep(-5f, -2f, upFast - upSlow) * smoothstep(-6f, -2f, floorFast - floorSlow)
+        val want = (0.65f * noise + gone * (0.1f + 0.7f * noise) + 0.25f * smoothstep(0.15f, 0.5f, climb)).coerceAtMost(1f) * smoothstep(6f, 10f, seconds)
+        if (want > 0.25f) { riseFor += dt; rise += (want * 1.15f - rise).coerceAtLeast(0f) * min(1f, dt / 6f) } else { riseFor = max(0f, riseFor - 3f * dt) }
+        if (want < rise * 0.45f) rise += (want - rise) * min(1f, dt / 1.2f)
+        rise = rise.coerceIn(0f, 1f)
+    }
     /** How far the bass stands above the voices and the instruments, in dB. */
     var heavy = 0f; private set
     private var lowTop = -120f; private var midDb = -120f
@@ -119,7 +146,7 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f; private var faith = 1f
 
-    fun reset() { marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { rise = 0f; crest = 0f; gapN = 0; riseFor = 0f; marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -129,7 +156,7 @@ class MusicSense {
         if (a.silent) {
             clickAge = 9f
             // two seconds are a pause of the song, ten are the end of it: the marks of the next one start afresh
-            force *= exp(-dt * 2f); width *= exp(-dt * 2f); voice *= exp(-dt * 2f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
+            rise *= exp(-dt * 2f); force *= exp(-dt * 2f); width *= exp(-dt * 2f); voice *= exp(-dt * 2f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
             if (a.silenceS > 8f && seconds > 0f) reset()
             store(dt); return
         }
@@ -186,7 +213,7 @@ class MusicSense {
         val strokes = if (a.strokes.isNaN()) 30f * pulse * smoothstep(1f, 2.6f, percussion / spb) else a.strokes
         val exact = lerp(1f, lerp(0.7f, 1.1f, smoothstep(0.07f, 0.17f, steadyK)), smoothstep(5f, 9f, seconds)); val u = ((strokes * exact - FORCE_LOW) / (FORCE_FULL - FORCE_LOW)).coerceIn(0f, 1f)
         width += (max(bassNow, boom) - width) * min(1f, dt / 0.7f); faith += (sureBeat - faith) * min(1f, dt / (if (sureBeat > faith) 1f else 3f))
-        val f = (0.5f * u + 0.5f * u * u * (3f - 2f * u)) * lerp(0.12f, 1f, smoothstep(0.1f, 0.45f, faith)); force += (f - force) * min(1f, dt / (if (f > force) 0.3f else 0.6f))
+        val f = (0.5f * u + 0.5f * u * u * (3f - 2f * u)) * lerp(0.12f, 1f, smoothstep(0.1f, 0.45f, faith)); force += (f - force) * min(1f, dt / (if (f > force) 0.3f else 0.6f)); if (x != null) swellUp(dt, x)
         val e = (0.85f * own * (0.7f + 0.3f * tempo) + 0.15f * prior * max(pulse, 0.35f)).coerceIn(0f, song + 0.3f * pulse * trust)          // the last third belongs to the drum: a climb without it is still a climb
         open = max(open, max(smoothstep(15f, 120f, seconds), if (part == SongPart.CHORUS && known > 0.6f) 0.65f else 0f)); val held = 0.7f + 0.3f * open
         raw += (min(e, held) - raw) * min(1f, dt * (if (e > raw) 2.6f else 1.3f)); energy = 100f * (1.06f * raw).coerceIn(0f, 1f)
@@ -409,34 +436,3 @@ class StructureSense {
 }
 
 // ------------------------------------------------------------------------------ the clock of the music
-
-/**
- * The time of the song in beats, from a quarter of one to thirty-two bars.  A phrase is counted from where the song itself
- * began something (a drop, a chorus), so that the eight and sixteen bars of the lights are those of the music.
- */
-class MusicClock {
-    /** Beats since the show began, running smoothly; ahead of what is heard by the time the light needs. */
-    var pos = 0f; private set
-    var beat = 0; private set; var spb = 0.5f; private set
-    var sure = false; private set
-    private var anchor = 0; private var was = 0f
-    val phase: Float get() = pos - kotlin.math.floor(pos)
-    val inBar: Int get() = Math.floorMod(beat, 4)
-    val bar: Int get() = Math.floorDiv(beat, 4)
-    /** Bars since the phrase began. */
-    val phraseBar: Int get() = Math.floorDiv(beat - anchor, 4)
-    val tick: Boolean get() = kotlin.math.floor(pos) > kotlin.math.floor(was)
-
-    /** [lead] seconds ahead, only where the beat is steady enough to be foreseen. */
-    fun step(a: AudioFeatures, lead: Float, least: Float) {
-        spb = if (a.bpm in 50f..200f) 60f / a.bpm else 0.5f; sure = a.bpm > 0f && a.bpmConfidence >= least && !a.silent
-        was = pos; val p = a.beatCount + a.beatPhase.coerceIn(0f, 0.9999f) + (if (sure) (lead / spb).coerceIn(0f, 0.45f) else 0f)
-        // a small step back of the tracker is not a second beat
-        pos = if (p < pos && pos - p < 0.6f) pos else p; beat = kotlin.math.floor(pos).toInt()
-    }
-    /** The song begins something here: at the start of the bar that is nearest. */
-    fun anchor() { anchor = beat - Math.floorMod(beat, 4) + (if (Math.floorMod(beat, 4) == 3) 4 else 0) }
-    /** True in the frame in which another [n] beats of the phrase begin (0.25, 0.5, 1, 2, 4 … 128). */
-    fun every(n: Float): Boolean = kotlin.math.floor((pos - anchor) / n) != kotlin.math.floor((was - anchor) / n) && pos > was
-    fun within(n: Float): Float { val q = (pos - anchor) / n; return q - kotlin.math.floor(q) }
-}

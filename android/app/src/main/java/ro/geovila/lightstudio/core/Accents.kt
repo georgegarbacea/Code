@@ -105,22 +105,57 @@ fun envelope(age: Float, attack: Float, hold: Float, release: Float): Float = wh
 
 /**
  * The last word on flashes, for the picture as it really goes out: each half of the wall may get suddenly brighter three
- * times within any second and not once more, whatever layers happened to come together.
+ * times within any second and not once more, whatever layers happened to come together.  The light is counted twice: by how
+ * strongly it shines, and by how bright it looks – a wall that goes from blue to green flashes too, though it shines no more.
  */
 class FlashGuard(private val most: Int = 3) {
-    private val times = ArrayDeque<Float>(); private var lo = 0f; private var hi = 0f; private var up = false; private var slow = false; private var from = 0f; private var ref = 0f; private var clock = 0f
-    var held = 0; private set
-    /** How much of the wanted mean light [lum] may be shown now, 0..1. */
-    fun step(dt: Float, lum: Float): Float {
-        clock += dt; while (times.isNotEmpty() && clock - times.first() > 1.06f) times.removeFirst()
-        var v = lum
-        if (!up) { if (v > lo + STEP) { if (times.size >= most) { v = lo + STEP * 0.95f; held++ } else { up = true; hi = v; from = lo; ref = v; slow = true; times.addLast(clock) } } else lo = min(lo, v) }
-        else { hi = max(hi, v)
-            if (slow && times.isNotEmpty()) { times[times.size - 1] = clock; if (v > from + 0.055f) slow = false }          // a slow brightening counts from where it can be seen
-            // light that climbs in steps is one flash, and it is as young as its last step – also when its first one is long forgotten
-            ref = min(ref, v); if (v > ref + 0.9f * STEP) { ref = v; if (times.isEmpty()) times.addLast(clock) else times[times.size - 1] = clock }
-            if (v < hi - STEP) { up = false; lo = v } }
-        return if (lum <= 1e-4f) 1f else v / lum
+    /** One way of measuring the light, and what it has done in the last second; [step] = by how much it must go up to be a flash. */
+    private inner class Track(val step: Float) {
+        val times = ArrayDeque<Float>(); private var between = -9f; private var stroke = -9f; private var lo = 0f; private var hi = 0f; private var up = false; private var slow = false; private var from = 0f; private var ref = 0f
+        private fun own(rank: Int) = if (clock - stroke > 0.2f) rank else 0
+        fun forget() { while (times.isNotEmpty() && clock - times.first() > 1.06f) times.removeFirst() }
+        /** What may be shown of [v] now: all of it, or not enough for a flash. */
+        fun allowed(v: Float, kept: Int, rank: Int, ahead: FloatArray, due: Int, spare: Int): Float = if (!up && v > lo + step && (times.size >= most - spare || own(rank) < 2 && !left(own(rank), kept, ahead, due))) lo + step * 0.95f else v
+        /** Whether a flash now leaves enough for the strokes. */
+        private fun left(own: Int, kept: Int, ahead: FloatArray, due: Int): Boolean {
+            for (j in 0 until due) { val t = ahead[j]; var n = 1; for (x in times) if (clock + t - x < SongScore.FLASHES_S) n++; for (i in 0 until j) if (t - ahead[i] < SongScore.FLASHES_S) n++; if (n >= most) return false }
+            return own > 0 || (due > 0 || kept < most) && (kept == 0 || clock - between >= 1.06f)
+        }
+        /** This is what was shown. */
+        fun take(v: Float, rank: Int) {
+            if (!up) { if (v > lo + step) { if (own(rank) > 0) stroke = clock else between = clock; up = true; hi = v; from = lo; ref = v; slow = true; times.addLast(clock) } else lo = min(lo, v) }
+            else { hi = max(hi, v)
+                if (slow && times.isNotEmpty()) { if (v >= hi) times[times.size - 1] = clock; if (v > from + 1.57f * step || v < hi - 0.3f * step) slow = false }          // a slow brightening counts from where it can be seen, and is over when the light goes down again
+                // light that climbs in steps is one flash, and it is as young as its last step – also when its first one is long forgotten
+                ref = min(ref, v); if (v > ref + 0.9f * step) { ref = v; if (times.isEmpty()) times.addLast(clock) else times[times.size - 1] = clock }
+                if (v < hi - step) { up = false; lo = v } }
+        }
+        fun pass(v: Float) { times.clear(); between = -9f; stroke = -9f; up = false; slow = false; lo = v; hi = v }
     }
-    private companion object { const val STEP = 0.035f }
+    private val shine = Track(STEP); private val look = Track(LOOK); private var clock = 0f; private var roof = 9f; private var shown = 9f
+    var held = 0; private set
+    /**
+     * How much of the wanted mean light [lum] may be shown now, 0..1.  [rank]: 2 = this is the moment of a stroke that has to
+     * be seen, 1 = of one that may be seen if enough is left for the others, 0 = it only glitters between them.  What is left
+     * is known if the strokes to come are ([due] of them, [ahead] seconds from now); if not, [kept] of the three are theirs.
+     * One stroke is one flash and not two.
+     * A stroke that finds no flash left still gives a small step, and that can only be seen where it is not bright already: so
+     * the light sinks to [floor] before it, if [wait] says that such a one comes, or if there is none left for any.
+     * [spare] flashes are not to be touched now, for something greater that may come at any moment.
+     * [bright] = the same light as the eye sees it, green far stronger than blue; it goes with [lum], half of it is half of both.
+     */
+    fun step(dt: Float, lum: Float, kept: Int = 0, rank: Int = 2, ahead: FloatArray = NOTHING, due: Int = 0, floor: Float = 9f, wait: Boolean = false, spare: Int = 0, bright: Float = 0f): Float {
+        clock += dt; shine.forget(); look.forget(); val none = max(shine.times.size, look.times.size) >= most
+        roof = if (rank > 0) 9f else if (floor < 1f && (wait || none)) max(min(floor, roof), min(roof, shown) * exp(-dt / SINK_S)) else min(9f, roof * exp(dt / (if (floor < 1f) BACK_S else 0.15f)))
+        val want = min(lum, roof); var v = shine.allowed(want, kept, rank, ahead, due, spare)
+        if (bright > 1e-4f && lum > 1e-4f) { val b = bright * v / lum; val c = look.allowed(b, kept, rank, ahead, due, spare); if (c < b) v *= c / b }
+        if (v < want) held++; shine.take(v, rank); look.take(if (lum > 1e-4f) bright * v / lum else bright, rank)
+        shown = v; return if (lum <= 1e-4f) 1f else v / lum
+    }
+    /** The light goes by unguarded, because somebody has allowed it: only the time goes on, and nothing of it counts afterwards. */
+    fun pass(dt: Float, lum: Float, bright: Float = 0f) { clock += dt; shine.pass(lum); look.pass(bright); roof = 9f; shown = lum }
+    companion object { private const val STEP = 0.035f; private const val LOOK = 0.05f; private val NOTHING = FloatArray(0); private const val SINK_S = 0.06f; private const val BACK_S = 0.8f
+        /** How bright a colour looks, 0..1: as in the rule for screens, on the square of what is sent. */
+        fun looks(r: Float, g: Float, b: Float): Float = 0.2126f * r * r + 0.7152f * g * g + 0.0722f * b * b
+    }
 }

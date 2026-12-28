@@ -378,7 +378,7 @@ fun RoomView(frameOf: () -> UiFrame, headsWall: String, sides: List<Int>, modifi
                     drawPath(beam, Brush.linearGradient(listOf(color.copy(alpha = 0.6f * hd.dimmer), color.copy(alpha = 0.08f * hd.dimmer)), Offset(hx, hy), Offset(tx, ty)), blendMode = BlendMode.Plus)
                     drawCircle(color.copy(alpha = 0.4f * hd.dimmer), spread * 0.9f, Offset(tx, ty), blendMode = BlendMode.Plus)
                     if (hd.gobo > 0) for (k in 0 until 3 + hd.gobo % 4) {
-                        val a = (2 * PI * k / (3 + hd.gobo % 4)).toFloat() + hd.gobo
+                        val a = (2 * PI * k / (3 + hd.gobo % 4)).toFloat() + hd.gobo + (2 * PI).toFloat() * hd.spin          // seen through a turning prism the pattern goes round
                         drawCircle(color.copy(alpha = 0.7f * hd.dimmer), spread * 0.2f, Offset(tx + cos(a) * spread * 0.55f, ty + sin(a) * spread * 0.55f), blendMode = BlendMode.Plus)
                     }
                 }

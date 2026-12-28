@@ -93,22 +93,29 @@ class ForceEar(private val fr: Float) {
     /** Low strokes a second. */
     var often = 0f; private set
     private var sum = 0f; private var small = 0f; private var count = 0f; private var age = 0f; private var share = -30f; private var lowS = 0f; private var midS = 0f; private var sinceLow = 9f; private var sinceMid = 9f; private var gap = 0.6f
+    /** How far the low end stands above the middle in this song when its drum plays, dB: one record has much bass, another little, and the way the sound comes changes it again. */
+    private var heavy = START
+    private var heard = 0f; private var quiet = 0f
+    /** The strongest low blow of this song so far, dB, sinking slowly: a chord that only ripples is far below it. */
+    private var lowTop = -80f
     private fun p(b: FloatArray, f: Int, t: Int): Float { var s = 0.0; for (i in f..t) s += Math.pow(10.0, b[i] / 10.0); return s.toFloat() }
 
     /** [b] = the eight bands of [MusicSense.BANDS_HZ] in dB, once per hop. */
     fun feed(b: FloatArray, silent: Boolean) {
         val dt = 1f / fr; sinceLow += dt; sinceMid += dt
-        if (silent) { n = 0; age = 0f; val c = kotlin.math.exp(-dt / 0.4f); sum *= c; small *= c; count *= c; rate *= c; often *= c; share = -30f; return }
+        if (silent) { n = 0; age = 0f; val c = kotlin.math.exp(-dt / 0.4f); sum *= c; small *= c; count *= c; rate *= c; often *= c; share = -30f; quiet += dt; if (quiet > 1.5f) { heavy = START; heard = 0f; lowTop = -80f }; return }
         val now = db[n % 4]; val l = p(b, 0, 1); val m = p(b, 2, 4)
         for ((i, v) in floatArrayOf(l, p(b, 2, 3), p(b, 4, 4), p(b, 5, 5), p(b, 6, 7)).withIndex()) now[i] = 10f * kotlin.math.log10(v + 1e-8f)
         val k = min(1f, dt / 0.06f); lowS += (l - lowS) * k; midS += (m - midS) * k; val s = 10f * kotlin.math.log10((lowS + 1e-9f) / (midS + 1e-9f)); share = if (s > share) s else share - 24f * dt
+        quiet = 0f; heard += dt; heavy = if (share > heavy) heavy + (share - heavy) * min(1f, dt / 0.4f) else max(-14f, heavy - dt * (if (heard < 15f) 1.2f else 0.15f))
+        lowTop = if (now[0] > lowTop) now[0] else lowTop - 0.08f * dt
         for (i in 4 downTo 1) { low[i] = low[i - 1]; mid[i] = mid[i - 1] }
         val was = db[(n + 1) % 4]; if (n >= 3) { low[0] = max(0f, now[0] - was[0]); var q = 0f; for (i in 1..4) q += max(0f, now[i] - was[i]); mid[0] = q / 4f } else { low[0] = 0f; mid[0] = 0f }
         n++; if (n > 4000) n -= 2000; age += dt
         if (n > 8) {
             // over a bass that hums on, the drum lifts the low end by a few decibels only: then its click has to say it, too
             val j = low[2] + (if (low[2] > 2.2f) 0.8f * max(mid[1], max(mid[2], mid[3])) else 0f)
-            if (j > 6f && low[2] >= low.max() && sinceLow > 0.12f && share > -8f) { if (sinceLow < 2.5f) gap += (sinceLow.coerceAtLeast(0.2f) - gap) * 0.2f; sinceLow = 0f; sum += min(max(low[2], 0.85f * j), 16f) - 4f; count += 1f }
+            if (j > 6f && low[2] >= low.max() && sinceLow > 0.12f && (share > -8f || share > max(THIN, heavy - 9.5f) && max(now[0], max(db[(n + 3) % 4][0], db[(n + 2) % 4][0])) > lowTop - 9f)) { if (sinceLow < 2.5f) gap += (sinceLow.coerceAtLeast(0.2f) - gap) * 0.2f; sinceLow = 0f; sum += min(max(low[2], 0.85f * j), 16f) - 4f; count += 1f }
             if (mid[2] > 4f && mid[2] >= mid.max() && sinceMid > 0.12f) { sinceMid = 0f; small += 0.6f * (min(mid[2], 12f) - 2f) }
         }
         // the low drum has stopped: that is heard at once, whoever sings on, and not only when the last strokes have been forgotten
@@ -117,7 +124,9 @@ class ForceEar(private val fr: Float) {
         // two strokes a second drive more than twice as much as one
         rate += (((sum + small * smoothstep(0.6f, 1.5f, often)) * (0.55f + 0.45f * smoothstep(0.7f, 1.9f, often)) * per).coerceAtMost(TOP) - rate) * min(1f, dt / 0.3f)
     }
-    private companion object { const val TAU = 2.2f; const val TOP = 40f }
+    private companion object { const val TAU = 2.2f; const val TOP = 40f; const val START = 5f
+        /** Applause and wind are spread evenly over all bands: this much lower stands their low end; a drum, however thin it comes, is above it. */
+        const val THIN = -10.5f }
 }
 
 /** A blow in sixteen bits: how hard all of it, its low, its middle and its high part were, in halves. */
@@ -237,4 +246,82 @@ class ChordEar(private val rate: Float) {
         if (hold >= 2) { hold = 0; now = best; changes++ }
     }
     private companion object { const val N = 4096; const val FIT = 1.565f }
+}
+
+/** The bass in one moment: [hits] strokes so far, the last one began at [at] seconds with [force] 0..1 (it still grows for a tenth of a second) and [level] dB at its loudest; [body] 0..1 = how much bass there is right now, against the strongest of this song. */
+class BassNow(val hits: Int, val at: Float, val force: Float, val body: Float, val level: Float = -90f, val curve: BassCurve? = null)
+
+/** How loud the bass has been, dB, a value every [step] seconds and each over a fiftieth of a second: only the last seconds, for whoever keeps more of it.  [n] values so far, the last one [at] seconds. */
+class BassCurve(val step: Float) {
+    private val v = FloatArray(1024); val size get() = v.size
+    @Volatile var at = 0f; private set; @Volatile var n = 0; private set
+    fun add(db: Float, t: Float) { v[n % v.size] = db; at = t; n++ }
+    operator fun get(i: Int) = v[i % v.size]
+}
+
+/**
+ * Looks back at the bass of a whole song.  While it plays nobody knows yet which of its strokes will stand out; afterwards it is
+ * easy to see: a peak that comes near the loudest bass of the song, rises well above what is around it and has no louder one
+ * within a third of a second.  A long note that swells is one as well, though its beginning is no stroke.
+ */
+object BassLook {
+    /** When, counted in steps, and how loud. */
+    class Peak(val at: Int, val db: Float)
+    /** [v] = the curve in tenths of a decibel.  The peaks and, last of all, the level that nearly nothing of the song goes beyond. */
+    fun peaks(v: IntArray, step: Float): Pair<List<Peak>, Float> {
+        val n = v.size; if (n < 200) return emptyList<Peak>() to 0f
+        val many = IntArray(1400); for (x in v) many[(x + 1000).coerceIn(0, 1399)]++; var left = n / 100; var top = 1399; while (top > 0 && left >= many[top]) left -= many[top--]; top -= 1000
+        val near = top - 75; val gap = Math.round(0.3f / step); val back = Math.round(0.123f / step)
+        val all = (1 until n - 1).filter { v[it] >= near && v[it] > v[it - 1] && v[it] >= v[it + 1] }; val out = BooleanArray(n)
+        for (i in all.sortedByDescending { v[it] }) if (!out[i]) for (j in max(0, i - gap + 1)..min(n - 1, i + gap - 1)) if (j != i) out[j] = true
+        fun falls(i: Int, d: Int): Boolean { var j = i; while (j in 0 until n && v[j] <= v[i]) { if (v[i] - v[j] >= 60) return true; j += d }; return false }
+        // it is felt when it comes near its full strength, and if it was never far from that, at its top
+        return all.filter { !out[it] && falls(it, -1) && falls(it, 1) }.map { i -> var j = i; while (j > 0 && i - j <= back && v[j] >= near - 30) j--; Peak(if (i - j <= back && v[j] < near - 30) j + 1 else i, v[i] / 10f) } to top / 10f
+    }
+}
+
+/**
+ * Hears the bass by itself, 38 to 150 Hz, in the sound and not in its spectrum: so a stroke is known some 30 ms after it began,
+ * whether it is a drum or a string, on the beat or between two.  Everything is measured against the loudest bass of the last
+ * bars, so it works at any volume.
+ */
+class BassEar(sampleRate: Int) {
+    private class Pass(kind: Int, f: Float, sr: Int) {
+        private val w = 2.0 * PI * f / sr; private val al = sin(w) * 0.70710678; private val c = cos(w); private val a0 = 1 + al
+        private val b0 = ((if (kind == 0) 1 - c else 1 + c) / 2 / a0).toFloat(); private val b1 = ((if (kind == 0) 1 - c else -(1 + c)) / a0).toFloat(); private val a1 = (-2 * c / a0).toFloat(); private val a2 = ((1 - al) / a0).toFloat()
+        private var z1 = 0f; private var z2 = 0f
+        fun next(x: Float): Float { val y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b0 * x - a2 * y; return y }
+    }
+    private val low = Pass(0, 150f, sampleRate); private val high = Pass(1, 38f, sampleRate)
+    private val dt = BLOCK.toFloat() / sampleRate; private val past = FloatArray(max(4, (0.14f / dt).toInt())) { -90f }; private var n = 0; private val four = FloatArray(4); private val seven = FloatArray(7); private val curve = BassCurve(2 * dt); private var sum = 0f; private var c = 0
+    private var all = 0f; private var loud = 0f; private var share = -20f          // everything that sounds, and how near to it the bass has come lately, dB
+    private var top = -40f; private var peak = -90f; private var before = -90f; private var last = -9f; private var t = 0f; private var quiet = 0f; private var far = 0f
+    var hits = 0; private set; var at = -9f; private set; var force = 0f; private set; var body = 0f; private set; private var level = -90f
+
+    /** One piece of sound; [end] = the time of its end. */
+    fun feed(x: FloatArray, end: Float, silent: Boolean) {
+        t = end - x.size * dt / BLOCK
+        for (v in x) { val y = high.next(low.next(v)); sum += y * y; all += v * v; if (++c == BLOCK) { c = 0; four[n % 4] = sum / BLOCK; seven[n % 7] = sum / BLOCK; loud += (all / BLOCK - loud) * min(1f, dt / 0.25f); sum = 0f; all = 0f; block(silent) } }
+    }
+    private fun block(silent: Boolean) {
+        t += dt; val l = 10f * kotlin.math.log10((four[0] + four[1] + four[2] + four[3]) / 4f + 1e-12f); past[n++ % past.size] = l
+        if (n % 2 == 0) { var s = 0f; for (v in seven) s += v; curve.add(10f * kotlin.math.log10(s / 7f + 1e-12f), t - 3.5f * dt) }
+        quiet = if (silent) quiet + dt else 0f; if (quiet > 1.4f) { top = -40f; body = 0f; far = 0f; share = -20f; return }
+        // a chord ripples down there as well: in music without a bass that is far below the rest and means nothing
+        share = max(share - 0.4f * dt, l - 10f * kotlin.math.log10(loud + 1e-12f)); val real = smoothstep(-6.5f, -4f, share)
+        // the yardstick rises at once and sinks slowly, and slower still while there is no bass at all: a break does not make a murmur a drum
+        far = if (l > top - 10f) 0f else far + dt; top = if (l > top) top + (l - top) * 0.1f else top - (if (far > 1.2f) 0.06f else 0.4f) * dt; top = max(top, -52f)
+        val since = t - last; val was = peak; peak = if (since < 0.09f) max(peak - 12f * dt, l) else peak - 12f * dt
+        fun strong(v: Float) = (1f + 0.11f * (v - top)).coerceIn(0.4f, 1f)
+        if (since < 0.09f && peak > was) { force = max(force, strong(peak)); level = max(level, peak) }
+        var lo = l; for (v in past) lo = min(lo, v)
+        // a weak stroke is one as soon as it grows no more: until then it may still be the beginning of a strong one
+        val small = l - lo > 7f && l > top - 8.5f && l <= before && since > 0.3f; before = l
+        if (!silent && share > -5f && (small || l - lo > 3.5f && l > top - 5f && (since > 0.3f || since > 0.12f && l > was + 1f))) { hits++; last = t; peak = l; level = l; force = strong(l); at = t - LATE_S }
+        val b = if (silent) 0f else real * ((l - top + 15f) / 14f).coerceIn(0f, 1f); body += (b - body) * min(1f, dt / (if (b > body) 0.03f else 0.24f))
+    }
+    val now: BassNow get() = BassNow(hits, at, force, body, level, curve)
+    private companion object { const val BLOCK = 128
+        /** From the first moment of a stroke until it is known, measured. */
+        const val LATE_S = 0.02f }
 }
