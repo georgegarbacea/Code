@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.geovila.lightstudio.core.FixtureCfg
+import ro.geovila.lightstudio.core.LENS_TO_CEILING
+import ro.geovila.lightstudio.core.shorter
 import ro.geovila.lightstudio.core.NUM_PROFILES
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.AudioFeatures
@@ -155,20 +158,24 @@ class HeadsRoomTest {
     /** The ceiling was shown as far as the door: the light goes there, a little softer, and still never as low as the eyes at a distance. */
     @Test fun theLightReachesTheDoor() {
         val base = measureTilt(asInstalled(), SOLO, 192f).copy(guardDance = true); val p = base.profile(base.fixtures[0].profileId)!!
-        fun geo(whole: Boolean) = base.copy(fixtures = base.fixtures.map { f -> val b = f.learnAt(RoomPlace.BACK, p, 270f, 141f); val s = if (b.invertTilt) 1f else -1f
-            listOf(Triple(RoomPlace.CEILING, 10f, 30f), Triple(RoomPlace.PANEL, 25f, 25f), Triple(RoomPlace.TABLE, 45f, 50f), Triple(RoomPlace.DOOR, -35f, 68f)).fold(b) { q, (pl, turn, lean) -> q.learnAt(pl, p, q.panCenterDeg + turn * f.side, q.tiltCenterDeg + s * lean) }.copy(wholeCeiling = whole) })
+        fun geo(whole: Boolean, short: Float) = base.copy(fixtures = base.fixtures.map { f -> val b = f.learnAt(RoomPlace.BACK, p, 270f, 141f); val s = if (b.invertTilt) 1f else -1f
+            listOf(Triple(RoomPlace.CEILING, 10f, 30f), Triple(RoomPlace.PANEL, 25f, 25f), Triple(RoomPlace.TABLE, 45f, 50f), Triple(RoomPlace.DOOR, -35f, 68f)).fold(b) { q, (pl, turn, lean) -> q.learnAt(pl, p, q.panCenterDeg + turn * f.side, q.tiltCenterDeg + s * lean) }.copy(wholeCeiling = whole, ceilingShort = short) })
         val song = ReplayLab.club(); val x = FloatArray((70 * 44100)) { song.at(it / 44100.0) }
-        val got = listOf(false, true).flatMap { w -> listOf(ReplayLab.state(), ReplayLab.state().copy(syncMax = true), Duos.byId("levelsmax")!!.apply(ShowState()), ShowState(mode = Mode.PARTY, headFx = "show")).map { w to it } }.parallelStream().map { (whole, st) ->
-            val cfg = geo(whole); assertTrue(roomReady(cfg)); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val buf = FloatArray(735); val far = FloatArray(2); val most = FloatArray(2); val bright = FloatArray(2); val guards = List(2) { ReplayLab.Flash(0.2f) }; var lit = 0; var out = 0
+        val got = listOf(false to 0f, true to 0f, true to 1f).flatMap { w -> listOf(ReplayLab.state(), ReplayLab.state().copy(syncMax = true), Duos.byId("levelsmax")!!.apply(ShowState()), ShowState(mode = Mode.PARTY, headFx = "show")).map { w to it } }.parallelStream().map { (w, st) ->
+            val (whole, short) = w; val cfg = geo(whole, short); assertTrue(roomReady(cfg)); val e = ShowEngine(cfg, 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val buf = FloatArray(735); val far = FloatArray(2); val most = FloatArray(2); val bright = FloatArray(2); val guards = List(2) { ReplayLab.Flash(0.2f) }; var lit = 0; var out = 0
             for (i in 0 until x.size / 735) { x.copyInto(buf, 0, i * 735, (i + 1) * 735); val f = e.step(1f / 60f, an.process(buf), st); if (i < 1500) continue
                 for (h in 0..1) { val fx = cfg.fixtures[h]; val (pan, tilt) = FixtureDmx.angles(fx, p, f.heads[h].px, f.heads[h].py); val lean = tilt - fx.tiltCenterDeg; val a = kotlin.math.abs(lean); val v = f.heads[h].dimmer; guards[h].see(i / 60f, v); if (v < 0.02f) continue
                     lit++; most[h] = maxOf(most[h], a); if (a > ro.geovila.lightstudio.core.shyLimit(fx, pan, lean) + 1f) { out++; if (a > ro.geovila.lightstudio.core.shyLimit(fx, pan, lean) + 20f) bright[h] = maxOf(bright[h], v) }
                     val door = fx.room.first { it.place == "DOOR" }; val d = ((pan + (if (lean < 0f) 180f else 0f) - door.pan - (if (door.tilt < fx.tiltCenterDeg) 180f else 0f)) % 360f + 540f) % 360f - 180f
                     if (kotlin.math.abs(d) < 15f) far[h] = maxOf(far[h], a) } }
-            println("BREATHE door whole=$whole ${st.duo}${st.headFx} max ${st.syncMax}: towards the door ${far.toList()} most ${most.toList()} beyond the old limit ${100 * out / maxOf(1, lit)}% there at most ${bright.toList()} flashes ${guards.map { it.most() }}")
+            println("BREATHE door whole=$whole shorter by $short m ${st.duo}${st.headFx} max ${st.syncMax}: towards the door ${far.toList()} most ${most.toList()} beyond the old limit ${100 * out / maxOf(1, lit)}% there at most ${bright.toList()} flashes ${guards.map { it.most() }}")
             if (st.duo == Duos.SYNC2 && !st.syncMax) assertTrue("no more flashes than elsewhere: ${guards.map { it.most() }}", guards.all { it.most() <= 3 })
-            whole to listOf(far.min(), most.max(), bright.max(), far.max()) }.toList()
-        for ((whole, v) in got) if (whole) { assertTrue("as far as the door: $v", v[0] > 46f && v[3] > 50f); assertTrue("never at the eyes: $v", v[1] <= 62.1f); assertTrue("softer: $v", v[2] <= 0.62f) } else assertTrue("near the head: $v", v[0] < 36f && v[2] == 0f)
+            w to listOf(far.min(), most.max(), bright.max(), far.max()) }.toList()
+        // a metre earlier on the ceiling (two metres and a tenth over the lens), wherever that leaves more than the old limit
+        fun metres(lean: Float) = LENS_TO_CEILING * kotlin.math.tan(Math.toRadians(lean.toDouble())).toFloat()
+        assertEquals(1f, metres(62f) - metres(shorter(62f, 1f)), 0.01f); assertEquals(0f, shorter(20f, 1f), 0f); assertEquals(1f, FixtureCfg("x", SOLO).ceilingShort, 0f)
+        for ((w, v) in got) if (w.second > 0f) { assertTrue("a metre before the door: $v", v[0] > 38f && v[3] <= shorter(60f, 1f) + 1.5f); assertTrue("softer: $v", v[2] <= 0.62f) }
+            else if (w.first) { assertTrue("as far as the door: $v", v[0] > 46f && v[3] > 50f); assertTrue("never at the eyes: $v", v[1] <= 62.1f); assertTrue("softer: $v", v[2] <= 0.62f) } else assertTrue("near the head: $v", v[0] < 36f && v[2] == 0f)
     }
 
     /** At GeoVila (96 degrees, map made, dancers spared) no figure sticks to its limit, stands about or stays on one wall. */

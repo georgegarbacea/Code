@@ -236,5 +236,8 @@ internal fun ReachPanel(cfg: AppConfig) = Panel("Cât de departe se mișcă") {
     ToggleRow("Nu lumina spre cei care dansează", "Doar tavanul, peretele din spatele aparatelor și podeaua", cfg.guardDance) { v -> ShowController.editConfig { it.copy(guardDance = v) } }
     if (cfg.guardDance && reach != null) ToggleRow("Tot tavanul, până la locurile arătate", "De exemplu până la ușă. Oprit = lumina rămâne aproape de cap și trece peste toată lumea", cfg.fixtures.filter { it.onFloor }.all { it.wholeCeiling }) { v ->
         ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { if (it.onFloor) it.copy(wholeCeiling = v) else it }) } }
+    val far = cfg.fixtures.filter { it.onFloor && it.wholeCeiling }
+    if (cfg.guardDance && reach != null && far.isNotEmpty()) { val m = far.maxOf { it.ceilingShort }
+        LabeledSlider("Cu cât se opresc înainte de locurile arătate", m, 0f..3f, if (m < 0.05f) "deloc" else "circa %.1f m".format(m).replace('.', ',')) { v -> ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.map { if (it.onFloor) it.copy(ceilingShort = Math.round(v * 10) / 10f) else it }) } } }
     if (cfg.guardDance && reach != null && cfg.fixtures.any { it.onFloor && it.backDeg() == null }) Hint("Până arăți locurile la «Setarea capetelor» nu știu unde e peretele din spate, așa că lumina rămâne aproape de tavan.")
 }

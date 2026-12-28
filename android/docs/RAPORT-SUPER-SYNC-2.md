@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.5.0)
+# Super Sync 2.0 – raport de performanță (4.5.1)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -261,3 +261,20 @@ Show-ul oprea raza la 35° față de verticală înspre cameră, adică la vreun
 * **Tavanul e și el alb:** raza dreaptă în sus luminează și ea camera, doar că mai puțin și fără perete orbitor. Dacă tot acoperă panourile, se mută cursorul «Cât de tare bate albul capetelor».
 * **Dacă filtrele de pe discul de culori nu au nume** (*Heads → Culori*), raza e mereu albă, ca înainte, dar mai slabă.
 * **Capetele adevărate** au nevoie de timp să urce și să se oprească; programul așteaptă 0,08 s în plus după ce ar trebui să fie sus. Dacă în film se vede albul pe perete în prima clipă, timpul acesta trebuie mărit.
+
+## 11. Raza mai scurtă și culoarea mai blândă (4.5.1)
+
+După proba de la cabană cu 4.5.0: raza ajungea prea departe pe tavan, iar capetele acopereau panourile și când erau colorate. **Tot în simulare**, cu harta camerei de la voi și ușa arătată la 68°:
+
+| | 4.5.0 | 4.5.1 |
+|---|---|---|
+| Cât se apleacă raza spre ușă, Super Sync cu clipiri rapide | până la 60° | până la 51° |
+| La câți metri de cap cade pe tavan (lentila la 2,1 m sub el) | circa 3,6 m | circa 2,6 m |
+| Lovitură colorată obișnuită, cel mult | 1,00 | 0,56 |
+| Prima lovitură a unui drop, colorată | 1,00 | 0,78 |
+| Alb la drop | 0,52 | 0,52 |
+
+* **Metrul e socotit** pentru un tavan obișnuit, la circa 2,1 m deasupra lentilei. Dacă tavanul vostru e mai sus, metrul real e puțin mai lung.
+* **Mai aproape de 1,5 m** nu se scurtează: atât avea voie raza și înainte, fără nicio hartă (35° față de verticală).
+* **Se aplică la toate programele** care merg pe tavan; puterea culorii se schimbă numai în Super Sync 2.0. Levels, Levels MAX și Levels Color luminează ca înainte.
+* **O greșeală găsită și reparată:** la sfârșitul unei rafale, un cadru sau două treceau pe lângă limita de lumină a capetelor (0,60–0,65 în loc de 0,56).

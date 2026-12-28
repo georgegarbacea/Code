@@ -213,6 +213,7 @@ data class FixtureCfg(
     val tiltRangeDeg: Float = 0f,             // the whole tilt of this very head as measured; 0 = what its profile says
     val lampOk: Boolean = false,              // the owner has seen this head shine white in the set-up
     val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
+    val ceilingShort: Float = 1f,             // but it turns back this much earlier, metres on the ceiling: in the middle of the room the beams took the eyes away from the panels
     val wholeCeiling: Boolean = true,         // over the room the light goes as far as the places on the ceiling that were shown, not only half a metre past the head
 )
 
@@ -529,7 +530,7 @@ fun sanitize(c: AppConfig): AppConfig {
             address = it.address.coerceIn(1, 512), panSpanDeg = it.panSpanDeg.coerceIn(0f, 270f),
             tiltSpanDeg = it.tiltSpanDeg.coerceIn(0f, 135f), maxDimmer = it.maxDimmer.coerceIn(0f, 1f),
             tiltRangeDeg = if (it.tiltRangeDeg.isFinite() && it.tiltRangeDeg in 90f..360f) it.tiltRangeDeg else 0f,
-            focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8), room = it.room.filter { r -> r.pan.isFinite() && r.tilt.isFinite() }.distinctBy { r -> r.place }.take(16),
+            ceilingShort = if (it.ceilingShort.isFinite()) it.ceilingShort.coerceIn(0f, 3f) else 1f, focus = it.focus.coerceIn(0f, 1f), positions = it.positions.take(8), room = it.room.filter { r -> r.pan.isFinite() && r.tilt.isFinite() }.distinctBy { r -> r.place }.take(16),
             maxPanSpeed = it.maxPanSpeed.coerceIn(20f, 400f), maxTiltSpeed = it.maxTiltSpeed.coerceIn(20f, 300f),
         )
     }

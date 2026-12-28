@@ -31,6 +31,8 @@ data class Sync2Settings(
     val white: Int = 50,
     /** How bright a white beam may get: open and white it is stronger than the whole wall. 0..100, see [whiteLight]. */
     val headsWhite: Int = 60,
+    /** The same for a coloured one, see [colourLight]: all its light is in one spot, so even a red beam takes the eyes away from the panels. */
+    val headsColour: Int = 75,
     /** Nobody has to choose a style: the show follows the music from quiet to everything there is; the sliders count only without it. */
     val auto: Boolean = true,
     val preset: String = "BALANCED", val genre: String = "AUTO",
@@ -45,7 +47,8 @@ data class Sync2Settings(
         return copy(intensity = m(46, 100), bass = m(38, 90), movement = m(22, 100), diversity = m(60, 85), colour = m(40, 80), drop = 100, complexity = m(32, 80), white = m(0, 80)) }
     /** The eye measures in ratios: from a tenth of the light over two fifths (where it starts) to all of it. */
     val whiteLight: Float get() = 10f.pow(headsWhite / 100f - 1f)
-    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100),
+    val colourLight: Float get() = 10f.pow(headsColour / 100f - 1f)
+    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
 

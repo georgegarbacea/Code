@@ -86,8 +86,10 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     /** Both heads stand straight up, still and white, and may flash. */
     var above = false; private set
     private fun crowned(spb: Float) { if (whiteOk) { crown = if (spb > 0.56f) 4f else 8f; lastCrown = t } }
-    /** The share of its light head [s] (0 = left) may give in what it wears now; nothing while a wheel turns, or in white where white does not belong. */
-    fun beam(s: Int): Float = if (wheelT > 0f || !allowedWhite(s)) 0f else if (rgb[s] == WHITE) whiteLight else filterLight(rgb[s])
+    /** What head [s] (0 = left) gives of the light [v] in what it wears now; nothing while a wheel turns, or in white where white does not belong. */
+    fun beam(s: Int, v: Float): Float = if (wheelT > 0f || !allowedWhite(s)) 0f else if (rgb[s] == WHITE) v * whiteLight else tinted(v, rgb[s])
+    /** A coloured beam: the faint light of the quiet passages stays as it is, and the strong strokes stay below the panels; the first blow of a drop may do more. */
+    private fun tinted(v: Float, c: Int): Float { val most = max(FAINT + 0.02f, min(1f, set.colourLight * (if (plan != null && dropBeat < 1f || surgeT < 0.6f * clock.spb) 1.4f else 1f)) * filterLight(c)); return if (v <= FAINT) v else FAINT + (min(v, 1f) - FAINT) * (most - FAINT) / (1f - FAINT) }
     private fun allowedWhite(s: Int) = rgb[s] != WHITE || above || byHand[s] || tints.size < 2
     private var surgeT = 9f
     private var stormLeft = 0; private var stormRest = 9; private var mayStorm = false; private var blow = false
@@ -510,7 +512,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             var v = max(own, headEnv[s] * lerp(0.4f + 0.6f * q, 1.1f, hard) * (1f - 0.85f * lull)) * lerp(heads.move.light(b, side), 1f, 0.6f * hard) * lerp(top, max(top, 1f), hard * min(1f, set.intensity / 50f)) * breath * (1f - 0.9f * hushed) * (1f - 0.35f * charge) * (if (last.silent) 0.3f else 1f) * (0.8f + 0.2f * budget.scale(allowed()))
             if (plan != null && dropBeat < 1f) v = max(v, dropSize * envelope(dropT, 0f, 0.6f * spb, 0.25f)) else if (surgeT < 0.6f * spb) v = 1f else v = lerp(v, min(v, 1.15f) * lerp(0.68f, 1.05f, sense.boom), max(hard, smoothstep(34f, 55f, e)))          // the full light belongs to the heaviest bass
             // white is softer than the wall, and so is a filter that is nearly white; a pattern takes half of it away already
-            v = min(v, 1f) * if (!allowedWhite(s)) 0f else if (rgb[s] == WHITE) lerp(0.62f, (whiteLight * (if (gobo > 0) 2f else 1f)).coerceIn(0.1f, 1f), if (above) 1f else smoothstep(0.35f, 0.7f, hard)) else filterLight(rgb[s])
+            v = if (!allowedWhite(s)) 0f else if (rgb[s] == WHITE) min(v, 1f) * lerp(0.62f, (whiteLight * (if (gobo > 0) 2f else 1f)).coerceIn(0.1f, 1f), if (above) 1f else smoothstep(0.35f, 0.7f, hard)) else tinted(v, rgb[s])
             v = if (wheelT > 0f) 0f else v.coerceIn(0f, 1f); if (!strobeOk) v = min(v, v * beamGuard[s].step(dt, v))
             h.px = heads.x(i); h.py = heads.y(i); h.strobe = 0f; h.speed = 1f; h.rgb = rgb[s]; h.gobo = gobo; h.prism = prism; h.focus = -1f; h.dimmer += (v - h.dimmer) * k
             // the ring knows no half light: a quiet companion in the middle passages, with the stroke in the strong ones, out in the dark
@@ -537,6 +539,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         const val WHEEL_S = 0.2f
         /** The real head is so much behind the orders that it stands still only then. */
         const val UP_WAIT_S = 0.08f
+        const val FAINT = 0.08f
         const val WHITE = 0xFFFFFF
         val ANCHORS = setOf(Section.CHORUS, Section.DROP, Section.GROOVE, Section.VERSE, Section.BREAKDOWN, Section.PEAK)
         val TURNABLE = setOf(EffectFamily.FALL, EffectFamily.WAVE, EffectFamily.HELIX, EffectFamily.BARS, EffectFamily.CHASE, EffectFamily.SPIN)

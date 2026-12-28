@@ -977,10 +977,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         if (lively0 && map!!.sinceDrop in 0f..0.5f && !a.silent && levels.k <= 0f && stage2.k <= 0f) { val blow = min(1f, kotlin.math.exp(-(map.sinceDrop - 0.15f) * 6f)); for (h in mh.heads) h.dimmer = max(h.dimmer, blow) }
         if (levels.k > 0f) {                             // Levels strikes the wall and the heads itself, in the same frame
             levels.paint(mix, pal)
-            for (i in sides.indices) { val h = mh.heads[i]; val ruled = levels.storming && levels.ruled
+            for (i in sides.indices) { val h = mh.heads[i]; val ruled = levels.ruled          // until the last of the storm has faded: its light is weighed by Super Sync 2.0
                 if (levels.storming && !ruled) { h.rgb = wallRgb?.get(i) ?: 0xFFFFFF; h.gobo = 0; h.prism = 0 }          // Super Sync 2.0 has dressed them itself
                 val wheels = if (ruled) false else if (levels.storming) !levels.settled else mh.turning; val v = if (wheels) 0f else levels.head[if (sides[i] < 0) 0 else 1]
-                h.dimmer += (v * (if (ruled) stage2.beam(if (sides[i] < 0) 0 else 1) else 1f) - h.dimmer) * levels.k
+                h.dimmer += ((if (ruled) stage2.beam(if (sides[i] < 0) 0 else 1, v) else v) - h.dimmer) * levels.k
                 if (levels.stormy) h.strobe = 0f
                 // a wheel whose colours nobody has named yet stays white: then the ring alone brings the colour of the wall
                 val filter = h.rgb != 0xFFFFFF || levels.storming && levels.whiteHeads && !ruled

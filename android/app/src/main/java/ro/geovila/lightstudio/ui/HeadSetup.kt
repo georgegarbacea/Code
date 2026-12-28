@@ -259,7 +259,7 @@ private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<Ro
         HoldButton("▼", Modifier.weight(1f)) { point(x, y + dy) }
         HoldButton("▶", Modifier.weight(1f)) { point(x + dx * turn, y) }
     }
-    if (low(x, y) && fx.wholeCeiling && place != RoomPlace.BACK && place != RoomPlace.DANCE && y * free.tiltSpanDeg <= CEILING_MOST) Hint("Locul se poate salva, iar show-ul ajunge până aici, cu lumina puțin mai slabă. Cine stă la mai puțin de 2 metri în fața capului o poate prinde în ochi.", warn = true)
+    if (low(x, y) && fx.wholeCeiling && place != RoomPlace.BACK && place != RoomPlace.DANCE && y * free.tiltSpanDeg <= CEILING_MOST) Hint("Locul se poate salva, iar show-ul merge spre el, cu lumina puțin mai slabă${if (fx.ceilingShort >= 0.05f) ", și se oprește cu circa %.1f m mai devreme".format(fx.ceilingShort).replace('.', ',') else ""}. Cine stă la mai puțin de 2 metri în fața capului o poate prinde în ochi.", warn = true)
     else if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e la jumătate. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
     else if (place == RoomPlace.BACK && y * free.tiltSpanDeg < 15f) Hint("Apleacă-l până când lumina e pe perete, nu pe tavan: așa aflu unde e peretele.", warn = true)
     BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp) {

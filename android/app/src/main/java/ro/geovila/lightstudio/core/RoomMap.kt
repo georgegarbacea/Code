@@ -51,21 +51,26 @@ const val CEILING_MOST = EYES_FROM - 2f
 
 /**
  * How far the ceiling goes in this direction, as the places that were shown on it tell: between two of them it goes on from
- * the one to the other, beside the last one it ends softly.  0 = nothing was shown here.
+ * the one to the other, beside the last one it ends softly, and all of it [FixtureCfg.ceilingShort] metres before the place
+ * itself.  0 = nothing was shown here.
  */
 private fun FixtureCfg.ceiling(pan: Float, lean: Float): Float {
     if (!wholeCeiling || !onFloor) return 0f
-    val dir = pan + (if (lean < 0f) 180f else 0f); var far = 0f
+    val dir = pan + (if (lean < 0f) 180f else 0f); var far = 0f; val most = minOf(CEILING_MOST, tiltSpanDeg)
     for (a in room) { if (a.place !in OVERHEAD) continue
-        val la = minOf(CEILING_MOST, abs(a.tilt - tiltCenterDeg)); if (la <= FRONT_LEAN) continue
+        val la = minOf(most, abs(a.tilt - tiltCenterDeg)); if (la <= FRONT_LEAN) continue
         val da = around(a.pan + (if (a.tilt < tiltCenterDeg) 180f else 0f) - dir)
         far = maxOf(far, la - (la - FRONT_LEAN) * ((abs(da) - 12f) / 45f).coerceIn(0f, 1f))
         for (b in room) { if (b === a || b.place !in OVERHEAD) continue
-            val lb = minOf(CEILING_MOST, abs(b.tilt - tiltCenterDeg)); if (lb <= FRONT_LEAN) continue
+            val lb = minOf(most, abs(b.tilt - tiltCenterDeg)); if (lb <= FRONT_LEAN) continue
             val db = around(b.pan + (if (b.tilt < tiltCenterDeg) 180f else 0f) - dir)
             if (da <= 0f && db >= 0f && db - da in 1f..150f) far = maxOf(far, la + (lb - la) * (-da / (db - da))) } }
-    return far
+    return if (far <= 0f || ceilingShort <= 0f) far else shorter(far, ceilingShort)
 }
+/** From the lens of a head on the floor to the ceiling, metres: an ordinary room of two and a half. */
+const val LENS_TO_CEILING = 2.1f
+/** The lean whose light lands [m] metres nearer to the head on the ceiling. */
+fun shorter(lean: Float, m: Float): Float = Math.toDegrees(kotlin.math.atan(maxOf(0.0, kotlin.math.tan(Math.toRadians(lean.toDouble())) - m / LENS_TO_CEILING))).toFloat()
 
 /**
  * How much of its light a head keeps in this direction: all of it as long as it passes over everybody, less the further it

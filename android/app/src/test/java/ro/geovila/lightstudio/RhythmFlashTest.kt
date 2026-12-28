@@ -71,7 +71,7 @@ class RhythmFlashTest {
             val e = ShowEngine(ReplayLab.named(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0
             for (k in 0 until x.size / 735) { x.copyInto(buf, 0, k * 735, (k + 1) * 735); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = (k + 1) / 60f; val d = f.preview.d; val half = FloatArray(2); var mean = 0f
                 for (i in d.indices step 3) { val v = maxOf(d[i], d[i + 1], d[i + 2]); half[if (i < d.size / 2) 0 else 1] += v * v; mean += v }; mean /= d.size / 3; if (t > 2f) for (h in 0..1) guards[h].see(t, half[h] / (d.size / 6))
-                val h = f.heads.map { it.dimmer / filterLight(it.rgb) }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
+                val h = f.heads.map { it.dimmer / filterLight(it.rgb) / Sync2Settings().colourLight }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
                 if (t in at..at + 1.2f) { first = maxOf(first, h); firstWall = maxOf(firstWall, mean) }
                 if (e.stage2.arrivals != known) { known++; arrived = t - MusicSense.LASTING_S }; drops = e.stage2.drops + e.stage2.surges }
             for (p in 0..1) { head[p] = head[p] / n[p]; wall[p] = wall[p] / n[p] }
@@ -90,6 +90,7 @@ class RhythmFlashTest {
 
     @Test fun theLightOfAWhiteBeam() {
         val l = listOf(0, 60, 100).map { Sync2Settings(headsWhite = it).whiteLight }; assertEquals(0.1f, l[0], 0.01f); assertEquals(0.398f, l[1], 0.01f); assertEquals(1f, l[2], 0.01f)
+        assertTrue("a coloured beam does not take the eyes away from the panels either", Sync2Settings().colourLight in 0.5f..0.62f); assertEquals(100, Sync2Settings(headsColour = 400).checked().headsColour)
         assertEquals("the show that follows the music leaves it alone", 20, Sync2Settings(headsWhite = 20).following(1f).headsWhite); assertEquals(100, Sync2Settings(headsWhite = 400).checked().headsWhite)
     }
 }
