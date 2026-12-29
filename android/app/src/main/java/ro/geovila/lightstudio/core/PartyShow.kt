@@ -50,7 +50,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
     /** Who of the two heads wears the first colour; it changes with a phrase, in the dark moment of the wheels. */
     var crossed = false; private set; private var dressBars = 0
     /** 0..1: how fast the pictures in the beams turn: with the music, and hardly while the room breathes. */
-    val spin: Float get() = lerp(0.22f, 0.72f, club) * (1f - 0.5f * air)
+    val spin: Float get() = lerp(0.08f, 0.32f, club) * (1f - 0.5f * air)
     private var turned = 0f; private var turnTo = 0f; private var mean = 0.25f; private var trim = 1f; private var fresh = true
     private val main = FloatArray(3); private val second = FloatArray(3); private val tex = FloatArray(n); private val a = FloatArray(1); private val b = FloatArray(1)
     private val recentWaves = ArrayDeque<Wave>(); private val recentColours = ArrayDeque<String>()
@@ -81,7 +81,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
         // ---- up within a tenth of a second and down within the beat: nothing switches
         sinceBass += dt; wallAge += dt; wallEnv = wallAmp * swell(wallAge, 0.075f, 0.42f * spb); sway += went / (if (club > 0.6f) 8f else 16f); val voice = if (silent) 0f else 0.14f * word
         // between the strokes the light wanders slowly from one head to the other
-        for (s in 0..1) { age[s] += dt; val drift = if (silent) 0f else (0.12f + 0.20f * club) * crest(sway + 0.5f * s, 1.5f); val w = max(amp[s] * swell(age[s], 0.095f, 0.6f * spb), drift + voice) * (1f - air); beam[s] += (w - beam[s]).coerceIn(-1.9f * dt, 7f * dt) }
+        for (s in 0..1) { age[s] += dt; val drift = if (silent) 0f else (0.12f + 0.20f * club) * crest(sway + 0.5f * s, 1.5f); val w = max(amp[s] * swell(age[s], 0.075f, 0.42f * spb), drift + voice) * (1f - air); beam[s] += (w - beam[s]).coerceIn(-4f * dt, 11f * dt) }
         fresh = false
     }
     private fun swell(t: Float, up: Float, down: Float) = if (t < up) smoothstep(0f, up, t) else exp(-(t - up) / max(0.12f, down))
@@ -89,7 +89,9 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
     /** A stroke of the bass as strong as [f], nearest to beat [beat]; [sure] = the beats are known. */
     fun bass(f: Float, beat: Int, sure: Boolean, force: Float) {
         if (sinceBass < 0.27f || airBars > 0 || opening < 0.35f) return
-        sinceBass = 0f; count++; val i = if (sure) beat else count; val k = Math.floorMod(i, 4); val odd = Math.floorMod(Math.floorDiv(i, 4), 2) == 1; val v = (0.55f + 0.45f * f.coerceIn(0f, 1f)) * (0.45f + 0.55f * force)
+        sinceBass = 0f; count++; val i = if (sure) beat else count; val k = Math.floorMod(i, 4); val odd = Math.floorMod(Math.floorDiv(i, 4), 2) == 1; val v = (0.65f + 0.35f * f.coerceIn(0f, 1f)) * (0.65f + 0.35f * force)
+        // every stroke is one pulse of the whole room, panels and heads together; who has the word gives the greater light
+        wallAmp = 0.65f * v; wallAge = 0f; for (s in 0..1) { amp[s] = 0.62f * v; age[s] = 0f }
         for (s in 0..1) if (armed[s] > 0f) { armed[s] = 0f; say(s, v); return }
         when (talk) {
             Talk.WALL -> { wall(if (k % 2 == 0) v else 0.5f * v); if (k == 0 && odd) { say(0, 0.55f * v); say(1, 0.55f * v) } }
@@ -99,8 +101,8 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
             Talk.HEADS -> if (k == 0) say(0, v) else if (k == 2) say(1, v)
         }
     }
-    private fun wall(v: Float) { wallAmp = v; wallAge = 0f; wallSaid++ }
-    private fun say(s: Int, v: Float) { amp[s] = v; age[s] = 0f; headsSaid++ }
+    private fun wall(v: Float) { wallAmp = if (wallAge == 0f) max(wallAmp, v) else v; wallAge = 0f; wallSaid++ }
+    private fun say(s: Int, v: Float) { amp[s] = if (age[s] == 0f) max(amp[s], v) else v; age[s] = 0f; headsSaid++ }
 
     /** A bar has begun; [phrase] = and with it a phrase of four. */
     fun bar(phrase: Boolean) {
@@ -165,12 +167,12 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
 
     /** The light of a beam through a filter that lets [glass] (0.45..1, see [filterLight]) of the usual light through: a tenth to a fifth at rest, about a half at its height. */
     fun head(s: Int, glass: Float, more: Float, much: Float): Float {
-        val rest = lerp(REST_LOW, REST_HIGH, smoothstep(0.4f, 1f, glass) * lerp(0.55f, 1f, club) * (1f - air)); val height = lerp(0.45f, 0.92f, club) * glass.pow(0.7f) * more.coerceIn(1f, 1.5f) * much
+        val rest = lerp(REST_LOW, REST_HIGH, smoothstep(0.4f, 1f, glass) * lerp(0.55f, 1f, club) * (1f - air)); val height = lerp(0.68f, 1f, club) * glass.pow(0.5f) * more.coerceIn(1f, 1.5f) * much
         return (rest + max(0f, height - rest) * beam[s]).coerceIn(0f, HEAD_TOP)
     }
     /** How large the figures of the heads are, and how many degrees a second their light travels: it speeds up and slows down within eight beats. */
     fun reach() = lerp(0.24f, 0.34f, club) * (1f - 0.25f * air)
-    fun glide(walk: Float) = lerp(3f, 7.5f, club) * (1f - 0.55f * air) * (1f + 0.35f * sin(TAU * walk / 8f))
+    fun glide(walk: Float) = lerp(1.9f, 4.4f, club) * (1f - 0.55f * air) * (1f + 0.35f * sin(TAU * walk / 8f))
 
     companion object {
         private const val TAU = 2f * PI.toFloat()
@@ -178,7 +180,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
         /** Figures that are small, round or swing evenly, and have a mirror image. */
         val FIGURES = listOf(HeadMove.CIRCULAR_ORBIT, HeadMove.COUNTER_ROTATION, HeadMove.DOUBLE_CIRCLE, HeadMove.BUTTERFLY, HeadMove.FIGURE_EIGHT, HeadMove.WAVE_MOTION, HeadMove.PENDULUM, HeadMove.MIRROR_SWEEP, HeadMove.CEILING_WASH, HeadMove.SLOW_DRIFT)
         /** What a beam never goes under while music plays, and never over. */
-        const val REST_LOW = 0.17f; const val REST_HIGH = 0.32f; const val HEAD_TOP = 0.95f
+        const val REST_LOW = 0.20f; const val REST_HIGH = 0.34f; const val HEAD_TOP = 1f
         /** After so many seconds of strong light it is time to breathe; so long two colours stay. */
         const val TIRING_S = 55f; const val BREATH_S = 8.5f; const val WORN_S = 36f
         private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q

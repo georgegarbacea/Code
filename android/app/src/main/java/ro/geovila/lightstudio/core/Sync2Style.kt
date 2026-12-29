@@ -55,7 +55,7 @@ data class Sync2Settings(
         return copy(intensity = m(46, 100), bass = m(38, 90), movement = m(22, 100), diversity = m(60, 85), colour = m(40, 80), drop = 100, complexity = m(32, 80), white = m(0, 80)) }
     /** The eye measures in ratios: from a tenth of the light over two fifths (where it starts) to all of it. */
     val whiteLight: Float get() = 10f.pow(headsWhite / 100f - 1f)
-    val colourLight: Float get() = 10f.pow(0.6f * (headsColour / 100f - 1f))
+    val colourLight: Float get() = 10f.pow(0.3f * (headsColour / 100f - 1f))
     /** 1 at sixty, a quarter at nothing; at a hundred 1.7, which is still less than the strokes of a strong passage. */
     val restLight: Float get() = headsRest.coerceIn(0, 100).let { if (it > 60) 1f + (it - 60) / 40f * 0.7f else 10f.pow(it / 100f - 0.6f) }
     fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100), headsRest = headsRest.coerceIn(0, 100), headsMove = headsMove.coerceIn(0, 100),

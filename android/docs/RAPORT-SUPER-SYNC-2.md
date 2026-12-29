@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.5.0)
+# Super Sync 2.0 – raport de performanță (5.6.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -710,3 +710,7 @@ Ce arătase rularea întreagă a versiunii 5.4.0: 275 din 278 au trecut. Cele tr
 * potrivirea panourilor cu capetele, o probă de ecran: a trecut la reluare.
 
 Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e țintit la 17–32 % (era 10–20 %) și vârful la cel mult 95 %; în Super Sync 2.0 culoarea capetelor e cu un sfert mai puternică; la drop capetele clipesc pe rând, câte unul pe bătaie. Limita de trei clipiri pe secundă a rămas în cod.
+
+## 22. Capetele în armonie cu panourile (5.6.0)
+
+**Făcută la cerere fără rularea testelor**, deci fără cifre măsurate. Schimbări: fiecare lovitură de bas e un singur puls, pe panouri și pe capete (în 5.4–5.5 răspundeau mai ales pe rând); lumina capetelor e mai mare; viteza de plimbare și învârtirea modelului sunt cam cu 40 % și 55 % mai mici. Testul `theyTakeTurns` descrie regula veche și trebuie rescris.
