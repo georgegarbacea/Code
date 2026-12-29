@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 4.9.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 5.0.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -85,6 +85,16 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 4. Pune o piesă lentă cu voce: lumina trebuie să respire moale cu basul, capetele să plutească încet, iar în rază să se învârtă un model. Uită-te dacă modelul chiar se învârte și dacă viteza e plăcută: pe capul adevărat nu a fost văzut încă.
    Mută cursorul *Show → «Mișcarea capetelor»* și notează unde îți place mai mult.
 5. Dacă ți se pare mai rău decât înainte: *Avansat → Bătaia → «Motorul nou de sincronizare»* oprit și cursorul «Mișcarea capetelor» la capăt = ca în 4.8. Pune aceeași piesă și compară.
+
+## 3e. Panourile pe sunet, din 5.0 (10 minute)
+
+1. Pune piesa cu Lady Gaga, de la început, pe *Noapte*. Uită-te la perete, nu la telefon: când intră basul trebuie să se lumineze altă parte a peretelui decât atunci când se aude numai vocea, iar cinelele altă parte. Unde anume se schimbă la fiecare frază (sunt paisprezece feluri).
+2. Pe pagina *Show*, sub «Ritmul muzicii», cele douăsprezece bare arată ce aude aplicația chiar atunci: basul în stânga, vocea la mijloc, cinelele în dreapta. Barele și peretele trebuie să meargă la fel. Dacă barele merg și peretele rămâne în urmă, fă proba 2 (întârzierea luminii).
+3. **Lumina capetelor la ritm lent.** La o strofă, mută cursorul cu același nume (*Show*) până îți place și notează cifra. La ritm puternic nu schimbă nimic.
+4. **Sfârșitul.** Lasă piesa să se termine, apoi oprește alta brusc, la mijloc. Lumina trebuie să se stingă în mai puțin de o secundă, fără alb. Dacă vine un clip publicitar imediat după piesă, e normal să pornească iar.
+5. **Refrenul.** La o piesă cu strofă și refren clare, uită-te dacă la al doilea refren revin culorile primului. În restul piesei culorile trebuie să se schimbe la cel mult 40–50 de secunde.
+6. **Petrecerea pregătită.** *Show*, jos → «Pregătește petrecerea»: alege două-trei piese din telefon și așteaptă «Gata». Pune-le: trebuie să scrie «Știu piesa» după vreo 10 secunde. Merge numai cu fișiere din telefon, nu cu YouTube.
+7. Filmează un minut de Sandstorm și un minut de Gaga, cu telefonul nemișcat și cu tot peretele în cadru, cu sunetul pornit. Trimite-mi-le: numai așa se vede dacă pe perete arată ca în simulare.
 
 ## 4. Benchmark: Eric Prydz – Opus
 

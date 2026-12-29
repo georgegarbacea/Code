@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (4.9.0)
+# Super Sync 2.0 – raport de performanță (5.0.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -10,53 +10,53 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 15 | 17 | 196 / 165 | 17 | 1.0 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 26 ms (+17) | 24 ms | 3 / 3 | 11 | 12 | 11 | 289 / 159 | 26 | 1.1 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 33 ms (+33) | 33 ms | 3 / 1 | 7 | 8 | 10 | 43 / 19 | 7 | 1.4 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 9 | 23 | 166 / 68 | 31 | 1.3 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 7 | 6 | 18 | 152 / 86 | 19 | 1.5 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 7 | 19 | 66 / 45 | 9 | 1.4 ms |
-| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 10 | 18 | 166 / 67 | 19 | 1.6 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 28 ms | 3 / 3 | 9 | 10 | 15 | 59 / 260 | 9 | 1.6 ms |
-| rising energy | 95 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 8 | 16 | 210 / 172 | 31 | 1.0 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 19 | 166 / 43 | 23 | 1.2 ms |
-| no percussion | – | – | 0 din 0 | – | – | 0 / 0 | 9 | 6 | 25 | 23 / 19 | 5 | 1.4 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 173 | 18 | 1.7 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 3 | 0 | 22 / 20 | 2 | 1.2 ms |
-| applause | – | – | 0 din 0 | – | – | 1 / 0 | 6 | 5 | 0 | 25 / 20 | 5 | 1.7 ms |
-| talking | – | – | 0 din 0 | – | – | 2 / 1 | 7 | 7 | 0 | 30 / 20 | 7 | 1.5 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 28 ms (-27) | 28 ms | 3 / 3 | 8 | 9 | 12 | 59 / 23 | 8 | 1.4 ms |
-| long climb 126 | 96 % | 99 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 24 | 16 | 18 | 285 / 172 | 22 | 1.5 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 13 | 16 | 289 / 165 | 20 | 2.5 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 26 ms (+15) | 26 ms | 3 / 3 | 11 | 11 | 12 | 289 / 159 | 24 | 3.5 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 49 ms (+50) | 33 ms | 3 / 1 | 7 | 8 | 11 | 30 / 19 | 6 | 3.1 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 10 | 19 | 166 / 82 | 39 | 4.1 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 8 | 15 | 124 / 76 | 18 | 3.5 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 8 | 13 | 166 / 53 | 18 | 2.1 ms |
+| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 9 | 19 | 166 / 56 | 23 | 2.6 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 29 ms | 3 / 3 | 9 | 10 | 15 | 52 / 251 | 9 | 2.2 ms |
+| rising energy | 97 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 11 | 289 / 169 | 30 | 2.4 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 18 | 166 / 49 | 22 | 2.1 ms |
+| no percussion | – | – | 0 din 0 | – | – | 1 / 1 | 9 | 6 | 25 | 21 / 19 | 4 | 2.4 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 161 | 20 | 2.3 ms |
+| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 25 / 20 | 6 | 1.7 ms |
+| applause | – | – | 0 din 0 | – | – | 1 / 1 | 6 | 7 | 0 | 28 / 20 | 5 | 2.4 ms |
+| talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 7 | 0 | 77 / 20 | 5 | 2.1 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 27 ms (-28) | 27 ms | 3 / 3 | 8 | 8 | 7 | 33 / 21 | 9 | 3.1 ms |
+| long climb 126 | 98 % | 99 % | 1 din 1 | 30 ms (-29) | 30 ms | 3 / 3 | 24 | 17 | 19 | 289 / 173 | 21 | 2.6 ms |
 
 Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
 
 Cum se citește:
 
-* «Lumina panourilor»: eroarea mediană, apoi în paranteză semnul (minus = lumina pleacă înaintea loviturii, ca să ajungă la timp). Ținta era sub 50 ms.
+* «Lumina panourilor»: eroarea mediană, apoi în paranteză semnul (minus = lumina pleacă înaintea loviturii, ca să ajungă la timp). Ținta era sub 50 ms. La balada de laborator lumina ajunge acum la 49 ms după bătaie (la 4.9.0, la 33 ms), adică la limita țintei.
 * La zgomot, aplauze și vorbit nu există bătăi, deci nu e nimic de comparat. Contează ca lumina să nu creadă că e petrecere.
-* «Un cadru» este timpul de calcul pe calculatorul de test, cu mai multe probe deodată. Pe telefon nu a fost măsurat; îl arată aplicația, în «De ce? → Viteza».
+* «Un cadru» este timpul de calcul pe calculatorul de test, cu mai multe probe deodată. Pe telefon nu a fost măsurat; îl arată aplicația, în «De ce? → Viteza». La rularea pentru 5.0.0 calculatorul făcea în același timp și alte măsurători, de aceea cifrele sunt de două-trei ori mai mari. Măsurat singur, cadrul a trecut de la 1,14 la 1,22 ms (secțiunea 16).
 
 ### O seară întreagă (24 de minute, 14 piese la rând)
 
 | | |
 |---|---|
-| Efecte diferite | 99 |
+| Efecte diferite | 96 |
 | Mișcări ale capetelor | 27 din 28 |
 | Palete | 19 din 20 |
 | Accente | 26 |
 | Feluri de drop | 10 în 22 de dropuri, niciodată același de două ori la rând |
-| Cel mai des folosit efect | de 5 ori |
-| Cel mai repede a revenit un efect | după 88 de secunde |
-| Scorul de repetiție (0 = nimic la fel) | 13 din 100 |
+| Cel mai des folosit efect | de 4 ori |
+| Cel mai repede a revenit un efect | după 76 de secunde |
+| Scorul de repetiție (0 = nimic la fel) | 14 din 100 |
 
 ### Presetările (câte trei piese fiecare)
 
 | | Mișcarea capetelor | Lumina panourilor |
 |---|---|---|
-| Chill | 25 °/s | 0,32 |
-| Echilibrat | 26 °/s | 0,38 |
-| Club | 73 °/s | 0,42 |
-| Festival | 97 °/s | 0,42 |
+| Chill | 25 °/s | 0,30 |
+| Echilibrat | 25 °/s | 0,38 |
+| Club | 75 °/s | 0,41 |
+| Festival | 108 °/s | 0,41 |
 
 ### Siguranța, cu toate cursoarele la maxim și cu reglaje greșite dinadins
 
@@ -492,3 +492,68 @@ Fișierul propunea −160, −160 și +80 ms pentru trei părți ale piesei. Nu 
 | 12. Implementare | făcută; motorul vechi a rămas la un comutator distanță |
 
 **Ce nu e sigur.** Nimic din 4.9.0 nu a fost văzut pe panourile și capetele adevărate. Cât de tare se simte impactul în cameră, cât întârzie capetele și dacă figurile comune se citesc ca atare se află numai acolo.
+
+## 16. Panourile merg pe sunet (5.0.0)
+
+Pornește de la două filme noi făcute la cabană cu 4.9.0 (piesa cu Lady Gaga, 233 de secunde, și Sandstorm, 162 de secunde) și de la două cereri: «ideea era ca panourile să meargă pe muzică, nu pe efecte» și «intensitatea capetelor pare cam slabă la ritm lent».
+
+**Cum s-a măsurat.** Sunetul din filme a trecut prin 4.9.0 și prin 5.0.0, cadru cu cadru, până la culoarea fiecărui pixel și la octeții DMX. **Totul e simulare.** Aplicația nu are în ea niciun timp al acestor piese.
+
+### Ce era greșit
+
+* **Efectul hotăra unde e lumina, iar muzica o făcea numai mai tare sau mai slabă.** Basul, vocea și cinelele luminau aceleași locuri. Locul luminii pe perete depindea de sunet în proporție de 1–4 %.
+* **Energia cădea când numărătoarea sărea la jumătate.** În piesa cu Lady Gaga tempoul găsit trece, din când în când, de la 130 la 65 de bătăi pe minut, deși cântecul e același. Aplicația o lua drept piesă lentă și scădea lumina exact în refren.
+* **La ritm lent, lumina din capete era sub o cincime din maxim**, iar floarea din rază se învârtea prea încet ca să se vadă.
+* **După ultima notă lumina mai bătea după ceas**, iar cu acordul «La maxim» capetele mai clipeau alb aproape două secunde.
+* **În muzica de dans basul cântă adesea între loviturile tobei, și mai tare decât ea.** Lumina cădea uneori pe el.
+* **Unele efecte sunt linii subțiri** și lăsau trei sferturi din perete stins în plin refren.
+
+### Ce s-a schimbat
+
+* **Câmpul de sunet.** Sunetul e tăiat în douăsprezece părți, de la 30 Hz până deasupra cinelelor. Fiecare e urmărită față de propriile ei momente tari și slabe, așa că și o voce moale mută lumina. Fiecare are un loc pe perete și luminează acolo cât de tare se aude chiar atunci; din mai multe care sună deodată, cea care iese în evidență e cea mai luminată. Efectul care rulează dă numai desenul și o parte din culori: basul poartă culoarea principală a paletei, vocea pe a doua, cinelele accentul.
+* **Paisprezece feluri de așezare:** de jos în sus, de la șemineu spre margini, floare în jurul șemineului, basul jos cu vocea la mijloc și cinelele sus, vârf de munte, stânga cântă și dreapta răspunde, basul în stânga și vocea în dreapta, undă de sunet, oglindă, coloane, coloane de sus, val de la șemineu, ploaie, împletit. Se schimbă la fiecare opt măsuri și la fiecare parte nouă a piesei, după puterea ritmului; niciuna nu revine cât e între ultimele șapte. Toate dau cam aceeași lumină.
+* **Fără clipiri în plus.** Fiecare jumătate de perete își păstrează cea mai mare parte din lumină, care doar se mută: ochiul vede sunetul mișcându-se, dar peretele nu clipește. În crescendo, la drop și în pauza de dinaintea lui așezarea pe sunet face loc momentului. Limita rămâne cel mult 3 clipiri pe secundă fără acordul «La maxim».
+* **La lovitura de bas răspunde tot peretele**, ca în 4.9, dar cel mai tare locul unde stă basul.
+* **Lumina capetelor la ritm lent** a crescut, cu un cursor al ei (*Show*). La ritm puternic a rămas aceeași.
+* **Sfârșitul și opririle.** Când sunetul cade brusc, lumina cade cu el, iar clipitul se oprește. Când trupa se oprește două bătăi, lumina se oprește și ea și revine cu prima lovitură.
+* **Culorile refrenului.** Refrenul (sau dropul) are paleta lui, care revine odată cu el, de cel mult trei ori; strofa poartă alta. După o oprire scurtă (sub zece secunde) refrenul merge mai departe în alte culori. Merge numai unde aplicația deosebește refrenul de strofă: în piesa cu Lady Gaga aude un singur refren lung, de la secunda 33 la 200, iar acolo culorile se schimbă ca în restul piesei.
+* **Aceleași culori nu mai țin minute în șir**, nici când tempoul e numărat la jumătate: cel mult 40–50 de secunde.
+* **Toba deosebită de nota de bas.** La piesele la care toba se aude limpede, bătaia luminii e pusă pe ea.
+* **Panourile își măsoară singure lumina.** Când un efect lasă prea mult perete stins într-o parte puternică, golurile se umplu cu lumină slabă, în culorile momentului.
+* **Culori mai curate.** Unde se întâlnesc două culori opuse ieșea gri; griul e scos, albul cerut rămâne.
+* **Floarea** se învârte acum cu 4–20 de grade pe secundă în simulare; viteza vine din tabelul tipărit al capului.
+* **«Pregătește petrecerea»** (*Show*, jos): mai multe piese din telefon, învățate dinainte. Nu merge cu YouTube.
+* **«Sunetul pe panouri»** (*Show*): douăsprezece bare arată pe viu ce aude aplicația și cum e așezat pe perete.
+
+### Cifre
+
+| Pe sunetul filmelor de la cabană | 4.9.0 | 5.0.0 |
+|---|---|---|
+| **Cât din locul luminii pe perete vine din sunet**: piesa cu Lady Gaga | 2 % | 13 % |
+| piesa cântată liber | 2 % | 20 % |
+| Sandstorm | 4 % | 8 % |
+| Levels | 1 % | 5 % |
+| Cât din lumina fiecărei zone vine din sunet (aceeași ordine) | 12 / 16 / 24 / 19 % | 16 / 22 / 24 / 17 % |
+| **Lumina capetelor la ritm lent**, din maxim (aceeași ordine) | 18 / 17 / 19 / 18 % | 31 / 31 / 30 / 28 % |
+| la ritm puternic: Sandstorm / Levels | 15 / 18 % | 16 / 18 % |
+| **Energia citită** în refrenul piesei cu Lady Gaga (108–150 s / 150–172 s) | 56 / 59 | 80 / 89 |
+| Cât din perete e luminat acolo (108–150 s) | 21–28 % | 42–44 % |
+| Cât din perete e luminat în Sandstorm (20–60 / 72–100 / 136–157 s) | 54–57 / 70–71 / 67–70 % | 55–56 / 65–71 / 68–72 % |
+| **Panourile răspund la bas**: Sandstorm / piesa lentă din secțiunea 15 / cinci înregistrări mai vechi | 99–100 / 98–99 / 89–99 % | 99 / 97–99 / 88–99 % |
+| Cea mai lungă paletă: piesa cu Lady Gaga / cântată liber / Sandstorm | 43 / 32 / 39 s | 29 / 35 / 39 s |
+| Schimbări de culori în piesa cu Lady Gaga | 12 | 12 |
+| Clipiri pe secundă, cel mult (fără «La maxim») | 3 | 3 |
+| Baladă de laborator, 65 de bătăi: lumina în strofă > în refren | 0,17 > 0,26 | 0,16 > 0,31 |
+| După ultima notă (piesă de laborator, cu «La maxim») | – | nicio lovitură, nicio clipire |
+| Calculul unui cadru, pe calculatorul de probă | 1,14 ms | 1,22 ms |
+
+«Cât vine din sunet» = cât din mișcarea luminii se poate ghici numai din sunet: cele douăsprezece părți ale lui, măsurate direct din înregistrare (nu cu urechea aplicației), din ultima jumătate de secundă. Socoteala se verifică pe bucăți de câte două secunde care nu au intrat în ea. «Locul luminii» = numai cum e împărțită pe perete, fără cât de tare e în total. Restul e desenul efectului, bătaia și alegerile regizorului.
+
+La început, culorile refrenului aveau o greșeală: în piesa cu Lady Gaga aceeași paletă ținea 107 secunde, iar în cea cântată liber 140. S-a văzut la măsurătoarea de dinaintea publicării și e reparată; un test nou o păzește.
+
+### Ce nu e sigur
+
+* **Nimic din 5.0.0 nu a fost văzut pe panourile și capetele adevărate.** Dacă ochiul leagă ușor bucata de perete aprinsă de basul sau de vocea care se aud se vede numai în cameră.
+* **La piesele de club locul luminii urmează sunetul mai puțin** decât la cele lente: acolo tot peretele bate odată cu toba, iar asta șterge diferențele dintre zone. Așa s-a cerut («la bas mai puternic aș vrea mai multă lumină»).
+* **Proporția de mai sus e o socoteală simplă**, care vede numai legăturile directe. La așezările în care lumina pornește de la șemineu și ajunge la margine mai târziu, partea venită din sunet e mai mare decât arată cifra.
+* **Al doilea crescendo din Sandstorm**, la prima ascultare, tot nu urcă: basul dispare și lumina scade cu el până la revenire. La piesa știută urcă.
