@@ -62,7 +62,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     /** Full pictures so far, for the tests. */
     var changes = 0; private set
     var why = "încă ascult"; private set; private var whyParts: List<Pair<String, Float>> = emptyList(); private var variation = ""
-    private var baseBars = 0; private var moveBars = 0; private var accBars = 0; private var groupBars = 0; private var colourBars = 99; private var calmBars = 0; private var loudBars = 0; private var barN = 0; private var barT = 0f
+    private var baseBars = 0; private var moveBars = 0; private var accBars = 0; private var groupBars = 0; private var colourBars = 99; private var colourAt = 0f; private var calmBars = 0; private var loudBars = 0; private var barN = 0; private var barT = 0f
     private var pending = false; private var begun = false; private var move = HeadMove.SLOW_DRIFT
 
     // ---- the strokes
@@ -454,7 +454,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     private fun comeBack() { val q = e / 100f; val long = (bass.pause / 6f).coerceIn(0.4f, 1f); since = 0f; beatAge = 0f; if (one) stage.hit(0.75f + 0.25f * long); say(strongForm, 0.6f + 0.4f * long, 0.45f * long, 1, clock.spb); headEnv.fill(0.7f + 0.3f * max(q, long)); opening = max(opening, 0.9f); if (baseBars >= 4) pending = true; tell("return", "%.1f".format(java.util.Locale.US, bass.pause)) }
 
     /** The great moment of a slow song, when the whole band comes in: the wall opens in other colours and stays wide, and nothing flashes. */
-    private fun bloom() { if (t - lastBloom < 20f) return; lastBloom = t; blooms++; opening = 1f; pending = true; if (set.colour > 20) { if (one) chorusColours(4) else if (colourBars >= 4) changeColours() }; tell("bloom", "%.2f".format(java.util.Locale.US, sense.boom)) }
+    private fun bloom() { if (t - lastBloom < 20f) return; lastBloom = t; blooms++; opening = 1f; pending = true; if (set.colour > 20) { if (one && !highWas) chorusColours(4) else if (colourBars >= (if (one) 6 else 4)) changeColours() }; tell("bloom", "%.2f".format(java.util.Locale.US, sense.boom)) }
 
     /** The bass has come with all its weight, though nobody would call it a drop: one great blow, and from then on more light. */
     private fun weight() { surgeT = 0f; surges++; comeBack(); headEnv.fill(1f); if (hard > 0.5f && sense.boom > 0.8f && t - lastCrown > 24f) crowned(clock.spb); if (mayStorm && !storm && hard > 0.5f) beginStorm(8); if (storm) blow = true else if (!mayStorm && set.white > 0 && !flash) flashes(4); tell("surge", "%.2f".format(java.util.Locale.US, sense.boom)) }
@@ -496,7 +496,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         else if (!storm) { flashRest++; if (!mayStorm && set.white > 0 && hard > 0.75f && flashRest >= 2 + (100 - set.white) / 25) flashes(if (form.now == Section.PEAK || form.now == Section.DROP) 7 else 5) }
         val v = variety(); var done = 0
         // the rhythm has become another one: so do the picture and the figure of the heads, whatever part of the song this is
-        val high = form.now == Section.CHORUS || form.now == Section.PEAK || form.now == Section.DROP; if (one && high && !highWas && set.colour > 20) chorusColours(); highWas = high
+        val high = form.now == Section.CHORUS || form.now == Section.PEAK || form.now == Section.DROP; if (one && high && !highWas && set.colour > 20) chorusColours(); if (highWas && !high) highEnd = t; highWas = high
         val turned = abs(force - baseForce); val other = turned > 0.4f && baseBars >= (if (turned > 0.6f) 1 else 2)
         if (other || pending && baseBars >= (if (slow > 0.5f) 5 else if (form.now.calm || form.now == Section.BUILDUP) 2 else 4)) { pending = false; if (one) sound.next(rng, force)
             val new = form.now in ANCHORS || form.now.calm; if (new && set.colour > 20 && colourBars >= 8) changeColours()
@@ -507,7 +507,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (form.now == Section.BUILDUP) return
         val stay = (genre.bars * lerp(1.45f, 0.75f, v) * (if (e > 75f) 0.75f else if (e < 30f) 1.4f else 1f) * (1f - 0.4f * slow)).toInt().coerceIn(max(if (slow > 0.5f) 5 else 4, (base.minimumDuration * (0.75f - 0.3f * slow)).toInt()), base.maximumDuration)          // its bars are twice as long, and it should see as many pictures as any other song
         if (baseBars >= stay) { changeBase("frază nouă"); done++ }
-        if (colourBars >= lerp(44f, 14f, set.colour / 100f) * (1f - 0.4f * slow)) { if (set.colour > 5) changeColours(); done++ }
+        if (colourBars >= lerp(44f, 14f, set.colour / 100f) * (1f - 0.4f * slow) || one && t - colourAt > lerp(70f, 26f, set.colour / 100f)) {          // (or by the time: a song counted at half its tempo has bars twice as long)
+            if (set.colour > 5) changeColours(); done++ }
         if (done < 2 && moveBars >= (move.bars * lerp(1.5f, 0.85f, v)).toInt().coerceAtLeast(4) || heads.move !in base.compatibleMovingHeadPatterns && moveBars >= 4) { changeMove(null); done++ }
         if (done < 2 && accBars >= (if (e > 70f) 4 else 8)) { changeAccents(); done++ }
         if (done < 2 && groupBars >= 4) changeGroups()
@@ -515,16 +516,18 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     }
 
     /** The chorus has colours of its own, and they come back with it as its melody does; the picture is another one every time. */
-    private var refrain: LightPalette? = null; private var refrainAt = -999f; private var refrains = 0; private var highWas = false
+    private var refrain: LightPalette? = null; private var refrainAt = -999f; private var refrains = 0; private var highWas = false; private var highEnd = -999f
     private fun changeColours() { colours.choose(energy, form.now, genre, set.colour, memory, t, taste); worn() }
-    private fun worn() { memory.colours.add(palette.id, t); colourBars = 0; tell("palette", palette.id) }
+    private fun worn() { memory.colours.add(palette.id, t); colourBars = 0; colourAt = t; tell("palette", palette.id) }
     /** The chorus (or the drop) begins: it takes other colours than the verse, and whenever it comes back they come back with it. */
     private fun chorusColours(rest: Int = 8) {
         highWas = true
-        val mine = refrain?.takeIf { refrains < 4 && t - refrainAt < 150f }; refrainAt = t
-        if (mine != null && mine.id == palette.id) { colourBars = 0; return }
-        if (mine != null && colourBars >= 4) { colours.back(mine); refrains++; worn(); tell("refrain", palette.id); return }
-        if (mine == null) { if (colourBars >= rest) changeColours(); refrain = palette; refrains = 0 }
+        if (t - highEnd < 10f) { if (colourBars >= rest) changeColours(); return }          // it has only stopped for a moment: the same chorus goes on, in other colours
+        val mine = refrain?.takeIf { refrains < 3 && t - refrainAt < 150f }; refrainAt = t
+        if (mine != null && mine.id != palette.id) { if (colourBars >= 4) { colours.back(mine); refrains++; worn(); tell("refrain", palette.id) }; return }
+        // it has none yet, or the part before it has worn them for a while already
+        if (colourBars >= rest) changeColours() else if (mine != null) return
+        refrain = palette; refrains = 0
     }
 
     private fun changeBase(reason: String, drop: DropPlan? = null) {

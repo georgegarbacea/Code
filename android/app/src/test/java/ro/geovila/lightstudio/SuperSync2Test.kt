@@ -173,7 +173,7 @@ class SuperSync2EveningTest {
         val v = ReplayLab.evening(ReplayLab.programme(14, 3)); val n = v.effects.groupingBy { it.second }.eachCount(); val gaps = v.effects.groupBy({ it.second }, { it.first }).values.flatMap { t -> t.zipWithNext { a, b -> b - a } }
         println("SYNC evening ${(v.seconds / 60).toInt()} min: ${n.size} effects, ${v.moves.map { it.second }.distinct().size} moves, ${v.palettes.distinct().size} palettes, ${v.accents.size} accents, ${v.plans.distinct().size} of ${v.plans.size} drops differ, repetition ${v.scores.average().toInt()}, most ${n.values.max()}x, nearest ${gaps.minOrNull()?.toInt()} s")
         assertTrue("${n.size} effects", n.size >= 70); assertTrue("moves", v.moves.map { it.second }.distinct().size >= 20); assertTrue("palettes ${v.palettes.distinct().size}", v.palettes.distinct().size >= 16)
-        val parts = v.palettes.map { LightPalette.byId(it)!! }.flatMap { p -> if (p.all) (0..5).toList() else listOf(LightPalette.part(p.main), LightPalette.part(p.second)) }.filter { it >= 0 }.groupingBy { it }.eachCount(); println("SYNC parts of the circle ${parts.toSortedMap()} in ${v.palettes.size} palettes, one after another ${v.palettes.take(24)}")
+        val parts = v.palettes.map { LightPalette.byId(it)!! }.flatMap { p -> if (p.all) (0..5).toList() else listOf(LightPalette.part(p.main), LightPalette.part(p.second)) }.filter { it >= 0 }.groupingBy { it }.eachCount(); println("SYNC parts of the circle ${parts.toSortedMap()} in ${v.palettes.size} palettes, the longest worn for ${v.worn.toInt()} s, one after another ${v.palettes.take(24)}"); assertTrue("the same colours for ${v.worn} s", v.worn < 62f)
         assertTrue("every colour has its turn: $parts", (0..5).all { (parts[it] ?: 0) >= 0.08f * parts.values.sum() } && parts.values.max() < 0.3f * parts.values.sum()); assertTrue("accents", v.accents.size >= 18)
         assertTrue("one effect ${n.values.max()} times", n.values.max() <= 5); assertTrue("it came again after ${gaps.min()} s", gaps.min() > 45f); assertTrue("two drops alike in a row", v.plans.zipWithNext().none { (a, b) -> a == b })
         assertTrue("every choice says why", v.whys.all { it.length > 12 }); assertTrue("repetition ${v.scores.average()}", v.scores.average() < 40)
@@ -231,6 +231,15 @@ class SuperSync2OwnerTest {
             val beat = (t - s.from[part]) * 128 / 60; if (s.parts[part].name == "chorus" && beat in 12.0..28.0 || s.parts[part].name == "verse" && beat in 48.0..60.0) worn.getOrPut(part) { ArrayList() } += e.stage2.palette.id }
         val most = worn.mapValues { w -> w.value.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key }.toSortedMap(); println("SYNC colours of verse (1, 3, 5) and chorus (2, 4, 6): $most, came back: $came")
         assertTrue("the chorus wears the same: $most", most[2] == most[4] && most[4] == most[6]); assertTrue("and the verse something else: $most", most[3] != most[4] && most[5] != most[6])
+    }
+
+    /** Dance music is one long chorus that only draws breath now and then: its colours do not stay for minutes because of that, nor come back after every breath. */
+    @Test fun aLongChorusHasMoreThanOneColour() {
+        val loud = LabPart("chorus", 48, kick = 0.95f, snare = 0.4f, hats = 0.2f, bass = 0.35f, pad = 0.16f, tune = 0.22f); val less = LabPart("less", 16, kick = 0.5f, snare = 0.3f, hats = 0.2f, bass = 0.1f, pad = 0.16f, tune = 0.22f)
+        val s = LabSong("one long chorus", 100.0, listOf(LabPart("start", 32, kick = 0.5f, pad = 0.06f, tune = 0.06f)) + List(6) { listOf(loud, less) }.flatten()); val e = ShowEngine(ReplayLab.named(), 7); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val x = FloatArray(735); var pal = ""; var at = 0f; val worn = ArrayList<Pair<String, Int>>()
+        for (k in 0 until (60 * s.seconds).toInt()) { for (i in x.indices) x[i] = s.at((k * 735L + i) / 44100.0); e.step(ReplayLab.DT, an.process(x), st); val t = k / 60f; val p = e.stage2.palette.id; if (p != pal) { if (pal != "") worn += pal to (t - at).toInt(); pal = p; at = t } }
+        worn += pal to (s.seconds - at).toInt(); println("SYNC colours of one long chorus, and for how many seconds: $worn"); val most = worn.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.maxByOrNull { it.value }!!
+        assertTrue("the same colours for too long: $worn", worn.maxOf { it.second } < 55); assertTrue("too few colours: $worn", worn.map { it.first }.distinct().size >= 6); assertTrue("nearly always $most of ${s.seconds} s", most.value < 0.45 * s.seconds)
     }
 
     /** The same wall of light whatever picture runs: thin ones are filled from behind, and no picture leaves the wall dark while the music is loud. */
