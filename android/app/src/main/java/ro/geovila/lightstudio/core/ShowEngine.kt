@@ -1038,7 +1038,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             universes = mapper.test(tp)
             preview = Frame(mix.rows); mapper.testPreview(tp, preview)
         } else {
-            if (dayK > 0.003f && !twin && !marking) { daylight.paint(mix, dayK, soft = levels.stormy && levels.k > 0.02f)
+            if (dayK > 0.003f && !twin && !marking) { if (stage2.k > 0.001f && st.sync2.oneClock && !(levels.stormy && levels.k > 0.02f)) daylight.follow(mix, dayK, stage2.k, dt) else daylight.paint(mix, dayK, soft = levels.stormy && levels.k > 0.02f)
                 if (stage2.k <= 0f && !strobeOk && !(levels.stormy && levels.k > 0.02f)) daylight.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt) }
             val first = mapper.map(mix, level * hush * rise)
             universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt, levels.stormy && levels.k > 0.02f || second && stage2.racing)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first

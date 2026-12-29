@@ -219,7 +219,19 @@ class SuperSync2OwnerTest {
         for (seed in 1L..12L) { val c = ColourDirector(seed); val m = VisualMemory(); var t = 0f; var last = -1
             repeat(25) { val p = c.choose(listOf(45, 60, 75, 90)[it % 4], if (it % 5 == 4) Section.DROP else Section.GROOVE, ShowGenre.byId("AUTO"), 60, m, t, Taste()); m.colours.add(p.id, t); t += 22f
                 val k = if (p.all) -1 else LightPalette.part(p.main); if (k >= 0) { part[k]++; n++; if (k == last) same++ }; last = k } }
-        println("SYNC colours ${part.toList()} the same twice $same of $n"); assertTrue("$same of $n", same < 0.06 * n); assertTrue("cyan, blue and violet are not the whole evening ${part.toList()}", (part[3] + part[4] + part[5]) < 0.62 * n && part.all { it > 0.05 * n })
+        println("SYNC colours ${part.toList()} the same twice $same of $n"); assertTrue("$same of $n", same < 0.06 * n); assertTrue("cyan, blue and violet are not the whole evening ${part.toList()}", (part[3] + part[4] + part[5]) < 0.62 * n && part.all { it > 0.04 * n })
+    }
+
+    /** Seen in a film: a minute of red, then a minute of green, and yellow beams over a blue wall.  Now no colour stays longer than about half a minute, the next one looks different, and the beams wear what the wall wears. */
+    @Test fun nobodyLooksAtOneColourForAMinute() {
+        val got = listOf(126.0 to 3L, 65.0 to 4L, 96.0 to 6L).parallelStream().map { (bpm, seed) -> val s = LabSong("long $bpm", bpm, listOf(LabPart("verse", (2.6 * bpm).toInt() / 8 * 8, kick = 0.8f, snare = 0.3f, hats = 0.12f, bass = 0.3f, pad = 0.1f, tune = 0.15f)), seed); val e = ShowEngine(ReplayLab.named(), seed.toInt()); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val x = FloatArray(735); var was = e.stage2.palette; var since = 0f; var longest = 0f; var alike = 0; var n = 0; var other = 0; var lit = 0
+            for (k in 0 until (60 * s.seconds).toInt()) { for (i in x.indices) x[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(x), st); val t = k / 60f; val p = e.stage2.palette; if (p.id != was.id) { if (t > 6f) { n++; longest = maxOf(longest, t - since); if (looksLike(p, was) > 0.5f) alike++ }; was = p; since = t }
+                if (k % 30 != 0 || t < 8f || t - since < 5f || p.all) continue; val d = f.preview.d; val hue = FloatArray(24)
+                for (i in d.indices step 3) { val c = floatArrayOf(d[i], d[i + 1], d[i + 2]); val w = c.max() - c.min(); if (w > 0.1f) hue[(hueOf(c) * 24).toInt() % 24] += w }
+                for (h in f.heads) if (h.dimmer > 0.15f && h.rgb != 0xFFFFFF) { lit++; val q = hueOf(floatArrayOf((h.rgb shr 16 and 255) / 255f, (h.rgb shr 8 and 255) / 255f, (h.rgb and 255) / 255f)) * 24; var near = 0f; for (b in 0 until 24) if (kotlin.math.abs(b + 0.5f - q).let { minOf(it, 24 - it) } < 3.6f) near += hue[b]; if (near < 0.3f * hue.sum()) other++ } }
+            Triple("%.0f BPM: %d changes, longest %.0f s, alike %d, beams in another colour %d of %d".format(java.util.Locale.US, bpm, n, longest, alike, other, lit), longest to alike, other.toFloat() / maxOf(1, lit)) }.toList()
+        got.forEach { println("SYNC colours in time ${it.first}") }
+        for (g in got) { assertTrue(g.first, g.second.first < 38f && g.second.second == 0); assertTrue(g.first, g.third < 0.12f) }
     }
 
     /** The chorus has its colours: the verse wears others, and when the chorus comes back so do they. */

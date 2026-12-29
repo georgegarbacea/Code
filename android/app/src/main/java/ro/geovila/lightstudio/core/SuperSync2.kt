@@ -502,12 +502,14 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             val new = form.now in ANCHORS || form.now.calm; if (new && set.colour > 20 && colourBars >= 8) changeColours()
             changeBase(if (other) "alt ritm" else form.now.label); if (form.now == Section.BUILDUP) changeMove(HeadMove.CENTER_CONVERGENCE.takeIf { memory.moves.recent(it.name, t, 90f) == 0f } ?: HeadMove.FAN_CLOSING) else changeMove(null); changeAccents(); return }
         if (one && (clock.phraseBar % 8 == 0 || !clock.sure && barN % 8 == 0)) sound.next(rng, force)          // with every phrase the parts of the sound find other places on the wall
+        // nobody looks at one colour for a minute, however long the phrases are and however the song is counted: then the next bar is good enough
+        if (one && set.colour > 5 && t - colourAt > (if (form.now == Section.BUILDUP) 1.4f else 1f) * wearing) changeColours()
         // inside a part one or two things move on at a time, at the start of a phrase
         if (clock.phraseBar % 4 != 0 && clock.sure) { if (e > 60f && groupBars >= 4 && clock.phraseBar % 2 == 0) changeGroups(); return }
         if (form.now == Section.BUILDUP) return
         val stay = (genre.bars * lerp(1.45f, 0.75f, v) * (if (e > 75f) 0.75f else if (e < 30f) 1.4f else 1f) * (1f - 0.4f * slow)).toInt().coerceIn(max(if (slow > 0.5f) 5 else 4, (base.minimumDuration * (0.75f - 0.3f * slow)).toInt()), base.maximumDuration)          // its bars are twice as long, and it should see as many pictures as any other song
         if (baseBars >= stay) { changeBase("frază nouă"); done++ }
-        if (colourBars >= lerp(44f, 14f, set.colour / 100f) * (1f - 0.4f * slow) || one && t - colourAt > lerp(70f, 26f, set.colour / 100f)) {          // (or by the time: a song counted at half its tempo has bars twice as long)
+        if (colourBars >= lerp(44f, 14f, set.colour / 100f) * (1f - 0.4f * slow) || one && t - colourAt > 0.72f * wearing) {
             if (set.colour > 5) changeColours(); done++ }
         if (done < 2 && moveBars >= (move.bars * lerp(1.5f, 0.85f, v)).toInt().coerceAtLeast(4) || heads.move !in base.compatibleMovingHeadPatterns && moveBars >= 4) { changeMove(null); done++ }
         if (done < 2 && accBars >= (if (e > 70f) 4 else 8)) { changeAccents(); done++ }
@@ -516,17 +518,19 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     }
 
     /** The chorus has colours of its own, and they come back with it as its melody does; the picture is another one every time. */
+    /** How long the same colours stay at most, in seconds. */
+    private val wearing: Float get() = lerp(46f, 17f, set.colour / 100f)
     private var refrain: LightPalette? = null; private var refrainAt = -999f; private var refrains = 0; private var highWas = false; private var highEnd = -999f
-    private fun changeColours() { colours.choose(energy, form.now, genre, set.colour, memory, t, taste); worn() }
+    private fun changeColours() { colours.choose(energy, form.now, genre, set.colour, memory, t, taste, refrain?.takeIf { !highWas && refrains < 3 && t - refrainAt < 150f }); worn() }
     private fun worn() { memory.colours.add(palette.id, t); colourBars = 0; colourAt = t; tell("palette", palette.id) }
     /** The chorus (or the drop) begins: it takes other colours than the verse, and whenever it comes back they come back with it. */
     private fun chorusColours(rest: Int = 8) {
         highWas = true
         if (t - highEnd < 10f) { if (colourBars >= rest) changeColours(); return }          // it has only stopped for a moment: the same chorus goes on, in other colours
         val mine = refrain?.takeIf { refrains < 3 && t - refrainAt < 150f }; refrainAt = t
-        if (mine != null && mine.id != palette.id) { if (colourBars >= 4) { colours.back(mine); refrains++; worn(); tell("refrain", palette.id) }; return }
+        if (mine != null && looksLike(mine, palette) < 0.5f) { if (colourBars >= 4 || t - colourAt > 1.5f) { colours.back(mine); refrains++; worn(); tell("refrain", palette.id) }; return }
         // it has none yet, or the part before it has worn them for a while already
-        if (colourBars >= rest) changeColours() else if (mine != null) return
+        if (colourBars >= rest || mine == null && t - colourAt > 6f) changeColours() else if (mine != null) return
         refrain = palette; refrains = 0
     }
 
@@ -627,7 +631,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
                 val hush = (1f - 0.8f * hushed) * sung; var hot = 0f; var grey = 1f
                 // the picture of the sound: how bright, the part of it that belongs here says; the bass wears the main colour, voices the second, cymbals the accent
                 val loud = if (said > 0.01f) sound.at(i) else 1f; val part = if (said > 0.01f) sound.tone[i] else 0f; val w1 = smoothstep(0.38f, 0.54f, part); val w2 = 0.85f * smoothstep(0.76f, 0.9f, part)
-                val own = if (l > 0.004f) 0.25f * smoothstep(0.05f, 0.45f, l * gain) else 0f; val weave = level * loud * (0.74f + 0.26f * min(1.7f, l * gain / max(0.05f, level))) * (1f - 0.82f * fillK) * lerp(1f, stage.lit(i), 0.5f * (1f - lull)) * lerp(1f, gate[i], 0.8f) * open
+                val own = if (l > 0.004f) 0.25f * smoothstep(0.05f, 0.45f, l * gain) else 0f; val weave = level * loud * (0.74f + 0.26f * min(1.7f, l * gain / max(0.05f, level))) * (1f - 0.82f * fillK) * lerp(1f, stage.lit(i), 0.25f * (1f - lull)) * lerp(1f, gate[i], 0.4f) * open
                 for (ch in 0..2) {
                     var b = px[ch] * w0; if (swap > 0f) b += (cs[ch] * l * w0 * 1.2f - b) * swap
                     b += back * (cm[ch] + (cs[ch] - cm[ch]) * mixB * 0.45f)
@@ -645,6 +649,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
                 }
             } }
         // strokes, pictures and small things add up to more or less light, as it happens: the mean of some seconds is measured, and the whole wall is brought to what rhythm and loudness ask for
+        if (one) looked(dt)
         var all = 0f; for (i in 0 until NUM_PROFILES * rows) { val o = i * 3; all += max(out[o], max(out[o + 1], out[o + 2])) }; all /= NUM_PROFILES * rows; val was = trim * pump; var wide = 0f; for (i in 0 until NUM_PROFILES * rows) { val o = i * 3; wide += smoothstep(0.2f, 0.42f, max(out[o], max(out[o + 1], out[o + 2])) * was) }; wide /= NUM_PROFILES * rows; seenWide += (wide - seenWide) * min(1f, dt / 1.8f); pump = pumped(spb); pump *= lifted(all * pump * trim, dt); all *= pump; seenLight += (all - seenLight) * min(1f, dt / 1.8f)
         val steer = (if (one) 1f else 0f) * smoothstep(0.15f, 0.5f, force) * (1f - lull) * (1f - climbK) * (1f - smoothstep(0.02f, 0.2f, hushed)) * (if (plan != null || last.silent || surgeT < 1f || frozen > 0f) 0f else 1f)
         val goal = stage.brightness * top.coerceIn(0.6f, 1.15f)
@@ -653,6 +658,28 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val space = lerp(0.12f, 0.5f, smoothstep(0.12f, 0.42f, goal)); fillUp = if (steer > 0.5f) (fillUp + (space - seenWide) * dt * 0.55f).coerceIn(0f, FILL) else fillUp * (1f - min(1f, dt / 1.2f))
         for (i in out.indices) mix.d[i] += ((out[i] * trim * pump).coerceAtMost(1f) - mix.d[i]) * k
         costUs += ((System.nanoTime() - t0) / 1000f - costUs) * 0.02f
+    }
+
+    /** What the wall wears, as it is seen: the main colour and the second one each with what they melt into, by their light over the last moments; and the one there is more of, pure, for the beams. */
+    private val seen = Array(2) { FloatArray(4) }; private var inSecond = false; private var seenIn = ""; private var seenFor = 0f; private var most = 0xFFFFFF
+    private val now4 = Array(2) { FloatArray(4) }
+    private fun looked(dt: Float) {
+        val p = palette; if (seenIn != p.id) { seenIn = p.id; seenFor = 0f }; seenFor += dt; if (p.all) return
+        val m0 = (p.main shr 16 and 255) / 255f; val m1 = (p.main shr 8 and 255) / 255f; val m2 = (p.main and 255) / 255f; val s0 = (p.second shr 16 and 255) / 255f; val s1 = (p.second shr 8 and 255) / 255f; val s2 = (p.second and 255) / 255f
+        for (q in now4) q.fill(0f)
+        for (i in 0 until NUM_PROFILES * g.rows) { val o = i * 3; val l = max(out[o], max(out[o + 1], out[o + 2])); if (l < 0.05f) continue; val x = out[o] / l; val y = out[o + 1] / l; val z = out[o + 2] / l
+            val q = now4[if (abs(x - m0) + abs(y - m1) + abs(z - m2) <= abs(x - s0) + abs(y - s1) + abs(z - s2)) 0 else 1]; q[0] += out[o]; q[1] += out[o + 1]; q[2] += out[o + 2]; q[3] += l }
+        // right after a change the old colours are still fading: they are not to be counted
+        val r = min(1f, dt / (if (seenFor < SETTLE_S) 0.25f else 1.5f)); for (j in 0..1) for (ch in 0..3) seen[j][ch] += (now4[j][ch] - seen[j][ch]) * r
+        val share = seen[1][3] / (seen[0][3] + seen[1][3] + 1e-3f); inSecond = share > (if (seenFor < SETTLE_S) 0.5f else if (inSecond) 0.42f else 0.58f)
+        val q = seen[if (inSecond) 1 else 0]; val hi = max(q[0], max(q[1], q[2])); val lo = min(q[0], min(q[1], q[2])); if (hi - lo < 1e-3f) return
+        fun pure(v: Float) = (255f * (v - lo) / (hi - lo)).toInt().coerceIn(0, 255)
+        if (seenFor >= SETTLE_S) most = pure(q[0]) shl 16 or (pure(q[1]) shl 8) or pure(q[2])
+    }
+    /** The filter for it; one that is nearly as good stays, for the wheel is a motor. */
+    private fun filter(c: Int, worn: Int): Int {
+        fun far(a: Int): Float { var d = 0f; for (sh in intArrayOf(0, 8, 16)) { val v = ((a shr sh and 255) - (c shr sh and 255)) / 255f; d += v * v }; return d }
+        val best = tints[FixtureDmx.nearest(tints, c)].rgb; return if (worn != best && tints.any { it.rgb == worn } && far(worn) < far(best) + 0.12f) worn else best
     }
 
     /** A picture that is just fading would swallow the stroke that falls into it: for an eighth of a second the wall stays a little above what it was when the stroke came. */
@@ -761,9 +788,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         // the open white only where both beams stand straight up; if the drop was not known its first blow is still a coloured one
         val white = lift && (hidden || heads.upFor > 0f && min(dropT, surgeT) > 0.35f)
         for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val free = picked.getOrElse(i) { -1 } < 0 && ownPalette == null; byHand[s] = !free
-            var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (loud != null) loud[s] else if (p.all) round(s) else if (colours.roles == 0) p.main else p.second
-            if (free && named) { if (loud == null && !p.all) { val o = if (c == p.main) p.second else p.main; if (wheelFit(tints, c) < 0.62f && wheelFit(tints, o) > wheelFit(tints, c) + 0.1f) c = o }          // a colour the wheel does not have leaves the beam to its neighbour
-                c = if (white || lift && rgb[s] == WHITE) WHITE else tints[FixtureDmx.nearest(tints, c)].rgb }
+            var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (loud != null) loud[s] else if (p.all) round(s) else if (one && most != WHITE) most else if (colours.roles == 0) p.main else p.second          // the beams wear what most of the wall wears
+            if (free && named) { if (loud == null && !p.all && !one) { val o = if (c == p.main) p.second else p.main; if (wheelFit(tints, c) < 0.62f && wheelFit(tints, o) > wheelFit(tints, c) + 0.1f) c = o }          // a colour the wheel does not have leaves the beam to its neighbour
+                c = if (white || lift && rgb[s] == WHITE) WHITE else if (one) filter(c, rgb[s]) else tints[FixtureDmx.nearest(tints, c)].rgb }
             else if (wheel.isNotEmpty()) c = wheel[FixtureDmx.nearest(wheel, c)].rgb
             // to white and back at once, for then the beam is dark anyway; in the storm together with the wall
             if (c != rgb[s] && (wheelT <= 0f || wheelT == WHEEL_S) && (if (free && named && (c == WHITE || rgb[s] == WHITE)) true else if (loud != null && free) turn || hidden else may)) { rgb[s] = c; wheelT = WHEEL_S; sinceWheel = 0f } else if (c != rgb[s]) wishing = true }
@@ -828,7 +855,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         /** So long the light takes to go down before a wheel turns while the heads rest. */
         const val MELT_S = 0.5f
         /** So long a change waits for the end of a phrase. */
-        const val BREATH_S = 7f
+        const val BREATH_S = 2f
+        /** So long new colours need until they are all that is seen. */
+        const val SETTLE_S = 0.9f
         /** And so long one picture turns at least, before the next one comes. */
         const val PICTURE_S = 15f
         /** So long the heads stay wide open after the white moment of a great drop. */
@@ -841,7 +870,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         /** The mean light, squared, on which the smallest step can be seen: a wall that is a little less than a third as bright as it can be. */
         const val DIM = 0.085f
         /** So much of the light of the panels goes with the sound itself, and the rest with the effect. */
-        const val SOUND = 0.85f
+        const val SOUND = 0.94f
         /** How much of the grey is taken out of a mixture. */
         const val CLEAN = 0.65f
         /** The light that may stand behind a thin picture, at most. */

@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.0.0)
+# Super Sync 2.0 – raport de performanță (5.1.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -557,3 +557,46 @@ La început, culorile refrenului aveau o greșeală: în piesa cu Lady Gaga acee
 * **La piesele de club locul luminii urmează sunetul mai puțin** decât la cele lente: acolo tot peretele bate odată cu toba, iar asta șterge diferențele dintre zone. Așa s-a cerut («la bas mai puternic aș vrea mai multă lumină»).
 * **Proporția de mai sus e o socoteală simplă**, care vede numai legăturile directe. La așezările în care lumina pornește de la șemineu și ajunge la margine mai târziu, partea venită din sunet e mai mare decât arată cifra.
 * **Al doilea crescendo din Sandstorm**, la prima ascultare, tot nu urcă: basul dispare și lumina scade cu el până la revenire. La piesa știută urcă.
+
+## 17. Două filme cu 5.0.0, ziua (5.1.0)
+
+**Ce s-a măsurat.** Două filme din cameră, ziua, pe modul *Zi*: piesa cu Lady Gaga (211 s) și Sandstorm (163 s, cu fulgere albe până la 8 pe secundă, deci probabil cu «La maxim» pornit). Lumina de pe unsprezece benzi a fost citită cadru cu cadru și pusă lângă sunetul filmului, apoi lângă simularea aceluiași sunet.
+
+### Ce arată peretele adevărat la 5.0.0
+
+* **Lumina vine la timp**: la piesa cu Lady Gaga, la vreo 10 ms de lovitura de bas; capetele, la Sandstorm, cu cel mult o zecime de secundă mai devreme.
+* **Panourile bat slab pe tobă.** La Sandstorm lumina lor crește și scade de 3–5 ori mai puțin decât în simulare. Camera ascunde o parte (măsurat pe lemnul din jurul benzilor, cam jumătate), nu tot. **De unde vine restul nu se știe.** LED-urile nu sunt de vină: se sting în 1–2 cadre.
+* **Locul luminii vine din sunet** în proporție de 4 % la piesa cu Lady Gaga (în simulare, privită ca prin aceeași cameră, 9–15 %), iar la Sandstorm nu se deosebește de întâmplare.
+* **Introducerea era la fel de luminoasă ca dropul.**
+* **Culorile au ținut 60–62 de secunde**, nu cel mult 29, cât scrie în secțiunea 16: acolo erau numărate numele paletelor, în simulare.
+* **Capetele aveau altă culoare decât panourile** în vreun sfert din secundele în care erau aprinse, la Sandstorm.
+
+### Ce s-a schimbat
+
+* **Modul *Zi*, în Super Sync 2.0.** Înainte fiecare punct era ridicat pe o curbă, iar golurile erau umplute; curba turtea exact ce făcuse muzica. Acum se ridică media ultimelor secunde, iar lovitura și diferențele dintre zone rămân. Celelalte moduri și fulgerele din «La maxim» au rămas cum erau.
+* **Sunetul are un cuvânt mai mare pe perete**, ziua și noaptea: desenul grupelor și al figurii îl acoperă mai puțin.
+* **Culorile au termen în secunde** (cam 30 la poziția obișnuită a cursorului), verificat la fiecare măsură, nu numai la început de frază. Următoarea paletă trebuie să arate altfel: roșu, carmin și portocaliul de apus nu mai trec drept culori diferite.
+* **Refrenul își păstrează culorile lui**: strofa nu le mai poartă înainte.
+* **Capetele poartă filtrul cel mai apropiat de ce se vede pe perete**, măsurat pe lumina panourilor, nu dedus din paletă.
+
+### Cifre, numai din simulare
+
+| Sunetul celor două piese, modul *Zi*, fără «La maxim», prima ascultare | 5.0.0 | 5.1.0 |
+|---|---|---|
+| **Bătaia pe tobă** (cât urcă și coboară lumina, din medie): Sandstorm / Lady Gaga | 0,29 / 0,19 | 0,41 / 0,29 |
+| **Diferența dintre zone**: Sandstorm / Lady Gaga | 0,16 / 0,22 | 0,25 / 0,40 |
+| **Lumina în introducere > în partea tare**, Sandstorm | 0,42 > 0,59 | 0,36 > 0,58 |
+| **Locul luminii care vine din sunet**: Sandstorm (la întâmplare) | 6,0 % (2,4 %) | 7,3 % (3,2 %) |
+| Lady Gaga (la întâmplare) | 16,7 % (1,0 %) | 17,4 % (1,0 %) |
+| Aceeași culoare pe perete, cel mult: Sandstorm / Lady Gaga | 37 / 44 s | 21 / 24 s |
+| **Capetele au o culoare care aproape nu e pe perete** (sub 20 % din lumina lui): Sandstorm / Lady Gaga | 24 / 5 % | 8 / 8 % |
+| la fel, piesa știută | 15 / 27 % | 8 / 12 % |
+
+La piesa știută de aplicație aceeași culoare ține cel mult 34 s la Lady Gaga; cu «La maxim», la Sandstorm, 39 s de galben, portocaliu și roșu la rând.
+
+### Ce nu e sigur
+
+* **Nimic din 5.1.0 nu a fost văzut pe peretele adevărat.** Fiindcă peretele bătea mai slab decât simularea și nu se știe de ce, câștigul poate fi mai mic decât în tabel.
+* **La Sandstorm locul sunetului se deosebește puțin de întâmplare**, iar în timpul fulgerelor din «La maxim» deloc: acolo tot peretele bate odată.
+* **La schimbarea culorii capetele rămân în urmă 2–4 secunde**: filtrele se mișcă pe întuneric, nu mai des decât le face bine motorului. De aici vin cele mai multe nepotriviri rămase.
+* **Partea liniștită e ziua mai puțin luminoasă decât înainte**, ca dropul să se vadă.

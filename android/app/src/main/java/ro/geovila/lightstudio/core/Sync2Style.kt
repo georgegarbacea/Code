@@ -108,37 +108,45 @@ fun wheelFit(wheel: List<WheelSlot>, rgb: Int): Float {
     return (1f - d / 420f).coerceIn(0f, 1f)
 }
 
+/**
+ * 0..1: whether the main colours of the two are one and the same on the wall.  Names do not say it: red, crimson and the orange of a sunset are all red there,
+ * and cyan, blue and violet lie nearer to each other than the circle says.
+ */
+fun looksLike(a: LightPalette, b: LightPalette): Float {
+    if (a.all || b.all) return if (a.all && b.all) 1f else 0f
+    fun hue(rgb: Int) = 360f * hueOf(floatArrayOf((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f))
+    val x = hue(a.main); val y = hue(b.main); val d = abs(x - y).let { min(it, 360f - it) }
+    return smoothstep(62f, 38f, if (x in 160f..285f && y in 160f..285f) 0.6f * d else d)
+}
+
 /** Chooses the colours of a passage: they stay for a phrase or more, their temperature goes with the music, and none comes back soon. */
 class ColourDirector(seed: Long) {
     private val rng = java.util.Random(seed)
     var now = LightPalette.ALL[rng.nextInt(LightPalette.ALL.size)]; private set
     /** How much of each sixth of the circle there has been lately: what has not been seen is owed. */
     private val had = FloatArray(6)
-    private var before = -1
+    private var last: LightPalette? = null
     /** Who wears what in this phrase: 0 = wall and beam alike, 1 = the beam in the second colour, 2 = the ring against both. */
     var roles = 0; private set
-    fun choose(energy: Int, section: Section, genre: ShowGenre, colour: Int, memory: VisualMemory, t: Float, taste: Taste): LightPalette {
+    /** [kept] = colours that are saved for a part of the song to come, so that they are something new there. */
+    fun choose(energy: Int, section: Section, genre: ShowGenre, colour: Int, memory: VisualMemory, t: Float, taste: Taste, kept: LightPalette? = null): LightPalette {
         val wants = when { section == Section.DROP || section == Section.PEAK -> 0.3f; section.calm -> -0.4f; energy > 75 -> 0.4f; else -> 0f }
         val liked = genre.colours.split(' ')
         val points = LightPalette.ALL.filter { it.id != now.id }.map { p ->
-            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 4.5f * (if (p.all) had.average().toFloat() else owned(p)) - again(p) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
+            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 6f * (if (p.all) had.average().toFloat() else owned(p)) - again(p) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
             // few colours: neighbours of the last one; many: rather something else
             val far = abs(hueOf(floatArrayOf((p.main shr 16 and 255) / 255f, (p.main shr 8 and 255) / 255f, (p.main and 255) / 255f)) - hueOf(floatArrayOf((now.main shr 16 and 255) / 255f, (now.main shr 8 and 255) / 255f, (now.main and 255) / 255f))).let { min(it, 1f - it) } * 2f
             s += (colour - 45) / 100f * 6f * far; p to s }
-        before = if (now.all) -1 else LightPalette.part(now.main); now = pick(points, 1.8f, rng); count()
+        last = now; now = pick(points.filter { colour < 25 || (it.first.all && !now.all || looksLike(it.first, now) < 0.5f) && (kept == null || looksLike(it.first, kept) < 0.5f) }.ifEmpty { points }, 1.8f, rng); count()
         roles = if (colour < 25) 0 else (roles + 1 + rng.nextInt(2)) % 3
         return now
     }
     /** These colours come back. */
-    fun back(p: LightPalette) { before = if (now.all) -1 else LightPalette.part(now.main); now = p; count() }
+    fun back(p: LightPalette) { last = now; now = p; count() }
     private fun count() { for (i in had.indices) had[i] *= 0.72f; if (now.all) for (i in had.indices) had[i] += 0.17f else { LightPalette.part(now.main).let { if (it >= 0) had[it] += 0.6f }; LightPalette.part(now.second).let { if (it >= 0) had[it] += 0.4f } } }
     private fun owned(p: LightPalette): Float = (LightPalette.part(p.main).let { if (it < 0) 0.3f else 0.6f * had[it] } + LightPalette.part(p.second).let { if (it < 0) 0.2f else 0.4f * had[it] })
     /** Ice, deep and arctic are three names for a blue evening: the next colour is another one, and not that of the last but one either. */
-    private fun again(p: LightPalette): Float {
-        if (p.all) return 0f; val m = LightPalette.part(p.main); val n = if (now.all) -1 else LightPalette.part(now.main); if (m < 0) return 0f
-        fun near(o: Int) = if (o < 0) 0f else when (abs(m - o).let { min(it, 6 - it) }) { 0 -> 1f; 1 -> if (m >= 3 && o >= 3) 0.6f else 0.25f; else -> 0f }          // cyan, blue and violet are nearly one colour on a wall
-        return 9f * near(n) + 3f * near(before)
-    }
+    private fun again(p: LightPalette): Float = if (p.all) 0f else 9f * looksLike(p, now) + 3f * (last?.let { looksLike(p, it) } ?: 0f)
     fun turnRoles() { roles = (roles + 1) % 3 }
 }
 

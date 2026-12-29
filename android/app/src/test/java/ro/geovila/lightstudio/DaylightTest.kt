@@ -27,10 +27,25 @@ class DaylightTest {
         val got = shows.flatMap { (n, s) -> listOf(Triple(n, false, s), Triple(n, true, s.copy(day = true))) }.parallelStream().map { (n, d, s) -> (n to d) to show(s, if (n == "sync") 60 else 40) }.toList().toMap()
         for ((n, _) in shows) { val night = got[n to false]!!; val day = got[n to true]!!
             println("SYNC by day %-7s light %.3f > %.3f, dark %.0f%% > %.0f%%, pure %.2f > %.2f, most %.0f > %.0f W, beam %.2f > %.2f, strongest %.2f > %.2f, its flashes %d > %d, too bright over the room %d".format(java.util.Locale.US, n, night.linear, day.linear, 100 * night.dark, 100 * day.dark, night.pure, day.pure, night.watts, day.watts, night.beam, day.beam, night.beamTop, day.beamTop, night.beamFlashes, day.beamFlashes, day.over))
-            assertTrue("$n: much more light: ${night.linear} ${day.linear}", day.linear > (when (n) { "sync" -> 1.4f; "chalet" -> 1.3f; else -> 1.8f }) * night.linear); assertTrue("$n: fewer dark places: ${night.dark} ${day.dark}", day.dark <= night.dark + 0.01f && day.dark < 0.3f)
+            assertTrue("$n: much more light: ${night.linear} ${day.linear}", day.linear > (when (n) { "sync" -> 1.25f; "chalet" -> 1.3f; else -> 1.8f }) * night.linear); assertTrue("$n: fewer dark places: ${night.dark} ${day.dark}", day.dark <= night.dark + 0.01f && day.dark < 0.3f)
             if (n != "chalet") assertTrue("$n: the heads, too: ${night.beam} ${day.beam}", day.beam > 1.4f * night.beam && day.beamTop > min(0.9f, 1.6f * night.beamTop))
             assertTrue("$n: no more flashes for it: ${day.beamFlashes}", day.beamFlashes <= 3); assertEquals("$n: soft over the room, as in the evening", 0, day.over)
             assertTrue("$n: the colours are at least as pure: ${night.pure} ${day.pure}", day.pure > night.pure - 0.03f); assertTrue("$n: the power supply keeps its limit: ${day.watts}", day.watts <= ReplayLab.named().safety.powerLimitW + 0.5f) }
+    }
+
+    /** Seen in a film of the real room by day: a wall that was bright everywhere from the first bar on had nothing left for the drum and the drop. */
+    @Test fun theMusicStaysInTheLight() {
+        class Heard(val beat: Float, val relief: Float, val quiet: Float, val strong: Float, val flashes: Int)
+        fun run(day: Boolean): Heard { val e = ShowEngine(ReplayLab.named(), 9); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val song = ReplayLab.club(); val buf = FloatArray(735); val st = ReplayLab.state().copy(day = day); val m = ArrayList<Float>(); val rel = ArrayList<Float>(); val halves = List(2) { ReplayLab.Flash(0.1f) }
+            for (k in 0 until (song.seconds * 60).toInt()) { for (i in buf.indices) buf[i] = song.at((k * 735L + i) / 44100.0); val d = e.step(ReplayLab.DT, an.process(buf), st).preview.d; var a = 0f; var b = 0f; val n = d.size / 3; for (i in d.indices step 3) { val v = top(d, i); a += v; b += v * v }; a /= n; b /= n; m += a; rel += kotlin.math.sqrt(max(0f, b - a * a)) / (a + 0.02f)
+                for (s in 0..1) { var l = 0f; for (i in s * d.size / 2 until (s + 1) * d.size / 2 step 3) { val v = top(d, i); l += v * v }; halves[s].see(k / 60f, l / (n / 2)) } }
+            fun part(name: String) = song.parts.indices.filter { song.parts[it].name == name }.flatMap { p -> ((song.from[p] + 4) * 60).toInt() until (min(song.seconds, song.from[p] + song.parts[p].beats * 60 / song.bpm) * 60).toInt() - 30 }
+            fun beat(on: List<Int>): Float { val at = FloatArray(12); val n = IntArray(12); for (k in on) { val q = ((k / 60.0 * song.bpm / 60) % 1.0 * 12).toInt().coerceIn(0, 11); at[q] += m[k]; n[q]++ }; for (q in 0 until 12) at[q] = at[q] / max(1, n[q]); return (at.max() - at.min()) / at.average().toFloat() }
+            return Heard(beat(part("drop")), rel.average().toFloat(), part("intro").map { m[it] }.average().toFloat(), part("drop").map { m[it] }.average().toFloat(), halves.maxOf { it.most() }) }
+        val (night, day) = listOf(false, true).parallelStream().map { run(it) }.toList()
+        println("SYNC music by day: beat %.2f > %.2f, relief %.2f > %.2f, intro and drop %.2f %.2f > %.2f %.2f, flashes %d > %d".format(java.util.Locale.US, night.beat, day.beat, night.relief, day.relief, night.quiet, night.strong, day.quiet, day.strong, night.flashes, day.flashes))
+        assertTrue("the drum is seen as well as in the evening: ${night.beat} ${day.beat}", day.beat > 0.75f * night.beat && day.beat > 0.2f); assertTrue("and where a sound lies as well: ${night.relief} ${day.relief}", day.relief > 0.6f * night.relief)
+        assertTrue("the drop has somewhere to go: ${day.quiet} ${day.strong}", day.strong > 1.35f * day.quiet); assertTrue("everything is brighter", day.quiet > 1.1f * night.quiet && day.strong > 1.1f * night.strong); assertTrue("three flashes a second at most: ${day.flashes}", day.flashes <= 3)
     }
 
     @Test fun itIsTheSamePicture() {
