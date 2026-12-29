@@ -10,23 +10,25 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 13 | 16 | 289 / 165 | 20 | 2.5 ms |
-| drum and bass 174 | 61 % | 87 % | 2 din 2 | 26 ms (+15) | 26 ms | 3 / 3 | 11 | 11 | 12 | 289 / 159 | 24 | 3.5 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 49 ms (+50) | 33 ms | 3 / 1 | 7 | 8 | 11 | 30 / 19 | 6 | 3.1 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 10 | 19 | 166 / 82 | 39 | 4.1 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 8 | 15 | 124 / 76 | 18 | 3.5 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 8 | 13 | 166 / 53 | 18 | 2.1 ms |
-| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 9 | 19 | 166 / 56 | 23 | 2.6 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 29 ms | 3 / 3 | 9 | 10 | 15 | 52 / 251 | 9 | 2.2 ms |
-| rising energy | 97 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 11 | 289 / 169 | 30 | 2.4 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 18 | 166 / 49 | 22 | 2.1 ms |
-| no percussion | – | – | 0 din 0 | – | – | 1 / 1 | 9 | 6 | 25 | 21 / 19 | 4 | 2.4 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 161 | 20 | 2.3 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 25 / 20 | 6 | 1.7 ms |
-| applause | – | – | 0 din 0 | – | – | 1 / 1 | 6 | 7 | 0 | 28 / 20 | 5 | 2.4 ms |
-| talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 7 | 0 | 77 / 20 | 5 | 2.1 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 27 ms (-28) | 27 ms | 3 / 3 | 8 | 8 | 7 | 33 / 21 | 9 | 3.1 ms |
-| long climb 126 | 98 % | 99 % | 1 din 1 | 30 ms (-29) | 30 ms | 3 / 3 | 24 | 17 | 19 | 289 / 173 | 21 | 2.6 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 13 | 16 | 289 / 165 | 20 | 1.6 ms |
+| drum and bass 174 | 61 % | 87 % | 2 din 2 | 27 ms (+16) | 26 ms | 3 / 3 | 11 | 11 | 12 | 289 / 159 | 24 | 2.0 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 49 ms (+50) | 33 ms | 3 / 1 | 7 | 8 | 12 | 30 / 19 | 6 | 2.0 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 19 | 166 / 82 | 30 | 1.8 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 8 | 18 | 166 / 76 | 20 | 1.8 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 8 | 13 | 166 / 53 | 18 | 1.8 ms |
+| tempo change | 91 % | 98 % | 0 din 0 | 31 ms (-29) | 31 ms | 3 / 3 | 8 | 9 | 19 | 166 / 56 | 23 | 2.0 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 28 ms | 3 / 3 | 9 | 10 | 15 | 52 / 259 | 9 | 1.6 ms |
+| rising energy | 97 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 11 | 289 / 169 | 30 | 1.4 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 18 | 166 / 49 | 22 | 1.6 ms |
+| no percussion | – | – | 0 din 0 | – | – | 1 / 1 | 9 | 6 | 25 | 21 / 19 | 4 | 1.7 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 161 | 20 | 1.9 ms |
+| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 25 / 20 | 6 | 1.1 ms |
+| applause | – | – | 0 din 0 | – | – | 1 / 1 | 6 | 7 | 0 | 28 / 20 | 5 | 1.3 ms |
+| talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 7 | 0 | 77 / 20 | 5 | 0.9 ms |
+| volume change | 100 % | 100 % | 0 din 0 | 27 ms (-28) | 27 ms | 3 / 3 | 8 | 9 | 7 | 24 / 21 | 8 | 1.4 ms |
+| long climb 126 | 98 % | 99 % | 1 din 1 | 30 ms (-29) | 30 ms | 3 / 3 | 24 | 18 | 18 | 289 / 164 | 20 | 1.7 ms |
+
+Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
 
 Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
 
@@ -577,6 +579,7 @@ La început, culorile refrenului aveau o greșeală: în piesa cu Lady Gaga acee
 * **Sunetul are un cuvânt mai mare pe perete**, ziua și noaptea: desenul grupelor și al figurii îl acoperă mai puțin.
 * **Culorile au termen în secunde** (cam 30 la poziția obișnuită a cursorului), verificat la fiecare măsură, nu numai la început de frază. Următoarea paletă trebuie să arate altfel: roșu, carmin și portocaliul de apus nu mai trec drept culori diferite.
 * **Refrenul își păstrează culorile lui**: strofa nu le mai poartă înainte.
+* **Un efect care a mai fost pus de câteva ori în seara aceea așteaptă mai mult** până revine.
 * **Capetele poartă filtrul cel mai apropiat de ce se vede pe perete**, măsurat pe lumina panourilor, nu dedus din paletă.
 
 ### Cifre, numai din simulare
