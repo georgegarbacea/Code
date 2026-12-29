@@ -653,12 +653,12 @@ Aplicația socotea filtrul turcoaz la fel de închis ca pe cel albastru. `filter
 | În simulare, Noapte, instrument singur: cât merge lumina cu sunetul (1 = perfect) | 5.2.0 | 5.3.0 |
 |---|---|---|
 | Voce | 0,57 | 0,87 |
-| Vioară | 0,33 | 0,83 |
+| Vioară | 0,33 | 0,82 |
 | Sintetizator | 0,10 | 0,83 |
 | Cor | 0,15 | 0,58 |
-| Pian (note care se sting încet, tăria se schimbă puțin) | 0,23 | 0,20 |
+| Pian (note care se sting încet, tăria se schimbă puțin) | 0,23 | 0,19 |
 
-La pian contează atingerea clapei, nu tăria: se văd pe perete 71 % din note (înainte 57 %), iar în «Pian și voce» 70 % (înainte 56 %).
+La pian contează atingerea clapei, nu tăria: se văd pe perete 71 % din note (înainte 57 %), iar în «Pian și voce» 65 % (înainte 56 %).
 
 **Reggae, trap, hip-hop.** Erau numărate întâi de două ori prea repede. Dovada (o singură tobă mică la patru timpi repezi) se strângea într-o secundă, dar era crezută abia după patru. Acum ajunge o secundă și jumătate.
 
