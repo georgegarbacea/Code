@@ -10,27 +10,23 @@ momentul adevărat al loviturii. Tabelul e scris de testul `SuperSync2Test` în 
 
 | Piesa de laborator | Bătăi găsite | Tobe găsite | Dropuri | Lumina panourilor față de lovitură | Lumina capetelor | Fulgerări pe secundă, perete / cap | Efecte | Mișcări | Repetiție | Viteza cea mai mare pan / tilt (°/s) | Mișcare medie (°/s) | Un cadru |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 13 | 16 | 289 / 165 | 20 | 3.2 ms |
-| drum and bass 174 | 86 % | 90 % | 2 din 2 | 26 ms (+11) | 24 ms | 3 / 3 | 13 | 11 | 17 | 289 / 159 | 26 | 4.6 ms |
-| slow ballad 72 | 100 % | 100 % | 0 din 0 | 49 ms (+50) | 33 ms | 3 / 1 | 7 | 8 | 12 | 30 / 19 | 6 | 4.4 ms |
-| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 19 | 166 / 82 | 30 | 2.7 ms |
-| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 8 | 18 | 166 / 76 | 20 | 3.4 ms |
-| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 8 | 13 | 166 / 53 | 18 | 4.3 ms |
-| tempo change | 97 % | 99 % | 0 din 0 | 31 ms (-31) | 31 ms | 3 / 3 | 8 | 9 | 17 | 166 / 53 | 22 | 4.0 ms |
-| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 28 ms | 3 / 3 | 9 | 10 | 15 | 52 / 259 | 9 | 2.6 ms |
-| rising energy | 97 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 11 | 289 / 169 | 30 | 2.3 ms |
-| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 18 | 166 / 49 | 22 | 3.3 ms |
-| no percussion | – | – | 0 din 0 | – | – | 1 / 1 | 9 | 6 | 25 | 21 / 19 | 4 | 4.0 ms |
-| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 161 | 20 | 3.3 ms |
-| noise | – | – | 0 din 0 | – | – | 0 / 0 | 4 | 4 | 0 | 25 / 20 | 6 | 1.9 ms |
-| applause | – | – | 0 din 0 | – | – | 1 / 1 | 6 | 7 | 0 | 25 / 20 | 5 | 2.8 ms |
+| club 126.0 | 100 % | 99 % | 2 din 2 | 28 ms (-29) | 28 ms | 3 / 3 | 16 | 13 | 16 | 289 / 165 | 20 | 2.4 ms |
+| drum and bass 174 | 86 % | 90 % | 2 din 2 | 26 ms (+11) | 24 ms | 3 / 3 | 13 | 11 | 17 | 289 / 159 | 26 | 3.0 ms |
+| slow ballad 72 | 100 % | 100 % | 0 din 0 | 49 ms (+50) | 33 ms | 3 / 1 | 7 | 8 | 12 | 30 / 19 | 6 | 2.6 ms |
+| fast 150 | 100 % | 98 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 10 | 11 | 19 | 166 / 82 | 30 | 2.8 ms |
+| strong bass 100 | 100 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 2 | 7 | 8 | 18 | 166 / 76 | 20 | 2.9 ms |
+| weak bass 110 | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 2 | 7 | 8 | 13 | 166 / 53 | 18 | 2.9 ms |
+| tempo change | 97 % | 99 % | 0 din 0 | 31 ms (-31) | 31 ms | 3 / 3 | 8 | 9 | 17 | 166 / 53 | 22 | 2.6 ms |
+| pauses | 98 % | 98 % | 0 din 0 | 29 ms (-28) | 28 ms | 3 / 3 | 9 | 10 | 15 | 52 / 259 | 9 | 2.8 ms |
+| rising energy | 97 % | 100 % | 0 din 0 | 33 ms (-33) | 33 ms | 3 / 3 | 9 | 9 | 11 | 289 / 169 | 30 | 2.0 ms |
+| false drop | 100 % | 100 % | 0 din 0 | 28 ms (-29) | 28 ms | 3 / 3 | 10 | 11 | 18 | 166 / 49 | 22 | 2.4 ms |
+| no percussion | – | – | 0 din 0 | – | – | 2 / 1 | 9 | 6 | 25 | 21 / 19 | 4 | 2.5 ms |
+| the drum comes last | 100 % | 100 % | 1 din 1 | 28 ms (-29) | 28 ms | 3 / 3 | 14 | 14 | 16 | 289 / 161 | 20 | 2.6 ms |
+| noise | – | – | 0 din 0 | – | – | 1 / 0 | 4 | 4 | 0 | 25 / 20 | 6 | 1.8 ms |
+| applause | – | – | 0 din 0 | – | – | 3 / 1 | 6 | 7 | 0 | 25 / 20 | 5 | 2.2 ms |
 | talking | – | – | 0 din 0 | – | – | 2 / 2 | 7 | 8 | 0 | 20 / 20 | 5 | 2.0 ms |
-| volume change | 100 % | 100 % | 0 din 0 | 27 ms (-28) | 27 ms | 3 / 3 | 8 | 9 | 7 | 24 / 21 | 8 | 2.5 ms |
-| long climb 126 | 98 % | 99 % | 1 din 1 | 30 ms (-29) | 30 ms | 3 / 3 | 24 | 18 | 18 | 289 / 164 | 20 | 3.9 ms |
-
-Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
-
-Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
+| volume change | 100 % | 100 % | 0 din 0 | 27 ms (-28) | 27 ms | 3 / 3 | 8 | 9 | 7 | 24 / 21 | 8 | 2.0 ms |
+| long climb 126 | 98 % | 99 % | 1 din 1 | 30 ms (-29) | 30 ms | 3 / 3 | 24 | 18 | 18 | 289 / 164 | 20 | 2.7 ms |
 
 Energia piesei cu urcare lungă, la fiecare 15 secunde: 12 16 20 29 31 24 86 99 84 93 99 98 67 70 59 97 93 67
 
@@ -674,3 +670,5 @@ Pe sunetul celor șase filme mai vechi tempoul a rămas practic același.
 În celelalte părți cu ritm simularea dă aproape aceleași valori ca înainte. Teste noi: `LoneVoiceTest`, `theSnareOnThreeIsASlowSong`.
 
 **Ce rămâne.** La o piesă auzită prima dată primele secunde sunt o ghicire; cel mai mult durează când piesa dinainte avea exact dublul tempoului. Un sfert din notele de pian și corul care leagă notele se văd slab. **Corecturile din 5.3.0 nu au fost văzute pe peretele adevărat.**
+
+Probele: 272, din care 271 au trecut la rularea întreagă; una de ecran (`swipeToTheSpeaker`) s-a oprit dintr-o eroare a uneltei de testare Compose și a trecut la reluare. La aplauze lumina poate acum clipi de până la trei ori pe secundă (înainte o dată), cât e îngăduit.
