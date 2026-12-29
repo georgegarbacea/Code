@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.2.0)
+# Super Sync 2.0 – raport de performanță (5.3.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -627,7 +627,39 @@ Ascultarea cere cu vreo 5 % mai mult calcul decât în 5.1.0. Timpii pe cadru di
 
 **Ce nu merge încă.**
 
-* **O voce singură, corul sau sintetizatorul singur abia mișcă lumina** (4–40 % din medie, față de 180–250 % la bas și la toba mare). Un răspuns mai repede în părțile liniștite a fost încercat și nu a schimbat nimic, deci a fost scos; cauza nu e încă găsită.
+* **O voce singură, corul sau sintetizatorul singur abia mișcă lumina** (4–40 % din medie, față de 180–250 % la bas și la toba mare). Un răspuns mai repede în părțile liniștite a fost încercat și nu a schimbat nimic, deci a fost scos. (Cauza a fost găsită în 5.3.0, vezi secțiunea 19.)
 * **Reggae și trap** sunt numărate de două ori prea repede primele 9–13 secunde; bătaia cade totuși pe tobă.
 * **Fără tobe** (acorduri lungi, pauza dinaintea dropului) tempoul e o presupunere.
 * Piesa e sintetizată: o voce adevărată și o înregistrare adevărată sunt mai bogate. **Nimic din acestea nu a fost văzut pe peretele adevărat.**
+
+## 19. Filmul cu piesa de reglaj (5.3.0)
+
+Versiunea 5.2.0, filmată la cabană cu piesa de reglaj, camera întunecată; cele 508 secunde potrivite cu partitura după sunet, fără decalaj de la un capet la altul. Filmul e mic (844×380) și puternic comprimat, benzile sunt supraexpuse, deci lumina s-a citit și de pe lemnul dintre benzi, de pe tavan și de pe peretele cu televizorul.
+
+**Ce e bine.** Mediat peste toate loviturile de tobă mare din părțile cu ritm, lumina panourilor urcă cel mai repede chiar în clipa tobei (0 ms), a capetelor la vreo 30 ms după ea. Benzile albe din film la dropuri sunt supraexpunere: pe lemn lumina e roșie, portocalie, verde.
+
+**Ce nu era bine.**
+
+| Din film, lovituri în părțile cu ritm | Lumina din cameră, cum o vede ochiul |
+|---|---|
+| capete în roșu / albastru / violet | 0,04 / 0,05 / 0,05 |
+| verde / portocaliu și galben | 0,13 / 0,16 |
+| turcoaz | 0,35 |
+
+Aplicația socotea filtrul turcoaz la fel de închis ca pe cel albastru. `filterLight` folosește acum valorile din film. Sunt valori dintr-un singur film, cu expunerea camerei îndreptată numai pentru benzi, deci aproximative.
+
+**Vocea singură.** Cauza: în partea liniștită lumina asculta de voce numai când piesa era socotită lentă, iar mărimea «voce» era atât de domoală încât între două silabe, unde sunetul cade cu 30 dB, scădea de la 1,0 la 0,9. Pe deasupra, tabloul de liniște își schimba singur lumina de patru ori, fără legătură cu muzica. Acum există o mărime rapidă (`MusicSense.word`), iar lumina medie a tabloului e ținută egală.
+
+| În simulare, Noapte, instrument singur: cât merge lumina cu sunetul (1 = perfect) | 5.2.0 | 5.3.0 |
+|---|---|---|
+| Voce | 0,57 | 0,80 |
+| Cor | 0,15 | 0,51 |
+| Sintetizator | 0,10 | 0,75 |
+| Vioară | 0,33 | 0,70 |
+| Pian | 0,23 | 0,30 |
+
+La voce lumina se mișcă acum cu 77 % din medie (înainte 30 %), la sintetizator cu 70 % (înainte 32 %). Pe *Zi* e la fel, în afară de sintetizator, unde câștigul e mai mic (0,17 → 0,33).
+
+În părțile cu ritm simularea dă aceleași valori ca înainte. Teste noi: `LoneVoiceTest`.
+
+**Ce rămâne.** Pianul singur urmează sunetul abia puțin mai bine, iar corul mai slab decât vocea. Reggae și trap sunt tot numărate de două ori prea repede primele 9–13 secunde. **Corecturile din 5.3.0 nu au fost văzute pe peretele adevărat.**

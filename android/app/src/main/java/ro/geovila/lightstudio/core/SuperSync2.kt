@@ -108,7 +108,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     fun takeBlow(): Boolean { val b = blow; blow = false; return b }
     /** 0..1: the music is quiet: a few diffuse lights take the place of the picture, the strokes and most of the heads' light. */
     var lull = 0f; private set
-    val soft = QuietLight(g, seed + 9L); private var softK = 0f; private var lulled = false; private var softWas = soft.kind; private var rain = 0f; private val cm = FloatArray(3); private val cs = FloatArray(3); private val ca = FloatArray(3); private val hue = FloatArray(3)
+    val soft = QuietLight(g, seed + 9L); private var softK = 0f; private var softMean = 0.17f; private var softEven = 1f; private var lulled = false; private var softWas = soft.kind; private var rain = 0f; private val cm = FloatArray(3); private val cs = FloatArray(3); private val ca = FloatArray(3); private val hue = FloatArray(3)
     /** 0..1: how strongly the rhythm drives now ([MusicSense.force]).  Wall and heads take from this one number how far, how fast and how bright they go; there is no list of slow and quick songs. */
     var force = 0f; private set
     private var baseForce = 0f; private var firm = 0f; private var habit = 1f
@@ -338,6 +338,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (lull > 0.6f && soft.kind != softWas) { softWas = soft.kind; if (set.colour > 20 && colourBars >= 6) changeColours() }          // and another picture other colours
         softK += ((if (heard.silent) 0.03f else 0.44f + 0.45f * q) * min(top, 1.1f) * (1f - 0.8f * hushed) - softK) * min(1f, dt * 1.4f)
         if (lull > 0.003f) soft.step(dt, sense.bassNow, if (heard.noteSure > 0.15f) heard.note else -1, 0.8f + 0.6f * q)
+        // a curtain that has moved off, a moon behind the fireplace: how much light there is the music says, not the picture
+        if (lull > 0.003f) { var m = 0f; for (x in soft.light) m += x; softMean += (m / soft.light.size - softMean) * min(1f, dt / 1.5f); softEven = (0.17f / max(0.03f, softMean)).pow(0.7f).coerceIn(0.75f, 2f) }
 
         beatEnv = envelope(beatAge, 0f, HOLD_S, 0.34f * spb); snapEnv *= exp(-dt / spb * 4.5f); whiteNow *= exp(-dt * 3f)
         val sd = exp(-dt * 8f); for (i in spark.indices) spark[i] *= sd
@@ -590,7 +592,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         var avg = 0f; for (i in 0 until NUM_PROFILES * rows) { val o = i * 3; avg += max(mix.d[o], max(mix.d[o + 1], mix.d[o + 2])).coerceIn(0f, 1f) }; avg /= NUM_PROFILES * rows
         baseAvg += (avg - baseAvg) * min(1f, dt * lerp(1.5f, 6f, slow)); val wantGain = (level / max(0.03f, baseAvg)).coerceIn(0.12f, 2.1f); gain += (wantGain - gain) * min(1f, dt * (if (plan != null || wantGain < gain) 14f else 5f))
         // in a soft song the whole wall swells and sinks with the voice, as its last word: whatever the picture does by itself has been evened out above
-        val sung = lerp(1f, 0.5f + 0.85f * sense.voice, slow); val calmSung = lerp(1f, 0.84f + 0.42f * sense.voice, slow)
+        val sung = lerp(1f, 0.5f + 0.85f * sense.voice, slow); val calmSung = lerp(1f, 0.32f + 2f * sense.word, lull)          // a lone voice, a choir, a piano: the quiet light is theirs, at any tempo
         val lack = max(0f, 0.85f * level - gain * baseAvg)          // a few stars leave the wall black: the rest comes as a breathing gradient behind them
         val depth = (if (sense.pulse > 0.3f) (0.12f + 0.5f * q) * sense.pulse * (0.5f + set.bass / 110f) * (1f - 0.6f * slow) else 0.06f).coerceIn(0f, 0.7f).let { lerp(it, max(it, 0.74f), wild) } * (1f - hushed)
         val rest = if (groups == Groups.ALL) 0.35f else 0.62f          // a group that waits is lower than one that breathes
@@ -644,7 +646,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
                 val muddy = if (one) CLEAN * clean * grey else 0f; val back0 = if (muddy > 0.001f) hot / (hot - muddy) else 1f
                 for (ch in 0..2) {
                     val x = if (muddy > 0.001f) (px[ch] - muddy) * back0 else px[ch]; val busy = x + (1f - x) * white * 0.9f
-                    val low = if (lull <= 0.003f) 0f else { val a = softK * calmSung * soft.light[i] * (0.75f + 0.4f * loud) * (cm[ch] + (cs[ch] - cm[ch]) * soft.tone[i]); a + (1f - a) * 1.1f * softK * soft.glint[i] * (0.55f * ca[ch] + 0.45f) }
+                    val low = if (lull <= 0.003f) 0f else { val a = softK * calmSung * softEven * soft.light[i] * (0.75f + 0.4f * loud) * (cm[ch] + (cs[ch] - cm[ch]) * soft.tone[i]); a + (1f - a) * 1.1f * softK * soft.glint[i] * (0.55f * ca[ch] + 0.45f) }
                     out[o + ch] = (busy + (low - busy) * lull).coerceIn(0f, 1f)
                 }
             } }

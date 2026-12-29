@@ -148,7 +148,7 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f; private var faith = 1f
 
-    fun reset() { rise = 0f; crest = 0f; lowLong = -20f; gapN = 0; riseFor = 0f; marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { rise = 0f; crest = 0f; lowLong = -20f; gapN = 0; riseFor = 0f; marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); word = 0f; wordTop = -40f; wordLong = 0f; holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -158,7 +158,7 @@ class MusicSense {
         if (a.silent) {
             clickAge = 9f
             // two seconds are a pause of the song, ten are the end of it: the marks of the next one start afresh
-            rise *= exp(-dt * 2f); force *= exp(-dt * 2f); width *= exp(-dt * 2f); voice *= exp(-dt * 2f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
+            rise *= exp(-dt * 2f); force *= exp(-dt * 2f); width *= exp(-dt * 2f); voice *= exp(-dt * 2f); word *= exp(-dt * 4f); energy *= exp(-dt * 2.2f); raw = energy / 100f; pulse *= exp(-dt * 2f); percussion *= exp(-dt); bassNow *= exp(-dt * 5f); boom *= exp(-dt * 4f); bassHit = 0f; midNow *= exp(-dt * 5f); highNow *= exp(-dt * 5f); body *= exp(-dt * 2f); slope = 0f
             if (a.silenceS > 8f && seconds > 0f) reset()
             store(dt); return
         }
@@ -265,9 +265,14 @@ class MusicSense {
     /** 0..1: how much the voices and the instruments of the middle have to say now, for this song; it swells and sinks with the phrases, not with the drum. */
     var voice = 0f; private set
     private var voiceDb = -60f; private val voiceMark = Percentiles(0.15f, 0.95f, 7f, 14f)
+    /** 0..1: the same from word to word and from tone to tone: up where one begins, half way while it is held, down in the gap to the next. */
+    var word = 0f; private set
+    private var wordTop = -40f; private var wordLong = 0f
     private fun sing(dt: Float, x: SoundDetail?, a: AudioFeatures) {
         val v = if (x == null) midNow else { var s = 0f; for (b in 3..5) s += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); val db = 10f * log10(s + 1e-12f); voiceDb += (db - voiceDb) * min(1f, dt * (if (db > voiceDb) 14f else 4.5f)); voiceMark.feed(voiceDb, dt, if (seconds < 8f) 3f else 1f); voiceMark.of(voiceDb) }
         voice += (v.coerceIn(0f, 1f) - voice) * min(1f, dt * (if (v > voice) 6f else 2.4f))
+        val w = if (x == null) midNow else { var s = 0f; for (b in 2..6) s += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); val db = 10f * log10(s + 1e-12f); wordTop = if (db > wordTop) wordTop + (db - wordTop) * min(1f, dt * 12f) else max(-60f, wordTop - dt * (1f + 0.12f * min(40f, wordTop - db))); (1f + (db - wordTop) / 22f).coerceIn(0f, 1f) * smoothstep(-66f, -54f, db) }
+        wordLong += (w - wordLong) * min(1f, dt / 0.7f); val y = (0.6f * w + 0.9f * max(0f, w - wordLong)).coerceIn(0f, 1f); word += (y - word) * min(1f, dt * (if (y > word) 14f else 5f))
     }
     private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
     /** Bars that sound like those one, two, four or eight bars ago. */

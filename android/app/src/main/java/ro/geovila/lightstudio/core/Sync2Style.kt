@@ -98,8 +98,21 @@ fun looksBright(rgb: Int): Float = (0.30f * (rgb shr 16 and 255) + 0.59f * (rgb 
 /** What a colour is multiplied with so that a blue evening is not a dark one. */
 fun eyeGain(rgb: Int): Float = (0.46f / (0.16f + looksBright(rgb))).coerceIn(0.78f, 1.25f)
 
-/** How much of its light a beam may give through a filter of this colour: yellow lets nearly everything through and is as hard on the eyes as white, blue and red are not. */
-fun filterLight(rgb: Int): Float = 1f - 0.4f * smoothstep(0.55f, 0.9f, looksBright(rgb))
+/**
+ * How much of its light a beam may give through a filter of this colour.  On a film of the room (December 2026) the same stroke lit it, as the eye
+ * sees it, 0.05 in red, blue and violet, 0.13 in green, 0.16 in orange and yellow and 0.35 in turquoise: what lets more through is held back.
+ */
+fun filterLight(rgb: Int): Float {
+    val r = (rgb shr 16 and 255) / 255f; val g = (rgb shr 8 and 255) / 255f; val b = (rgb and 255) / 255f; val top = max(r, max(g, b)); val low = min(r, min(g, b)); val d = top - low
+    if (d < 0.02f) return FILTER_WHITE
+    val hue = 60f * (if (top == r) ((g - b) / d + 6f) % 6f else if (top == g) (b - r) / d + 2f else (r - g) / d + 4f)
+    var i = 0; while (i < FILTER_HUE.size - 2 && hue > FILTER_HUE[i + 1]) i++
+    val u = ((hue - FILTER_HUE[i]) / (FILTER_HUE[i + 1] - FILTER_HUE[i])).coerceIn(0f, 1f); val k = FILTER_LIGHT[i] + (FILTER_LIGHT[i + 1] - FILTER_LIGHT[i]) * u
+    return FILTER_WHITE + (k - FILTER_WHITE) * smoothstep(0f, 0.5f, d / top)
+}
+private const val FILTER_WHITE = 0.6f
+private val FILTER_HUE = floatArrayOf(0f, 15f, 32f, 55f, 90f, 135f, 165f, 180f, 195f, 210f, 225f, 360f)
+private val FILTER_LIGHT = floatArrayOf(1f, 1f, 0.9f, 0.6f, 0.7f, 0.85f, 0.6f, 0.45f, 0.45f, 0.7f, 1f, 1f)
 
 /** What the colour wheel can really show of a colour, 0 = something else, 1 = that very one; white filters nobody has named count as white. */
 fun wheelFit(wheel: List<WheelSlot>, rgb: Int): Float {
