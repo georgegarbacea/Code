@@ -269,7 +269,7 @@ class EffectSelector(seed: Long) {
         if (n.slow > 0.05f) { val hasty = 0.6f * max(0, c.motionSpeed - 35) + 0.25f * max(0, c.swing - 45); if (hasty > 0f) out += "prea alert" to -n.slow * hasty
             if (c.effectFamily == EffectFamily.BLOCKS || c.effectFamily == EffectFamily.PULSE && c.effectId !in TENDER || c.effectId in LOUD) out += "de club" to -24f * n.slow }
         // what has hardly been seen this evening gets its chance, as long as it fits
-        val rare = (-6f * variety * memory.ahead(c.effectId)).coerceIn(-14f, 8f) + 4f * variety * (if (memory.plays(c.effectId) == 0) 1f else 0f); if (abs(rare) > 0.3f) out += (if (rare > 0f) "rar folosit" else "des folosit") to rare
+        val often = memory.ahead(c.effectId); val rare = (-6f * variety * often - 4f * variety * max(0f, often - 2f).pow(2)).coerceIn(-34f, 8f) + 4f * variety * (if (memory.plays(c.effectId) == 0) 1f else 0f); if (abs(rare) > 0.3f) out += (if (rare > 0f) "rar folosit" else "des folosit") to rare
         if (n.forDrop) out += "drop" to (if (c.canBeDropEffect) 14f else -6f)
         if (n.likes.isNotEmpty()) out += "direcție" to (if (c.motionDirection in n.likes) 8f else 0f)
         return out
