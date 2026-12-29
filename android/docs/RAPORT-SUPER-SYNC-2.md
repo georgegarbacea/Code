@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.1.0)
+# Super Sync 2.0 – raport de performanță (5.2.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -603,3 +603,27 @@ La piesa știută de aplicație aceeași culoare ține cel mult 34 s la Lady Gag
 * **La Sandstorm locul sunetului se deosebește puțin de întâmplare**, iar în timpul fulgerelor din «La maxim» deloc: acolo tot peretele bate odată.
 * **La schimbarea culorii capetele rămân în urmă 2–4 secunde**: filtrele se mișcă pe întuneric, nu mai des decât le face bine motorului. De aici vin cele mai multe nepotriviri rămase.
 * **Partea liniștită e ziua mai puțin luminoasă decât înainte**, ca dropul să se vadă.
+
+## 18. Piesa de reglaj (5.2.0)
+
+**De ce.** Într-un film sau într-o piesă de pe YouTube nu se știe sigur ce sună în fiecare clipă. Piesa de reglaj e scrisă de noi (`tools/test_song.py`, 8 minute și jumătate): 22 de părți de la 60 la 174 de bătăi pe minut, printre ele disco, latino, rock, trap, techno, vals, horă, manele, balcanic, reggae, hip-hop și jazz, apoi zece instrumente singure și douăsprezece trepte de la bas la cinele. Partitura spune la miimea de secundă ce sună, iar lumina din simulare e pusă lângă ea.
+
+**Ce a ieșit la 5.1.0.** Amândouă dropurile găsite, lumina pe tobă la cel mult 33 ms în părțile de club. Dar numărătoarea avea nevoie de vreo 8 secunde ca să prindă ritmul unei părți noi; după o parte lentă, una de club era numărată pe jumătate 13–14 secunde, iar techno și aproape toată hora rămâneau așa, cu forța ritmului crezută 0,25 și 0,5 în loc de aproape 1.
+
+**Ce s-a schimbat.** (1) Ultimele 3,6 secunde sunt ascultate și singure; când se repetă limpede în alt ritm decât cel crezut, de două ori la rând, ce a fost înainte e uitat. (2) Când toba mare e pe cel puțin șapte din ultimele opt bătăi, la fel de tare, numărul nu se mai înjumătățește.
+
+| Numai numărătoarea, în simulare, fără părțile fără tobe | 5.1.0 | 5.2.0 |
+|---|---|---|
+| Piesa de reglaj: timpul petrecut exact pe bătaie | 49 % | 74 % |
+| Aceleași părți amestecate, alt tempo (nu s-a reglat pe ele): prima / a doua | 41 / 38 % | 66 / 69 % |
+| Ritmul unei părți noi e prins după (mediană), în cele trei | 8,2 / 9,7 / 11,5 s | 3,4 / 4,2 / 3,2 s |
+| Forța ritmului la techno / la horă | 0,25 / 0,50 | 0,85 / 0,95 |
+
+Pe sunetul celor șase filme mai vechi tempoul numărat a rămas practic același. Testul `straightIntoAnotherSong` cade pe codul din 5.1.0 (14,5 s de la baladă la house) și trece acum (2,2 s).
+
+**Ce nu merge încă.**
+
+* **O voce singură, corul sau sintetizatorul singur abia mișcă lumina** (4–40 % din medie, față de 180–250 % la bas și la toba mare). Un răspuns mai repede în părțile liniștite a fost încercat și nu a schimbat nimic, deci a fost scos; cauza nu e încă găsită.
+* **Reggae și trap** sunt numărate de două ori prea repede primele 9–13 secunde; bătaia cade totuși pe tobă.
+* **Fără tobe** (acorduri lungi, pauza dinaintea dropului) tempoul e o presupunere.
+* Piesa e sintetizată: o voce adevărată și o înregistrare adevărată sunt mai bogate. **Nimic din acestea nu a fost văzut pe peretele adevărat.**

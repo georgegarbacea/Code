@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 5.1.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 5.2.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -136,3 +136,12 @@ Pentru siguranță aș alege varianta în care capetele se sting; se poate face 
 * Peste 162 de bătăi pe minut nu fiecare bătaie primește o lovitură întreagă: cel mult 3 clipiri pe secundă, pentru ochi. Efectele **Levels MAX** și **Levels Color** nu respectă limita aceasta; ele se pornesc numai de mână.
 * Vorbitul foarte tare lângă telefon poate trece circa 20 de secunde drept muzică.
 * Mașina de fum nu e comandată de Super Sync.
+
+## Piesa de reglaj
+
+`python3 tools/test_song.py DOSAR` scrie `piesa.wav` și `piesa.json` (ce sună și când, în secunde). Piesa e compusă și sintetizată de script; nu conține înregistrări ale altora.
+
+1. Pornește Super Sync 2.0, apoi piesa, de la început, din telefonul cu aplicația.
+2. Filmează tot peretele și capetele, din același loc, fără să miști telefonul. Cele trei bipuri de la început și de la sfârșit potrivesc filmul cu partitura.
+3. O dată pe *Noapte*, cu camera întunecată; o dată pe *Zi*. «La maxim» oprit la amândouă.
+4. Ține minte că aplicația învață piesa: la a doua ascultare o știe. Pentru prima ascultare șterge piesa din lista celor ținute minte.

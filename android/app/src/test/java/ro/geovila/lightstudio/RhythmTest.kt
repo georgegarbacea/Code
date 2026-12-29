@@ -32,9 +32,9 @@ class Genre(val name: String, val bpm: Float, val meter: Int, val kick: List<Flo
     }
 
     /** Feeds the whole song, hop by hop; [noise] > 0 = through a microphone in a noisy room. */
-    fun play(noise: Float, see: (Float, AudioFeatures) -> Unit) {
-        val sr = 44100; val an = AudioAnalyzer(sr, 512); an.adaptive = noise > 0f; if (noise > 0f) an.ambientDb = 20 * log10(noise)
-        val rnd = java.util.Random(3); val spb = 60f / bpm; val total = ((LENGTH / (spb * meter)).toInt() * meter * spb * sr).toInt(); val buf = FloatArray(512); var n = 0; var pn = 0f; val w = 2 * PI.toFloat()
+    fun play(noise: Float, an: AudioAnalyzer = AudioAnalyzer(44100, 512), from: Float = 0f, until: Float = LENGTH, see: (Float, AudioFeatures) -> Unit) {
+        val sr = 44100; an.adaptive = noise > 0f; if (noise > 0f) an.ambientDb = 20 * log10(noise)
+        val rnd = java.util.Random(3); val spb = 60f / bpm; val total = ((until / (spb * meter)).toInt() * meter * spb * sr).toInt(); val buf = FloatArray(512); var n = ((from / (spb * meter)).toInt() * meter * spb * sr).toInt(); var pn = 0f; val w = 2 * PI.toFloat()
         while (n < total) {
             for (i in 0 until 512) {
                 val t = n / sr.toFloat(); val b = t / spb; val inBar = b % meter; val bar = (b / meter).toInt(); val ch = chorus(t); val intro = t < 8f; var s = 0f
@@ -58,6 +58,18 @@ class Genre(val name: String, val bpm: Float, val meter: Int, val kick: List<Flo
 
 /** The beat, the first beat of the bar and the parts of the song, on nine kinds of music, from the phone and through a microphone. */
 class RhythmTest {
+    /** A party goes from a slow song straight into a quick one and back: the new beat is counted within a few seconds, and never half as fast where a bass drum is on every beat. */
+    @Test fun straightIntoAnotherSong() {
+        val techno = Genre("techno", 132f, 4, listOf(0f, 1f, 2f, 3f), listOf(), listOf(), listOf(0.25f, 0.5f, 0.75f, 1.25f, 1.5f, 1.75f, 2.25f, 2.5f, 2.75f, 3.25f, 3.5f, 3.75f)); fun of(n: String) = Genre.ALL.first { it.name == n }
+        val an = AudioAnalyzer(44100, 512); val told = ArrayList<String>(); val late = ArrayList<Float>()
+        for (g in listOf(of("balada"), of("house"), of("pop"), techno, of("balada"), techno, of("rock"), of("house"))) {
+            var first = -1f; var good = 0; var all = 0; var t0 = -1f; val far = if (told.isEmpty()) 34f else 28f
+            g.play(0f, an, 10f, far) { t, a -> if (t0 < 0f) t0 = t; val ok = abs(a.bpm / g.bpm - 1f) < 0.04f; if (ok && first < 0f) first = t - t0; if (t - t0 > 9f) { all++; if (ok) good++ } }
+            told += "%s %.1f s, then %d%%".format(g.name, first, 100 * good / all); if (told.size > 1) late += if (first < 0f) 99f else first; assertTrue("${g.name}: $told", good > 0.9f * all)
+        }
+        println("SYNC straight into another song: $told"); assertTrue("too late: $told", late.max() < 7.5f && late.average() < 5f)
+    }
+
     class Score(val name: String, val tempo: Int, val onBeat: Int, val late: Float, val ones: Int, val chorus: Int, val verse: Int, val meter: Int, val drops: Int)
 
     private fun score(g: Genre, noise: Float): Score {

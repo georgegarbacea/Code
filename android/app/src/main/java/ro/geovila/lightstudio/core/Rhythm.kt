@@ -142,6 +142,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         m /= n
         if (mx <= 1e-6f || quiet > fr) { confidence *= 0.9f; regular *= 0.9f; return }
         drum()
+        if (another()) { afresh(); m = env.sum() / n }
         cache.clear()
         val a0 = ac(0, m); if (a0 <= 0f) return
         var best = 0; var bs = -1f; var bv = 0f
@@ -170,16 +171,56 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
             val fast = if (raw < 88f) 2f * raw else raw; val drum = dev[0] > 0.25f * drumTop
             if (fast !in 104f..176f) { lone = 0f; looks = 0; ballad = false } else if (drum) {
                 val v = places(fr * 60f / fast); lone += (v - lone) * max(0.07f, 1f / ++looks); if (looks >= 8) { if (lone > 0.56f) ballad = true else if (lone < 0.3f) ballad = false } }
+            // a bass drum on every beat of the quick count: nobody dances to that half as fast, whatever the bars look like
+            if (evenly(fr * 60f / (if (raw < 91f) 2f * raw else raw))) { ballad = false; lone = 0f; looks = 0; thin = 0; half = false; if (raw < 91f) steady = min(6, steady + 1) } else if (raw < 91f) steady = max(0, steady - 1)
+            if (raw >= 91f) steady = 0
             // a slow song counted twice too fast (every second "beat" is empty, and no snare answers there) is counted slowly
             if (raw > 126f) { val e = every(fr * 60f / raw); thin = (thin + (if (e < 0.5f && !(fast in 104f..176f && drum && answered)) 1 else if (e > 0.62f || answered) -1 else 0)).coerceIn(-6, 6) } else { thin = 0; half = false }
             if (thin >= 5) half = true else if (thin <= -5) half = false
-            val nb = if (half || ballad && raw >= 88f) raw / 2f else raw
+            val nb = if (half || ballad && raw >= 88f) raw / 2f else if (steady >= 3) 2f * raw else raw
             val leap = bpm == 0f || abs(nb / bpm - 1f) > 0.06f
             bpm = if (leap) nb else bpm + (nb - bpm) * 0.5f
             period = fr * 60f / bpm
             if (leap) { locked = false; forget() }
         }
         confidence = (conf * 1.6f).coerceIn(0f, 1f)
+    }
+
+    /** The bass drum was on at least seven of the last eight beats of period [p], one like the other. */
+    private fun evenly(p: Float): Boolean {
+        val r = (p * 0.07f).toInt().coerceIn(2, 4)
+        for (k in DEAF until DEAF + p.toInt() + 1) {
+            var c = 0; var a = 0f; var b = 0f
+            for (j in 0..7) { var v = 0f; val at = (k + j * p).toInt(); if (at + r >= n) return false; for (q in -r..r) v = max(v, drumE[((pos - 1 - at - q) % n + n) % n]); if (v > EVEN) c++; if (j % 2 == 0) a += v else b += v }
+            if (c >= 7 && min(a, b) > 0.7f * max(a, b)) return true
+        }
+        return false
+    }
+
+    /**
+     * Is this another song than a few seconds ago?  The last [FRESH_S] seconds are looked at alone: when they come back at a
+     * tempo that has nothing to do with the one believed, and clearly better than at that one, several times running, what
+     * was heard before only stands in the way.
+     */
+    private fun another(): Boolean {
+        val c = min((FRESH_S * fr).toInt(), min(n, filled)); if (c < 0.95f * FRESH_S * fr || bpm <= 0f) { moved = 0; return false }
+        val x = FloatArray(c) { at0(it) }; val m = x.sum() / c; for (i in x.indices) x[i] -= m
+        val ac = FloatArray((c * 0.72f).toInt()) { l -> var v = 0f; for (j in 0 until c - l) v += x[j] * x[j + l]; v * c / (c - l) }; val a0 = ac[0]; if (a0 <= 0f) return false
+        fun of(lag: Float): Float { val l = lag.toInt(); if (l + 1 >= ac.size) return Float.NaN; val w = lag - l; return (ac[l] * (1 - w) + ac[l + 1] * w) / a0 }
+        fun score(b: Float): Float { val lag = fr * 60f / b; val v = of(lag); val v2 = of(2 * lag).let { if (it.isNaN()) v else it }; val v3 = of(3 * lag).let { if (it.isNaN()) v2 else it }; val v4 = of(4 * lag).let { if (it.isNaN()) v2 else it }
+            return (v + 0.3f * v2 + 0.9f * max(v3, v4) + 0.15f * of(lag / 2)) * exp(-0.5 * ((ln(b / 122.0) / ln(2.0)) / 0.9).pow(2.0)).toFloat() }
+        var b1 = 0f; var s1 = 0f; for (i in 0..120) { val s = score(66f + i); if (s > s1) { s1 = s; b1 = 66f + i } }
+        // the tempo believed, in all the ways it may be counted
+        var s0 = 0f; for (k in floatArrayOf(0.5f, 1f, 2f)) for (d in -2..2) { val b = bpm * k * (1f + 0.008f * d); if (b in 60f..190f) s0 = max(s0, score(b)) }
+        val r = b1 / bpm; val same = floatArrayOf(0.5f, 1f, 2f).any { abs(r / it - 1f) < 0.045f }; val kin = floatArrayOf(0.75f, 1.5f, 4f / 3f, 2f / 3f).any { abs(r / it - 1f) < 0.03f }
+        moved = if (!same && s1 > OTHER_MIN && s1 > (if (kin) OTHER_KIN else OTHER) * s0) moved + 1 else max(0, moved - 1)
+        return moved >= OTHER_N
+    }
+    private var moved = 0; private var steady = 0
+
+    private fun afresh() {
+        val c = (FRESH_S * fr).toInt(); for (j in c until n) { val i = ((pos - 1 - j) % n + n) % n; env[i] = 0f; side[i] = 0f; lowE[i] = 0f; midE[i] = 0f; drumE[i] = 0f }
+        hist.fill(0f); moved = 0; steady = 0; thin = 0; half = false; lone = 0f; looks = 0; ballad = false
     }
 
     private var thin = 0; private var half = false
@@ -289,5 +330,8 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         return o
     }
 
-    companion object { private const val BARS = 52; private const val DEAF = 9; const val SHAPE = 24 }
+    companion object { private const val BARS = 52; private const val DEAF = 9; const val SHAPE = 24
+        /** From where on a bass drum counts as heard; how long the look at the last seconds alone is; how much better another tempo must be there, and how much one that is only another way to count the same bar. */
+        private const val EVEN = 0.3f; private const val FRESH_S = 3.6f; private const val OTHER = 1.3f; private const val OTHER_KIN = 1.6f; private const val OTHER_MIN = 0.6f; private const val OTHER_N = 2
+    }
 }
