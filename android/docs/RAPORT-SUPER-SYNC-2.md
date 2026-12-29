@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.6.0)
+# Super Sync 2.0 – raport de performanță (5.7.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -714,3 +714,7 @@ Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e �
 ## 22. Capetele în armonie cu panourile (5.6.0)
 
 **Făcută la cerere fără rularea testelor**, deci fără cifre măsurate. Schimbări: fiecare lovitură de bas e un singur puls, pe panouri și pe capete (în 5.4–5.5 răspundeau mai ales pe rând); lumina capetelor e mai mare; viteza de plimbare și învârtirea modelului sunt cam cu 40 % și 55 % mai mici. Testul `theyTakeTurns` descrie regula veche și trebuie rescris.
+
+## 23. Un singur puls, deschis și închis (5.7.0)
+
+**Făcută la cerere fără rularea testelor**, deci fără cifre măsurate. Filmul cu 5.6.0 arată capete abia vizibile la muzică lentă; proprietarul a văzut panouri care par mereu aprinse la ritm înalt. La ritm puternic toată camera are acum un puls: țintit la 30 ms până sus, 60 ms ținut, apoi scade spre 5 % (panouri) și 3 % (capete). Două pulsuri sunt la cel puțin 0,35 s unul de altul, deci sub trei pe secundă, și nu mai des decât bătaia. La muzică lentă lumina capetelor între lovituri e cam cu jumătate mai mare. La crescendo pulsul rămâne cel vechi.
