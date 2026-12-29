@@ -146,6 +146,8 @@ class HeadChoreographer(private val count: Int) {
     private var risen = false; private val stay = FloatArray(count)
     /** Seconds all heads have been standing straight up without moving. */
     var upFor = 0f; private set
+    /** 0..1: they set off and stop without the eye noticing where, as in the elegant party: at most [SOFT] degrees a second more each second. */
+    var gentle = 0f
     fun begin(m: HeadMove, beat: Float, mirrored: Boolean, overhead: Boolean = false) { ceiling = overhead; move = m; begun = beat; last = Float.NaN; flip = if (mirrored) -1f else 1f; turn++; down = when (m.surface) { Surface.WALL -> false; Surface.CEILING -> true; Surface.TURNS -> turn % 2 == 0 } }
 
     /** [beat] = the clock of the music, [size] 0..1 how far, [hold] = the figure stands still for now, [calm] 0..1 = how softly the motors follow, [lead] = seconds the orders go out early, [brave] 0..1 = speed counts more than the exact figure,
@@ -205,7 +207,7 @@ class HeadChoreographer(private val count: Int) {
     /** A spring that knows where the target is going, inside the speed and the acceleration of the motor; what it is behind it makes up for with [easy] degrees a second at the most. */
     private fun drive(i: Int, ax: Int, want: Float, dt: Float, top: Float, calm: Float, span: Float, easy: Float = 9999f) {
         val v0 = if (was[i][ax].isNaN()) 0f else ((want - was[i][ax]) / dt).coerceIn(-top, top); was[i][ax] = want
-        val w = 16f - 10f * calm; val most = top / (0.10f + 0.22f * calm)          // from rest to full speed in a tenth of a second at the quickest
+        val w = lerp(16f - 10f * calm, 3f, gentle); val most = (top / (0.10f + 0.22f * calm)).let { lerp(it, min(it, SOFT * (if (ax == 0) 1.6f else 1f) / max(1f, span)), gentle) }          // from rest to full speed in a tenth of a second at the quickest
         val gap = want - pos[i][ax]
         // so fast it may come in and still be able to stop there
         val wish = (v0 + (w * gap).let { g -> val stop = kotlin.math.sqrt(2f * 0.7f * most * abs(gap)).coerceAtMost(easy / max(1f, span)); g.coerceIn(-stop, stop) }).coerceIn(-top, top)
@@ -218,5 +220,5 @@ class HeadChoreographer(private val count: Int) {
     private val spot = FloatArray(2)
     /** Where the figure itself is now, left head and right head (x, y), before the motors and before what is asked for early: the wall is lit from the same numbers. */
     val figure = FloatArray(4)
-    companion object { /** So far from the vertical (degrees) a beam still points straight up. */ const val UP_LEAN = 3f }
+    companion object { const val SOFT = 45f; /** So far from the vertical (degrees) a beam still points straight up. */ const val UP_LEAN = 3f }
 }

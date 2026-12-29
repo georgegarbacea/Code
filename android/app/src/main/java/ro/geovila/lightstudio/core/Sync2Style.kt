@@ -31,6 +31,8 @@ data class Sync2Settings(
     val white: Int = 50,
     /** How bright a white beam may get: open and white it is stronger than the whole wall. 0..100, see [whiteLight]. */
     val headsWhite: Int = 60,
+    /** Great drops in white. Off since 5.4: it is by far the strongest light in the room, and without it the drop belongs to the panels, in their colours. */
+    val whiteDrop: Boolean = false,
     /** The same for a coloured one, see [colourLight]: all its light is in one spot, so even a red beam takes the eyes away from the panels. */
     val headsColour: Int = 75,
     /** How bright the heads are while they rest and only the flower in their beam turns, see [restLight]. */
@@ -87,7 +89,14 @@ class LightPalette(val id: String, val name: String, val main: Int, val second: 
             LightPalette("s2_rose", "Roz și galben", 0xFF2878, 0xFFC400, 0xFFE4F0, 0.6f, 5, 100), LightPalette("s2_forest", "Verde și cyan", 0x00E838, 0x00B8FF, 0xE0FFE8, -0.3f, 15, 100),
             LightPalette("s2_flag", "Roșu, galben și albastru", 0xFF1818, 0xFFC800, 0x0050FF, 0.5f, 25, 100), LightPalette("s2_all", "Toate culorile", 0xFF2000, 0x0070FF, 0xFFFFFF, 0f, 0, 100, true),
         )
-        fun byId(id: String) = ALL.firstOrNull { it.id == id }
+        /** For the elegant party: two colours that lie opposite each other on the circle. */
+        val PARTY = listOf(
+            LightPalette("pt_night", "Albastru și chihlimbar", 0x0A3CFF, 0xFF8A00, 0x70A0FF, 0f, 0, 100), LightPalette("pt_violet", "Violet și auriu", 0x6A00FF, 0xFFC800, 0xB080FF, 0f, 0, 100),
+            LightPalette("pt_sea", "Turcoaz și coral", 0x00D8C0, 0xFF4020, 0x90FFF0, 0f, 0, 100), LightPalette("pt_rose", "Magenta și smarald", 0xFF0090, 0x00E070, 0xFF90D0, 0f, 0, 100),
+            LightPalette("pt_sky", "Azur și roșu", 0x00A8FF, 0xFF2A00, 0x90D8FF, 0f, 0, 100), LightPalette("pt_amber", "Chihlimbar și albastru", 0xFF8A00, 0x0A3CFF, 0xFFD090, 0f, 0, 100),
+            LightPalette("pt_wine", "Purpuriu și verde", 0xB400FF, 0x40E830, 0xE0A0FF, 0f, 0, 100), LightPalette("pt_ruby", "Rubiniu și turcoaz", 0xFF1040, 0x00D8C0, 0xFF90A0, 0f, 0, 100),
+        )
+        fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: PARTY.firstOrNull { it.id == id }
         /** Which sixth of the circle: red, orange and yellow, green, cyan, blue, violet and pink; -1 = white. */
         fun part(rgb: Int): Int { val c = floatArrayOf((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f); if (satOf(c) < 0.45f) return -1; val h = hueOf(c) * 360f; return when { h < 16f || h >= 346f -> 0; h < 72f -> 1; h < 160f -> 2; h < 200f -> 3; h < 255f -> 4; else -> 5 } }
     }

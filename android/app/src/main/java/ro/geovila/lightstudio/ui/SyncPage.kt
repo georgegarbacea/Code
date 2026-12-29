@@ -246,8 +246,9 @@ private fun ShowTab(st: ShowState, live: Boolean) {
             Hint("Până pe la jumătate: la ritm slab și mediu capetele plutesc încet și se învârte modelul din rază, ca o floare; la ritm puternic se mișcă și ele, lin, iar la drop mai larg. La capăt: prin toată camera, repede.")
             LabeledSlider("Lumina capetelor la ritm lent", s.headsRest.toFloat(), 0f..100f, if (s.headsRest < 35) "stinsă" else if (s.headsRest < 75) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsRest = Math.round(x)) } }
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
-            LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
-            Hint("Albul vine doar la dropurile mari, vreo 4 secunde: capetele stau nemișcate, drept în sus, și clipesc. În rest se plimbă colorat pe tavan. Cu cele două cursoare alegi cât să se vadă capetele, ca să nu acopere panourile.")
+            ToggleRow("Alb la dropurile mari", if (s.whiteDrop) "Capetele stau drept în sus și clipesc alb vreo 4 secunde; e cea mai puternică lumină" else "Oprit = dropul rămâne colorat, iar panourile conduc", s.whiteDrop) { v -> ShowController.editSync2 { it.copy(whiteDrop = v) } }
+            if (s.whiteDrop) LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
+            Hint("Capetele se plimbă colorat pe tavan. Cu cursoarele alegi cât să se vadă, ca să nu acopere panourile.")
         }
     }
     Panel("Cum ți se pare acum?") {
@@ -281,7 +282,7 @@ private fun Styles(st: ShowState, live: Boolean) {
         slide("Varietatea efectelor", s.diversity) { o, v -> o.copy(diversity = v) }
         slide("Schimbarea culorilor", s.colour) { o, v -> o.copy(colour = v) }
         slide("Puterea dropului", s.drop) { o, v -> o.copy(drop = v) }
-        slide("Clipiri pe capete (albe la drop)", s.white) { o, v -> o.copy(white = v) }
+        slide("Clipiri pe capete", s.white) { o, v -> o.copy(white = v) }
         slide("Cât de încărcat e showul", s.complexity) { o, v -> o.copy(complexity = v) }
     }
     Panel("Ce muzică pui?") {

@@ -74,7 +74,7 @@ class PartyStyle(val id: String, val name: String, val palettes: List<String>, v
 enum class StudioPreset(val emoji: String, val label: String, val hint: String) {
     RELAX("🛋️", "Relax", "Lumină caldă · proiectoare stinse"),
     LOUNGE("🌙", "Lounge", "Lent și elegant · gobo pe pereți"),
-    PARTY("🎉", "Party", "Pe ritmul muzicii"),
+    PARTY("🎉", "Party", "Elegant, pe ritmul muzicii"),
     DISCO("🕺", "Disco", "Rapid · prismă și gobo"),
     MANUAL("🎛️", "Manual", "Comanzi tu fiecare proiector"),
     OFF("🌑", "Off", "Totul stins");
@@ -82,7 +82,7 @@ enum class StudioPreset(val emoji: String, val label: String, val hint: String) 
     fun apply(st: ShowState): ShowState = when (this) {
         RELAX -> st.copy(mode = Mode.CHALET, blackout = false)
         LOUNGE -> st.copy(mode = Mode.LOUNGE, blackout = false)
-        PARTY -> st.copy(mode = Mode.PARTY, headFx = "auto", partyStyle = if (st.partyStyle == "disco") "auto" else st.partyStyle, blackout = false)
+        PARTY -> st.copy(mode = Mode.PARTY, headFx = "auto", partyStyle = if (st.partyStyle == "disco" || st.partyStyle == "auto") ELEGANT else st.partyStyle, blackout = false)
         DISCO -> st.copy(mode = Mode.PARTY, headFx = "auto", partyStyle = "disco", blackout = false)
         MANUAL -> st.copy(mode = Mode.DJ, blackout = false)
         OFF -> st.copy(blackout = true)
@@ -616,11 +616,13 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         repeat(full.coerceAtLeast(0)) { layers.removeAt(0) }
     }
 
+    private var askedLast: ShowState? = null; private var playedNow = ShowState(); private var elegant = false; private var pickedTwo: LightPalette? = null
     fun step(dt: Float, sound: AudioFeatures, asked: ShowState): EngineFrame {
         clock += dt
         twinT = if (twin) twinT + dt else 0f
         if (pose) { poseT += dt; poseOut = 0f } else { poseT = 0f; poseOut += dt }
-        val st = if (!twin) asked else twinState
+        if (asked !== askedLast) { askedLast = asked; playedNow = asked.played(); elegant = asked.elegant; pickedTwo = if (elegant && asked.partyPalette != "auto") Palette.byId(asked.partyPalette).let { p -> LightPalette(p.id, p.name, rgbInt(p.rgb(0.05f)), rgbInt(p.rgb(0.5f)), rgbInt(p.rgb(0.8f)), 0f, 0, 100) } else null }
+        val st = if (!twin) playedNow else twinState
         // the statues: the music is paused for a few seconds, which is not the end of the song; the show waits where it was
         if (wall.holding) { thaw = 2.5f; coastPh = lastHeard.beatPhase; coastN = 0 } else thaw -= dt
         val audio = if (wall.holding) lastHeard else if (thaw > 0f && sound.silent && !lastHeard.silent) coast(lastHeard, dt) else sound.also { lastHeard = it }
@@ -650,7 +652,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(48f, 200f); val beats = map.toDrop * a.bpm.coerceIn(48f, 200f) / 60f
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
         stage2.taste = taste
-        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner })
+        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner }, elegant && !twin, st.intensity, pickedTwo)
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue
@@ -703,10 +705,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 if (st.partyPalette != "auto") palName = st.partyPalette
                 }
             }
-            Mode.DJ -> { director.reset(); effId = if (second) stage2.base.effectId else if (st.duo == Duos.SYNC) sync.texture else st.djEffect; palName = if (second) (if (st.djPalette == "auto" || st.djPalette == Duos.byId(Duos.SYNC2)!!.palette) stage2.palette.id else st.djPalette) else st.djPalette; if (second) speed = st.speed * stage2.pace }
+            Mode.DJ -> { director.reset(); effId = if (second) stage2.base.effectId else if (st.duo == Duos.SYNC) sync.texture else st.djEffect; palName = if (second) (if (st.djPalette == "auto" || st.djPalette == Duos.byId(Duos.SYNC2)!!.palette) stage2.worn.id else st.djPalette) else st.djPalette; if (second) speed = st.speed * stage2.pace }
         }
         // a drop that is known: a second of darkness, then the blow – in the lively party modes only
-        val lively0 = map != null && ((st.duo == Duos.SYNC || second) && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
+        val lively0 = map != null && !elegant && ((st.duo == Duos.SYNC || second) && st.mode == Mode.DJ || st.mode == Mode.PARTY && show == null && (if (mood != null) mood.drops && !mood.alwaysOn else !director.style.soft)) && wall.now == null && fx.now == null && !newYear && !st.blackout
         val inDark = lively0 && map!!.toDrop in 0f..(if (second && stage2.one) (66f / a.bpm.coerceIn(82f, 200f)).coerceIn(0.5f, HUSH_S) else HUSH_S) && !a.silent          // Super Sync shows the crescendo until its last beat
         val known = lively0 && map!!.song.storm && (inDark || map.sinceDrop >= 0f && map.part == SongPart.DROP && !a.silent)
         val burst = second && !known && stage2.storm && stage2.k > 0.5f && still < 0.5f && wall.now == null && fx.now == null && !newYear && !st.blackout && !a.silent && !inDark          // Super Sync 2.0 lets the storm loose
@@ -1058,7 +1060,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             val lit = headsOn && cfg.fixtures.getOrNull(i)?.let { fx -> fx.enabled && fx.avoid?.contains(it.px, it.py) != true } != false
             it.copy(dimmer = if (lit) it.dimmer * headsMaster else 0f, ring = if (headsOn) it.ring else 0)
         }
-        return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else info.name, section, styleName,
+        return EngineFrame(preview, shown, universes, dmx, outgoing(dmx), if (newYear) "🎆 ${info.name}" else if (scene != null) "${scene.emoji} ${scene.name}" else if (elegant && stage2.k > 0.5f) stage2.lounge.wave.label else info.name, if (elegant && stage2.k > 0.5f) (if (stage2.lounge.air > 0.5f) "calm" else section) else section, if (elegant) "Petrecere elegantă" else styleName,
             mh.currentProgram, mapper.lastPowerW, director.standby || still > 0.5f, limited, a, moment, figure, if (led) cue.stage else "", effId, pid, fx.now, wall.info, levels.storming)
     }
 

@@ -993,7 +993,7 @@ class CoreTest {
         assertEquals(listOf("RELAX", "LOUNGE", "PARTY", "DISCO", "MANUAL", "OFF"), StudioPreset.entries.map { it.name })
         assertEquals(Mode.CHALET, StudioPreset.RELAX.apply(ShowState()).mode)
         assertTrue(StudioPreset.OFF.apply(ShowState()).blackout)
-        assertEquals("auto", StudioPreset.PARTY.apply(ShowState(partyStyle = "disco")).partyStyle)
+        assertEquals(ELEGANT, StudioPreset.PARTY.apply(ShowState(partyStyle = "disco")).partyStyle)
         assertEquals("techno", StudioPreset.PARTY.apply(ShowState(partyStyle = "techno")).partyStyle)
         // Disco is a full Party style: every effect it names exists
         val disco = Party.STYLES.first { it.id == "disco" }

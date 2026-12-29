@@ -174,7 +174,7 @@ fun PartyStudioScreen(onFun: () -> Unit = {}, onSync: () -> Unit = {}) {
                     for (row in StudioPreset.entries.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (p in row) { val sel = p == preset && !(st.mode == Mode.PARTY && !st.blackout && isDirected(st.partyStyle))
                             Box(Modifier.weight(1f).clip(shape).background(if (sel) Color(0xFF1C1B33) else C.surface).border(1.dp, if (sel) C.violet else Color(0xFF232838), shape)
-                                .clickable { ShowController.setState { val n = p.apply(it); if (p == StudioPreset.PARTY && isDirected(n.partyStyle)) n.copy(partyStyle = "auto") else n } }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                .clickable { ShowController.setState { val n = p.apply(it); if (p == StudioPreset.PARTY && isDirected(n.partyStyle)) n.copy(partyStyle = ro.geovila.lightstudio.core.ELEGANT) else n } }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                 Text(p.label.uppercase(), color = if (sel) C.text else C.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) } }
                     }
                 }

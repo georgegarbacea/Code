@@ -41,7 +41,9 @@ import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
 import ro.geovila.lightstudio.core.TestRecorder
 import ro.geovila.lightstudio.core.Feedback
+import ro.geovila.lightstudio.core.ELEGANT
 import ro.geovila.lightstudio.core.PartyList
+import ro.geovila.lightstudio.core.directed
 import ro.geovila.lightstudio.core.PartySong
 import ro.geovila.lightstudio.core.SongFileReader
 import ro.geovila.lightstudio.core.SongReport
@@ -156,7 +158,7 @@ object ShowController {
             mode = runCatching { Mode.valueOf(prefs.getString("mode", "CHALET")!!) }.getOrDefault(Mode.CHALET),
             brightness = prefs.getFloat("brightness", 0.7f), headsLevel = prefs.getFloat("heads", 1f), master = prefs.getFloat("master", 1f),
             manual = List(maxOf(2, cfg.fixtures.size)) { HeadManual() },
-            warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", "auto")!!,
+            warmKelvin = prefs.getFloat("kelvin", 2700f), partyStyle = prefs.getString("style", ELEGANT)!!.let { if (it == "auto" && !prefs.getBoolean("elegantV1", false)) ELEGANT else it },          // since 5.4 the party begins elegantly; Auto DJ is still there, for whoever picks it
             loungeScene = prefs.getString("scene", "auto")!!, noMusic = prefs.getBoolean("noMusic", false),
             virtualBpm = prefs.getFloat("virtualBpm", 110f),
             source = if (Build.VERSION.SDK_INT < 29) "mic" else if (!prefs.getBoolean("sourceV2", false)) "phone" else prefs.getString("source", "phone")!!,
@@ -198,7 +200,7 @@ object ShowController {
         state.value = s
         app.getSharedPreferences("show", Context.MODE_PRIVATE).edit()
             .putString("mode", s.mode.name).putFloat("brightness", s.before?.brightness ?: s.brightness).putFloat("heads", s.before?.heads ?: s.headsLevel).putFloat("master", s.before?.master ?: s.master)
-            .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putString("scene", s.loungeScene)
+            .putFloat("kelvin", s.warmKelvin).putString("style", s.partyStyle).putBoolean("elegantV1", true).putString("scene", s.loungeScene)
             .putBoolean("noMusic", s.noMusic).putFloat("virtualBpm", s.virtualBpm).putString("source", s.source).putBoolean("sourceV2", true).putInt("lightDelay", s.lightDelayMs)
             .putString("choreo", s.choreo).putFloat("reactivity", s.reactivity).putFloat("diversity", s.diversity).putFloat("transitions", s.transitions)
             .putFloat("complexity", s.complexity).putFloat("headsSpeed", s.headsSpeed).putBoolean("smartPalette", s.smartPalette).putFloat("smooth", s.smooth)
@@ -997,14 +999,14 @@ object ShowController {
             val stEff = if (!live && !useDemo && st.needsMusic) st.copy(noMusic = true) else st
             val song = if (live && !stEff.noMusic) guide.step(mic, dt) else null
             // Super Sync goes on remembering while the ear is open; whatever ends it, the tape is kept
-            val score = if (live && !useDemo && cfg.syncMemory && stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && !stEff.noMusic) keeper.step(mic, dt) else { keeper.end(); null }
+            val score = if (live && !useDemo && cfg.syncMemory && stEff.directed && !stEff.noMusic) keeper.step(mic, dt) else { keeper.end(); null }
             clickTick(now)
             val made = System.nanoTime()
             val fr = synchronized(lock) { engine.song = song; engine.score = score; safeStep(dt, mic, stEff) }
             if (score != null || live) engine.stage2.sense.let { keeper.mood(it.drive, dt, it.force, it.rise) }
             engine.stage2.arrivals.let { if (it != arrivalsPlayed) { arrivalsPlayed = it; if (live) keeper.dropHeard(MusicSense.LASTING_S) } }          // where the bass comes with all its weight the next time is a drop
             engine.stage2.drops.let { if (it != dropsPlayed) { dropsPlayed = it; if (live) { guide.dropHeard(); keeper.dropHeard() } } }          // a song that is being learned gets the drop on its map
-            val directed = stEff.duo == Duos.SYNC2 && stEff.mode == Mode.DJ && engine.stage2.k > 0f
+            val directed = stEff.directed && engine.stage2.k > 0f
             val view = if (!directed || !uiVisible && trace == null) null else if (viewN++ % 6 == 0 || lastView == null) engine.stage2.view() else lastView      // ten times a second is enough to read
             lastView = view
             trace?.let { tr ->

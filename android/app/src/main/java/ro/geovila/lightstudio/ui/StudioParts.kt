@@ -305,7 +305,7 @@ fun FavouritesRow(onSave: () -> Unit) {
         dismissButton = { TextButton({ ask = "" }) { Text("Renunță") } })
 }
 
-fun styleName(id: String): String = when { id == "auto" -> "Auto DJ"; id.startsWith(UserShow.PREFIX) -> id.removePrefix(UserShow.PREFIX); else -> Moods.byId(id)?.name ?: ro.geovila.lightstudio.core.Party.style(id).name }
+fun styleName(id: String): String = when { id == "auto" -> "Auto DJ"; id == ro.geovila.lightstudio.core.ELEGANT -> "Petrecere elegantă"; id.startsWith(UserShow.PREFIX) -> id.removePrefix(UserShow.PREFIX); else -> Moods.byId(id)?.name ?: ro.geovila.lightstudio.core.Party.style(id).name }
 
 @Composable
 fun FavouriteDialog(onClose: () -> Unit) {

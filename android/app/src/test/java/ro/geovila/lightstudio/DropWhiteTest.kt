@@ -36,7 +36,7 @@ class DropWhiteTest {
 
     @Test fun whiteOnlyAtTheDropStraightUpAndStill() {
         val s = ReplayLab.club(); val x = sound(s); val cfg = geo(); assertTrue(roomReady(cfg))
-        val got = listOf(true, false).parallelStream().map { mx -> var n = 0L; val k = ScoreKeeper { ++n }; val st = ReplayLab.state(if (mx) ReplayLab.lively else Sync2Settings()).copy(syncMax = mx); val a = play(x, s.drops, cfg, st, k); k.end(); mx to listOf(a, play(x, s.drops, cfg, st, k)) }.toList()
+        val got = listOf(true, false).parallelStream().map { mx -> var n = 0L; val k = ScoreKeeper { ++n }; val st = ReplayLab.state((if (mx) ReplayLab.lively else Sync2Settings()).copy(whiteDrop = true)).copy(syncMax = mx); val a = play(x, s.drops, cfg, st, k); k.end(); mx to listOf(a, play(x, s.drops, cfg, st, k)) }.toList()
         for ((mx, l) in got) for ((i, r) in l.withIndex()) println("SYNC white max=$mx ${if (i == 0) "first time" else "known"}: lit ${r.whiteN} lean ${r.lean} speed ${r.speed} top ${r.top} elsewhere ${r.stray}, after the drop ${r.first} to ${r.last}, first blow ${r.firstBlow}, flashes ${r.mostWhite} of ${r.most} | colour: ceiling ${r.ceiling} wall ${r.wall}, ${60f * r.way / max(1, r.n)}°/s, colours ${r.colours.size} at most ${r.tint}, drops ${r.drops}")
         for ((mx, l) in got) for ((i, r) in l.withIndex()) { val w = "max=$mx known=${i == 1}"
             assertTrue("$w: white at both drops ${r.first}", r.first.size == 2 && r.whiteN > 40); assertEquals("$w: nowhere else", 0, r.stray); assertEquals("open", 0, r.gobo)
@@ -45,6 +45,14 @@ class DropWhiteTest {
             assertTrue("$w: the first blow has light: ${r.firstBlow}", r.firstBlow > 0.44f); assertTrue("$w: fast as in Levels, but only if it was allowed: ${r.mostWhite} ${r.most}", if (mx) r.mostWhite in 6..18 && r.most <= 18 else r.most <= 3)
             assertTrue("$w: a colour stays below the panels, too: ${r.tint}", r.tint in 0.45f..0.6f)
             assertTrue("$w: in colour over the ceiling: ${r.ceiling} ${r.wall}", r.ceiling > 9 * r.wall && r.ceiling > 300); assertTrue("$w: they wander, finely or through the whole room: ${r.way * 60f / r.n}", r.way * 60f / r.n in (if (mx) 60f..200f else 12f..45f)); assertTrue("$w: ${r.colours.size} colours", r.colours.size >= 3) }
+    }
+
+    /** Since 5.4 a great drop is in the colours of the panels, unless white was switched on. */
+    @Test fun noWhiteUnlessItIsAskedFor() {
+        val s = ReplayLab.club(); val x = sound(s); val cfg = geo()
+        val got = listOf(true, false).parallelStream().map { mx -> var n = 0L; mx to play(x, s.drops, cfg, ReplayLab.state(if (mx) ReplayLab.lively else Sync2Settings()).copy(syncMax = mx), ScoreKeeper { ++n }) }.toList()
+        for ((mx, r) in got) { println("SYNC no white max=$mx: lit ${r.whiteN}, first blow ${r.firstBlow}, flashes ${r.most}, ceiling ${r.ceiling} wall ${r.wall}, colours ${r.colours.size}, at most ${r.tint}, drops ${r.drops}")
+            assertEquals(0, r.whiteN); assertTrue("the drop has light: ${r.firstBlow}", r.firstBlow > 0.44f); assertTrue(r.tint < 0.6f); assertTrue(r.ceiling > 9 * r.wall); assertTrue(r.drops == 2); assertTrue(r.most <= (if (mx) 18 else 3)) }
     }
 
     /** Whoever turns the slider to zero never sees white, a colour picked by hand stays, and a wheel nobody has named still gives light. */

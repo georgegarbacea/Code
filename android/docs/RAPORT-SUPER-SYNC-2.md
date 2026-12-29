@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.3.0)
+# Super Sync 2.0 – raport de performanță (5.4.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -672,3 +672,29 @@ Pe sunetul celor șase filme mai vechi tempoul a rămas practic același.
 **Ce rămâne.** La o piesă auzită prima dată primele secunde sunt o ghicire; cel mai mult durează când piesa dinainte avea exact dublul tempoului. Un sfert din notele de pian și corul care leagă notele se văd slab. **Corecturile din 5.3.0 nu au fost văzute pe peretele adevărat.**
 
 Probele: 272, din care 271 au trecut la rularea întreagă; una de ecran (`swipeToTheSpeaker`) s-a oprit dintr-o eroare a uneltei de testare Compose și a trecut la reluare. La aplauze lumina poate acum clipi de până la trei ori pe secundă (înainte o dată), cât e îngăduit.
+
+## 20. Petrecerea elegantă (5.4.0)
+
+**Ce arăta filmul cu 5.3.0** (o piesă de petrecere, 188 s): capetele stăteau aproape stinse, apoi se aprindeau brusc, de peste 50 de ori mai tare decât de obicei în clipele cu drop. Obositor la o petrecere lungă.
+
+**Ce s-a schimbat.** Modul Party are o regie separată (`PartyShow`), pe același auz și același ceas ca Super Sync 2.0:
+
+* panourile: unsprezece valuri și gradiente, în perechi de culori opuse; un val trece peretele în 16, 8 sau 5,3 bătăi, după cât de vie e muzica, iar în crescendo tot mai repede (8, 4, 3);
+* capetele: zece figuri mici, pe tavan; accelerația e limitată, deci pornesc și se opresc treptat; lumina trece încet de la un cap la celălalt;
+* dialogul: la o lovitură răspund ori panourile, ori un cap; rareori amândouă;
+* culorile și modelele capetelor se schimbă unul după altul, așa că tavanul nu rămâne gol;
+* după circa 55 s de lumină puternică, cel mult 8,5 s de respiro.
+
+**Cifre, numai din simulare** (piesa de probă a testului `PartyShowTest`, patru variante):
+
+| | strofă | refren | club |
+|---|---|---|---|
+| Lumina de fundal a capetelor | 0,19 | 0,14 | 0,10 |
+| Vârful capetelor | 0,47 | 0,51 | 0,59 |
+| Lumina medie a panourilor | 0,15 | 0,22 | 0,29 |
+
+Cea mai rapidă creștere a unui cap: 0,07 din putere pe cadru (1/60 s). La loviturile numărate, panourile și capetele au crescut odată în 2 % din cazuri. Înclinarea capetelor: cel mult 13°/s în piesa de probă. Pe patru înregistrări adevărate (17 minute în total) nu a apărut nicio aprindere bruscă; raza a mers în medie cu 3–4 grade pe secundă.
+
+**Albul la drop.** În Super Sync 2.0 dropul e acum în culorile panourilor: zero cadre cu alb pe capete la dropurile din piesa de probă (`DropWhiteTest`), iar prima lovitură are aceeași lumină ca înainte. Comutatorul «Alb la dropurile mari» îl aduce înapoi.
+
+**Ce nu e sigur.** Nimic din 5.4.0 nu a fost văzut pe peretele adevărat. O strofă care sună aproape la fel de tare ca refrenul poate fi luată drept refren și invers; atunci diferența de lumină dintre ele e mai mică.

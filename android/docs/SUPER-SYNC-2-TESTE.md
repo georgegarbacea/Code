@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 5.3.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 5.4.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -95,6 +95,14 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 5. **Refrenul.** La o piesă cu strofă și refren clare, uită-te dacă la al doilea refren revin culorile primului. În restul piesei culorile trebuie să se schimbe la cel mult 40–50 de secunde.
 6. **Petrecerea pregătită.** *Show*, jos → «Pregătește petrecerea»: alege două-trei piese din telefon și așteaptă «Gata». Pune-le: trebuie să scrie «Știu piesa» după vreo 10 secunde. Merge numai cu fișiere din telefon, nu cu YouTube.
 7. Filmează un minut de Sandstorm și un minut de Gaga, cu telefonul nemișcat și cu tot peretele în cadru, cu sunetul pornit. Trimite-mi-le: numai așa se vede dacă pe perete arată ca în simulare.
+
+## 3f. Petrecerea elegantă, din 5.4 (10 minute)
+
+1. *Party → «🥂 Petrecere elegantă»*, pe *Noapte*. Pune trei piese de petrecere la rând.
+2. Stai unde se dansează. Capetele nu trebuie să te orbească și nu trebuie să se aprindă brusc. Dacă acoperă panourile, coboară «Cât de tare bate culoarea capetelor» (*Show*) și notează cifra.
+3. Uită-te la perete la strofă și la refren: refrenul trebuie să fie mai luminos și valurile mai dese.
+4. La un drop, în Super Sync 2.0: nicio lumină albă pe tavan.
+5. Filmează un minut, cu telefonul nemișcat.
 
 ## 4. Benchmark: Eric Prydz – Opus
 

@@ -57,6 +57,15 @@ object Duos {
 /** Light that flashes fast at full strength may come now: it has a clock, and it needs every frame the heads can take. */
 val ShowState.stormy: Boolean get() = Duos.storms(duo) || syncMax && duo == Duos.SYNC2
 
+/** The elegant party ([PartyShow]): a lounge that becomes a club with the music. */
+const val ELEGANT = "elegant"
+/** It runs, and nobody has given the heads a look or a figure of their own. */
+val ShowState.elegant: Boolean get() = mode == Mode.PARTY && partyStyle == ELEGANT && headFx == "auto" && (choreo == "auto" || choreo == "off")
+/** Super Sync 2.0 listens and leads: by itself or for the elegant party. */
+val ShowState.directed: Boolean get() = mode == Mode.DJ && duo == Duos.SYNC2 || elegant
+/** What the engine really plays: the elegant party is led by the director of Super Sync 2.0, without strobe, storm and white. */
+fun ShowState.played(): ShowState = if (elegant) copy(mode = Mode.DJ, duo = Duos.SYNC2, djPalette = partyPalette, headFx = "auto", choreo = "auto", strobe = false, syncMax = false) else if (partyStyle == ELEGANT) copy(partyStyle = "auto") else this
+
 /** Choosing another mode, effect, look or figure ends the pair: what it had brought along goes back to automatic. */
 fun ShowState.after(old: ShowState): ShowState {
     val n = ended(old).let { if (it.syncMax && it.duo != Duos.SYNC2) it.copy(syncMax = false) else it }; val b = n.before ?: return n

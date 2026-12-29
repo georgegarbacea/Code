@@ -86,6 +86,7 @@ import ro.geovila.lightstudio.core.Effects
 import ro.geovila.lightstudio.core.MhProgram
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.Palette
+import ro.geovila.lightstudio.core.ELEGANT
 import ro.geovila.lightstudio.core.Party
 import ro.geovila.lightstudio.core.Scenes
 
@@ -315,6 +316,12 @@ fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}, onSync: () -
                         MusicSource()
                     }
                     Mode.PARTY -> {
+                        val fine = st.partyStyle == ELEGANT
+                        Panel("Petrecere elegantă") {
+                            Hint("Un lounge care devine club odată cu muzica: valuri line pe panouri în două culori, capetele în mișcări mici pe tavan, fără stroboscop, cu pauze de respiro.")
+                            BigButton(if (fine) "🥂 Merge acum" else "🥂 Alege", Modifier.fillMaxWidth(), height = 46.dp, color = if (fine) C.violet else C.surface2) { ShowController.setState { it.copy(partyStyle = ELEGANT, headFx = "auto", choreo = "auto", partyPalette = "auto") } }
+                            if (fine && st.headFx != "auto") Hint("Capetele fac acum un efect ales de mână. Apasă butonul ca să meargă din nou împreună cu panourile.", warn = true)
+                        }
                         Panel("Moduri inteligente") { MoodGrid() }
                         Panel("Stiluri clasice") {
                             TileGrid(listOf(Triple("auto", "✨", "Auto DJ")) + Party.STYLES.map { Triple(it.id, STYLE_EMOJI[it.id] ?: "🎵", it.name) }, st.partyStyle) { v -> ShowController.setState { it.copy(partyStyle = v, headFx = "auto") } }
