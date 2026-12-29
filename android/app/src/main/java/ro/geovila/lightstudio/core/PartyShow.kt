@@ -165,7 +165,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
 
     /** The light of a beam through a filter that lets [glass] (0.45..1, see [filterLight]) of the usual light through: a tenth to a fifth at rest, about a half at its height. */
     fun head(s: Int, glass: Float, more: Float, much: Float): Float {
-        val rest = lerp(REST_LOW, REST_HIGH, smoothstep(0.4f, 1f, glass) * lerp(0.55f, 1f, club) * (1f - air)); val height = lerp(0.24f, 0.58f, club) * glass.pow(0.7f) * more.coerceIn(1f, 1.5f) * much
+        val rest = lerp(REST_LOW, REST_HIGH, smoothstep(0.4f, 1f, glass) * lerp(0.55f, 1f, club) * (1f - air)); val height = lerp(0.45f, 0.92f, club) * glass.pow(0.7f) * more.coerceIn(1f, 1.5f) * much
         return (rest + max(0f, height - rest) * beam[s]).coerceIn(0f, HEAD_TOP)
     }
     /** How large the figures of the heads are, and how many degrees a second their light travels: it speeds up and slows down within eight beats. */
@@ -178,7 +178,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
         /** Figures that are small, round or swing evenly, and have a mirror image. */
         val FIGURES = listOf(HeadMove.CIRCULAR_ORBIT, HeadMove.COUNTER_ROTATION, HeadMove.DOUBLE_CIRCLE, HeadMove.BUTTERFLY, HeadMove.FIGURE_EIGHT, HeadMove.WAVE_MOTION, HeadMove.PENDULUM, HeadMove.MIRROR_SWEEP, HeadMove.CEILING_WASH, HeadMove.SLOW_DRIFT)
         /** What a beam never goes under while music plays, and never over. */
-        const val REST_LOW = 0.10f; const val REST_HIGH = 0.20f; const val HEAD_TOP = 0.62f
+        const val REST_LOW = 0.17f; const val REST_HIGH = 0.32f; const val HEAD_TOP = 0.95f
         /** After so many seconds of strong light it is time to breathe; so long two colours stay. */
         const val TIRING_S = 55f; const val BREATH_S = 8.5f; const val WORN_S = 36f
         private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q

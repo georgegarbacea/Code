@@ -5,7 +5,7 @@ Aplicația a fost verificată numai în simulare; probele acestea arată cum se 
 
 ## 0. Înainte (2 minute)
 
-1. Instalează versiunea 5.4.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
+1. Instalează versiunea 5.5.0. În *Setări*, apasă **Verifică totul**: panourile și convertorul capetelor trebuie să răspundă.
 2. Capetele: *Heads → Reglaje*, alb în mijlocul peretelui din spatele lor. Dacă unul bate spre oameni, oprește-te aici și refă așezarea lor din *Heads → Reglaje*.
 3. Stai lângă T1. **STINGE TOT** stinge panourile în circa un sfert de secundă și capetele imediat.
 
@@ -101,7 +101,7 @@ fișier; atunci clicurile nu se mai aud la 1,2 secunde și unealta spune că nu 
 1. *Party → «🥂 Petrecere elegantă»*, pe *Noapte*. Pune trei piese de petrecere la rând.
 2. Stai unde se dansează. Capetele nu trebuie să te orbească și nu trebuie să se aprindă brusc. Dacă acoperă panourile, coboară «Cât de tare bate culoarea capetelor» (*Show*) și notează cifra.
 3. Uită-te la perete la strofă și la refren: refrenul trebuie să fie mai luminos și valurile mai dese.
-4. La un drop, în Super Sync 2.0: nicio lumină albă pe tavan.
+4. La un drop mare capetele stau drept în sus și clipesc pe rând, stânga-dreapta, colorat; nicio lumină albă.
 5. Filmează un minut, cu telefonul nemișcat.
 
 ## 4. Benchmark: Eric Prydz – Opus

@@ -527,12 +527,14 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
 
     private companion object {
         const val FLASH_S = 0.6f
+        const val SEAM_S = 0.6f
         /** Styles that are their colours. */
         val SEASONS = setOf("xmas", "whitexmas", "white", "synth", "galaxy")
         /** Pictures that are nothing but bars on black, on purpose. */
         val BARS = setOf("music_bars", "rainbow_bars", "color_organ", "vu_meter")
     }
 
+    private var ledWas = false; private var seamOf = FloatArray(0); private var shownOf = FloatArray(0); private var seamK = 0f
     private fun bleach() { if (snow > 0f) for (i in 0 until mix.d.size / 3) { val o = i * 3; val v = max(mix.d[o], max(mix.d[o + 1], mix.d[o + 2])); for (ch in 0..2) mix.d[o + ch] += (v - mix.d[o + ch]) * snow } }
     private var glowT = 0f; private val glowA = FloatArray(3); private val glowB = FloatArray(3)
     /** The light behind the picture: with the beat in the full passages, climbing with the tension before a drop, breathing in the quiet ones. */
@@ -1042,6 +1044,10 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
         } else {
             if (dayK > 0.003f && !twin && !marking) { if (stage2.k > 0.001f && st.sync2.oneClock && !(levels.stormy && levels.k > 0.02f)) daylight.follow(mix, dayK, stage2.k, dt) else daylight.paint(mix, dayK, soft = levels.stormy && levels.k > 0.02f)
                 if (stage2.k <= 0f && !strobeOk && !(levels.stormy && levels.k > 0.02f)) daylight.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt) }
+            // the director of Super Sync 2.0 comes and goes on a tap: what was on the wall melts into what it wants, half a second long
+            if (second != ledWas) { ledWas = second; if (shownOf.size == mix.d.size && !twin) { seamK = 1f; seamOf = shownOf.copyOf() } }
+            if (seamK > 0f && seamOf.size == mix.d.size) { val q = smoothstep(0f, 1f, seamK); for (i in mix.d.indices) mix.d[i] += (seamOf[i] - mix.d[i]) * q; seamK = max(0f, seamK - dt / SEAM_S) }
+            if (shownOf.size != mix.d.size) shownOf = FloatArray(mix.d.size); mix.d.copyInto(shownOf)
             val first = mapper.map(mix, level * hush * rise)
             universes = if (stage2.guard(mix, level * hush * rise * cfg.safety.maxLedBrightness * mapper.lastScale, dt, levels.stormy && levels.k > 0.02f || second && stage2.racing)) mapper.map(mix, level * hush * rise, mapper.lastScale) else first
             preview = Frame(mix.rows)

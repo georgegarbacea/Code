@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.4.0)
+# Super Sync 2.0 – raport de performanță (5.5.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -698,3 +698,15 @@ Cea mai rapidă creștere a unui cap: 0,07 din putere pe cadru (1/60 s). La lovi
 **Albul la drop.** În Super Sync 2.0 dropul e acum în culorile panourilor: zero cadre cu alb pe capete la dropurile din piesa de probă (`DropWhiteTest`), iar prima lovitură are aceeași lumină ca înainte. Comutatorul «Alb la dropurile mari» îl aduce înapoi.
 
 **Ce nu e sigur.** Nimic din 5.4.0 nu a fost văzut pe peretele adevărat. O strofă care sună aproape la fel de tare ca refrenul poate fi luată drept refren și invers; atunci diferența de lumină dintre ele e mai mică.
+
+## 21. Capete mai puternice, drop colorat (5.5.0)
+
+**Făcută la cerere fără rularea testelor.** Cifrele din secțiunea 20 sunt pentru 5.4.0 și nu mai sunt valabile pentru lumina capetelor. Câteva teste au încă limitele vechi (lumina capetelor, dropul) și trebuie aduse la zi.
+
+Ce arătase rularea întreagă a versiunii 5.4.0: 275 din 278 au trecut. Cele trei:
+
+* trecerea pe «Petrecere elegantă» din alt mod sărea într-un singur cadru, fiindcă limita de clipiri pornea de la întuneric: reparat, verificat pe toate stilurile;
+* fără alb, la drop capetele se mișcau repede câteva secunde: reparat, verificat;
+* potrivirea panourilor cu capetele, o probă de ecran: a trecut la reluare.
+
+Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e țintit la 17–32 % (era 10–20 %) și vârful la cel mult 95 %; în Super Sync 2.0 culoarea capetelor e cu un sfert mai puternică; la drop capetele clipesc pe rând, câte unul pe bătaie. Limita de trei clipiri pe secundă a rămas în cod.

@@ -37,8 +37,8 @@ class FineHeadsTest {
         /** How often the wheels turn, and how much more light there is around it than when it goes down for half a second before and comes back after it. */
         fun edge(from: Double, to: Double): Pair<Int, Float> { var n = 0; var m = 0f; for (i in each(from + 1, to - 1)) if (gobo[i] != gobo[i - 1] || prism[i] != prism[i - 1]) { n++; for (k in 0..24) m = max(m, max(light[i - k] - k / 30f, light[i + k] - k / 30f)) }; return n to m }
     }
-    private fun film(s: LabSong, much: Int, seed: Int, cfg: AppConfig = ReplayLab.mapped()): Film {
-        val e = ShowEngine(cfg, seed); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(headsMove = much)); val buf = FloatArray(735); val n = (s.seconds * 60).toInt() - 1; val r = Film(n); var was = 0
+    private fun film(s: LabSong, much: Int, seed: Int, cfg: AppConfig = ReplayLab.mapped(), white: Boolean = true): Film {
+        val e = ShowEngine(cfg, seed); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(Sync2Settings(headsMove = much, whiteDrop = white)); val buf = FloatArray(735); val n = (s.seconds * 60).toInt() - 1; val r = Film(n); var was = 0
         val fx = cfg.fixtures[0]; val p = cfg.profile(fx.profileId)!!; val back = fx.room.firstOrNull { it.place == "BACK" }
         for (k in 0 until n) { for (i in buf.indices) buf[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(buf), st); val h = f.heads[0]; val (pan, tilt) = FixtureDmx.angles(fx, p, h.px, h.py); val a = Math.toRadians(pan.toDouble()); val l = Math.toRadians((tilt - fx.tiltCenterDeg).toDouble())
             r.x[k] = (sin(l) * sin(a)).toFloat(); r.y[k] = (sin(l) * cos(a)).toFloat(); r.z[k] = cos(l).toFloat(); r.light[k] = h.dimmer; r.gobo[k] = h.gobo; r.prism[k] = h.prism; r.dmx[k] = f.dmx[fx.address - 1 + p.prism - 1].toInt() and 255
@@ -66,6 +66,13 @@ class FineHeadsTest {
         assertTrue("and it turns faster with more rhythm: $wear", wear[1][2] > wear[0][2] + 3f); assertTrue("one picture melts into the next: $edge", edge.all { it.first in 1..5 && it.second < 0.08f })
         assertTrue("at most half of the way, and calmly: ${fine.mean} ${fine.quick} of ${all.mean} ${all.quick}", fine.mean < 0.5f * all.mean && fine.quick < 0.5f * all.quick && fine.jerks <= 6f)
         assertTrue("a drop opens them: $drop", drop.all { it.first.first < 3f } && drop.map { it.second.first }.average() > 1.25 * drop.map { it.second.second }.average()); assertTrue("the slider does what it says: ${none.mean} ${fine.mean} ${all.mean}", none.mean < 0.75f * fine.mean && none.mid < fine.mid && all.mid > fine.mid)
+    }
+
+    /** Without white, as the app comes since 5.4, a drop makes the figures wider, but nobody has to look after a beam that races. */
+    @Test fun aDropWithoutWhiteIsWideAndCalm() {
+        val got = (1..4).toList().parallelStream().map { film(evening(), 35, it, white = false) }.toList().map { f -> val at = f.drops.lastOrNull { it > 130 * 60 }?.let { it / 60.0 } ?: 144.8; Triple(f.speed(at, at + 3.0).first, f.room(at, at + 8.0), f.room(at + 14.0, at + 40.0)) }
+        println("SYNC heads at a drop without white (speed, how wide, as before): $got")
+        assertTrue("$got", got.all { it.first < 45f } && got.map { it.second }.average() > 1.1 * got.map { it.third }.average())
     }
 
     /** The turning prism: as fast as the show asks for, inside the range of the table, and only in the slot that turns. */

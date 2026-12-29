@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  */
 class Daylight(rows: Int) {
     private val mean = FloatArray(3); private var rows = rows
-    private val guards = Array(2) { FlashGuard() }
+    private val guards = Array(2) { FlashGuard() }; private var rested = false
 
     /** [k] 0..1 = how much of it; [soft] = the wall strikes in the dark on purpose, the pauses stay dark. */
     fun paint(mix: Frame, k: Float, soft: Boolean = false) {
@@ -37,7 +37,7 @@ class Daylight(rows: Int) {
      * [share] 0..1 = how much of the wall this show has, the rest is painted as for any other.
      */
     fun follow(mix: Frame, k: Float, share: Float, dt: Float) {
-        rows = mix.rows; if (share < 0.999f) { flat.copyFrom(mix); paint(flat, k) }
+        rows = mix.rows; rested = true; if (share < 0.999f) { flat.copyFrom(mix); paint(flat, k) }
         for (s in 0..1) { val from = s * 6 * rows; val to = from + 6 * rows; var m = 0f
             for (i in from until to) m += top(mix, i); m /= 6 * rows
             slowly[s] = if (slowly[s] < 0f) m else slowly[s] + (m - slowly[s]) * min(1f, dt / (if (m > slowly[s]) 0.9f else 2.2f)); if (m < 0.002f) continue
@@ -56,7 +56,9 @@ class Daylight(rows: Int) {
     fun guard(mix: Frame, scale: Float, dt: Float) {
         for (s in 0..1) { val from = s * 6 * rows * 3; val to = from + 6 * rows * 3; var lin = 0f; var eye = 0f
             for (i in from until to step 3) { val v = (max(mix.d[i], max(mix.d[i + 1], mix.d[i + 2])) * scale).coerceIn(0f, 1f); lin += v * v; eye += FlashGuard.looks(mix.d[i] * scale, mix.d[i + 1] * scale, mix.d[i + 2] * scale) }
+            if (rested) guards[s].pass(0f, lin / (6 * rows), eye / (6 * rows))          // somebody else looked after the light until now
             val f = sqrt(guards[s].step(dt, lin / (6 * rows), bright = eye / (6 * rows))); if (f < 0.999f) for (i in from until to) mix.d[i] *= f }
+        rested = false
     }
 
     companion object {
