@@ -267,12 +267,14 @@ class MusicSense {
     private var voiceDb = -60f; private val voiceMark = Percentiles(0.15f, 0.95f, 7f, 14f)
     /** 0..1: the same from word to word and from tone to tone: up where one begins, half way while it is held, down in the gap to the next. */
     var word = 0f; private set
-    private var wordTop = -40f; private var wordLong = 0f
+    private var wordTop = -40f; private var wordLong = 0f; private val tones = FloatArray(12) { -75f }
     private fun sing(dt: Float, x: SoundDetail?, a: AudioFeatures) {
         val v = if (x == null) midNow else { var s = 0f; for (b in 3..5) s += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); val db = 10f * log10(s + 1e-12f); voiceDb += (db - voiceDb) * min(1f, dt * (if (db > voiceDb) 14f else 4.5f)); voiceMark.feed(voiceDb, dt, if (seconds < 8f) 3f else 1f); voiceMark.of(voiceDb) }
         voice += (v.coerceIn(0f, 1f) - voice) * min(1f, dt * (if (v > voice) 6f else 2.4f))
         val w = if (x == null) midNow else { var s = 0f; for (b in 2..6) s += Math.pow(10.0, x.bandDb[b] / 10.0).toFloat(); val db = 10f * log10(s + 1e-12f); wordTop = if (db > wordTop) wordTop + (db - wordTop) * min(1f, dt * 12f) else max(-60f, wordTop - dt * (1f + 0.12f * min(40f, wordTop - db))); (1f + (db - wordTop) / 22f).coerceIn(0f, 1f) * smoothstep(-66f, -54f, db) }
-        wordLong += (w - wordLong) * min(1f, dt / 0.7f); val y = (0.6f * w + 0.9f * max(0f, w - wordLong)).coerceIn(0f, 1f); word += (y - word) * min(1f, dt * (if (y > word) 14f else 5f))
+        wordLong += (w - wordLong) * min(1f, dt / 0.7f); // a key that is struck while the last ones still sound makes the whole hardly louder, but there is something new at its own height
+        var fresh = 0f; val ds = x?.dozen; if (ds != null) { var top = -90f; for (p in 2..10) top = max(top, ds[p]); for (p in 2..10) { val d = ds[p]; if (d > top - 18f) fresh = max(fresh, (d - tones[p] - 2f) / 10f); tones[p] += (max(d, -75f) - tones[p]) * min(1f, dt / 0.35f) } }
+        val y = (0.6f * w + 0.9f * max(max(0f, w - wordLong), 0.5f * min(1f, fresh) * w)).coerceIn(0f, 1f); word += (y - word) * min(1f, dt * (if (y > word) 14f else 5f))
     }
     private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
     /** Bars that sound like those one, two, four or eight bars ago. */

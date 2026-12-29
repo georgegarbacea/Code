@@ -70,6 +70,16 @@ class RhythmTest {
         println("SYNC straight into another song: $told"); assertTrue("too late: $told", late.max() < 7.5f && late.average() < 5f)
     }
 
+    /** Trap and hip-hop have one snare in four quick beats: they are counted slowly within seconds, and what really is quick is not. */
+    @Test fun theSnareOnThreeIsASlowSong() {
+        fun of(n: String) = Genre.ALL.first { it.name == n }
+        val slow = Genre("trap", 148f, 4, listOf(0f, 1.5f, 2.75f), listOf(2f), listOf(0f), listOf(0f, 1.5f)); val an = AudioAnalyzer(44100, 512); val told = ArrayList<String>(); val late = ArrayList<Float>(); var halved = 0
+        for (g in listOf(of("house"), slow, of("house"), slow, of("rock"), of("dnb"))) { var first = -1f; var t0 = -1f
+            g.play(0f, an, 10f, if (told.isEmpty()) 30f else 24f) { t, a -> if (t0 < 0f) t0 = t; if (abs(a.bpm / g.bpm - 0.5f) < 0.02f) { if (first < 0f) first = t - t0; if (g !== slow) halved++ } }
+            told += "%s half after %.1f s".format(g.name, first); if (g === slow) late += if (first < 0f) 99f else first }
+        println("SYNC the snare on three: $told"); assertTrue("$told", late.max() < 4.7f); assertTrue("quick songs are not halved: $told", halved == 0)
+    }
+
     class Score(val name: String, val tempo: Int, val onBeat: Int, val late: Float, val ones: Int, val chorus: Int, val verse: Int, val meter: Int, val drops: Int)
 
     private fun score(g: Genre, noise: Float): Score {

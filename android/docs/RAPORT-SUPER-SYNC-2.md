@@ -652,14 +652,25 @@ Aplicația socotea filtrul turcoaz la fel de închis ca pe cel albastru. `filter
 
 | În simulare, Noapte, instrument singur: cât merge lumina cu sunetul (1 = perfect) | 5.2.0 | 5.3.0 |
 |---|---|---|
-| Voce | 0,57 | 0,80 |
-| Cor | 0,15 | 0,51 |
-| Sintetizator | 0,10 | 0,75 |
-| Vioară | 0,33 | 0,70 |
-| Pian | 0,23 | 0,30 |
+| Voce | 0,57 | 0,87 |
+| Vioară | 0,33 | 0,83 |
+| Sintetizator | 0,10 | 0,83 |
+| Cor | 0,15 | 0,58 |
+| Pian (note care se sting încet, tăria se schimbă puțin) | 0,23 | 0,20 |
 
-La voce lumina se mișcă acum cu 77 % din medie (înainte 30 %), la sintetizator cu 70 % (înainte 32 %). Pe *Zi* e la fel, în afară de sintetizator, unde câștigul e mai mic (0,17 → 0,33).
+La pian contează atingerea clapei, nu tăria: se văd pe perete 71 % din note (înainte 57 %), iar în «Pian și voce» 70 % (înainte 56 %).
 
-În părțile cu ritm simularea dă aceleași valori ca înainte. Teste noi: `LoneVoiceTest`.
+**Reggae, trap, hip-hop.** Erau numărate întâi de două ori prea repede. Dovada (o singură tobă mică la patru timpi repezi) se strângea într-o secundă, dar era crezută abia după patru. Acum ajunge o secundă și jumătate.
 
-**Ce rămâne.** Pianul singur urmează sunetul abia puțin mai bine, iar corul mai slab decât vocea. Reggae și trap sunt tot numărate de două ori prea repede primele 9–13 secunde. **Corecturile din 5.3.0 nu au fost văzute pe peretele adevărat.**
+| Numai numărătoarea, în simulare | 5.2.0 | 5.3.0 |
+|---|---|---|
+| Exact pe bătaie: piesa de reglaj / cele două amestecuri | 73 / 64 / 68 % | 75 / 67 / 72 % |
+| Trap, prins după (piesa / amestecuri) | 8,6 / 5,7 / 6,4 s | 7,8 / 4,4 / 4,0 s |
+| Reggae | 12,4 / 7,8 / 6,9 s | 10,8 / 7,8 / 4,6 s |
+| Hip-hop | 7,0 / 7,2 / 6,8 s | 7,0 / 6,5 / 4,4 s |
+
+Pe sunetul celor șase filme mai vechi tempoul a rămas practic același.
+
+În celelalte părți cu ritm simularea dă aproape aceleași valori ca înainte. Teste noi: `LoneVoiceTest`, `theSnareOnThreeIsASlowSong`.
+
+**Ce rămâne.** La o piesă auzită prima dată primele secunde sunt o ghicire; cel mai mult durează când piesa dinainte avea exact dublul tempoului. Un sfert din notele de pian și corul care leagă notele se văd slab. **Corecturile din 5.3.0 nu au fost văzute pe peretele adevărat.**

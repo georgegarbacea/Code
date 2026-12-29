@@ -171,13 +171,15 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
             val fast = if (raw < 88f) 2f * raw else raw; val drum = dev[0] > 0.25f * drumTop
             if (fast !in 104f..176f) { lone = 0f; looks = 0; ballad = false } else if (drum) {
                 val v = places(fr * 60f / fast); lone += (v - lone) * max(0.07f, 1f / ++looks); if (looks >= 8) { if (lone > 0.56f) ballad = true else if (lone < 0.3f) ballad = false } }
+            // where one place of the bar stands so far out from the start that nobody would dance the quick count, a second and a half is enough
+            if (fast in 104f..190f && drum) { if (quickAt > 0f && abs(fast / quickAt - 1f) > 0.06f) quickN = 0; quickAt = fast; val was = answered; val v = places(fr * 60f / fast); answered = was; quick = if (quickN++ == 0) v else quick + (v - quick) * 0.35f; if (quickN >= 3 && quick > SOON) hurry = true else if (quickN < 3 || quick < 0.5f) hurry = false } else if (fast !in 104f..190f) { quickN = 0; hurry = false }
             // a bass drum on every beat of the quick count: nobody dances to that half as fast, whatever the bars look like
-            if (evenly(fr * 60f / (if (raw < 91f) 2f * raw else raw))) { ballad = false; lone = 0f; looks = 0; thin = 0; half = false; if (raw < 91f) steady = min(6, steady + 1) } else if (raw < 91f) steady = max(0, steady - 1)
+            if (evenly(fr * 60f / (if (raw < 91f) 2f * raw else raw))) { ballad = false; hurry = false; quickN = 0; lone = 0f; looks = 0; thin = 0; half = false; if (raw < 91f) steady = min(6, steady + 1) } else if (raw < 91f) steady = max(0, steady - 1)
             if (raw >= 91f) steady = 0
             // a slow song counted twice too fast (every second "beat" is empty, and no snare answers there) is counted slowly
             if (raw > 126f) { val e = every(fr * 60f / raw); thin = (thin + (if (e < 0.5f && !(fast in 104f..176f && drum && answered)) 1 else if (e > 0.62f || answered) -1 else 0)).coerceIn(-6, 6) } else { thin = 0; half = false }
             if (thin >= 5) half = true else if (thin <= -5) half = false
-            val nb = if (half || ballad && raw >= 88f) raw / 2f else if (steady >= 3) 2f * raw else raw
+            val nb = if (half || (ballad || hurry) && raw >= 88f) raw / 2f else if (steady >= 3) 2f * raw else raw
             val leap = bpm == 0f || abs(nb / bpm - 1f) > 0.06f
             bpm = if (leap) nb else bpm + (nb - bpm) * 0.5f
             period = fr * 60f / bpm
@@ -220,10 +222,10 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
 
     private fun afresh() {
         val c = (FRESH_S * fr).toInt(); for (j in c until n) { val i = ((pos - 1 - j) % n + n) % n; env[i] = 0f; side[i] = 0f; lowE[i] = 0f; midE[i] = 0f; drumE[i] = 0f }
-        hist.fill(0f); moved = 0; steady = 0; thin = 0; half = false; lone = 0f; looks = 0; ballad = false
+        hist.fill(0f); moved = 0; steady = 0; thin = 0; half = false; lone = 0f; looks = 0; ballad = false; quickN = 0; hurry = false
     }
 
-    private var thin = 0; private var half = false
+    private var thin = 0; private var half = false; private var quick = 0f; private var quickN = 0; private var quickAt = 0f; private var hurry = false
     private var lone = 0f; private var looks = 0; private var ballad = false; private var answered = false; private var drumTop = 0f
     /** The best grid of period [p]: how strong are its weaker beats against its stronger ones, every second one compared? */
     private fun every(p: Float): Float {
@@ -333,5 +335,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     companion object { private const val BARS = 52; private const val DEAF = 9; const val SHAPE = 24
         /** From where on a bass drum counts as heard; how long the look at the last seconds alone is; how much better another tempo must be there, and how much one that is only another way to count the same bar. */
         private const val EVEN = 0.3f; private const val FRESH_S = 3.6f; private const val OTHER = 1.3f; private const val OTHER_KIN = 1.6f; private const val OTHER_MIN = 0.6f; private const val OTHER_N = 2
+        /** So clearly must one place of the bar stand out ([places]) that a song is counted slowly at once. */
+        private const val SOON = 0.86f
     }
 }
