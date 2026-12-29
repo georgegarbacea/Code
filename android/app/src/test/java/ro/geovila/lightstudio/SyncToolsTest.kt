@@ -55,6 +55,19 @@ class SyncToolsTest {
         println("SYNC file: known again after, off by (s) $known"); for ((found, off) in known) { assertTrue("known after $found s", found in 0f..46f); assertTrue("off by $off s", off < 0.6f) }
     }
 
+    /** A list for the party: what the files taught goes into the memory, and in the evening the song is known from its first half minute on. */
+    @Test fun aListForTheParty() {
+        val s = ReplayLab.club(126.0); val rate = 44100; val r = SongFileReader("proba", rate, Sync2Settings(), installedConfig()); val x = FloatArray(4096); var k = 0L; val end = (s.seconds * rate).toLong()
+        while (k < end) { val n = minOf(x.size.toLong(), end - k).toInt(); for (i in 0 until n) x[i] = s.at((k + i) / rate.toDouble()); r.feed(x, n); k += n }
+        val out = r.finish(); assertTrue("something was learned: ${out.scores.map { it.seconds }}", out.scores.sumOf { it.seconds.toDouble() } > 0.85 * s.seconds)
+        val saved = ArrayList<SongScore>(); val keeper = ScoreKeeper().also { it.onSave = { z -> saved += z } }; keeper.adopt(out.scores); assertEquals(out.scores.size, saved.size); assertEquals(out.scores.map { it.id }.toSet(), keeper.scores.map { it.id }.toSet())
+        keeper.adopt(out.scores); assertEquals("the same one again is still one", out.scores.size, keeper.scores.size)
+        val y = ReplayLab.club(126.0); val an = AudioAnalyzer(rate, 512).also { it.ambientDb = -60f }; val buf = FloatArray(735); var known = -1f
+        for (n in 0 until 60 * 45) { for (i in buf.indices) buf[i] = y.at(20 + (n * 735L + i) / 44100.0); val c = keeper.step(an.process(buf), ReplayLab.DT); if (n % 60 == 0 && keeper.playing == null) keeper.search(); if (c != null && c.sure && known < 0f) known = n / 60f }
+        println("SYNC party list: learned ${out.scores.size}, known after $known s"); assertTrue("known after $known s", known in 0f..40f)
+        val l = PartyList(4, true, "a", 50, listOf(PartySong("x", 200f, 128f, true), PartySong("y", 0f, 0f, false))); assertEquals(62, l.total); assertEquals(100, PartyList(1, false, done = listOf(PartySong("x", 1f, 1f, true))).total); assertEquals(0, PartyList(3, true).total)
+    }
+
     /** Nothing at all, a cough and a beep: no map, no crash. */
     @Test fun aFileThatIsNoSong() {
         val a = SongFileReader("gol", 44100, Sync2Settings(), installedConfig()).finish(); assertNull(a.song); assertEquals(0f, a.seconds); assertTrue(a.text().isNotEmpty())

@@ -9,6 +9,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -133,5 +134,29 @@ class RhythmTest {
         assertEquals(SongPart.DROP, at(d1 + 2f)); assertEquals("still the drop's strength", SongPart.CHORUS, at(d1 + 9f))
         assertTrue("the last hit is over soon: ${at(end + 3.5f)}", at(end + 3.5f) == SongPart.BREAK || at(end + 3.5f) == SongPart.BUILD)
         assertEquals(SongPart.DROP, at(d2 + 2f)); assertEquals("softer than the last song, yet its own drop", SongPart.CHORUS, at(d2 + 10f))
+    }
+
+    /** Kick on the beat, and between two kicks a note of the bass that is as loud or louder, as in much dance music: the beat is where the drum is, and the light, too. */
+    @Test fun theDrumIsTheBeatAndNotTheBassBetween() {
+        val spb = 60.0 / 130.0; val rate = 44100
+        fun song(much: Double) = { t: Double -> val b = t / spb; val p = (b - Math.floor(b)) * spb; val q = p - spb / 2; val on = t > 0.5
+            var v = if (on) 0.6 * Math.exp(-p * 22) * Math.sin(2 * Math.PI * (48 * p + 2.6 * (1 - Math.exp(-p * 45)))) + 0.25 * Math.exp(-p * 40) * Math.sin(2 * Math.PI * 190 * p) else 0.0
+            if (on && q in 0.0..0.2) for (h in 1..6) v += much * 0.2 / h * Math.sin(2 * Math.PI * 55 * h * q) * minOf(1.0, q / 0.004) * minOf(1.0, (0.2 - q) / 0.03)
+            v + 0.02 * Math.sin(2 * Math.PI * 440 * t) }
+        for (much in listOf(0.5, 1.0, 1.6)) { val f = song(much); val an = AudioAnalyzer(rate, 512).also { it.ambientDb = -60f }; val e = ShowEngine(ReplayLab.named(), 11); val st = ReplayLab.state(); val x = FloatArray(735); var at = 0L; var ok = 0; var n = 0; var sure = 0; val light = FloatArray(8); var last = 0f
+            for (k in 0 until 60 * 40) { for (i in x.indices) x[i] = f((at + i) / rate.toDouble()).toFloat(); at += x.size; val a = an.process(x); val fr = e.step(ReplayLab.DT, a, st); val t = at / rate.toDouble(); val ph = t / spb - Math.floor(t / spb)
+                val l = fr.preview.d.let { d -> var s = 0f; for (i in d.indices step 3) s += maxOf(d[i], d[i + 1], d[i + 2]).pow(2.2f); s / (d.size / 3) }
+                if (t > 12) { val off = Math.abs(e.stage2.clock.phase - ph).let { minOf(it, 1 - it) }; n++; if (off < 0.2) ok++; if (a.drumOn > 0.5f) sure++; light[(ph * 8).toInt()] += maxOf(0f, l - last) }; last = l }
+            val on = light[7] + light[0] + light[1]; val between = light[3] + light[4] + light[5]; println("SYNC drum and bass between $much: clock right ${100 * ok / n}%, sure ${100 * sure / n}%, light on the drum ${"%.2f".format(on)} between ${"%.2f".format(between)}")
+            assertTrue("$much: the clock is on the drum ${100 * ok / n}%", ok > 0.9 * n); assertTrue("$much: and knows it ${100 * sure / n}%", sure > 0.6 * n); assertTrue("$much: the light rises on the drum $on and not between $between", on > 1.6f * between) }
+    }
+
+    /** A bass that is held and a voice that hums are no drum, and a drum alone is one. */
+    @Test fun whatIsADrum() {
+        fun count(f: (Double) -> Double): Int { val m = DrumMark(44100); val x = FloatArray(512); var n = 0; var up = false; for (k in 0 until 86 * 12) { for (i in x.indices) x[i] = f((k * 512 + i) / 44100.0).toFloat(); val v = m.feed(x, false); if (v > 0.35f && !up) n++; up = v > 0.35f }; return n }
+        val kick = { t: Double -> val p = t % 0.5; 0.6 * Math.exp(-p * 22) * Math.sin(2 * Math.PI * (48 * p + 2.6 * (1 - Math.exp(-p * 45)))) + 0.25 * Math.exp(-p * 40) * Math.sin(2 * Math.PI * 190 * p) }
+        val note = { t: Double -> val p = t % 0.5; if (p > 0.24) 0.0 else (1..5).sumOf { 0.25 / it * Math.sin(2 * Math.PI * 55 * it * p) } * minOf(1.0, p / 0.004) * minOf(1.0, (0.24 - p) / 0.03) }
+        val hum = { t: Double -> 0.3 * Math.sin(2 * Math.PI * 160 * t + 3 * Math.sin(2 * Math.PI * 5 * t)) }; val clap = { t: Double -> val p = t % 0.5; 0.5 * Math.exp(-p * 45) * Math.sin(2 * Math.PI * 220 * p) * Math.sin(2 * Math.PI * 1300 * p) }
+        val n = listOf(kick, note, hum, clap).map { count(it) }; println("SYNC drums $n"); assertTrue("$n", n[0] in 19..24 && n[1] <= 2 && n[2] <= 2 && n[3] <= 2)
     }
 }

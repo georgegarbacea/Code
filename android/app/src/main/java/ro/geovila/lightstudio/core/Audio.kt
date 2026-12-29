@@ -56,6 +56,7 @@ class AudioFeatures(
     val strokes: Float = Float.NaN,     // how strongly the rhythm drives now, see [ForceEar]; NaN = not measured
     val x: SoundDetail? = null,          // absolute band levels and the shape of the spectrum, for Super Sync 2.0
     val low: BassNow? = null,            // the strokes of the bass, on the beat or beside it, see [BassEar]
+    val drumOn: Float = 0f,             // how surely the beat lies on the bass drum, not on a note of the bass: see [DrumMark]
 ) {
     /** Three quick beats are felt as one swing: figures then turn once a bar and not on every beat. */
     val waltz: Boolean get() = meter == 3 && bpm >= 110f
@@ -146,7 +147,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     private val shapeLo = IntArray(BeatTracker.SHAPE + 1) { (80.0 * 2.0.pow(it * 4.0 / BeatTracker.SHAPE) * nfft / sr).toInt().coerceAtLeast(2) }     // 80 … 1280 Hz
     private val binBand = IntArray(nfft / 2 + 1)
     private var fullS = -90f
-    private val drums = DrumEar(frameRate); val groove = Groove(); val ear = BlowEar(sampleRate, hop, nfft); private val tune = NoteEar(sr); private val force = ForceEar(frameRate); private val bassEar = BassEar(sampleRate)
+    private val drums = DrumEar(frameRate); val groove = Groove(); val ear = BlowEar(sampleRate, hop, nfft); private val tune = NoteEar(sr); private val force = ForceEar(frameRate); private val bassEar = BassEar(sampleRate); private val drumMark = DrumMark(sampleRate); private val drumAgo = (DrumMark.LATE_S * frameRate + 0.5f).toInt() - EAR_HOPS
     private var kickCount = 0
     private var lastKick = -1000
     private var dropCount = 0
@@ -210,14 +211,19 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
 
     private val eightLo = IntArray(MusicSense.BANDS) { (MusicSense.BANDS_HZ[it] * nfft / sampleRate).toInt().coerceAtLeast(1) }
     private val eightHi = IntArray(MusicSense.BANDS) { b -> max(eightLo[b] + 1, (min(MusicSense.BANDS_HZ[b + 1], sampleRate / 2f - 1f) * nfft / sampleRate).toInt()) }
+    private val lean = FloatArray(nfft) { val cut = nfft - nfft / 4; if (it < cut) (0.5 - 0.5 * cos(PI * it / cut)).toFloat() else (0.5 + 0.5 * cos(PI * (it - cut) / (nfft / 4))).toFloat() }
+    private val dozenLo = IntArray(SoundField.PARTS) { (SoundField.hz(it) * nfft / sampleRate + 0.5f).toInt().coerceAtLeast(1) }; private val dozenHi = IntArray(SoundField.PARTS) { max(dozenLo[it] + 1, (min(SoundField.hz(it + 1), sampleRate / 2f - 1f) * nfft / sampleRate + 0.5f).toInt()) }
     private var costUs = 0f
     private fun detail(chunk: FloatArray, rms: Float, flux: Float, t0: Long): SoundDetail {
         val eight = FloatArray(MusicSense.BANDS) { b -> var p = 0f; for (k in eightLo[b] until eightHi[b]) p += mag[k] * mag[k]; 10f * log10(p / (nfft * nfft / 8f) + 1e-12f) }
         var top = 0f; var full = 0; for (v in chunk) { val q = abs(v); if (q > top) top = q; if (q > 0.985f) full++ }
         var all = 0f; var sum = 0f; for (k in 2..nfft / 2) { val q = mag[k] * mag[k]; all += q; sum += q * k }
         var part = 0f; var roll = 2; while (roll < nfft / 2 && part < 0.85f * all) { part += mag[roll] * mag[roll]; roll++ }
+        // once more with a window that leans on the newest sound: what lights the panels must not come later than it has to
+        for (i in 0 until nfft) { re[i] = buf[i] * lean[i]; im[i] = 0f }; fft.transform(re, im)
+        val dozen = FloatArray(SoundField.PARTS) { b -> var p = 0f; for (k in dozenLo[b] until dozenHi[b]) p += re[k] * re[k] + im[k] * im[k]; 10f * log10(p / (nfft * nfft / 8f) + 1e-12f) }
         costUs += ((System.nanoTime() - t0) / 1000f - costUs) * 0.05f
-        return SoundDetail(eight, 20f * log10(top + 1e-9f), 20f * log10((top + 1e-9f) / rms), if (all < 1e-9f) 0f else sum / all * sr / nfft, roll.toFloat() * sr / nfft, flux, full >= 3, costUs)
+        return SoundDetail(eight, 20f * log10(top + 1e-9f), 20f * log10((top + 1e-9f) / rms), if (all < 1e-9f) 0f else sum / all * sr / nfft, roll.toFloat() * sr / nfft, flux, full >= 3, costUs, dozen)
     }
 
     private fun hop(chunk: FloatArray) {
@@ -327,6 +333,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
         }
         for (k in shape.indices) { var p = 0f; for (i in shapeLo[k]..max(shapeLo[k], shapeLo[k + 1] - 1)) p = max(p, mag[i]); shape[k] = if (gated) 0f else p / (refs[binBand[shapeLo[k]]] + p) }
         rhythm.feed(fl / max(1, nl), fm / max(1, nm), fh / max(1, nh), shape, gated); tap?.hop(rhythm, shape)
+        rhythm.drum(drumAgo, drumMark.feed(chunk, gated))
         ear.feed(mag, frame / fr, gated); groove.feed(ear.out[0], rhythm.beatCount, rhythm.phase, rhythm.bpm, gated)
         drums.feed(rhythm.last[0], rhythm.last[1], rhythm.last[2], gated, rhythm.bpm > 0f && rhythm.confidence > 0.4f, rhythm.beatCount, rhythm.phase)
         tune.feed(chunk, gated)
@@ -388,7 +395,7 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
             dropCount = dropCount, energy = energy.coerceIn(0f, 1f), energyLong = energyLong.coerceIn(0f, 1f),
             buildup = buildup, breakdown = breakdown, silent = silent,
             silenceS = if (silent) silentFrames / fr else 0f, rmsDb = rmsDb, gateDb = gateDb, learning = learnLeft > 0 && learnAsked, loudDb = lvl, fullDb = fullS, meter = rhythm.meter, beats = rhythm.beats,
-            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, chord = tune.chord.now, chordN = tune.chord.changes, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, strokes = force.rate, x = sound, low = bassEar.now,
+            snareCount = drums.snares, hatCount = drums.hats, note = tune.note, noteHeight = tune.height, noteSure = tune.sure, chord = tune.chord.now, chordN = tune.chord.changes, groove = groove.mask, grooveDense = groove.dense, grooveForce = groove.force, quick = groove.quick, drumOn = rhythm.drumOn, blows = ear.blows, blowHard = ear.hard, blowAt = ear.at, blowWhat = ear.what, strokes = force.rate, x = sound, low = bassEar.now,
         )
     }
 
@@ -399,7 +406,9 @@ class AudioAnalyzer(sampleRate: Int = 44100, val hop: Int = 512, val nfft: Int =
     }
 
     /** The test recording that is running now, if any. */
-    companion object { @Volatile var tap: TestRecorder? = null }
+    companion object { @Volatile var tap: TestRecorder? = null
+        /** The spectrum of a hop feels a stroke about so many hops after it was struck. */
+        private const val EAR_HOPS = 1 }
 }
 
 /** Built-in demo track (procedural house, 124 BPM) for testing without music or microphone. */

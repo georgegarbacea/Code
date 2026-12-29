@@ -113,6 +113,13 @@ class SyncScreensTest {
 
     @Test fun tests() { prepare(); page(2); shot("76-sync-probe", 4); rule.onNodeWithText("🎵  Alege piesa").performScrollTo(); shot("77-sync-piesa") }
 
+    /** The songs of the party, chosen beforehand: where to begin, how far it has got, and what came of it. */
+    @Test fun partyList() {
+        prepare(); page(0); rule.onNodeWithText("🎵  Alege piesele").performScrollTo(); shot("77b-petrecere")
+        ShowController.partyList.value = ro.geovila.lightstudio.core.PartyList(4, true, "Bad Romance", 40, listOf(ro.geovila.lightstudio.core.PartySong("Sandstorm", 226f, 136f, true), ro.geovila.lightstudio.core.PartySong("Un fișier stricat", 0f, 0f, false))); rule.waitForIdle()
+        rule.onNodeWithText("Oprește").performScrollTo().assertExists(); shot("77c-petrecere-mers"); assertEquals(60, ShowController.partyList.value!!.total); ShowController.partyList.value = null
+    }
+
     /** What it remembers by itself: how much, and that it can be forgotten; and on the first page whether it knows the song. */
     @Test fun memory() {
         prepare(); val dir = ShowController.scoreDir()          // its own folder: other tests of this process may have started the app before

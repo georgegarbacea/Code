@@ -135,7 +135,7 @@ fun SyncScreen(first: Int = 0, onBack: () -> Unit) {
                 if (tab == SyncTab.SHOW) DayNight(st)
                 if (status.live && st.onSync2() && st.noMusic) Hint("E ales «Fără muzică»: luminile merg pe ritmul aplicației, nu pe piesă.", warn = true)
                 when (tab) {
-                    SyncTab.SHOW -> ShowTab(st, status.live)
+                    SyncTab.SHOW -> { ShowTab(st, status.live); PartyListPanel(cfg) }
                     SyncTab.WHY -> WhyTab(cfg) { frameS.value.sync2 }
                     SyncTab.TEST -> { TracePanel(status.live && st.onSync2()); FilmPanel(status.live); SongFilePanel() }
                     SyncTab.MORE -> { Styles(st, status.live); MoreTab(st, cfg) }
@@ -203,6 +203,21 @@ private fun RhythmLine() {
     else Bar("Ritmul muzicii", f / 100f, if (f < 12) "lin" else if (f < 40) "domol" else if (f < 75) "viu" else "puternic", if (f < 40) C.cyan else if (f < 75) C.violet else C.pink, 96)
 }
 
+/** What the panels hear: twelve parts of the sound from the bass to the cymbals, in the colours they have on the wall, and how they lie there. */
+@Composable
+private fun SoundLine() {
+    val frameS = ShowController.frame.collectAsState(); val now by remember { derivedStateOf { frameS.value.sync2 } }; val v = now ?: return; val parts = v.parts ?: return
+    val low = rgbColor(v.palette.main); val voice = rgbColor(v.palette.second); val high = rgbColor(v.palette.accent)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(30.dp)) {
+            val gap = 3.dp.toPx(); val w = (size.width - gap * (parts.size - 1)) / parts.size; val r = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+            for ((i, p) in parts.withIndex()) { val q = i / (parts.size - 1f); val h = size.height * (0.08f + 0.92f * p.coerceIn(0, 100) / 100f); val x = i * (w + gap)
+                drawRoundRect(SOFT, Offset(x, 0f), androidx.compose.ui.geometry.Size(w, size.height), r); drawRoundRect(if (q < 0.46f) low else if (q < 0.83f) voice else high, Offset(x, size.height - h), androidx.compose.ui.geometry.Size(w, h), r) } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { for (x in listOf("bas", "voce", "cinele")) Text(x, color = C.muted, fontSize = 10.5.sp, lineHeight = 12.sp, maxLines = 1) }
+        Text("Sunetul pe panouri: ${v.laid}", color = C.text, fontSize = 12.sp, lineHeight = 15.sp)
+    }
+}
+
 /** When the ear is wrong about a song: one tap, and the phone knows better the next time it is played. */
 @Composable
 private fun SongPace() {
@@ -223,11 +238,13 @@ private fun ShowTab(st: ShowState, live: Boolean) {
         if (st.onSync2() && !ShowController.config.value.guestMode) {
             FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
             if (live) RhythmLine()
+            if (live) SoundLine()
             if (live) MindLine()
             if (st.syncMax && left > 0) Hint("Clipirile rapide se opresc singure în $left min.", warn = true)
             val far = if (s.auto) s.headsMove else s.movement
             LabeledSlider("Mișcarea capetelor", far.toFloat(), 0f..100f, if (far < 15) "abia" else if (far < 50) "fină" else if (far < 80) "vie" else "mare") { x -> ShowController.editSync2 { if (it.auto) it.copy(headsMove = Math.round(x)) else it.copy(movement = Math.round(x)) } }
             Hint("Până pe la jumătate: la ritm slab și mediu capetele plutesc încet și se învârte modelul din rază, ca o floare; la ritm puternic se mișcă și ele, lin, iar la drop mai larg. La capăt: prin toată camera, repede.")
+            LabeledSlider("Lumina capetelor la ritm lent", s.headsRest.toFloat(), 0f..100f, if (s.headsRest < 35) "stinsă" else if (s.headsRest < 75) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsRest = Math.round(x)) } }
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
             LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
             Hint("Albul vine doar la dropurile mari, vreo 4 secunde: capetele stau nemișcate, drept în sus, și clipesc. În rest se plimbă colorat pe tavan. Cu cele două cursoare alegi cât să se vadă capetele, ca să nu acopere panourile.")
@@ -367,6 +384,32 @@ private fun SongFilePanel() {
         }
         r?.let { SongResult(it) }
         if (bad.isNotEmpty()) Hint(bad, warn = true)
+    }
+}
+
+/** The songs of tonight, learned before the guests are there. */
+@Composable
+internal fun PartyListPanel(cfg: AppConfig) {
+    val l by ShowController.partyList.collectAsState(); val one by ShowController.songReading.collectAsState()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { u -> if (u.isNotEmpty()) ShowController.preparePartyList(u) }
+    Panel("Pregătește petrecerea") {
+        val p = l
+        if (p?.busy == true) {
+            Text("Învăț piesa ${(p.done.size + 1).coerceAtMost(p.count)} din ${p.count}  ·  ${p.total} %", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Canvas(Modifier.fillMaxWidth().height(8.dp)) { val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2); drawRoundRect(C.surface2, cornerRadius = r); drawRoundRect(C.accentCool, size = androidx.compose.ui.geometry.Size((size.width * p.total / 100f).coerceAtLeast(size.height), size.height), cornerRadius = r) }
+            if (p.name.isNotEmpty()) Text(p.name, color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Hint("Lasă aplicația deschisă până termină. Luminile pot merge între timp.")
+            FlatButton("Oprește", Modifier.fillMaxWidth()) { ShowController.cancelPartyList() }
+        } else {
+            Hint("Alege piesele de diseară din telefon (MP3, M4A, FLAC, WAV). Super Sync le învață dinainte: basul, crescendo-ul și dropul. Merge numai cu fișiere din telefon, nu cu YouTube. Fișierele nu sunt copiate și nu pleacă nicăieri.")
+            BigButton("🎵  Alege piesele", Modifier.fillMaxWidth(), color = C.violet, height = 48.dp) { if (one < 0) try { pick.launch(arrayOf("audio/*")) } catch (_: Exception) {} }
+            if (!cfg.syncMemory) Hint("„Ține minte piesele” e oprit în Avansat. Pornește-l, altfel piesele învățate nu sunt folosite.", warn = true)
+        }
+        if (p != null && p.done.isNotEmpty()) {
+            val ok = p.done.count { it.known }
+            if (!p.busy) Text((if (p.stopped) "Oprit. " else "Gata: ") + (if (ok == 1) "o piesă învățată" else "$ok piese învățate") + (if (ok < p.done.size) ", ${p.done.size - ok} nu" else "") + ".", color = if (ok > 0) C.ok else C.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            for (s in p.done.takeLast(if (p.busy) 3 else 40)) Text((if (s.known) "✓ " else "✗ ") + s.name + (if (s.known && s.seconds > 0f) "  ·  %d:%02d".format(java.util.Locale.ROOT, s.seconds.toInt() / 60, s.seconds.toInt() % 60) else "  ·  nu am putut-o învăța"), color = if (s.known) C.muted else C.warn, fontSize = 12.5.sp, lineHeight = 17.sp)
+        }
     }
 }
 

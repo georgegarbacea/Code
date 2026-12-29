@@ -103,7 +103,7 @@ class SongScore(val id: Long, val print: IntArray, val loud: ByteArray, val bass
     fun hardest(a: Float, b: Float): Int { var i = from(a); var best = -1; var v = -1; while (i < at.size && at[i] < b * 1000f) { val w = what[i].toInt() and 0xFFFF; if (w shr 12 > v) { v = w shr 12; best = i }; i++ }; return best }
     fun kind(i: Int) = what[i].toInt() and 0xFFFF
 
-    fun with(next: Long = this.next, heard: Int = this.heard, last: Long = this.last, at: IntArray = this.at, what: ShortArray = this.what, drops: IntArray = this.drops, drive: Int = this.drive, wish: Int = this.wish, strong: ByteArray = this.strong, swell: ByteArray = this.swell, low: IntArray = this.low, lowF: ByteArray = this.lowF, lowL: ByteArray = this.lowL, lowP: ByteArray = this.lowP) = SongScore(id, print, loud, bass, at, what, beats, drops, bpm, next, heard, last, drive, wish, strong, swell, low, lowF, lowL, lowP)
+    fun with(next: Long = this.next, heard: Int = this.heard, last: Long = this.last, at: IntArray = this.at, what: ShortArray = this.what, drops: IntArray = this.drops, drive: Int = this.drive, wish: Int = this.wish, strong: ByteArray = this.strong, swell: ByteArray = this.swell, low: IntArray = this.low, lowF: ByteArray = this.lowF, lowL: ByteArray = this.lowL, lowP: ByteArray = this.lowP, beats: IntArray = this.beats) = SongScore(id, print, loud, bass, at, what, beats, drops, bpm, next, heard, last, drive, wish, strong, swell, low, lowF, lowL, lowP)
     /** How strong the strongest stroke of the bass in [a]..[b] seconds is, 0 = there is none. */
     fun bassIn(a: Float, b: Float): Float { var i = lowFrom(a); var f = 0; while (i < low.size && low[i] < b * 1000f) { if (!leads(i)) f = max(f, lowF[i].toInt()); i++ }; return f / 100f }
     private fun leads(i: Int) = lowP.size == low.size && lowP[i] == THREE
@@ -189,6 +189,8 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
     private var book: List<SongScore> = emptyList()
     val scores: List<SongScore> @Synchronized get() = book
     @Synchronized fun load(l: List<SongScore>) { book = l.sortedBy { it.last }; on = null }
+    /** Scores that were read from files; the song that plays now is left alone. */
+    @Synchronized fun adopt(l: List<SongScore>) { val n = l.filter { it.id != on?.id }; if (n.isEmpty()) return; val ids = n.mapTo(HashSet()) { it.id }; book = book.filter { it.id !in ids } + n; for (s in n) onSave(s); trim() }
     @Synchronized fun forget() { for (s in book) onDrop(s.id); book = emptyList(); clear() }
 
     // ---- the tape: everything since the last silence, in seconds of the ear
@@ -206,13 +208,13 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
 
     // ---- the place in a known one
     private var on: SongScore? = null; private var shift = 0f; private var bad = 0; private var off = 0; private var fixT = 0f; private var agree = 0f; private var since = 0f; private var walk = SongWalk()
-    private val mineT = Ints(); private val mineW = Ints(); private var heardFrom = 0f
+    private val mineT = Ints(); private val mineW = Ints(); private val mineB = Ints(); private var drumB = 0; private var heardFrom = 0f
     val playing: SongScore? get() = on
     /** Seconds of new music on the tape. */
     val taped: Float @Synchronized get() = if (on != null || !begun) 0f else (ear.total - from) / SongPrinter.RATE
 
     private fun ms(v: Float) = Math.round(v * 1000f)
-    private fun clear() { ear = SongPrinter(QUERY_MOST); between = others(); for (l in listOf(print, loud, bass, sureness, strong, swell, blowT, blowW, beatT, dropT, lowT, lowW, lowL, mineT, mineW, curve)) l.n = 0; curveFrom = 0; tempos.clear(); moodS = 0f; moodUp = 0f; wished = 0; first = 0L; begun = false; from = 0L; after = 0L; fresh = -1L; on = null; quiet = 0f; was = -1f }
+    private fun clear() { ear = SongPrinter(QUERY_MOST); between = others(); for (l in listOf(print, loud, bass, sureness, strong, swell, blowT, blowW, beatT, dropT, lowT, lowW, lowL, mineT, mineW, mineB, curve)) l.n = 0; drumB = 0; curveFrom = 0; tempos.clear(); moodS = 0f; moodUp = 0f; wished = 0; first = 0L; begun = false; from = 0L; after = 0L; fresh = -1L; on = null; quiet = 0f; was = -1f }
 
     /** The show has just played a drop that it found by ear, or it began [ago] seconds ago. */
     @Synchronized fun dropHeard(ago: Float = 0f) { dropped = true; dropAgo = ago }
@@ -244,7 +246,7 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
             if (a.blows != blowSeen) { blowSeen = a.blows; val t = a.blowAt - t0; if (t > 0f) { blowT.add(ms(t)); blowW.add(a.blowWhat); if (on != null) { mineT.add(ms(t + shift)); mineW.add(a.blowWhat) } } }
             a.low?.let { w -> if (w.hits != lowSeen) { if (lowSeen >= 0) { val t = w.at - t0; if (t > 0f) { lowT.add(ms(t)); lowW.add((100f * w.force + 0.5f).toInt()); lowL.add(Math.round(w.level).coerceIn(-100, 20)) } }; lowSeen = w.hits } else if (lowT.n > 0 && a.t - w.at < 0.15f) { val i = lowT.n - 1; lowW.a[i] = max(lowW.a[i], (100f * w.force + 0.5f).toInt()); lowL.a[i] = max(lowL.a[i], Math.round(w.level).coerceIn(-100, 20)) } }
             a.low?.curve?.let { c -> keepCurve(c) }
-            if (a.beatCount != beatSeen) { if (!a.silent && ear.total > 0) beatT.add(ms(a.t - t0)); beatSeen = a.beatCount }
+            if (a.beatCount != beatSeen) { if (!a.silent && ear.total > 0) { beatT.add(ms(a.t - t0)); if (on != null) { mineB.add(ms(a.t - t0 + shift)); if (a.drumOn > 0.5f) drumB++ } }; beatSeen = a.beatCount }
             if (dropped) { val at = ms(a.t - t0 - dropAgo); if (at > 0 && (0 until dropT.n).none { abs(dropT.a[it] - at) < 6000 }) dropT.add(at) }
         }
         dropped = false
@@ -307,7 +309,7 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
         if (on != null) leave(now - t0 + shift - quiet) else save(from, ear.total - (quiet * SongPrinter.RATE).toLong(), 0L) }
 
     /** Another score is on from now; [near] seconds of doubt are left to it. */
-    private fun board(s: SongScore, by: Float, doubt: Int, at: Long) { on = s; if (wished != 0 && wished != s.wish) { val w = s.with(wish = wished); put(w); on = w }; wished = 0; shift = by; bad = doubt; off = 0; fixT = 0f; since = 0f; agree = if (doubt > 0) 0f else agree; walk = SongWalk(now - t0 + shift); mineT.n = 0; mineW.n = 0; mineF = ByteArray(on!!.print.size) { -1 }; mineR = ByteArray(mineF.size) { -1 }; heardFrom = now - t0 + shift; from = at; s.song; s.chosen }
+    private fun board(s: SongScore, by: Float, doubt: Int, at: Long) { on = s; if (wished != 0 && wished != s.wish) { val w = s.with(wish = wished); put(w); on = w }; wished = 0; shift = by; bad = doubt; off = 0; fixT = 0f; since = 0f; agree = if (doubt > 0) 0f else agree; walk = SongWalk(now - t0 + shift); mineT.n = 0; mineW.n = 0; mineB.n = 0; drumB = 0; mineF = ByteArray(on!!.print.size) { -1 }; mineR = ByteArray(mineF.size) { -1 }; heardFrom = now - t0 + shift; from = at; s.song; s.chosen }
 
     /** The known one is over or lost at [end]: what was heard of it makes it better. */
     private fun leave(end: Float) {
@@ -327,7 +329,9 @@ class ScoreKeeper(private val clock: () -> Long = System::currentTimeMillis) {
         fun curve(old: ByteArray, new: ByteArray) = ByteArray(s.print.size) { i -> val o = if (old.size == s.print.size) old[i].toInt() else -1; val w = if (i in new.indices && i / SongPrinter.RATE in a..b) new[i].toInt() else -1; (if (o < 0) w else if (w < 0) o else Math.round((n * o + w) / (n + 1f))).toByte() }
         // the strokes of the bass: what was heard first stays, a map that has none yet gets them now
         val z = if (s.low.isNotEmpty() || b - a < 0.7f * s.seconds) s else bassOf(s, strokes(ms(a - shift), ms(b - shift)), ms(shift))
-        put(z.with(strong = curve(s.strong, mineF), swell = curve(s.swell, mineR), heard = s.heard + 1, drive = d, drops = if (d in 0..SongScore.SOFT) IntArray(0) else s.drops, last = clock(), at = IntArray(out.size) { out[it][0] }, what = ShortArray(out.size) { out[it][1].toShort() }))
+        // the beats: where the drum itself was heard this time they are right, and an older map may have taken the bass between them for the beat
+        val beats = if (drumB < 0.4f * mineB.n || mineB.n < 16) s.beats else (s.beats.filter { it < a * 1000f || it > b * 1000f } + mineB.a.take(mineB.n).filter { it >= a * 1000f && it <= b * 1000f }).sorted().toIntArray()
+        put(z.with(beats = beats, strong = curve(s.strong, mineF), swell = curve(s.swell, mineR), heard = s.heard + 1, drive = d, drops = if (d in 0..SongScore.SOFT) IntArray(0) else s.drops, last = clock(), at = IntArray(out.size) { out[it][0] }, what = ShortArray(out.size) { out[it][1].toShort() }))
     }
 
     // ------------------------------------------------------------------------------ finding and following

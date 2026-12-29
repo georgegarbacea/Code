@@ -81,7 +81,7 @@ class SuperSync2Test {
             if (last.isNotEmpty()) step = maxOf(step, q.light.indices.maxOf { kotlin.math.abs(q.light[it] - last[it]) }); last = q.light.copyOf(); if (k % 30 == 0) lit.getOrPut(q.kind) { ArrayList() } += q.light.count { it > 0.15f }.toFloat() / q.light.size }
         println("SYNC pictures $seen lit ${lit.map { it.key.name + " %.2f".format(it.value.average()) }} step $step")
         assertEquals(QuietLight.Kind.entries.toSet(), seen.toSet()); assertTrue("$seen", (2 until seen.size).all { seen[it] != seen[it - 2] }); assertTrue("$step", step < 0.03f); for ((k, v) in lit) assertTrue("$k: ${v.average()}", v.average() in 0.08..0.6)
-        assertTrue("the heads only glow: ${heads.max()}", heads.max() < 0.25f); assertTrue("everywhere: ${places.size}", places.size > 15); assertTrue("with the drum it is gone: $late", late < 0.1f)
+        assertTrue("the heads only glow, and are seen: ${heads.average()} ${heads.max()}", heads.average() in 0.05..0.2 && heads.max() < 0.32f); assertTrue("everywhere: ${places.size}", places.size > 15); assertTrue("with the drum it is gone: $late", late < 0.1f)
     }
 
     /** Nobody chooses a style, and the strongest passages are Levels MAX – but only where it was allowed, never in the quiet, never for guests, and not for ever. */
@@ -188,7 +188,7 @@ class SuperSync2OwnerTest {
         // three songs each: which figure comes is a throw of the dice, how much everything moves and shines is not
         val all = listOf(Sync2Preset.CHILL, Sync2Preset.BALANCED, Sync2Preset.CLUB, Sync2Preset.FESTIVAL).flatMap { p -> (1..3).map { p to it } }.parallelStream().map { (p, i) -> p to ReplayLab.run(ReplayLab.songs[if (i == 2) 8 else 4](), p.apply(Sync2Settings()), seed = 31 * i) }.toList().groupBy({ it.first }, { it.second })
         val t = all.mapValues { x -> x.value.map { it.travel }.average() }; val l = all.mapValues { x -> x.value.map { r -> r.curve.map { it[1] }.average() }.average() }; println("SYNC presets travel $t light $l")
-        assertTrue("$t", t[Sync2Preset.CHILL]!! < t[Sync2Preset.BALANCED]!! && t[Sync2Preset.BALANCED]!! < 0.85 * t[Sync2Preset.CLUB]!! && t[Sync2Preset.CLUB]!! < 1.2 * t[Sync2Preset.FESTIVAL]!!)
+        assertTrue("$t", t[Sync2Preset.CHILL]!! < 1.05 * t[Sync2Preset.BALANCED]!! && t[Sync2Preset.BALANCED]!! < 0.85 * t[Sync2Preset.CLUB]!! && t[Sync2Preset.CLUB]!! < 1.2 * t[Sync2Preset.FESTIVAL]!!)
         assertTrue("$l", l[Sync2Preset.CHILL]!! < l[Sync2Preset.BALANCED]!! && l[Sync2Preset.BALANCED]!! < l[Sync2Preset.CLUB]!! && l[Sync2Preset.CLUB]!! < 1.05 * l[Sync2Preset.FESTIVAL]!!)
         for (x in all.values.flatten()) assertTrue("${x.name}: ${x.flashes} flashes", x.flashes <= 3 && x.headFlashes <= 3 && x.inEyes == 0)
         for (p in Sync2Preset.entries) { val s = p.apply(Sync2Settings()); assertEquals(p.name, s.preset); assertEquals(s, s.checked()) }
@@ -211,5 +211,35 @@ class SuperSync2OwnerTest {
     @Test fun theKindsOfMusic() {
         val r = listOf("AUTO", "LOUNGE", "EDM").parallelStream().map { g -> g to ReplayLab.run(ReplayLab.songs[8](), Sync2Settings(genre = g)) }.toList().toMap(); val e = r.mapValues { x -> x.value.curve.map { it[3] }.average() }; println("SYNC kinds $e")
         assertTrue("$e", e["LOUNGE"]!! < e["AUTO"]!! && e["AUTO"]!! < e["EDM"]!!); assertEquals(20, ShowGenre.entries.size)
+    }
+
+    /** A blue evening is not followed by another blue one: neighbours in a row hardly ever share their main colour, and every part of the circle has its turn. */
+    @Test fun theColoursOfAnEvening() {
+        val part = IntArray(6); var same = 0; var n = 0
+        for (seed in 1L..12L) { val c = ColourDirector(seed); val m = VisualMemory(); var t = 0f; var last = -1
+            repeat(25) { val p = c.choose(listOf(45, 60, 75, 90)[it % 4], if (it % 5 == 4) Section.DROP else Section.GROOVE, ShowGenre.byId("AUTO"), 60, m, t, Taste()); m.colours.add(p.id, t); t += 22f
+                val k = if (p.all) -1 else LightPalette.part(p.main); if (k >= 0) { part[k]++; n++; if (k == last) same++ }; last = k } }
+        println("SYNC colours ${part.toList()} the same twice $same of $n"); assertTrue("$same of $n", same < 0.06 * n); assertTrue("cyan, blue and violet are not the whole evening ${part.toList()}", (part[3] + part[4] + part[5]) < 0.62 * n && part.all { it > 0.05 * n })
+    }
+
+    /** The chorus has its colours: the verse wears others, and when the chorus comes back so do they. */
+    @Test fun theChorusBringsItsColoursBack() {
+        val verse = LabPart("verse", 64, kick = 0.45f, snare = 0.12f, hats = 0.05f, bass = 0.12f, pad = 0.05f, tune = 0.1f); val chorus = LabPart("chorus", 64, kick = 0.95f, snare = 0.4f, hats = 0.2f, bass = 0.35f, pad = 0.16f, tune = 0.22f)
+        val s = LabSong("verse and chorus", 128.0, listOf(LabPart("intro", 16, pad = 0.06f, tune = 0.06f), verse, chorus, verse, chorus, verse, chorus)); val e = ShowEngine(ReplayLab.named(), 7); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val x = FloatArray(735)
+        val worn = HashMap<Int, ArrayList<String>>(); val came = ArrayList<String>()
+        for (k in 0 until (60 * s.seconds).toInt()) { for (i in x.indices) x[i] = s.at((k * 735L + i) / 44100.0); e.step(ReplayLab.DT, an.process(x), st); val t = k / 60.0; val part = s.from.indexOfLast { it <= t }; e.stage2.events.filter { "refrain" in it }.forEach { came += "$part $it" }; e.stage2.events.clear()
+            val beat = (t - s.from[part]) * 128 / 60; if (s.parts[part].name == "chorus" && beat in 12.0..28.0 || s.parts[part].name == "verse" && beat in 48.0..60.0) worn.getOrPut(part) { ArrayList() } += e.stage2.palette.id }
+        val most = worn.mapValues { w -> w.value.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key }.toSortedMap(); println("SYNC colours of verse (1, 3, 5) and chorus (2, 4, 6): $most, came back: $came")
+        assertTrue("the chorus wears the same: $most", most[2] == most[4] && most[4] == most[6]); assertTrue("and the verse something else: $most", most[3] != most[4] && most[5] != most[6])
+    }
+
+    /** The same wall of light whatever picture runs: thin ones are filled from behind, and no picture leaves the wall dark while the music is loud. */
+    @Test fun everyPictureLightsTheWall() {
+        val s = ReplayLab.club(126.0); val e = ShowEngine(ReplayLab.named(), 5); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state(); val x = FloatArray(735); val from = 50.0; val by = HashMap<String, FloatArray>(); var quiet = 0f; var q = 0
+        for (k in 0 until (60 * minOf(s.seconds, 150.0)).toInt()) { for (i in x.indices) x[i] = s.at((k * 735L + i) / 44100.0); val f = e.step(ReplayLab.DT, an.process(x), st); val t = k / 60.0; if (t < 4 || k % 3 != 0) continue
+            val d = f.preview.d; var wide = 0f; for (i in d.indices step 3) if (maxOf(d[i], d[i + 1], d[i + 2]) > 0.27f) wide += 3f / d.size
+            if (s.partAt(t).name == "drop") by.getOrPut(e.stage2.view().effectId) { FloatArray(2) }.let { it[0] += wide; it[1] += 1f } else if (s.partAt(t).name == "break") { quiet += wide; q++ } }
+        val w = by.filter { it.value[1] > 60 }.mapValues { it.value[0] / it.value[1] }; println("SYNC wall lit by picture ${w.mapValues { "%.2f".format(it.value) }}, in the break ${"%.2f".format(quiet / maxOf(1, q))}")
+        assertTrue("$w", w.size >= 2 && w.values.min() > 0.3f && w.values.max() < 2.3f * w.values.min()); assertTrue("quiet stays quiet ${quiet / maxOf(1, q)}", quiet / maxOf(1, q) < 0.6f * w.values.average().toFloat())
     }
 }

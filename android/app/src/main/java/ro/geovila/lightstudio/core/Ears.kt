@@ -248,6 +248,46 @@ class ChordEar(private val rate: Float) {
     private companion object { const val N = 4096; const val FIT = 1.565f }
 }
 
+/**
+ * Tells the bass drum from a note of the bass.  Both are low and both begin suddenly, and in much dance music the bass plays
+ * loudest exactly between the beats – but the skin of a drum is hit once: between 130 and 300 Hz it has lost 8 to 10 dB after
+ * 70 ms, while a note stays, 2 to 3 dB in the same time (measured in the films).  So this is known a tenth of a second late:
+ * too late for a flash, in time for the clock, which has to know which of the two is the beat.
+ */
+class DrumMark(sampleRate: Int) {
+    private class Pass(up: Boolean, f: Float, sr: Int) {
+        private val w = 2.0 * PI * f / sr; private val al = sin(w) * 0.70710678; private val c = cos(w); private val a0 = 1 + al
+        private val b0 = ((if (up) 1 + c else 1 - c) / 2 / a0).toFloat(); private val b1 = ((if (up) -(1 + c) else 1 - c) / a0).toFloat(); private val a1 = (-2 * c / a0).toFloat(); private val a2 = ((1 - al) / a0).toFloat()
+        private var z1 = 0f; private var z2 = 0f
+        fun next(x: Float): Float { val y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b0 * x - a2 * y; return y }
+    }
+    private val mid = listOf(Pass(true, 130f, sampleRate), Pass(true, 130f, sampleRate), Pass(false, 300f, sampleRate), Pass(false, 300f, sampleRate)); private val low = listOf(Pass(false, 110f, sampleRate), Pass(false, 110f, sampleRate), Pass(true, 35f, sampleRate))
+    /** Longer than one swing of the lowest note, or each swing would look like a stroke. */
+    private val win = FloatArray(10) { val v = sin(PI * (it + 1) / 11).toFloat(); v * v / 5.5f }
+    private val dt = BLOCK.toFloat() / sampleRate; private val m = FloatArray(64) { -90f }; private val l = FloatArray(64) { -90f }; private val pm = FloatArray(10); private val pl = FloatArray(10)
+    private var n = 0; private var c = 0; private var sm = 0f; private var sl = 0f; private var topM = -40f; private var topL = -40f; private var quiet = 99
+    private fun of(ms: Int) = (ms / 1000f / dt).roundToInt()
+    private val rise = of(40); private val reach = of(30); private val from = of(75); private val to = of(100)
+
+    /** One piece of sound; returns how much looked like the stroke of a drum [LATE_S] seconds before its end, 0..1. */
+    fun feed(x: FloatArray, silent: Boolean): Float {
+        var best = 0f
+        for (v in x) { var a = v; for (p in mid) a = p.next(a); var b = v; for (p in low) b = p.next(b); sm += a * a; sl += b * b; if (++c == BLOCK) { c = 0; best = max(best, block(silent)); sm = 0f; sl = 0f } }
+        return best
+    }
+    private fun back(a: FloatArray, ago: Int) = a[Math.floorMod(n - 1 - ago, a.size)]
+    private fun block(silent: Boolean): Float {
+        pm[n % 10] = sm / BLOCK; pl[n % 10] = sl / BLOCK; var a = 0f; var b = 0f; for (i in 0 until 10) { val k = Math.floorMod(n - i, 10); a += win[i] * pm[k]; b += win[i] * pl[k] }
+        m[n % 64] = 10f * kotlin.math.log10(a + 1e-12f); l[n % 64] = 10f * kotlin.math.log10(b + 1e-12f); n++
+        fun top(t: Float, v: Float) = if (v > t) t + (v - t) * 0.15f else t - 0.5f * dt
+        topM = max(-60f, top(topM, back(m, 0))); topL = max(-55f, top(topL, back(l, 0))); quiet = if (silent) 0 else quiet + 1; if (quiet < m.size) return 0f
+        var peak = -90f; for (i in to - reach..to) peak = max(peak, back(m, i)); var was = 99f; for (i in to..to + rise) was = min(was, back(m, i)); val up = smoothstep(3f, 8f, peak - was); if (up == 0f) return 0f
+        var after = 99f; for (i in 0..to - from) after = min(after, back(m, i)); var deep = -90f; for (i in to - of(70)..to + 2) deep = max(deep, back(l, i))
+        return up * smoothstep(3.5f, 7f, peak - after) * smoothstep(-14f, -8f, deep - topL) * smoothstep(-16f, -10f, peak - topM)          // a clap falls as fast, but there is nothing below it
+    }
+    companion object { private const val BLOCK = 128; const val LATE_S = 0.1f }
+}
+
 /** The bass in one moment: [hits] strokes so far, the last one began at [at] seconds with [force] 0..1 (it still grows for a tenth of a second) and [level] dB at its loudest; [body] 0..1 = how much bass there is right now, against the strongest of this song. */
 class BassNow(val hits: Int, val at: Float, val force: Float, val body: Float, val level: Float = -90f, val curve: BassCurve? = null)
 

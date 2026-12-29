@@ -26,7 +26,7 @@ import kotlin.math.sqrt
 class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     private val n = (fr * 8).toInt()
     private val env = FloatArray(n); private val side = FloatArray(n)
-    private val lowE = FloatArray(n); private val midE = FloatArray(n)
+    private val lowE = FloatArray(n); private val midE = FloatArray(n); private val drumE = FloatArray(n)
     private var pos = 0; private var frame = 0
     private val mean = FloatArray(3); private val dev = FloatArray(3) { 1e-3f }
     private val leadF = lead * fr                 // the beat is announced this much early: the analysis and the Wi-Fi take as long
@@ -41,7 +41,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     val phase: Float get() = if (period > 0f) ((frame - lastBeat) / period).coerceIn(0f, 1f) else 0f
 
     private var period = 0f; private var nextBeat = 0f; private var lastBeat = 0f
-    private var lastTempo = 0; private var lastAlign = -100000; private var other = 0; private var locked = false
+    private var lastTempo = 0; private var lastAlign = -100000; private var other = 0; private var drummed = 0; private var locked = false
     private val hist = FloatArray(181)
     private var quiet = 1_000_000
 
@@ -76,7 +76,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         }
         if (silent) x.fill(0f)
         blow = x[0] + 0.8f * x[1] + 0.4f * x[2]; env[pos] = blow; side[pos] = x[0] + 0.4f * x[1] + 0.05f * x[2]
-        lowE[pos] = x[0]; midE[pos] = x[1]; pos = (pos + 1) % n
+        lowE[pos] = x[0]; midE[pos] = x[1]; drumE[pos] = 0f; pos = (pos + 1) % n
         drumTop = max(drumTop * (1f - 1f / (60f * fr)), dev[0])
         if (frame - lastTempo >= fr * 0.5f) { lastTempo = frame; tempo() }
         if (period <= 0f) return
@@ -86,6 +86,18 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         while (frame >= nextBeat - leadF) beat()
         // half a beat later everything about this beat has been heard
         if (!judged && frame >= lastBeat + leadF + period * 0.5f) judge()
+    }
+
+    /** How much looked like the stroke of a bass drum [ago] hops back, 0..1 ([DrumMark]): a note of the bass between two beats may be as low and louder, but the beat is where the drum is. */
+    fun drum(ago: Int, v: Float) { drumE[((pos - 1 - ago) % n + n) % n] = v; if (v > 0.35f) lastDrum = frame - ago }
+    /** 0..1: how sure it is that the drum lies on the beat as it is counted here; 0 = no drum is heard, or it lies somewhere else. */
+    val drumOn: Float get() = if (frame - lastDrum > 1.7f * period + DEAF) 0f else onDrum
+    private var onDrum = 0f; private var lastDrum = -100000
+    /** The drum around a grid that lies [ago] hops back: strokes a beat, over the last dozen. */
+    private fun drums(ago: Float): Float {
+        var s = 0f; var w = 1f; var all = 0f; var j = 0; val r = (period * 0.09f).toInt().coerceIn(2, 5)
+        while (j < 12 && ago + j * period < n - 8) { val c = (ago + j * period).toInt(); if (c >= DEAF) { var v = 0f; for (k in -r..r) if (c + k >= 0) v = max(v, drumE[((pos - 1 - c - k) % n + n) % n]); s += v * w; all += w }; w *= 0.92f; j++ }
+        return s / max(1f, all)
     }
 
     private fun beat() {
@@ -208,7 +220,7 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
     /** How well a beat [ago] frames back (and one period before it, and so on) falls on the strong rises. */
     private fun fit(ago: Float): Float {
         var s = 0f; var w = 1f; var j = 0
-        while (j < 12 && ago + j * period < n - 2) { s += (at(side, ago + j * period) + 0.5f * (at(side, ago + j * period - 1f) + at(side, ago + j * period + 1f))) * w; w *= 0.92f; j++ }
+        while (j < 12 && ago + j * period < n - 2) { s += (at(side, ago + j * period) + 0.5f * (at(side, ago + j * period - 1f) + at(side, ago + j * period + 1f)) ) * w; w *= 0.92f; j++ }
         return s
     }
 
@@ -225,7 +237,16 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         var np = 0f; var ns = -1f
         for (k in 0 until steps) if (abs(off(due(k.toFloat()))) <= period * 0.17f) { val s = fit(k.toFloat()); if (s > ns) { ns = s; np = k.toFloat() } }
         // …is kept until another one has been clearly better for a while
-        if (bs > ns * 1.22f && abs(off(due(bp))) > period * 0.17f) {
+        // where the drum is heard for itself it says which place is the beat, whatever plays louder between
+        var here = 0f; var there = 0f; var dp = -1f
+        for (k in 0 until steps) { val d = drums(k.toFloat()); val far = abs(off(due(k.toFloat()))); if (far <= period * 0.2f) here = max(here, d) else if (far > period * 0.28f && d > there) { there = d; dp = k.toFloat() } }
+        onDrum = smoothstep(0.2f, 0.4f, here) * smoothstep(1.2f, 2f, here / (there + 1e-3f))
+        if (there > 0.25f && there > 1.8f * here) {
+            if (++drummed >= 6) { var gp = dp; var gs = -1f
+                for (k in 0 until steps) { val f = off(due(k.toFloat())) - off(due(dp)); if (abs((f + 1.5f * period) % period - period / 2f) <= period * 0.12f) { val s = fit(k.toFloat()); if (s > gs) { gs = s; gp = k.toFloat() } } }
+                nextBeat += off(due(gp)); if (nextBeat - leadF <= lastBeat + period * 0.3f) nextBeat += period; other = 0; drummed = 0; forget(); return }
+        } else drummed = max(0, drummed - 1)
+        if (bs > ns * 1.22f && abs(off(due(bp))) > period * 0.17f && drumOn < 0.5f) {
             if (++other >= 10) { nextBeat += off(due(bp)); if (nextBeat - leadF <= lastBeat + period * 0.3f) nextBeat += period; other = 0; forget() }
         } else other = max(0, other - 1)
         if (ns > 0f) nextBeat += 0.4f * off(due(np))
@@ -268,5 +289,5 @@ class BeatTracker(private val fr: Float, lead: Float = 0.03f) {
         return o
     }
 
-    companion object { private const val BARS = 52; const val SHAPE = 24 }
+    companion object { private const val BARS = 52; private const val DEAF = 9; const val SHAPE = 24 }
 }

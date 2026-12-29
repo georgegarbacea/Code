@@ -57,9 +57,9 @@ class MasterClock {
         if (!counts) { n = 0; lock = 0f; seen = a.blows; away = 0f; if (a.bpm > 0f) p += half(raw - p) * min(1f, dt * 2f) }
         else {
             if (a.blows != seen) { seen = a.blows; heard(a) } else if (n > 0 && now - at[(n - 1) % N] > 5f * spb) lock *= 1f - min(1f, dt * 0.5f)
-            val known = !told.isNaN()
+            val known = !told.isNaN() && !(a.drumOn > 0.7f && abs(half(told - raw)) > 0.3f)          // a map that was drawn when the bass was taken for the beat has to give way to the drum
             // the map of the song knows it best, then the blows of the last bars, then the tracker
-            val said = smooth(lock, 0.35f, 0.6f) * (1f - smooth(a.bpmConfidence, 0.3f, 0.55f)); trust = a.bpmConfidence; val e1 = half(raw - p)
+            val said = smooth(lock, 0.35f, 0.6f) * (1f - smooth(a.bpmConfidence, 0.3f, 0.55f)) * (1f - a.drumOn); trust = a.bpmConfidence; val e1 = half(raw - p)
             var pull = if (known) { val e0 = half(told - p); if (abs(e0) < 0.22f) { away = 0f; e0 * 5f } else { away += dt; if (away > 0.8f * spb) { turn(e0); n = 0; target = 0f; away = 0f }; 0f } } else if (resting > 0f || abs(e1) > 0.3f) 0f else e1 * 8f * (1f - said) * max(0.3f, a.bpmConfidence)
             if (known) Unit else if (agreed && said > 0.4f) { val e2 = half(-target); pull += e2 * said * (if (abs(e2) < 0.22f) 2.2f else 0f)
                 if (abs(e2) < 0.22f) away = 0f else { away += dt * said; if (away > 2.5f * spb) { turn(e2); n = 0; target = 0f; away = 0f } } }

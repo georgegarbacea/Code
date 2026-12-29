@@ -33,6 +33,8 @@ data class Sync2Settings(
     val headsWhite: Int = 60,
     /** The same for a coloured one, see [colourLight]: all its light is in one spot, so even a red beam takes the eyes away from the panels. */
     val headsColour: Int = 75,
+    /** How bright the heads are while they rest and only the flower in their beam turns, see [restLight]. */
+    val headsRest: Int = 60,
     /** How much the heads move while the show follows the music by itself. Up to about 35: small round figures without haste, the light carries the rhythm and only a drop opens them for some beats; 100: through the whole room, as fast as the motors can. */
     val headsMove: Int = 35,
     /** Nobody has to choose a style: the show follows the music from quiet to everything there is; the sliders count only without it. */
@@ -52,7 +54,9 @@ data class Sync2Settings(
     /** The eye measures in ratios: from a tenth of the light over two fifths (where it starts) to all of it. */
     val whiteLight: Float get() = 10f.pow(headsWhite / 100f - 1f)
     val colourLight: Float get() = 10f.pow(headsColour / 100f - 1f)
-    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100), headsMove = headsMove.coerceIn(0, 100),
+    /** 1 at sixty, a quarter at nothing; at a hundred 1.7, which is still less than the strokes of a strong passage. */
+    val restLight: Float get() = headsRest.coerceIn(0, 100).let { if (it > 60) 1f + (it - 60) / 40f * 0.7f else 10f.pow(it / 100f - 0.6f) }
+    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100), headsRest = headsRest.coerceIn(0, 100), headsMove = headsMove.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
 
@@ -110,21 +114,31 @@ class ColourDirector(seed: Long) {
     var now = LightPalette.ALL[rng.nextInt(LightPalette.ALL.size)]; private set
     /** How much of each sixth of the circle there has been lately: what has not been seen is owed. */
     private val had = FloatArray(6)
+    private var before = -1
     /** Who wears what in this phrase: 0 = wall and beam alike, 1 = the beam in the second colour, 2 = the ring against both. */
     var roles = 0; private set
     fun choose(energy: Int, section: Section, genre: ShowGenre, colour: Int, memory: VisualMemory, t: Float, taste: Taste): LightPalette {
         val wants = when { section == Section.DROP || section == Section.PEAK -> 0.3f; section.calm -> -0.4f; energy > 75 -> 0.4f; else -> 0f }
         val liked = genre.colours.split(' ')
         val points = LightPalette.ALL.filter { it.id != now.id }.map { p ->
-            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 3.2f * (if (p.all) had.average().toFloat() else owned(p)) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
+            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 4.5f * (if (p.all) had.average().toFloat() else owned(p)) - again(p) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
             // few colours: neighbours of the last one; many: rather something else
             val far = abs(hueOf(floatArrayOf((p.main shr 16 and 255) / 255f, (p.main shr 8 and 255) / 255f, (p.main and 255) / 255f)) - hueOf(floatArrayOf((now.main shr 16 and 255) / 255f, (now.main shr 8 and 255) / 255f, (now.main and 255) / 255f))).let { min(it, 1f - it) } * 2f
             s += (colour - 45) / 100f * 6f * far; p to s }
-        now = pick(points, 1.8f, rng); for (i in had.indices) had[i] *= 0.72f; if (now.all) for (i in had.indices) had[i] += 0.17f else { LightPalette.part(now.main).let { if (it >= 0) had[it] += 0.6f }; LightPalette.part(now.second).let { if (it >= 0) had[it] += 0.4f } }
+        before = if (now.all) -1 else LightPalette.part(now.main); now = pick(points, 1.8f, rng); count()
         roles = if (colour < 25) 0 else (roles + 1 + rng.nextInt(2)) % 3
         return now
     }
+    /** These colours come back. */
+    fun back(p: LightPalette) { before = if (now.all) -1 else LightPalette.part(now.main); now = p; count() }
+    private fun count() { for (i in had.indices) had[i] *= 0.72f; if (now.all) for (i in had.indices) had[i] += 0.17f else { LightPalette.part(now.main).let { if (it >= 0) had[it] += 0.6f }; LightPalette.part(now.second).let { if (it >= 0) had[it] += 0.4f } } }
     private fun owned(p: LightPalette): Float = (LightPalette.part(p.main).let { if (it < 0) 0.3f else 0.6f * had[it] } + LightPalette.part(p.second).let { if (it < 0) 0.2f else 0.4f * had[it] })
+    /** Ice, deep and arctic are three names for a blue evening: the next colour is another one, and not that of the last but one either. */
+    private fun again(p: LightPalette): Float {
+        if (p.all) return 0f; val m = LightPalette.part(p.main); val n = if (now.all) -1 else LightPalette.part(now.main); if (m < 0) return 0f
+        fun near(o: Int) = if (o < 0) 0f else when (abs(m - o).let { min(it, 6 - it) }) { 0 -> 1f; 1 -> if (m >= 3 && o >= 3) 0.6f else 0.25f; else -> 0f }          // cyan, blue and violet are nearly one colour on a wall
+        return 9f * near(n) + 3f * near(before)
+    }
     fun turnRoles() { roles = (roles + 1) % 3 }
 }
 

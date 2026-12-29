@@ -41,6 +41,8 @@ import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.ShowEngine
 import ro.geovila.lightstudio.core.TestRecorder
 import ro.geovila.lightstudio.core.Feedback
+import ro.geovila.lightstudio.core.PartyList
+import ro.geovila.lightstudio.core.PartySong
 import ro.geovila.lightstudio.core.SongFileReader
 import ro.geovila.lightstudio.core.SongReport
 import ro.geovila.lightstudio.core.Sync2Settings
@@ -292,16 +294,16 @@ object ShowController {
     val songError = MutableStateFlow("")
     @Volatile private var songStop = false
     fun readSong(uri: android.net.Uri) {
-        if (!initialised || songReading.value >= 0) return
+        if (!initialised || songReading.value >= 0 || partyList.value?.busy == true) return
         songReading.value = 0; songError.value = ""; songReport.value = null; songStop = false
         Thread({
             try {
                 val name = SongDecoder.nameOf(app, uri).take(40).ifEmpty { nextSongName() }; var reader: SongFileReader? = null
-                SongDecoder.decode(app, uri, { songStop }, { songReading.value = it }) { pcm, n, rate -> (reader ?: SongFileReader(name, rate, state.value.sync2, config.value).also { reader = it }).feed(pcm, n) }
+                SongDecoder.decode(app, uri, { songStop }, { songReading.value = it }) { pcm, n, rate -> (reader ?: SongFileReader(name, rate, state.value.sync2, config.value, known = keeper.scores).also { reader = it }).feed(pcm, n) }
                 val r = reader?.finish()
                 if (songStop) songError.value = "" else if (r == null) songError.value = "Nu am găsit sunet în fișier."
                 else {
-                    songReport.value = r
+                    songReport.value = r; keeper.adopt(r.scores); mindTick()
                     r.song?.let { s -> writeLearned { l -> val was = l.firstOrNull { it.name == s.name }; val rest = l.filter { it.name != s.name }; rest + s.copy(storm = was?.storm == true, colours = was?.colours?.ifEmpty { null } ?: SongColours.fresh(rest)) } }
                 }
             } catch (e: Exception) { songError.value = "Nu pot citi fișierul: ${e.message ?: e.javaClass.simpleName}" }
@@ -309,6 +311,31 @@ object ShowController {
         }, "song-file").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
     }
     fun cancelSong() { songStop = true }
+
+    // ---- the songs of a party, read one after the other before it begins
+    val partyList = MutableStateFlow<PartyList?>(null)
+    @Volatile private var partyStop = false
+    /** Super Sync hears each of these files once, faster than it plays, and remembers it as if it had been played in the room. */
+    fun preparePartyList(uris: List<android.net.Uri>) {
+        if (!initialised || uris.isEmpty() || songReading.value >= 0 || partyList.value?.busy == true) return
+        partyStop = false; partyList.value = PartyList(uris.size, busy = true)
+        Thread({
+            val done = ArrayList<PartySong>()
+            for (uri in uris) {
+                if (partyStop) break
+                var name = ""
+                val song = try {
+                    name = SongDecoder.nameOf(app, uri).take(48).ifEmpty { "Piesa ${done.size + 1}" }; partyList.value = PartyList(uris.size, true, name, 0, done.toList())
+                    var reader: SongFileReader? = null
+                    SongDecoder.decode(app, uri, { partyStop }, { p -> partyList.value = PartyList(uris.size, true, name, p, done.toList()) }) { pcm, n, rate -> (reader ?: SongFileReader(name, rate, state.value.sync2, config.value, known = keeper.scores).also { reader = it }).feed(pcm, n) }
+                    if (partyStop) null else reader?.finish().let { r -> if (r != null) keeper.adopt(r.scores); PartySong(name, r?.seconds ?: 0f, r?.bpm ?: 0f, r != null && r.scores.isNotEmpty()) }
+                } catch (e: Exception) { PartySong(name.ifEmpty { "Piesa ${done.size + 1}" }, 0f, 0f, false) }
+                if (song != null) done += song; mindTick()
+            }
+            partyList.value = PartyList(uris.size, false, "", 0, done.toList(), partyStop)
+        }, "party-list").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+    }
+    fun cancelPartyList() { partyStop = true }
 
     fun setTest(tp: TestPattern?) { if (initialised) engine.test = tp }
 

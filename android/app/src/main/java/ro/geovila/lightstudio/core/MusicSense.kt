@@ -13,6 +13,7 @@ class SoundDetail(
     val peakDb: Float, val crestDb: Float,          // peak of this hop, and how far it stands above its mean level
     val centroidHz: Float, val rolloffHz: Float, val flux: Float,
     val clipped: Boolean, val costUs: Float,
+    val dozen: FloatArray? = null,    // the twelve parts of [SoundField], dBFS, heard with as little delay as they allow
 )
 
 /** Values that stay between two moving percentiles of their own past: 0 = as low as it gets in this music, 1 = as high. */
@@ -114,6 +115,7 @@ class MusicSense {
     /** The strongest rhythm of the last half minute: what a crescendo leads back to. */
     var crest = 0f; private set
     private val gaps = FloatArray(30); private var gapN = 0; private var hiPow = 0f; private var floorFast = -60f; private var floorSlow = -60f; private val floors = FloatArray(15); private var floorN = 0; private var floorTick = 0f
+    private var lowLong = -20f
     private var upFast = 0f; private var upSlow = 0f; private var riseFor = 0f
     /** A crescendo by ear, see [rise]. */
     private fun swellUp(dt: Float, x: SoundDetail) {
@@ -146,7 +148,7 @@ class MusicSense {
     private val bars = Array(64) { FloatArray(BANDS + 1) }; private var barN = 0; private var barBeat = 0; private val barSum = FloatArray(BANDS + 1); private var barC = 0
     private var raw = 0f; private var trust = 1f; private var faith = 1f
 
-    fun reset() { rise = 0f; crest = 0f; gapN = 0; riseFor = 0f; marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
+    fun reset() { rise = 0f; crest = 0f; lowLong = -20f; gapN = 0; riseFor = 0f; marks.forEach { it.reset() }; boomPow = 0f; boomTop -= 2f; boomN = 0; surgeAt = -99f; boomFor = -1f; loud.reset(); subPow = 0f; subN = 0; subJump = 0f; subNew = 0f; tempoFor = 0f; drive = 0f; force = 0f; doubt = 0f; steadyK = 0f; often = 2f; listened = 0f; voice = 0f; voiceMark.reset(); holes = 0f; around = -120f; energy = 0f; raw = 0f; n = 0; sums.fill(0f); hist.fill(0f); bassH.fill(0f); short.fill(0f); long.fill(0f); dens = 0f; seconds = 0f; barN = 0; repetition = 0f; novelty = 0f; slope = 0f; slopeLong = 0f; pulse = 0f; climb = 0f; climbed = 0f; fastDb = Float.NaN; fastHi = Float.NaN; lowShare = -30f; clickAge = 9f; stroke = false; open = 0f; trust = 1f }
 
     /** Mean energy (0..100) of the last [WINDOWS] [w]. */
     fun mean(w: Int): Float = if (n == 0) 0f else sums[w] / min(n, WINDOWS[w] / 50)
@@ -198,10 +200,10 @@ class MusicSense {
         val c = if (x == null) highNow else (ln(max(120f, x.centroidHz) / 200f) / ln(25f)).coerceIn(0f, 1f); bright += (c - bright) * min(1f, dt * 3f)
         clipping = if (x?.clipped == true) 1f else clipping * exp(-dt)
 
-        val perc = smoothstep(0.7f, 5f, percussion / spb); val tempo = smoothstep(68f, 126f, a.bpm) * (0.5f + 0.5f * smoothstep(1.2f, 3f, percussion / spb))          // a slow song counted twice as fast is still a slow song
+        val perc = smoothstep(0.7f, 5f, percussion / spb); val tempo = smoothstep(68f, 126f, counted(a.bpm, percussion, lowLong)) * (0.5f + 0.5f * smoothstep(1.2f, 3f, percussion / spb))
         val prior = when (part) { SongPart.DROP -> 0.95f; SongPart.CHORUS -> 0.84f; SongPart.BUILD -> 0.45f; SongPart.VERSE -> 0.5f; SongPart.BREAK -> 0.2f; SongPart.INTRO -> 0.15f; SongPart.SILENCE -> 0f }
         // four things, none of them the volume: how loud it is for this song, the drum and its weight, how busy it is, how much of the range is filled
-        val weight = smoothstep(-14f, -3f, lowShare)
+        val weight = smoothstep(-14f, -3f, lowShare); lowLong += (lowShare - lowLong) * min(1f, dt / 6f)
         // applause, voices, a tap that runs: loud and busy, but no beat that anybody could count
         // – unless there are strokes with a real low end under them and the tempo stands: then it is music, however unsure the beat
         val sureBeat = max(smoothstep(0.10f, 0.30f, a.bpmConfidence), smoothstep(0.55f, 0.9f, weight) * smoothstep(0.6f, 0.95f, pulse) * smoothstep(5f, 12f, tempoFor) * (1f - smoothstep(0.08f, 0.2f, holes)))
@@ -268,7 +270,6 @@ class MusicSense {
         voice += (v.coerceIn(0f, 1f) - voice) * min(1f, dt * (if (v > voice) 6f else 2.4f))
     }
     private fun lerp(a: Float, b: Float, q: Float) = a + (b - a) * q
-
     /** Bars that sound like those one, two, four or eight bars ago. */
     private fun endBar() {
         val v = bars[barN % 64]; for (i in v.indices) { v[i] = barSum[i] / max(1, barC); barSum[i] = 0f }; barC = 0; barN++
@@ -287,6 +288,12 @@ class MusicSense {
     }
 
     companion object {
+        /**
+         * The count for the energy: the same song can be counted at 65 and at 130, and the ear goes from one to the other in the middle
+         * of it.  With two and more strokes to a beat and a real low end under them ([lowDb], the share of the bass over the last seconds)
+         * both are true, so the quick one is taken; the light must not go out because of it.  A piano that plays eighths is no band.
+         */
+        internal fun counted(bpm: Float, strokes: Float, lowDb: Float) = if (bpm < 90f) bpm * (1f + smoothstep(1.6f, 2.2f, strokes) * smoothstep(-3.6f, -1.2f, lowDb)) else bpm
         const val BANDS = 8
         /** So much more bass than before is another part of the song. */
         const val SURGE_DB = 4.5f

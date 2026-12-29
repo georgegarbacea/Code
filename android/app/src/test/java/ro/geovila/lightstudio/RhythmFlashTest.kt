@@ -68,15 +68,17 @@ class RhythmFlashTest {
         val s = LabSong("weight", 126.0, listOf(LabPart("start", 16, pad = 0.04f, tune = 0.05f), LabPart("thin", 64, kick = 0.3f, snare = 0.2f, hats = 0.12f, bass = 0.04f, pad = 0.09f, tune = 0.15f), LabPart("full", 96, kick = 0.9f, snare = 0.2f, hats = 0.12f, bass = 0.35f, pad = 0.09f, tune = 0.15f)))
         val x = FloatArray((s.seconds * 44100).toInt()) { s.at(it / 44100.0) }; val at = 80 * 60f / 126f
         listOf(false, true).parallelStream().forEach { max ->
-            val e = ShowEngine(ReplayLab.named(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0
+            val e = ShowEngine(ReplayLab.named(), 6); val an = AudioAnalyzer(44100, 512).also { it.ambientDb = -60f }; val st = ReplayLab.state().copy(syncMax = max); val buf = FloatArray(735); val head = FloatArray(2); val wall = FloatArray(2); val n = IntArray(2); var first = 0f; var firstWall = 0f; val guards = List(2) { ReplayLab.Flash(0.05f) }; var arrived = -1f; var drops = 0; var known = 0; val strokes = List(2) { ArrayList<Float>() }
             for (k in 0 until x.size / 735) { x.copyInto(buf, 0, k * 735, (k + 1) * 735); val f = e.step(ReplayLab.DT, an.process(buf), st); val t = (k + 1) / 60f; val d = f.preview.d; val half = FloatArray(2); var mean = 0f
                 for (i in d.indices step 3) { val v = maxOf(d[i], d[i + 1], d[i + 2]); half[if (i < d.size / 2) 0 else 1] += v * v; mean += v }; mean /= d.size / 3; if (t > 2f) for (h in 0..1) guards[h].see(t, half[h] / (d.size / 6))
-                val h = f.heads.map { it.dimmer / filterLight(it.rgb) / Sync2Settings().colourLight / HeadOptics.flower(e.stage2.poise, it.gobo, it.prism) }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++ }
+                val h = f.heads.map { it.dimmer / filterLight(it.rgb) / Sync2Settings().colourLight / HeadOptics.flower(e.stage2.poise, it.gobo, it.prism) }.average().toFloat(); val part = if (t in at - 16f..at - 1f) 0 else if (t in at + 4f..at + 34f) 1 else -1; if (part >= 0 && (e.stage2.storm || e.stage2.flash)) { head[part] += h; wall[part] += mean; n[part]++; strokes[part] += h }
                 if (t in at..at + 1.2f) { first = maxOf(first, h); firstWall = maxOf(firstWall, mean) }
                 if (e.stage2.arrivals != known) { known++; arrived = t - MusicSense.LASTING_S }; drops = e.stage2.drops + e.stage2.surges }
             for (p in 0..1) { head[p] = head[p] / n[p]; wall[p] = wall[p] / n[p] }
-            println("SYNC weight max=$max: heads ${head.toList()} wall ${wall.toList()} first blow $first $firstWall, came at ${arrived - at} s, great blows $drops, flashes ${guards.map { it.most() }}")
-            assertTrue("heads ${head.toList()}", head[1] > (if (max) 1.3f else 1.1f) * head[0]); if (max) assertTrue("wall ${wall.toList()}", wall[1] > 1.3f * wall[0]); assertTrue("the first blow: $first $firstWall", first > 0.9f && firstWall > 0.6f)
+            // between the strokes of a weak drum the beams rest in a light of their own: what the bass adds is seen in the strokes
+            val top = strokes.map { l -> l.sorted()[l.size * 95 / 100] }
+            println("SYNC weight max=$max: heads ${head.toList()} strokes $top wall ${wall.toList()} first blow $first $firstWall, came at ${arrived - at} s, great blows $drops, flashes ${guards.map { it.most() }}")
+            assertTrue("heads ${head.toList()} $top", if (max) head[1] > 1.3f * head[0] else top[1] > 1.1f * top[0]); if (max) assertTrue("wall ${wall.toList()}", wall[1] > 1.3f * wall[0]); assertTrue("the first blow: $first $firstWall", first > 0.9f && firstWall > 0.6f)
             assertTrue("the moment is known: $arrived for $at", abs(arrived - at) < 0.8f && known == 1); assertTrue("once: $drops", drops in 1..3); assertTrue("${guards.map { it.most() }}", guards.all { it.most() <= (if (max) LevelsShow.STORM_A_SECOND.toInt() else 3) })
         }
     }
