@@ -732,7 +732,7 @@ Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e �
 
 **Făcută la cerere fără rularea testelor și fără probă în simulare**: codul se compilează și aplicația e semnată, restul se vede pe instalație.
 
-- **Pauza dinainte de drop**: la un crescendo auzit (peste 0,45), ultima bătaie a frazei de patru măsuri coboară la circa 80 % întuneric, cu cursorul Drop la valoarea lui obișnuită, și mai mult cu el la capăt. Dacă dropul nu vine, crescendo-ul continuă. La piesele învățate rămâne pauza știută din partitură.
+- **Pauza dinainte de drop**: la un crescendo auzit (peste 0,45), ultima bătaie a frazei de patru măsuri coboară lumina spre 95 % întuneric în modul automat; cu cursoarele puse de mână, după cursorul Drop. Dacă dropul nu vine, crescendo-ul continuă. La piesele învățate rămâne pauza știută din partitură.
 - **Lumina care trece prin cameră** (`core/Relay.kt`): patru drumuri, cel mult o dată la 8 măsuri, la început de frază; restul luminii se retrage cât timp trece. Nu pornește la drop, la crescendo sau când capetele poartă culoarea opusă.
 - **Seara** (`Evening`): după ora telefonului; ziua nu schimbă nimic. De Anul Nou totul e mutat cu două ore mai târziu după miezul nopții. Comutator: „Seara crește treptat”.
 - **Refrenul**: culorile, efectul de pe panouri și felul în care se împarte ritmul revin de cel mult 5 ori, dacă refrenul vine din nou în 200 de secunde.
