@@ -22,8 +22,8 @@ android {
         applicationId = "ro.geovila.lightstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 79
-        versionName = "5.7.0"
+        versionCode = 80
+        versionName = "5.8.0"
         // the owner's admin PIN (only its hash) from the local keystore.properties; empty in CI builds
         buildConfigField("String", "DEFAULT_PIN_HASH", "\"" + (ks("adminPinHash") ?: "") + "\"")
     }

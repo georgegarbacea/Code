@@ -48,6 +48,8 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
     private val high = BooleanArray(2); private val armed = FloatArray(2)
     private var bars = 0; private var waveBars = 0; private var talkBars = 0; private var airBars = 0; private var turnBars = 0; private var worn = 0f; private var tired = 0f; private var great = 99f; private var pending = false; private var part = Section.SILENCE; private var opening = 9f; private var sway = 0f; private var airT = 0f
     /** Who of the two heads wears the first colour; it changes with a phrase, in the dark moment of the wheels. */
+    /** The wall keeps to one family of colours for a while and leaves the opposite one to the heads. */
+    var contra = false
     var crossed = false; private set; private var dressBars = 0
     /** 0..1: how fast the pictures in the beams turn: with the music, and hardly while the room breathes. */
     val spin: Float get() = lerp(0.08f, 0.32f, club) * (1f - 0.5f * air)
@@ -120,7 +122,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
     private fun chat() { val l = (if (club < 0.35f) listOf(Talk.WALL, Talk.HEADS, Talk.CALL) else if (club < 0.65f) listOf(Talk.WALL, Talk.CALL, Talk.ARRIVAL, Talk.TURNS, Talk.HEADS) else listOf(Talk.TURNS, Talk.ARRIVAL, Talk.CALL, Talk.WALL)).filter { it != talk }; talk = l[rng.nextInt(l.size)]; talkBars = 0; armed.fill(0f) }
     private fun colour() { val l = LightPalette.PARTY.filter { it.id !in recentColours && it.id != palette.id && looksLike(it, palette) < 0.6f }.ifEmpty { LightPalette.PARTY.filter { it.id != palette.id } }; palette = l[rng.nextInt(l.size)]; worn = 0f; recentColours.addLast(palette.id); while (recentColours.size > 3) recentColours.removeFirst() }
 
-    private fun wear(own: LightPalette?, dt: Float) { val p = own ?: palette; for ((rgb, c) in arrayOf(p.main to main, p.second to second)) { val w = eyeGain(rgb); for (ch in 0..2) { val x = (rgb shr (16 - 8 * ch) and 255) / 255f * w; c[ch] += (x - c[ch]) * (if (fresh) 1f else min(1f, dt / 1.8f)) } } }
+    private fun wear(own: LightPalette?, dt: Float) { val p = own ?: palette; for ((rgb, c) in arrayOf(p.main to main, (if (contra) neighbour(p.main) else p.second) to second)) { val w = eyeGain(rgb); for (ch in 0..2) { val x = (rgb shr (16 - 8 * ch) and 255) / 255f * w; c[ch] += (x - c[ch]) * (if (fresh) 1f else min(1f, dt / 1.8f)) } } }
 
     private fun crest(p: Float, sharp: Float) = (0.5f + 0.5f * cos(TAU * p)).pow(sharp)
     private fun gauss(x: Float, w: Float) = exp(-x * x / (2f * w * w))

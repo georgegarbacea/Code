@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.7.0)
+# Super Sync 2.0 – raport de performanță (5.8.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -718,3 +718,12 @@ Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e �
 ## 23. Un singur puls, deschis și închis (5.7.0)
 
 **Făcută la cerere fără rularea testelor**, deci fără cifre măsurate. Filmul cu 5.6.0 arată capete abia vizibile la muzică lentă; proprietarul a văzut panouri care par mereu aprinse la ritm înalt. La ritm puternic toată camera are acum un puls: țintit la 30 ms până sus, 60 ms ținut, apoi scade spre 5 % (panouri) și 3 % (capete). Două pulsuri sunt la cel puțin 0,35 s unul de altul, deci sub trei pe secundă, și nu mai des decât bătaia. La muzică lentă lumina capetelor între lovituri e cam cu jumătate mai mare. La crescendo pulsul rămâne cel vechi.
+
+## 24. Crescendo, culori opuse, roșu (5.8.0)
+
+**Suita completă nu a fost rulată**; doar o probă scurtă în simulare, pe piesa de club din laborator și pe sunetul unui film din cameră (Party și Super Sync).
+
+- **Crescendo** (`core/Ascent.kt`): patru tablouri, niciodată același de două ori la rând. Viteza, lumina și suprafața cresc; dacă urcarea e auzită până la capăt, la final lumina se strânge la mijloc. În piesa de laborator a pornit la toate cele trei urcări; în piesa din film nu s-a auzit niciun crescendo, deci acolo nu apare.
+- **Culori opuse**: 11–33 % din timp, câte 8 măsuri cel puțin, niciodată în părțile calme pornite de la zero.
+- **Roșu la ritm lent**: lumina de la mijlocul măsurătorii în Party, pe piesa din film, a crescut de la 0,56 la 0,90, iar 91 % din timp raza trece fără gobo.
+- **Corectură**: în 5.7, în Party, un cap putea ajunge la 4 aprinderi într-o secundă, pentru că celălalt, mai luminos, le ascundea de limitator. Acum fiecare cap e numărat separat; maximul măsurat e 3.
