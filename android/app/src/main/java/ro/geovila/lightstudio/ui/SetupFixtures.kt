@@ -97,8 +97,8 @@ fun FixturesTab() {
         ChipGroup(listOf("opposite" to "Peretele din față", "left" to "Peretele din stânga", "right" to "Peretele din dreapta"), cfg.headsWall) { v -> ShowController.editConfig { it.copy(headsWall = v) } }
         val floor = cfg.fixtures.any { it.onFloor }
         ChipGroup(listOf(false to "⬇ Agățate sus", true to "⬆ Așezate pe podea"), floor) { v -> stopRaw(); ShowController.editConfig { if (v) reachHeads(it, HeadReach.ROOM) else placeHeads(it, false) }
-            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${ShowController.config.value.fixtures.maxOf { it.tiltSpanDeg }.toInt()}°. Cât de departe merg se alege pe pagina Heads." else "Gata: setările pentru aparatele agățate sus." }
-        Hint(if (floor) "Pe podea: fasciculul pornește spre tavan și se înclină cel mult ${fx.tiltSpanDeg.toInt()}° în orice parte (se alege pe pagina Heads). Pune-le la 20–30 cm de perete. Pozițiile salvate au fost șterse – salvează-le din nou, dacă vrei." else "Agățate sus, cu capul în jos: fasciculul pornește spre podea.")
+            placeMsg = if (v) "Gata: amândouă privesc spre tavan și se înclină cel mult ${ShowController.config.value.fixtures.maxOf { it.tiltSpanDeg }.toInt()}°. Cât de departe merg se alege la Heads → Mai multe → Reglaje." else "Gata: setările pentru aparatele agățate sus." }
+        Hint(if (floor) "Pe podea: fasciculul pornește spre tavan și se înclină cel mult ${fx.tiltSpanDeg.toInt()}° în orice parte (se alege la Heads → Mai multe → Reglaje). Pune-le la 20–30 cm de perete. Pozițiile salvate au fost șterse – salvează-le din nou, dacă vrei." else "Agățate sus, cu capul în jos: fasciculul pornește spre podea.")
         if (placeMsg.isNotEmpty()) Hint(placeMsg)
     }
     Panel("Echipamente DMX") {
@@ -186,7 +186,7 @@ fun FixturesTab() {
             if (!status.live) Hint("Luminile nu sunt pornite: mișcările se văd doar pe desenul camerei.")
         }
         Panel("Poziții preferate") {
-            Hint("Du fasciculul cu degetul pe un loc bun – tavan, un perete, podeaua – și salvează-l cu un nume. Pozițiile apar în Party Studio → Manual și sunt folosite de mișcarea «Tur».")
+            Hint("Du fasciculul cu degetul pe un loc bun – tavan, un perete, podeaua – și salvează-l cu un nume. Pozițiile apar în Mai multe → Party Studio → Manual și sunt folosite de mișcarea «Tur».")
             XyPad(m.x, m.y) { x, y -> point(x, y) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextInput("Nume (ex. Tavan)", posName, Modifier.weight(1f)) { posName = it.take(18) }

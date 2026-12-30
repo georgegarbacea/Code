@@ -261,6 +261,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
         val dimmer: Float, val speed: Float, val symmetric: Boolean,
         val palette: Palette, val goboCount: Int, val strobe: Boolean, val chaletHeads: Boolean, val tint: FloatArray,
         val lively: Boolean = false,
+        val glow: Float = 0f,              // the light in a slow evening, where the heads are to be seen; 0 = as in every other scene
         val still: Float = 0f,             // 1 = the room is silent: the programmed movement holds where it is
         val feel: String = "normal",       // soft | normal | disco – how lively a Party style wants the heads
         val prismCount: Int = 0,           // values of the prism channel, the first one being "no prism"
@@ -336,7 +337,7 @@ class MovingHeadShow(private val count: Int, seed: Int = 3) {
                     beatsInProgram = 0; programLen = 64
                 }
                 rate = if (rq.lively) 0.5f else 0.2f
-                dim = (if (rq.lively) 0.25f else 0.2f) + 0.05f * sin(phase * 0.2f)          // 15–30 %: projections, not beams
+                dim = (if (rq.glow > 0f) rq.glow else if (rq.lively) 0.25f else 0.2f) + 0.05f * sin(phase * 0.2f)          // 15–30 %: projections, not beams
             }
             Mode.PARTY -> {
                 if (drop) { program = MhProgram.CROSS; beatsInProgram = 0; programLen = 16; flash = 1f }

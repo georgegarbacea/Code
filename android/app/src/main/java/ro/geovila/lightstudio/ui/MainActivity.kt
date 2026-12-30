@@ -111,11 +111,12 @@ fun AppRoot() {
     val admin by ShowController.adminUnlocked.collectAsState()
     var calib by rememberSaveable { mutableStateOf(false) }
     val pages = rememberSaveableStateHolder()
-    var play by rememberSaveable { mutableStateOf(false) }          // the page with messages and games
-    var sync by rememberSaveable { mutableStateOf(false) }          // the page of Super Sync 2.0
+    var trail by rememberSaveable { mutableStateOf("") }            // the pages opened over the bar, the last one on top: "/more/sync"
+    fun open(p: String) { trail += "/$p" }
+    fun back() { trail = trail.substringBeforeLast('/', "") }
     // the pages in the bar (the fireplace only when it is set up for the guests)
     val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode, cfg.fixtures.isEmpty()) {
-        listOfNotNull(Tab.LIGHTS, if (cfg.guestMode) null else Tab.HEADS, if (cfg.guestMode || cfg.fixtures.isEmpty()) null else Tab.MOVING, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
+        listOfNotNull(Tab.LIGHTS, if (cfg.guestMode || cfg.fixtures.isEmpty()) null else Tab.MOVING, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
     }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
@@ -129,29 +130,40 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (autoTried) return@LaunchedEffect
         autoTried = true
+        // the owner's phone always begins with Super Sync, whatever was on last; what is running already is left alone
+        if (!ShowController.config.value.guestMode && !ShowController.status.value.live) ShowController.superSync2(false)
         if (!ShowController.config.value.autoStart || ShowController.status.value.live) return@LaunchedEffect
         kotlinx.coroutines.delay(2500)
-        if (!ShowController.status.value.live && ShowController.otherController.value == null) { starter.begin(); starter.askFast() }
+        if (!ShowController.status.value.live && ShowController.otherController.value == null) starter.begin()
     }
     // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN, unless the owner is remembered
     LaunchedEffect(onSetup) { if (!onSetup && admin) leaveSetup() }
-    BackHandler(calib || play || sync || pager.currentPage != 0) {
-        if (play) play = false else if (sync) sync = false else if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
+    BackHandler(calib || trail.isNotEmpty() || pager.currentPage != 0) {
+        if (trail.isNotEmpty()) back() else if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
     }
     Box(Modifier.fillMaxSize().background(C.bg).navigationBarsPadding()) {      // the pictures on top go up under the status bar
         if (calib && admin) { Box(Modifier.statusBarsPadding()) { CalibrationScreen(onDone = { ShowController.setTest(null); calib = false }) }; return@Box }
-        if (play) { FunScreen { play = false }; return@Box }
-        if (sync && !cfg.guestMode) { SyncScreen { sync = false }; return@Box }
+        val top = trail.substringAfterLast('/')
+        if (top.startsWith("place:") && !cfg.guestMode) { val h = top.substring(6).split(',').mapNotNull { it.toIntOrNull() }.filter { it in cfg.fixtures.indices }
+            if (h.isNotEmpty()) { HeadGuide(h, toPlaces = h.size == 1) { back() }; return@Box } }
+        when (top) {
+            "fun" -> { FunScreen { back() }; return@Box }
+            "more" -> if (!cfg.guestMode) { MoreScreen({ open(it) }) { back() }; return@Box }
+            "sync" -> if (!cfg.guestMode) { SyncScreen { back() }; return@Box }
+            "studio" -> if (!cfg.guestMode) { WithBack({ back() }) { PartyStudioScreen(onFun = { open("fun") }, onSync = { open("sync") }) }; return@Box }
+            "classic" -> if (!cfg.guestMode) { WithBack({ back() }) { ConsoleScreen(onFun = { open("fun") }, onSync = { open("sync") }) }; return@Box }
+            "heads" -> if (!cfg.guestMode) { WithBack({ back() }) { HeadsScreen() }; return@Box }
+        }
         // coming back, every page is where it was left
         pages.SaveableStateProvider("pages") { Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->
                 when (tabs[i]) {
-                    Tab.LIGHTS -> if (cfg.guestMode) GuestScreen(onFun = { play = true }) else ConsoleScreen(onFun = { play = true }, onSync = { sync = true })
-                    Tab.HEADS -> PartyStudioScreen(onFun = { play = true }, onSync = { sync = true })
-                    Tab.MOVING -> HeadsScreen()
+                    Tab.LIGHTS -> if (cfg.guestMode) GuestScreen(onFun = { open("fun") }) else HomeScreen { open("more") }
+                    Tab.HEADS -> PartyStudioScreen(onFun = { open("fun") }, onSync = { open("sync") })          // no longer in the bar: it is behind "Mai multe"
+                    Tab.MOVING -> HeadsSimpleScreen { open("heads") }
                     Tab.FIRE -> FireplaceScreen(active = pager.settledPage == i)
                     Tab.SPEAKER -> SpeakerScreen()
-                    Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }) else SettingsLock()
+                    Tab.SETUP -> if (admin) SetupScreen(onBack = null, onCalibrate = { calib = true }, onLock = { lockSetup() }, onHeads = { open("place:" + it.joinToString(",")) }) else SettingsLock()
                 }
             }
             TabBar(tabs, pager.currentPage + pager.currentPageOffsetFraction, pager.targetPage,
@@ -288,7 +300,6 @@ fun ConsoleScreen(onSetup: () -> Unit = {}, onFun: () -> Unit = {}, onSync: () -
                     Step("📶", "Conectează telefonul la Wi-Fi-ul cabanei.")
                     Step("👆", "Alege un mod: Chalet, Lounge, Party sau DJ.")
                     Step("🎵", "Apasă PORNEȘTE LUMINILE. Muzica pornită pe telefon (YouTube, Spotify) pune luminile în mișcare.")
-                    Step("👇", "Jos ai Party Studio (panourile și proiectoarele împreună), șemineul, boxa și setările. Poți glisa stânga–dreapta între ele.")
                     BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
                 }
                 if (micMissing) Panel {

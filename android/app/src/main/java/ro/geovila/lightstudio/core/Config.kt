@@ -258,7 +258,8 @@ data class AppConfig(
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val syncMemory: Boolean = true,       // Super Sync remembers by itself the songs it hears: fingerprints and blows, no sound, only on this phone
-    val mapMirror: Boolean = false,      // the map: the arrows left and right as seen from the other side of the room
+    val mapMirror: Boolean = false,      // the motors turn the light to the left, for somebody who faces the wall behind the heads
+    val mapSeen: Boolean = false,        // somebody has said which way the light goes, facing the wall behind the heads
     val haze: Boolean = false,            // a haze machine runs: open beams are seen in the air; without it they are only a dot on the wall
     val guardDance: Boolean = true,       // heads on the floor light the ceiling, the wall behind them and the floor, never the people in front
     val headsOffsetMs: Int = 0,           // the heads are seen this much later than the wall, which then waits for them; negative = the heads wait

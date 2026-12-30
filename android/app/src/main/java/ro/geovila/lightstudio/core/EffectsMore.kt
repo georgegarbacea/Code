@@ -452,7 +452,8 @@ class DigitalRainGreen(g: Geometry) : Effect(g) {
 /** A scene that runs without music: an effect with its palette, speed, inner tempo and head movement. */
 class ScenePreset(val id: String, val emoji: String, val name: String, val effect: String, val palette: String = "auto",
                   val speed: Float = 1f, val bpm: Float = 70f, val program: MhProgram = MhProgram.FAN, val calm: Boolean = true,
-                  val choreo: Choreo = Choreo.NONE)          // a figure the wall and the heads share in this scene
+                  val choreo: Choreo = Choreo.NONE,          // a figure the wall and the heads share in this scene
+                  val slow: Boolean = false)                 // one of the quiet evenings of the first page (see [SlowMood])
 
 object Scenes {
     private val CARP: List<ScenePreset> = listOf(
@@ -511,7 +512,7 @@ object Scenes {
     )
     /** The Carpathian Collection, on its own row. */
     val CARPATHIAN: List<ScenePreset> = CARP
-    fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id }
+    fun byId(id: String): ScenePreset? = ALL.firstOrNull { it.id == id } ?: SlowMood.byScene(id)
     /** Scenes the automatic Lounge rotation walks through. */
     val rotation: List<ScenePreset> get() = ALL.filter { it.calm && it.id !in setOf("christmas", "snow", "carp_snow", "candles", "blizzard", "new_year", "tricolor", "halloween", "easter") }
 }

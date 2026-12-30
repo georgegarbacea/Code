@@ -80,7 +80,7 @@ internal fun rememberSyncStart(run: Boolean = true, after: () -> Unit = {}): () 
     val starter = rememberStarter(); var ask by remember { mutableStateOf(false) }
     fun go(max: Boolean) { ask = false; ShowController.superSync2(max); if (run && !ShowController.status.value.live) starter.begin(); after() }
     if (ask) FastFlashDialog({ go(true) }, { go(false) }) { ask = false }
-    return { val st = ShowController.state.value; if (ShowController.config.value.guestMode) go(false) else if (st.syncMax && st.onSync2()) go(true) else ask = true }
+    return { val st = ShowController.state.value; if (ShowController.config.value.guestMode) go(false) else go(st.syncMax && st.onSync2()) }
 }
 
 @Composable

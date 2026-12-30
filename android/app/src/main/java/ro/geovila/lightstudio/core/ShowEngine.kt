@@ -678,6 +678,11 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
                 val sc = scene!!
                 effId = sc.effect; palName = sc.palette
                 speed = st.speed * sc.speed * (if (sc.calm) 0.8f else 1f); bright = st.brightness * (if (sc.calm) 0.8f else 1f)
+                if (sc.slow) {          // it swells with the voice and the bass, softly, and stands still in silence
+                    val on = !st.noMusic && !a.silent; val e = if (on) (0.6f * a.level + 0.4f * a.bass).coerceIn(0f, 1f) else 0f
+                    chaletSwell += (e - chaletSwell) * min(1f, dt * (if (e > chaletSwell) 2.2f else 0.9f)); chaletW += ((if (on) 1f else 0f) - chaletW) * min(1f, dt)
+                    bright = st.brightness * (0.9f - 0.14f * chaletW + 0.3f * chaletSwell).coerceAtMost(1f)
+                }
             }
             Mode.PARTY -> {
                 // without music the "auto" style walks through all styles, one every 128 beats
@@ -956,7 +961,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             dimmer = if (lively) max(cue.heads, if (look != null) 1f else 0.85f) else if (picked != null || fx.now != null && fx.now != QuickFx.FREEZE) 1f else if (led) cue.heads else 1f, speed = st.speed * (if (st.headsSpeed == 0.5f) 1f else 0.4f + 1.2f * st.headsSpeed), symmetric = st.symmetric,
             palette = headPal, goboCount = if (!rich && look != null && !look.gobo) 0 else anyProfile?.gobos?.size ?: 0,
             strobe = if (look != null) look.strobe && cfg.safety.strobeAllowed else strobeOk,
-            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, still = if (picked != null && !paired) headRest else still,
+            chaletHeads = cfg.safety.movingHeadsInChalet, tint = ctx.tint, lively = scene?.calm == false, glow = if (scene?.slow == true) 0.44f + 0.2f * chaletSwell else 0f, still = if (picked != null && !paired) headRest else still,
             optics = if (rich) look?.optics ?: HeadOptics.of(info.id) else null, picture = info.id, bigPicture = !cfg.haze, drive = driveK, part = moment.part, tension = max(moment.tension, a.buildup), deep = rich && (look != null || paired || lively || mood == null && !director.style.soft),
             feel = look?.feel ?: if (led || paired) "sync" else if (st.mode == Mode.PARTY) director.style.heads else "normal",
             aims = if (figure == Choreo.NONE || look != null) null else dance.aims,

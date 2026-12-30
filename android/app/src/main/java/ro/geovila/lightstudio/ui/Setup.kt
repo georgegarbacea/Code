@@ -63,7 +63,7 @@ private fun Header(title: String, onBack: () -> Unit) {
 fun Hint(text: String, warn: Boolean = false) = Text(text, color = if (warn) C.warn else C.muted, fontSize = 12.sp, lineHeight = 16.sp)
 
 @Composable
-fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> Unit)? = null) {
+fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> Unit)? = null, onHeads: (List<Int>) -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf("net") }
     val frameS = ShowController.frame.collectAsState()
     val status by ShowController.status.collectAsState()
@@ -83,7 +83,7 @@ fun SetupScreen(onBack: (() -> Unit)?, onCalibrate: () -> Unit, onLock: (() -> U
                 "guest" -> GuestTab()
                 "net" -> NetworkTab()
                 "led" -> LedTab(onCalibrate)
-                "fix" -> FixturesTab()
+                "fix" -> { WhereToPanel(onHeads); FixturesTab() }
                 "fire" -> FireplaceTab()
                 else -> SafetyTab()
             }

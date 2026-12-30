@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.9.4)
+# Super Sync 2.0 – raport de performanță (6.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -766,3 +766,13 @@ Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** pe
 - **Măsurat pe calculator** (lumina medie a peretelui înainte și în primele 0,6 s, pe o variantă de lucru): Sandstorm 31 → 60 %, piesa de petrecere 11 → 50 %, ultimul film 16 → 51 %, Levels 14 → 64 %. Cele două filme cu balade au ieșit la fel ca înainte.
 - **Clipiri** (varianta publicată, pe 6 din cele 11 înregistrări; măsurarea a fost oprită la cererea proprietarului): panourile și fiecare cap cel mult 3 pe secundă. Capetele luate împreună ajung o dată la 4, în Party, ca în 5.9.3.
 - **Neverificat**: instalația reală, modul Zi și suita completă. `ReleaseTest` e scris, dar nu a fost rulat până la capăt. Testele cu limite vechi (`CrescendoTest`, `DaylightTest`, `DropWhiteTest`, `FineHeadsTest`) pică și pe 5.9.3.
+
+## 29. Aplicația simplificată și atmosferele lente (6.0)
+
+- **Super Sync e implicit.** La deschidere, dacă luminile nu merg deja, aplicația alege singură Super Sync 2.0, fără clipiri rapide. Întrebarea despre epilepsie apare numai când se pornește comutatorul „La maxim la drop”. Limita de o oră rămâne.
+- **Șase atmosfere lente.** Merg în modul Lounge, cresc ușor cu vocea și cu basul, iar capetele stau la aproximativ jumătate din putere (0,53–0,57 în simulare, față de aproximativ 0,2 la scenele Lounge). Se sting o clipă numai când își schimbă culoarea sau modelul.
+- **Lava lamp** este un efect nou: trei picături pe fiecare panou, urcă, se unesc și coboară în 24–52 s. Culorile fac un cerc complet în 5–7 minute.
+- **Heads** are cinci reglaje. Valorile puse fin de mână rămân până la prima atingere a unui buton.
+- **Poziționarea headsurilor.** Înainte, desenul mișca unghiurile motoarelor: aceeași atingere muta lumina cu centimetri sau cu metri. Acum desenul e tavanul, în metri, văzut cu fața la televizor (`core/RoomPlan.kt`), iar punctul nu mai sare la deget. În simulare, cu locurile salvate la cabană, o tragere de 1 m la dreapta și 1 m spre perete a mutat locul salvat cu 1,00 m și 1,00 m. Sensul stânga–dreapta se află dintr-o întrebare. Pentru al doilea head, locurile neînvățate încă pornesc de unde le-a arătat primul.
+- **Ce s-a verificat:** compilarea, o plimbare prin paginile noi și poze cu cele șase atmosfere, în simulare. **Ce nu:** suita completă, instalația reală. Drop-ul din 5.9.4 nu a fost modificat.
+- **Teste depășite de noua navigare:** cele care caută butonul „▶  PORNEȘTE LUMINILE” sau întrebarea la fiecare pornire (de exemplu `SyncScreensTest.everyStartAsks` și `oneTapFromTheFirstPage`). Trebuie rescrise.

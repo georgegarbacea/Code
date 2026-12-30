@@ -107,7 +107,7 @@ fun rememberStarter(): Starter {
     var ask by remember { mutableStateOf(false) }; var run by remember { mutableStateOf(true) }
     fun open(): Boolean { val s = ShowController.state.value; return s.onSync2() && !s.syncMax && !ShowController.config.value.guestMode }
     if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true); if (run) begin() }, { ask = false; if (run) begin() }) { ask = false }
-    return Starter({ if (open()) { run = true; ask = true } else begin() }, ::launchService, ::begin, { if (open()) { run = false; ask = true } })
+    return Starter(::begin, ::launchService, ::begin, { if (open()) { run = false; ask = true } })
 }
 
 /**

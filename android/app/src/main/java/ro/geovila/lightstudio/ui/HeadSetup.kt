@@ -2,10 +2,19 @@ package ro.geovila.lightstudio.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,8 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.geovila.lightstudio.ShowController
@@ -47,7 +60,13 @@ import ro.geovila.lightstudio.core.RoomPlace
 import ro.geovila.lightstudio.core.ShowState
 import ro.geovila.lightstudio.core.CEILING_MOST
 import ro.geovila.lightstudio.core.shyLimit
+import ro.geovila.lightstudio.core.PlanSpot
+import ro.geovila.lightstudio.core.angles
+import ro.geovila.lightstudio.core.halfTurn
 import ro.geovila.lightstudio.core.learnAt
+import ro.geovila.lightstudio.core.planGuess
+import ro.geovila.lightstudio.core.planOf
+import ro.geovila.lightstudio.core.planSpot
 import ro.geovila.lightstudio.core.roomReady
 import ro.geovila.lightstudio.core.spot
 import ro.geovila.lightstudio.core.unbound
@@ -143,7 +162,7 @@ private val WHITE_TRIES = listOf(0, 3, 10, 14, 255)
 
 /** Does this head shine white, and is it the one the app thinks it is?  If not, the right values are found by looking. */
 @Composable
-private fun LampStep(cfg: AppConfig, h: Int, heads: List<Int>, light: Float, onNext: () -> Unit) {
+internal fun LampStep(cfg: AppConfig, h: Int, heads: List<Int>, light: Float, onNext: () -> Unit) {
     val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
     var colour by remember(h) { mutableIntStateOf(-1) }; var none by remember(h) { mutableStateOf(false) }       // colour: -1 = as in the profile, else the try
     var blink by remember(h) { mutableIntStateOf(0) }
@@ -185,7 +204,7 @@ const val TILT_FIRST = 207
  * the owner confirms that it does.  The angles of the show and the protection of the eyes hang on it.
  */
 @Composable
-private fun TiltStep(cfg: AppConfig, h: Int, light: Float, onNext: () -> Unit) {
+internal fun TiltStep(cfg: AppConfig, h: Int, light: Float, onNext: () -> Unit) {
     val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
     var v by remember(h) { mutableIntStateOf(if (fx.tiltMeasured) ((90f / fx.tiltRange(prof) + 0.5f) * 255f).roundToInt().coerceIn(TILT_FIRST, 255) else TILT_FIRST) }
     var range by remember(h) { mutableFloatStateOf(0f) }                // > 0: checking a little lower
@@ -217,17 +236,18 @@ private fun TiltStep(cfg: AppConfig, h: Int, light: Float, onNext: () -> Unit) {
  * whatever the motors have to do for it.
  */
 @Composable
-private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<RoomPlace>, floor: Boolean, light: Float, knows: (Int, RoomPlace) -> Boolean, onHead: (Int) -> Unit, onDone: () -> Unit) {
+internal fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<RoomPlace>, floor: Boolean, light: Float, knows: (Int, RoomPlace) -> Boolean, onHead: (Int) -> Unit, only: RoomPlace? = null, onDone: () -> Unit) {
     val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
-    var place by remember(h) { mutableStateOf(places.firstOrNull { !knows(h, it) } ?: RoomPlace.BACK) }
+    var place by remember(h, only) { mutableStateOf(only ?: places.firstOrNull { !knows(h, it) } ?: RoomPlace.BACK) }
     var x by remember { mutableFloatStateOf(0f) }; var y by remember { mutableFloatStateOf(0f) }
-    var fine by remember { mutableStateOf(false) }; var tour by remember(h) { mutableStateOf(false) }
+    var tour by remember(h) { mutableStateOf(false) }
     // the wall behind lies on one side of straight up, all the other places on the other side: both in the middle of the pad
     val way = if (place == RoomPlace.BACK) 1f else -1f
-    // left on the pad is left in the room: the same for both heads, for the wall and for the ceiling
-    val turn = (if (fx.invertPan) -1f else 1f) * way * (if (cfg.mapMirror) -1f else 1f)
     // Here nothing stops the head: it goes wherever its motors go, whatever the limits of the shows are (they still hold there).
-    val free = fx.unbound(prof)
+    val free = fx.unbound(prof); val back = fx.backDeg() ?: (free.panCenterDeg + if (free.invertTilt) 180f else 0f)
+    val off = if (way * (if (free.invertTilt) -1f else 1f) < 0f) 180f else 0f; val inv = if (free.invertPan) -1f else 1f; val q = if (cfg.mapMirror) -1f else 1f
+    // on the ceiling the drawing is a plan in metres; on the wall behind and on the floor it goes by angles
+    val plan = place != RoomPlace.BACK && place != RoomPlace.DANCE
     fun low(nx: Float, ny: Float): Boolean {
         val (pan, tilt) = FixtureDmx.angles(free, prof, nx, ny * way); val lean = abs(tilt - free.tiltCenterDeg)
         val most = if (cfg.guardDance && place != RoomPlace.BACK) minOf(EYES_FROM, shyLimit(fx, pan, tilt - free.tiltCenterDeg)) else EYES_FROM
@@ -241,30 +261,40 @@ private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<Ro
             if (i == h) m.copy(x = x, y = y * way, dimmer = 1f, speed = 1f, color = 0xFFFFFF, gobo = 0, prism = 0) else m.copy(dimmer = 0f) }) }
         shine(cfg, h, x, y * way, light * (if (low(x, y)) 0.5f else 1f))
     }
+    fun azimuth() = free.panCenterDeg + x * free.panSpanDeg * inv + off - back
+    fun lean() = y * free.tiltSpanDeg
+    fun turnTo(azimuth: Float, lean: Float) = point(halfTurn(back + azimuth - off - free.panCenterDeg) / free.panSpanDeg * inv, lean / free.tiltSpanDeg)
+    /** The finger or an arrow: parts of the width and of the height of the drawing.  The spot goes the same way, by the same length. */
+    fun move(dx: Float, dy: Float) {
+        if (plan) { val s = planSpot(azimuth(), lean(), cfg.mapMirror); val (a, l) = PlanSpot(s.right + dx * PLAN_W, s.away + dy * PLAN_D).angles(cfg.mapMirror); turnTo(a, l) }
+        else turnTo(azimuth() + way * dx * SWING * q, lean() + way * dy * LEANS)
+    }
     LaunchedEffect(light) { if (y > 0f) point(x, y) }          // brighter or weaker, and otherwise where it is
     LaunchedEffect(h, place) {
-        // where it was shown before; else the mirror image of what the other head has learned; else a guess
+        // where it was shown before; else where the other head says it is; else a guess
+        if (plan && !knows(h, place)) cfg.planGuess(h, place)?.let { g -> val (a, l) = g.angles(cfg.mapMirror); turnTo(a, l); return@LaunchedEffect }
         val twin = cfg.fixtures.withIndex().firstOrNull { (i, f) -> i != h && f.side != fx.side && f.room.any { it.place == place.name } }?.value?.let { f -> cfg.profile(f.profileId)?.let { f.unbound(it).spot(place) } }
         val p = free.spot(place) ?: twin?.copy(x = -twin.x) ?: place.guess(fx.side.toFloat(), free.panSpanDeg, free.tiltSpanDeg)
         if (p.y * way >= 0f) point(p.x, abs(p.y)) else point(if (p.x > 0f) p.x - 1f else p.x + 1f, abs(p.y))
     }
-    ButtonGrid(places.map { it to (if (knows(h, it)) "✓ " else "") + it.label }, place, columns = 3) { place = it }
+    if (only == null) ButtonGrid(places.map { it to (if (knows(h, it)) "✓ " else "") + it.label }, place, columns = 3) { place = it }
     Text("Du lumina ${place.ask}.", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Hint("Stai cu fața la televizor. Pune degetul pe desen și trage: lumina merge după deget. Săgețile sunt pentru pași mici.")
     if (place != RoomPlace.BACK && fx.onFloor && !knows(h, RoomPlace.BACK)) Hint("Începe cu «${RoomPlace.BACK.label}»: după el se orientează capul.", warn = true)
-    XyPad(x * turn, 1f - 2f * y, if (floor) "SUS = TAVAN  ·  JOS = PODEA" else "SUS = TAVAN  ·  JOS = PERETE") { px, py -> point(px * turn, (1f - py) / 2f) }
+    AimPad(if (plan) null else place == RoomPlace.BACK,
+        { if (plan) planSpot(azimuth(), lean(), cfg.mapMirror).let { onPlan(it) } else if (place == RoomPlace.BACK) 0.5f + halfTurn(azimuth()) * q / SWING to (lean() + 5f) / LEANS else 0.5f - halfTurn(azimuth() - 180f) * q / SWING to 0.5f - (lean() - 130f) / LEANS },
+        if (!plan) emptyList() else places.filter { it != place && it != RoomPlace.BACK && it != RoomPlace.DANCE }.mapNotNull { o -> fx.planOf(o, cfg.mapMirror)?.let { o.label to onPlan(it) } }, ::move)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val dx = (if (fine) 0.7f else 3f) / free.panSpanDeg; val dy = (if (fine) 0.7f else 3f) / free.tiltSpanDeg
-        HoldButton("◀", Modifier.weight(1f)) { point(x - dx * turn, y) }
-        HoldButton("▲", Modifier.weight(1f)) { point(x, y - dy) }
-        HoldButton("▼", Modifier.weight(1f)) { point(x, y + dy) }
-        HoldButton("▶", Modifier.weight(1f)) { point(x + dx * turn, y) }
+        val dx = if (plan) 0.05f / PLAN_W else 0.8f / SWING; val dy = if (plan) 0.05f / PLAN_D else 0.8f / LEANS
+        HoldButton("◀", Modifier.weight(1f)) { move(-dx, 0f) }
+        HoldButton("▲", Modifier.weight(1f)) { move(0f, -dy) }
+        HoldButton("▼", Modifier.weight(1f)) { move(0f, dy) }
+        HoldButton("▶", Modifier.weight(1f)) { move(dx, 0f) }
     }
-    if (low(x, y) && fx.wholeCeiling && place != RoomPlace.BACK && place != RoomPlace.DANCE && y * free.tiltSpanDeg <= CEILING_MOST) Hint("Locul se poate salva, iar show-ul merge spre el, cu lumina puțin mai slabă${if (fx.ceilingShort >= 0.05f) ", și se oprește cu circa %.1f m mai devreme".format(fx.ceilingShort).replace('.', ',') else ""}. Cine stă la mai puțin de 2 metri în fața capului o poate prinde în ochi.", warn = true)
-    else if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e la jumătate. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
-    else if (place == RoomPlace.BACK && y * free.tiltSpanDeg < 15f) Hint("Apleacă-l până când lumina e pe perete, nu pe tavan: așa aflu unde e peretele.", warn = true)
     BigButton("✓  E bine aici", Modifier.fillMaxWidth(), color = C.violet, height = 50.dp) {
         val (pan, tilt) = FixtureDmx.angles(free, prof, x, y * way)
         ShowController.editConfig { c -> c.copy(fixtures = c.fixtures.mapIndexed { i, f -> if (i == h) f.learnAt(place, prof, pan, tilt) else f }) }
+        if (only != null) { onDone(); return@BigButton }
         // on to the next place of this head; at the end to whatever is still needed, here first, then at the other head
         val at = places.indexOf(place); val open = (listOf(h) + heads.filter { it != h }).firstNotNullOfOrNull { i ->
             places.firstOrNull { it.needed(floor) && !knows(i, it) && !(i == h && it == place) }?.let { i to it } }
@@ -272,11 +302,76 @@ private fun PlacesStep(cfg: AppConfig, h: Int, heads: List<Int>, places: List<Ro
         else if (open != null) { if (open.first == h) place = open.second else onHead(open.first) }
         else onDone()
     }
-    ChipGroup(listOf(false to "Pași mari", true to "Pași mici"), fine) { fine = it }
-    ToggleRow("Inversează stânga cu dreapta", "Dacă lumina o ia invers decât săgețile", cfg.mapMirror) { v -> ShowController.editConfig { it.copy(mapMirror = v) } }
+    if (low(x, y) && fx.wholeCeiling && place != RoomPlace.BACK && place != RoomPlace.DANCE && y * free.tiltSpanDeg <= CEILING_MOST) Hint("Locul se poate salva, iar show-ul merge spre el, cu lumina puțin mai slabă${if (fx.ceilingShort >= 0.05f) ", și se oprește cu circa %.1f m mai devreme".format(fx.ceilingShort).replace('.', ',') else ""}. Cine stă la mai puțin de 2 metri în fața capului o poate prinde în ochi.", warn = true)
+    else if (low(x, y)) Hint("Aici lumina poate ajunge în ochii cuiva, de aceea e la jumătate. Poți salva locul: în timpul show-ului capul merge în direcția asta, dar rămâne mai sus.", warn = true)
+    else if (place == RoomPlace.BACK && y * free.tiltSpanDeg < 15f) Hint("Apleacă-l până când lumina e pe perete, nu pe tavan: așa aflu unde e peretele.", warn = true)
+    if (only == null || !cfg.mapSeen) ToggleRow("Lumina merge invers", "Pornește-l dacă tragi la dreapta și lumina o ia la stânga", cfg.mapMirror) { v -> ShowController.editConfig { it.copy(mapMirror = v, mapSeen = true) } }
     val saved = places.filter { knows(h, it) }
-    if (saved.size > 1) BigButton(if (tour) "■  Oprește plimbarea" else "▶  Arată locurile salvate", Modifier.fillMaxWidth(), height = 44.dp) { tour = !tour }
+    if (only == null && saved.size > 1) BigButton(if (tour) "■  Oprește plimbarea" else "▶  Arată locurile salvate", Modifier.fillMaxWidth(), height = 44.dp) { tour = !tour }
     LaunchedEffect(tour) { if (tour) { for (p in saved) { place = p; delay(2200) }; tour = false } }
+}
+
+/** The drawing of the ceiling: metres from left to right and from the wall behind into the room; the head stands half a metre from that wall. */
+private const val PLAN_W = 9f
+private const val PLAN_D = 6f
+private const val HEAD_FROM_WALL = 0.5f
+/** The drawing of the wall: degrees from left to right, and from top to bottom. */
+private const val SWING = 120f
+private const val LEANS = 100f
+private fun onPlan(s: PlanSpot) = 0.5f + s.right / PLAN_W to (s.away + HEAD_FROM_WALL) / PLAN_D
+
+/**
+ * The spot is led like a pointer: wherever the finger is put down, the spot goes as the finger goes, and never leaps to it.
+ * [wall] = null: the ceiling from below, with the wall behind the heads on top; true: that wall; false: the floor.
+ */
+@Composable
+private fun AimPad(wall: Boolean?, at: () -> Pair<Float, Float>, pins: List<Pair<String, Pair<Float, Float>>>, onMove: (Float, Float) -> Unit) {
+    val move by rememberUpdatedState(onMove); val shape = RoundedCornerShape(16.dp); val quiet = C.muted
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(PLAN_W / PLAN_D).clip(shape).background(C.surface2).border(1.dp, C.border, shape).pointerInput(Unit) {
+        awaitEachGesture {
+            // the touch is taken at once: neither the page under it scrolls nor do the pages turn
+            val down = awaitFirstDown(); down.consume(); var last = down.position
+            while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; if (!c.pressed) break
+                val d = c.position - last; last = c.position; c.consume(); if (d.x != 0f || d.y != 0f) move(d.x / size.width, d.y / size.height) }
+        }
+    }) {
+        val w = maxWidth; val hh = maxHeight; val spot = at(); val head = 0.5f to HEAD_FROM_WALL / PLAN_D
+        Canvas(Modifier.fillMaxSize()) {
+            val grid = quiet.copy(alpha = 0.13f)
+            for (i in 1..5) drawLine(grid, Offset(size.width * i / 6f, 0f), Offset(size.width * i / 6f, size.height), 1f)
+            for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4f), Offset(size.width, size.height * i / 4f), 1f)
+            drawRect(quiet.copy(alpha = 0.5f), size = Size(size.width, 4.dp.toPx()))
+            val p = Offset(spot.first.coerceIn(0.03f, 0.97f) * size.width, spot.second.coerceIn(0.04f, 0.96f) * size.height)
+            if (wall == null) { val o = Offset(head.first * size.width, head.second * size.height); drawLine(Color.White.copy(alpha = 0.35f), o, p, 3.dp.toPx()); drawCircle(C.violet, 6.dp.toPx(), o) }
+            for ((_, q) in pins) drawCircle(quiet, 4.dp.toPx(), Offset(q.first.coerceIn(0.02f, 0.98f) * size.width, q.second.coerceIn(0.03f, 0.97f) * size.height))
+            drawCircle(Color.White.copy(alpha = 0.22f), 24.dp.toPx(), p); drawCircle(Color.White, 10.dp.toPx(), p)
+        }
+        for ((name, q) in pins) Text(name, color = quiet, fontSize = 10.sp, maxLines = 1, modifier = Modifier.offset(if (q.first > 0.72f) w * q.first.coerceAtMost(0.98f) - 78.dp else w * q.first.coerceAtLeast(0.02f) + 7.dp, hh * q.second.coerceIn(0.03f, 0.92f) - 7.dp).width(72.dp), textAlign = if (q.first > 0.72f) TextAlign.End else TextAlign.Start)
+        Text(when (wall) { null -> "TELEVIZOR"; true -> "TAVAN"; false -> "SPRE TELEVIZOR" }, color = quiet, fontSize = 10.sp, modifier = Modifier.align(if (wall == null) Alignment.TopStart else Alignment.TopCenter).padding(horizontal = 8.dp, vertical = 6.dp))
+        Text(when (wall) { null -> "SPRE CAMERĂ"; true -> "PODEA"; false -> "SPRE CAMERĂ" }, color = quiet, fontSize = 10.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(5.dp))
+    }
+}
+
+/**
+ * Which way do the motors turn?  The light runs along the wall behind the head, always in the same direction, and is dark
+ * on its way back; somebody who faces that wall says where it went.  From then on left is left on every drawing, for both heads.
+ */
+@Composable
+internal fun SideStep(cfg: AppConfig, h: Int, light: Float, onNext: () -> Unit) {
+    val fx = cfg.fixtures[h]; val prof = cfg.profile(fx.profileId) ?: return
+    LaunchedEffect(h, prof) {
+        val free = fx.unbound(prof); val inv = if (free.invertPan) -1f else 1f; val tip = if (free.invertTilt) 180f else 0f; val back = fx.backDeg() ?: (free.panCenterDeg + tip)
+        val spot = fx.room.firstOrNull { it.place == RoomPlace.BACK.name }; val y = (spot?.let { abs(it.tilt - fx.tiltCenterDeg) } ?: 35f).coerceIn(20f, 50f) / free.tiltSpanDeg
+        fun go(d: Float, level: Float) = shine(cfg, h, halfTurn(back + d - tip - free.panCenterDeg) / free.panSpanDeg * inv, y, level)
+        while (true) { go(-25f, 0f); delay(1400); for (k in 0..60) { go(-25f + 50f * k / 60f, light); delay(35) }; delay(300) }
+    }
+    Text("Stai cu fața la televizor. Încotro merge lumina pe perete?", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Hint("Pleacă mereu din aceeași parte și se stinge cât se întoarce.")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        fun say(left: Boolean) { ShowController.editConfig { it.copy(mapMirror = left, mapSeen = true) }; onNext() }
+        BigButton("◀  Spre stânga", Modifier.weight(1f), color = C.violet, height = 64.dp) { say(true) }
+        BigButton("Spre dreapta  ▶", Modifier.weight(1f), color = C.violet, height = 64.dp) { say(false) }
+    }
 }
 
 /** An arrow: one step for a tap, on and on while it is held. */
