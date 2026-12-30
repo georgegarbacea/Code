@@ -80,7 +80,7 @@ internal fun rememberSyncStart(run: Boolean = true, after: () -> Unit = {}): () 
     val starter = rememberStarter(); var ask by remember { mutableStateOf(false) }
     fun go(max: Boolean) { ask = false; ShowController.superSync2(max); if (run && !ShowController.status.value.live) starter.begin(); after() }
     if (ask) FastFlashDialog({ go(true) }, { go(false) }) { ask = false }
-    return { val st = ShowController.state.value; if (ShowController.config.value.guestMode) go(false) else go(st.syncMax && st.onSync2()) }
+    return { val st = ShowController.state.value; if (ShowController.config.value.guestMode) go(false) else go(st.syncMax && st.onSync2() || ShowController.maxWanted()) }
 }
 
 @Composable
@@ -236,7 +236,7 @@ private fun ShowTab(st: ShowState, live: Boolean) {
         if (s.auto) Hint("Nu ai nimic de ales. Ritm slab: mișcare lentă și lumină mică, la panouri și la capete. Ritm puternic: mai multă mișcare și multă lumină. Se schimbă singur, și în mijlocul piesei.")
         else FlatButton("Înapoi la automat", Modifier.fillMaxWidth()) { ShowController.editSync2 { it.copy(auto = true) } }
         if (st.onSync2() && !ShowController.config.value.guestMode) {
-            FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else ask = true }
+            FlatButton(if (st.syncMax) "⚡ La maxim în părțile puternice: pornit" else "⚡ La maxim în părțile puternice: oprit", Modifier.fillMaxWidth(), selected = st.syncMax) { if (st.syncMax) ShowController.syncMax(false) else if (ShowController.maxWanted()) ShowController.syncMax(true) else ask = true }
             if (live) RhythmLine()
             if (live) SoundLine()
             if (live) MindLine()

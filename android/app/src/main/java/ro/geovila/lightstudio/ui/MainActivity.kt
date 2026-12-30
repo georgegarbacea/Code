@@ -131,7 +131,7 @@ fun AppRoot() {
         if (autoTried) return@LaunchedEffect
         autoTried = true
         // the owner's phone always begins with Super Sync, whatever was on last; what is running already is left alone
-        if (!ShowController.config.value.guestMode && !ShowController.status.value.live) ShowController.superSync2(false)
+        if (!ShowController.config.value.guestMode && !ShowController.status.value.live) ShowController.superSync2(ShowController.maxWanted())
         if (!ShowController.config.value.autoStart || ShowController.status.value.live) return@LaunchedEffect
         kotlinx.coroutines.delay(2500)
         if (!ShowController.status.value.live && ShowController.otherController.value == null) starter.begin()

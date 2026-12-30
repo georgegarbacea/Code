@@ -55,7 +55,7 @@ data class ShowState(
     val smooth: Float = 0.5f,           // how long one picture takes to become the next: 0 = short, 0.5 = soft, 1 = very long
     val sync2: Sync2Settings = Sync2Settings(),          // the controls of Super Sync 2.0
     val day: Boolean = false,           // the room is in daylight: everything as bright and as full of colour as the panels can
-    val syncMax: Boolean = false,       // it may strike like Levels MAX in the strongest passages: asked about every time, never persisted
+    val syncMax: Boolean = false,       // it may strike like Levels MAX in the strongest passages: on by default only on the owner's phone (ShowController.maxDrop); it ends by itself, and never runs on a guest's phone
 ) {
     /** Every mode follows the music from the room unless "no music" is on. */
     val needsMusic: Boolean get() = !noMusic

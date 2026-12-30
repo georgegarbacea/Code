@@ -179,7 +179,8 @@ object ShowController {
         taste.value = try { tasteFile().takeIf { it.exists() }?.let { ConfigJson.decodeFromString(Taste.serializer(), it.readText()) } ?: Taste() } catch (_: Exception) { Taste() }
         engine.taste = taste.value
         welcome.value = !prefs.getBoolean("welcomeSeen", false)
-        recallAdmin()
+        maxDrop.value = prefs.getBoolean("maxAtDrops", true); ownerPhone.value = prefs.getBoolean("ownerPhone", false)
+        recallAdmin(); if (adminRemembered.value) ownerHere()
         initialised = true
     }
 
@@ -245,6 +246,17 @@ object ShowController {
     /** Super Sync 2.0 in one tap, with the settings it had. */
     /** [max] = everybody in the room knows that it may flash fast where the music is strongest. */
     fun superSync2(max: Boolean = false) = setState { st -> (if (st.duo == Duos.SYNC2 && st.mode == Mode.DJ && !st.blackout) st else Duos.byId(Duos.SYNC2)!!.apply(st).copy(noMusic = false)).copy(syncMax = max) }
+    /**
+     * The fast flashes at the drops are on by default on the owner's phone, without a question; a switch in the settings takes them
+     * out for good.  The owner's phone is one where the PIN has been entered: whoever else installs the app never gets them by
+     * default, for nobody has told them what fast flashes can do.  Kept on this phone, not exported; never in Guest Mode or from the remote.
+     */
+    val maxDrop = MutableStateFlow(true)
+    val ownerPhone = MutableStateFlow(false)
+    private fun showPrefs() = app.getSharedPreferences("show", Context.MODE_PRIVATE)
+    fun chooseMax(on: Boolean) { maxDrop.value = on; showPrefs().edit().putBoolean("maxAtDrops", on).apply(); syncMax(on) }
+    fun maxWanted(): Boolean = maxDrop.value && ownerPhone.value && !config.value.guestMode
+    private fun ownerHere() { if (ownerPhone.value) return; ownerPhone.value = true; showPrefs().edit().putBoolean("ownerPhone", true).apply(); if (maxWanted()) syncMax(true) }
     fun syncMax(on: Boolean) = setState { it.copy(syncMax = on && it.duo == Duos.SYNC2) }
     inline fun editSync2(crossinline block: (Sync2Settings) -> Sync2Settings) = setState { it.copy(sync2 = block(it.sync2).checked()) }
 
@@ -364,7 +376,7 @@ object ShowController {
     fun checkPin(pin: String, remember: Boolean = false): Boolean {
         val h = pinHash
         val ok = if (h.isEmpty()) pin == "1234" else sha(pin) == h
-        if (ok) { adminUnlocked.value = true; if (remember) rememberAdmin(true) }
+        if (ok) { adminUnlocked.value = true; if (remember) rememberAdmin(true); ownerHere() }
         return ok
     }
     fun setPin(pin: String) { editConfig { it.copy(adminPinHash = sha(pin)) }; if (adminRemembered.value) rememberAdmin(true) }

@@ -161,7 +161,7 @@ fun HeadGuide(heads: List<Int>, toPlaces: Boolean = false, onDone: () -> Unit) {
     DisposableEffect(Unit) {
         ShowController.setState { s -> s.copy(mode = Mode.DJ, djProgram = MhProgram.MANUAL, headFx = "auto", choreo = "auto", duo = "", blackout = false, headsEnabled = true) }
         // what was running before comes back, unless the lights were put out meanwhile
-        onDispose { ShowController.dmxOverride = null; val dark = ShowController.state.value.blackout; ShowController.setState { before.copy(blackout = dark, syncMax = false) } }          // the fast flashes are asked about again: their hour does not begin anew by itself
+        onDispose { ShowController.dmxOverride = null; val dark = ShowController.state.value.blackout; ShowController.setState { before.copy(blackout = dark) } }
     }
     LaunchedEffect(show.blackout, status.live) { if (ShowController.state.value.blackout || !status.live) out = true }
     LaunchedEffect(out) { if (out) onDone() }

@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (6.0)
+# Super Sync 2.0 – raport de performanță (6.1)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -776,3 +776,10 @@ Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** pe
 - **Poziționarea headsurilor.** Înainte, desenul mișca unghiurile motoarelor: aceeași atingere muta lumina cu centimetri sau cu metri. Acum desenul e tavanul, în metri, văzut cu fața la televizor (`core/RoomPlan.kt`), iar punctul nu mai sare la deget. În simulare, cu locurile salvate la cabană, o tragere de 1 m la dreapta și 1 m spre perete a mutat locul salvat cu 1,00 m și 1,00 m. Sensul stânga–dreapta se află dintr-o întrebare. Pentru al doilea head, locurile neînvățate încă pornesc de unde le-a arătat primul.
 - **Ce s-a verificat:** compilarea, o plimbare prin paginile noi și poze cu cele șase atmosfere, în simulare. **Ce nu:** suita completă, instalația reală. Drop-ul din 5.9.4 nu a fost modificat.
 - **Teste depășite de noua navigare:** cele care caută butonul „▶  PORNEȘTE LUMINILE” sau întrebarea la fiecare pornire (de exemplu `SyncScreensTest.everyStartAsks` și `oneTapFromTheFirstPage`). Trebuie rescrise.
+
+## 30. „La maxim la drop” implicit (6.1)
+
+- La cererea proprietarului, clipirile rapide din părțile puternice pornesc direct, fără întrebare, dar numai pe telefonul pe care s-a introdus PIN-ul din Setări. Aplicația se instalează liber prin codul QR, deci pe celelalte telefoane rămân oprite.
+- Se opresc pe moment de pe prima pagină și definitiv din Setări → Siguranță. Alegerea se ține minte pe telefon și nu se exportă.
+- Neschimbat: limita de cel mult o oră pe pornire; în Guest Mode și din telecomandă nu pornesc niciodată.
+- Verificat doar prin compilare, la cererea proprietarului.

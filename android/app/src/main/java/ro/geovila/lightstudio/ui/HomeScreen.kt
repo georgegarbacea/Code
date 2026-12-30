@@ -64,7 +64,7 @@ private fun PhoneSound(starter: Starter) {
 fun HomeScreen(onMore: () -> Unit) {
     val ctx = LocalContext.current
     val st by ShowController.state.collectAsState(); val status by ShowController.status.collectAsState(); val cfg by ShowController.config.collectAsState()
-    val other by ShowController.otherController.collectAsState(); val welcome by ShowController.welcome.collectAsState(); val left by ShowController.maxLeft.collectAsState()
+    val other by ShowController.otherController.collectAsState(); val welcome by ShowController.welcome.collectAsState(); val left by ShowController.maxLeft.collectAsState(); val drops by ShowController.maxDrop.collectAsState(); val owner by ShowController.ownerPhone.collectAsState()
     val frameS = ShowController.frame.collectAsState(); val info by remember { derivedStateOf { LiveText.of(frameS.value) } }
     val starter = rememberStarter(); PhoneSound(starter)
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && ShowController.live) starter.launchService() }
@@ -73,8 +73,6 @@ fun HomeScreen(onMore: () -> Unit) {
     }
     var wifiOk by remember { mutableStateOf(true) }
     LaunchedEffect(status.live) { while (!status.live) { wifiOk = ShowController.wifiNow(); delay(2000) } }
-    var ask by remember { mutableStateOf(false) }
-    if (ask) FastFlashDialog({ ask = false; ShowController.superSync2(true) }, { ask = false }) { ask = false }
     val sync = st.onSync2(); val deaf = status.live && st.needsMusic && status.mic == "fără permisiune"; val shut = status.live && st.needsMusic && status.mic == "telefon: fără acord"
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -112,9 +110,11 @@ fun HomeScreen(onMore: () -> Unit) {
                         BigButton("Permite sunetul din telefon", Modifier.fillMaxWidth(), height = 44.dp) { ShowController.requestPhoneAudio() }
                         FlatButton("Folosește microfonul în locul lui", Modifier.fillMaxWidth()) { ShowController.setState { it.copy(source = "mic") }; starter.launchService() }
                     }
-                    SyncButton(sync, status.live) { if (!sync) ShowController.superSync2(false) }
-                    Panel {
-                        ToggleRow("⚡ La maxim la drop", if (st.syncMax && sync && left > 0) "Clipiri rapide. Se oprește singur în $left min." else "Clipiri rapide. Te întreabă când îl pornești.", st.syncMax && sync, warn = true) { on -> if (on) ask = true else ShowController.syncMax(false) }
+                    SyncButton(sync, status.live) { if (!sync) ShowController.superSync2(ShowController.maxWanted()) }
+                    // on by default on the owner's phone; out for tonight with one tap, for good in the settings
+                    if (sync && drops && owner && !cfg.guestMode) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (!st.syncMax) "⚡ Clipirile rapide la drop sunt oprite." else "⚡ Clipiri rapide la drop: anunță invitații." + (if (left > 0) " Mai țin $left min." else ""), color = if (st.syncMax) C.warn else C.muted, fontSize = 12.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                        Chip(if (st.syncMax) "Oprește" else "Pornește", false) { ShowController.syncMax(!st.syncMax) }
                     }
                     SectionTitle("Atmosfere lente")
                     for (row in SlowMood.entries.chunked(if (wide) 6 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

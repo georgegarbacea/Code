@@ -97,13 +97,14 @@ fun rememberStarter(): Starter {
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchService() }
     fun begin() {
+        if (ShowController.maxWanted() && ShowController.state.value.onSync2()) ShowController.syncMax(true)          // somebody starts the show: its hour begins
         val wanted = buildList {
             if (ShowController.state.value.needsMusic) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
         }.filter { !granted(it) }
         if (wanted.isEmpty()) launchService() else permLauncher.launch(wanted.toTypedArray())
     }
-    // Super Sync 2.0 may flash fast only after somebody has said yes this time: from whatever button it starts, it asks
+    // for a page that wants to ask about the fast flashes by itself; starting does not ask
     var ask by remember { mutableStateOf(false) }; var run by remember { mutableStateOf(true) }
     fun open(): Boolean { val s = ShowController.state.value; return s.onSync2() && !s.syncMax && !ShowController.config.value.guestMode }
     if (ask) FastFlashDialog({ ask = false; ShowController.syncMax(true); if (run) begin() }, { ask = false; if (run) begin() }) { ask = false }

@@ -308,6 +308,10 @@ private fun SafetyTab() {
     var pinMsg by remember { mutableStateOf("") }
     var strobeAsk by remember { mutableStateOf(false) }
     fun safe(f: (ro.geovila.lightstudio.core.SafetyCfg) -> ro.geovila.lightstudio.core.SafetyCfg) = ShowController.editConfig { it.copy(safety = f(it.safety)) }
+    val drops by ShowController.maxDrop.collectAsState()
+    Panel("Super Sync") {
+        ToggleRow("⚡ La maxim la drop", "Clipiri rapide în părțile puternice, implicit pe telefonul acesta. Anunță invitații. Oprește-l dacă sunt copii sau cineva cu epilepsie", drops, warn = true) { v -> ShowController.chooseMax(v) }
+    }
     Panel("Limite") {
         LabeledSlider("Luminozitate maximă LED", cfg.safety.maxLedBrightness, 0.1f..1f, "${(cfg.safety.maxLedBrightness * 100).toInt()}%") { v -> safe { it.copy(maxLedBrightness = v) } }
         LabeledSlider("Limită de putere LED", cfg.safety.powerLimitW, 40f..400f, "${cfg.safety.powerLimitW.toInt()} W") { v -> safe { it.copy(powerLimitW = v) } }
@@ -316,7 +320,7 @@ private fun SafetyTab() {
         ToggleRow("Lumină fină la intensitate mică", "Stingeri și aprinderi fără trepte: pixelii vecini își împart nivelurile intermediare", cfg.safety.fineLight) { v -> safe { it.copy(fineLight = v) } }
         LabeledSlider("Intensitate maximă proiectoare", cfg.safety.maxHeadDimmer, 0.1f..1f, "${(cfg.safety.maxHeadDimmer * 100).toInt()}%") { v -> safe { it.copy(maxHeadDimmer = v) } }
         ToggleRow("Proiectoare aprinse în Relax (Chalet)", "Alb, slab, în poziția de bază", cfg.safety.movingHeadsInChalet) { v -> safe { it.copy(movingHeadsInChalet = v) } }
-        Hint("Levels MAX și Levels Color se opresc singure după:")
+        Hint("Clipirile rapide (La maxim la drop, Levels MAX, Levels Color) se opresc singure după:")
         ChipGroup(listOf(5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 oră"), cfg.safety.maxMinutes) { v -> safe { it.copy(maxMinutes = v) } }
         Hint("Plafonul de intensitate este respectat de orice mod, inclusiv de cel manual. Limitele de mișcare, zona fără lumină și resetul fiecărui proiector sunt în fila Proiectoare.")
     }
