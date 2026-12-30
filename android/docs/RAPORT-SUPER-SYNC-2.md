@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.9.2)
+# Super Sync 2.0 – raport de performanță (5.9.4)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -755,3 +755,14 @@ Harta încăperii și culorile roții stăteau doar pe telefonul proprietarului.
 - **Telefoanele care au deja aplicația**: primesc reglajele la actualizare numai dacă nimeni nu a umblat la capete (`headsAsShipped`).
 - **Verificat pe calculator**: un telefon nou primește exact capetele proprietarului; configurația proprietarului trece prin încărcare neschimbată; un cap mutat de mână sau agățat de tavan rămâne cum e.
 - **Neverificat**: un telefon nou, la cabană. Suita completă de teste nu a fost rulată.
+
+## 28. Dropul umple camera (5.9.4)
+
+Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** peretele se aprindea la drop, dar pulsul îl închidea după vreo 0,15 s; înainte de drop lumina era aproape la fel de mare; la multe reveniri ale basului nu se întâmpla nimic sau lumina venea prea devreme.
+
+- **Dropul** (`core/Release.kt`): tot peretele și ambele capete, cam 0,8 bătăi; a doua culoare trece prin perete; apoi culorile sar stânga-dreapta pe bătaie, 16–32 de bătăi.
+- **Înainte de drop**: cât timp unei piese puternice îi lipsește basul, lumina scade; dacă sunetul se oprește în crescendo, se face aproape întuneric.
+- **Revenirile basului**: primesc un val pe măsura pauzei, la cel puțin 2,2 s unul de altul, tot mai mic dacă se repetă. Numai la un drop mare capetele se ridică drept în sus.
+- **Măsurat pe calculator** (lumina medie a peretelui înainte și în primele 0,6 s, pe o variantă de lucru): Sandstorm 31 → 60 %, piesa de petrecere 11 → 50 %, ultimul film 16 → 51 %, Levels 14 → 64 %. Cele două filme cu balade au ieșit la fel ca înainte.
+- **Clipiri** (varianta publicată, pe 6 din cele 11 înregistrări; măsurarea a fost oprită la cererea proprietarului): panourile și fiecare cap cel mult 3 pe secundă. Capetele luate împreună ajung o dată la 4, în Party, ca în 5.9.3.
+- **Neverificat**: instalația reală, modul Zi și suita completă. `ReleaseTest` e scris, dar nu a fost rulat până la capăt. Testele cu limite vechi (`CrescendoTest`, `DaylightTest`, `DropWhiteTest`, `FineHeadsTest`) pică și pe 5.9.3.

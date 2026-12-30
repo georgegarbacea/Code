@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -106,7 +107,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     // ---- one pulse for the whole room: in a strong rhythm panels and heads open and shut with it, at most once a beat
     private var pulseAge = 9f; private var pulseV = 0f; private var pulseN = 0; private var openShut = 0f
     private fun pulse(): Float = pulseV * (if (pulseAge < 0.03f) smoothstep(0f, 0.03f, pulseAge) else if (pulseAge < 0.09f) 1f else exp(-(pulseAge - 0.09f) / 0.085f))
-    private fun shutter(mix: Frame) { val s = openShut * k; if (s < 0.01f) return; val p = pulse(); val low = lerp(SHUT, SHUT_DAY, day); val f = lerp(1f, low + (1.2f - low) * p, s); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * f).coerceAtMost(max(1f, mix.d[i])) }
+    private fun shutter(mix: Frame) { val s = openShut * k; if (s < 0.01f) return; val p = pulse(); val low = lerp(SHUT, SHUT_DAY, day); val f = lerp(lerp(1f, low + (1.2f - low) * p, s), 1f, release.open); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * f).coerceAtMost(max(1f, mix.d[i])) }
     /** The stroke of the bass as the wall shows it, 0..1; the heads swell and sink with the very same one. */
     private fun bassBeat() = smoothstep(0.35f, 0.95f, bassF).let { 0.5f + 0.5f * it } * envelope(bassAge, lerp(0.045f, 0.075f, lull), 0.05f, 0.34f)
     /** 0..1: the room is bright ([Daylight]). */
@@ -118,16 +119,32 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     /** For some bars the heads wear the colour opposite to that of the wall. */
     var contra = false; private set; private var contraBars = 0
     private var crownOk = false; private var crownAll = 8f
+    // ---- the moment the bass comes back, and the seconds before it
+    /** What the whole room does then. */
+    val release = Release(g, (seed + 31).toInt()); private var burstAt = -99f; private val burstPast = FloatArray(8) { -99f }; private var burstN = 0
+    /** How often the room has opened, for the tests. */
+    var bursts = 0; private set
+    private var gapNow = -40f; private var gapRef = -40f; private var gapFor = 0f; private var strongAt = -99f; private var hole = 0f; private var tense = 0f; private var dancedAt = -99f; private var club = false; private var swaps = 0f; private var swapsAll = 8f; private var lowTop = -120f; private var lowNow = -120f; private var lowest = 0f
+    /** 0..1: a crescendo that has stood at its height for some bars gives light back, so that there is room for what comes. */
+    private val held4: Float get() = smoothstep(4f, 14f, tense)
+    /** The bass is back: as great as [size], and less so the more often it has happened lately. */
+    private fun burst(size: Float, great: Boolean) {
+        if (t - burstAt < (if (great) 1f else 2.2f) || !one) return
+        val n = burstPast.count { t - it < 40f }; val v = size * 0.9f.pow(if (great) min(n, 2) else n); if (v < 0.5f) return
+        burstAt = t; burstPast[burstN++ % burstPast.size] = t; bursts++; release.blow(v, great); hushed = 0f; hole = 0f; gaspAt = -99f; tense = 0f; opening = 1f; headEnv.fill(1f); e = max(e, 78f * v); relay.stop()
+        // left and right by turns; only a drop lifts the heads straight up, otherwise they stay in their stroll
+        if (crownOk) { swaps = (if (clock.spb > 0.56f) 4f else 8f) * (if (great) 2f else 1f); swapsAll = swaps }; tell("release", "${release.way.name}|%.2f".format(java.util.Locale.US, v))
+    }
     private fun crowned(spb: Float) { if (crownOk) { crown = if (spb > 0.56f) 4f else 8f; crownAll = crown; lastCrown = t } }
     /** The same moment in the colours of the panels: the two heads strike by turns, left and right, after a first blow of both. How much of its light head [s] has now, 0..1; -1 = this is not such a moment. */
-    private fun byTurns(s: Int): Float { if (crown <= 0f || whiteOk || storm) return -1f
-        val x = (if (clock.sure) clock.pos else crownAll - crown) * (if (clock.spb > 0.7f) 2f else 1f); val u = x - floor(x); val both = crownAll - crown < 0.85f
+    private fun byTurns(s: Int): Float { val left = max(crown, swaps); val all = if (swaps > 0f) swapsAll else crownAll; if (left <= 0f || whiteOk || storm) return -1f
+        val x = (if (clock.sure) clock.pos else all - left) * (if (clock.spb > 0.7f) 2f else 1f); val u = x - floor(x); val both = all - left < 0.85f; if (release.beam > 0f) return release.beam
         return if (both || Math.floorMod(floor(x).toInt(), 2) == s) smoothstep(0f, 0.1f, u) * (1f - smoothstep(0.15f, 0.9f, u)) else 0f }
     private fun crownLight(c: Int): Float = if (c == WHITE) whiteLight else min(1f, 1.2f * set.colourLight) * filterLight(c).pow(0.6f)
     /** What head [s] (0 = left) gives of the light [v] in what it wears now; nothing while a wheel turns, or in white where white does not belong. */
     fun beam(s: Int, v: Float): Float = if (wheelT > 0f || !allowedWhite(s)) 0f else if (rgb[s] == WHITE) v * whiteLight else tinted(v, rgb[s])
     /** A coloured beam: the faint light of the quiet passages stays as it is, and the strong strokes stay below the panels; the first blow of a drop may do more. */
-    private fun tinted(v: Float, c: Int): Float { val most = max(FAINT + 0.02f, min(1f, set.colourLight * (if (plan != null && dropBeat < 1f || surgeT < 0.6f * clock.spb || crown > 0f) 1.4f else 1f)) * filterLight(c).pow(0.7f)); return if (v <= FAINT) v else FAINT + (min(v, 1f) - FAINT) * (most - FAINT) / (1f - FAINT) }
+    private fun tinted(v: Float, c: Int): Float { val most = max(FAINT + 0.02f, min(1f, set.colourLight * (if (plan != null && dropBeat < 1f || surgeT < 0.6f * clock.spb || crown > 0f) 1.4f else 1f + 0.4f * release.after)) * filterLight(c).pow(0.7f)); return if (v <= FAINT) v else FAINT + (min(v, 1f) - FAINT) * (most - FAINT) / (1f - FAINT) }
     private fun allowedWhite(s: Int) = rgb[s] != WHITE || above || byHand[s] || tints.size < 2
     private var surgeT = 9f
     private var stormLeft = 0; private var stormRest = 9; private var mayStorm = false; private var blow = false
@@ -245,7 +262,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (heard.silent && heard.silenceS > 1.4f) { wish = 0; refrain = null; sign = null; signNow = null; lounge.forget() }
         val kept = score?.takeIf { it.sure }?.score; if (kept != null && kept.id != knownId) { knownId = kept.id; wish = if (kept.wish != 0 || byHeart) kept.wish else wish } else if (score == null) knownId = 0L
         val counted = if (heard.bpm <= 0f || heard.bpmConfidence < 0.2f) 0f else smoothstep(96f, 80f, heard.bpm) * (1f - smoothstep(2.15f, 2.6f, blowRate) * smoothstep(76f, 84f, heard.bpm))
-        val drives = (driven * (1f - 0.75f * counted)).let { if (wish < 0) 0.04f * it else if (wish > 0) 0.45f + 0.55f * it else it }.let { if (plan != null && wish >= 0) max(it, 0.95f) else { own += (it - own) * min(1f, dt * 6f); max(it, climbK * lerp(0.5f, 0.95f, crescendo)) } }; force += (drives - force) * min(1f, dt * 6f)
+        val drives = (driven * (1f - 0.75f * counted)).let { if (wish < 0) 0.04f * it else if (wish > 0) 0.45f + 0.55f * it else it }.let { if (plan != null && wish >= 0) max(it, 0.95f) else { own += (it - own) * min(1f, dt * 6f); max(it, climbK * lerp(0.5f, 0.95f, crescendo)) } }.let { if (release.age < 6f) max(it, 0.85f * release.size) else it }; force += (drives - force) * min(1f, dt * 6f)
         if (asked.auto) { slow = 1f - force; rush = lerp(0.2f, 1f, smoothstep(0f, 0.75f, force)) } else { slow = if (wish < 0) 1f else 0f; rush = 1f; force = 1f - slow }
         // the great things need more than a strong moment: a drum that has driven for some seconds, longer where it has played freely before.  While no drum plays nothing is decided
         val d = sense.drive; softSong = kept != null && kept.drive in 0..SongScore.SOFT && d < 0.85f
@@ -292,7 +309,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         rhythm.fill = storm && clock.sure && sense.energy > 60f && (clock.phraseBar % 4 == 3 && clock.inBar >= 2 || sense.energy > 80f && clock.phraseBar % 4 == 1 && clock.inBar == 3)
         // the scale of the show: the music first, then the kind of music and the slider – a loud ballad stays a ballad
         val want = (sense.energy * (0.7f + 0.005f * set.intensity) + (if (sense.energy > 6f) genre.lift else 0) - 10f * taste.soft).coerceIn(0f, 100f).let { if (it > 68f && form.now != Section.DROP && form.now != Section.PEAK && form.now != Section.CHORUS) 68f + (it - 68f) * 0.5f else it }.let { if (plan != null) max(it, 72f + 0.2f * set.intensity) else lerp(min(0.86f * it, 72f), if (asked.auto) max(it * lerp(0.74f, 1.04f, might), 30f + 50f * force * lerp(0.45f, 1f, might)) else it, 1f - slow) }          // without a rhythm it never takes all the light, and something is kept for what is still to come; with a strong one nobody waits until the song has shown how big it is
-        e += (max(want, climbK * lerp(40f, 86f, crescendo)) - e) * min(1f, dt * (if (form.now == Section.DROP) 8f else 3f)); energy = e.toInt(); val q = e / 100f
+        e += (max(max(want, if (release.age < 6f) 76f * release.size else 0f), climbK * lerp(40f, 86f, crescendo)) - e) * min(1f, dt * (if (form.now == Section.DROP) 8f else 3f)); energy = e.toInt(); val q = e / 100f
         top = (0.45f + 0.55f * set.intensity / 60f).coerceIn(0.4f, 1.25f) * (1f - 0.18f * taste.soft.coerceAtLeast(0f))
         val wantHard = if (form.now.calm || form.now == Section.PRE_DROP || heard.silent) 0f else if (plan != null) 1f else smoothstep(50f, 66f, e) * smoothstep(0.3f, 0.7f, sense.pulse) * (0.4f + 0.6f * rush) * (1f - 0.5f * slow); hard += (wantHard - hard) * min(1f, dt * (if (wantHard > hard) 4f else 1.5f))
         wild = if (storm) 1f else hard * rush * (1f - lazy) * (1f - 0.6f * lazy) * ((set.intensity - 35) / 25f).coerceIn(0f, 1f) * (1f - 0.7f * taste.soft.coerceAtLeast(0f))
@@ -312,6 +329,14 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             if (form.now != Section.DROP && form.now != Section.PRE_DROP && !(form.now == Section.SILENCE) && !(form.before == Section.PRE_DROP && form.now == Section.BUILDUP)) pending = true }
         surgeT += dt; if (sense.arrival && slow < 0.5f) arrivals++
         if (sense.surge && !go && plan == null && !heard.silent && t - lastDrop > 8f && (e > 45f || sense.rose > 0.55f && heard.bpmConfidence > 0.15f)) { if (slow > 0.5f) bloom() else weight() } else if (go) { if (!one) Unit else if (map?.song?.exact == true) clock.set() else (heard.t - heard.blowAt).let { if (it in 0f..0.25f && BlowKind.all(heard.blowWhat) > 2.5f) clock.set(it) }; letGo(map != null) } else ev?.let { react(if (it == BassEvent.BASS_DROP) BassEvent.BASS_RETURN else it) }
+        // the bass has been away and is back: whatever the part of the song is called, this is what everybody has waited for.  A song nobody dances to only opens softly ([bloom])
+        if (dancing) dancedAt = t; if (force > 0.5f && bass.present && !heard.silent) strongAt = t
+        club = !softSong && wish >= 0 && (dancing || t - dancedAt < 90f || danceable(heard)) && heard.bpm > SLOW_BPM
+        // how deep the hole was: next to nothing where there was everything is worth more than a bar in which the bass only played less
+        heard.x?.let { x -> val d = 10f * log10((10.0.pow(x.bandDb[0] / 10.0) + 10.0.pow(x.bandDb[1] / 10.0)).toFloat() + 1e-12f); lowNow += (d - lowNow) * min(1f, dt * 6f); lowTop = if (heard.silent) lowTop else max(lowNow, lowTop - 0.06f * dt); lowest = if (bass.present && bassAge > 0.3f) lowNow else min(lowest, lowNow) }
+        if (one && !heard.silent && !go && (ev == BassEvent.BASS_RETURN || ev == BassEvent.BASS_DROP || ev == BassEvent.BASS_ENTRY && sense.seconds > 8f)) { val deep = smoothstep(14f, 28f, lowTop - lowest); tell("back", "%.1f|%b|%.2f|%.1f|%.0f|%.0f|%.2f|%.2f".format(java.util.Locale.US, bass.pause, club, sense.bassNow, sense.lowShare, lowTop - lowest, heard.bpm, heard.bpmConfidence, sense.doubt))
+            if (club && (sense.lowShare > -9f || deep > 0.7f)) burst(0.62f + 0.38f * max(deep, smoothstep(1.8f, 5f, bass.pause)), false) }
+        release.step(dt, spb, bass.present)
 
         // ---- a soft song has no drum to follow: what moves on in it is the harmony, and that comes with the bars; each chord has its own place between the two colours, so the same one always looks the same
         sinceChord += dt; chordGlow *= exp(-dt / 1.6f)
@@ -320,7 +345,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val place = if (heard.chord < 0) 0f else ((heard.chord % 12) * 7 % 12) / 11f * 0.75f + (if (heard.chord >= 12) 0.25f else 0f); chordAt += ((if (slow > 0.05f) place else 0f) - chordAt) * min(1f, dt * 1.8f)
         breathe += (sense.voice - breathe) * min(1f, dt * 2.5f); softBeat += dt / softSpb; stroll(dt); softSpb += (foldedBeat(heard) - softSpb) * min(1f, dt / 6f)
 
-        crown = if (heard.silent || form.now.calm || one && sunk > 0.5f) 0f else max(0f, crown - dt / spb)
+        crown = if (heard.silent || form.now.calm || one && sunk > 0.5f || hole > 0.3f) 0f else max(0f, crown - dt / spb)
+        swaps = if (heard.silent || form.now.calm && release.age > 8f || one && sunk > 0.5f || hole > 0.3f) 0f else max(0f, swaps - dt / spb)
 
         // ---- the strokes: once the drum has been on the beat for a while the light comes with it and not after it
         if (clock.tick) { steady = if (kicked) min(8, steady + 1) else max(0, steady - 3); kicked = false; val was = Math.floorMod(clock.beat - 1, 4); if (sinceSnare > 0.8f * spb) backbeat[was] *= 0.6f }
@@ -354,8 +380,14 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val low = (if (sure && (!one || map!!.toDrop < 1.15f * spb) && form.now == Section.PRE_DROP) (if (one) 0.9f else 0.85f) * (0.5f + set.drop / 200f) else if (!sure && form.now == Section.PRE_DROP) 0.5f * (0.5f + set.drop / 200f) * (1f - climbK) else 0f)
         // a crescendo that is only heard ends with a phrase, mostly: its last beat is dark, and if no drop follows the climb goes on
         if (one && !sure && plan == null && clock.sure && crescendo > 0.45f && clock.inBar == 3 && clock.phraseBar % 4 == 3 && t - gaspAt > 12f * spb) { gaspAt = t; relay.stop(); tell("gasp", "%.2f".format(java.util.Locale.US, crescendo)) }
+        // and whenever the band itself stops for a moment at the end of one, the light stops with it
+        gapNow += (heard.rmsDb - gapNow) * min(1f, dt * 40f); gapRef += (heard.rmsDb - gapRef) * min(1f, dt / 0.9f); gapFor = if (!heard.silent && gapNow < gapRef - 7f) gapFor + dt else 0f
+        if (one && plan == null && climbK > 0.3f && gapFor > 0.07f && t - gaspAt > 8f * spb) { gaspAt = t; relay.stop(); tell("gasp", "pauză") }
+        tense = if (climbK > 0.5f && crescendo > 0.55f) tense + dt / spb else max(0f, tense - 6f * dt / spb)
+        // a strong song without its bass holds its breath: the room goes nearly dark, and if the bass stays away the quiet pictures come
+        val wantHole = if (!one || heard.silent || bass.present || t - strongAt > 9f || release.age < 1.8f) 0f else smoothstep(1.05f, 1.7f, bass.gone) * (1f - smoothstep(4.5f, 7.5f, bass.gone)) * smoothstep(1f, 4f, broadRef - broad) * (1f - climbK); hole += (wantHole - hole) * min(1f, dt * 5f)
         val gasp = if (plan == null && !heard.silent && t - gaspAt < 1.1f * spb) 0.95f * (0.5f + set.drop / 200f) else 0f
-        val out = max(gasp, if (one && !heard.silent && plan == null) 0.85f * sunk else 0f); hushed += (max(low, out) - hushed) * min(1f, dt * (if (max(low, out) > hushed) (if (gasp > 0f) 16f else if (out > low) lerp(8f, 2.5f, slow) else 9f) else 12f))
+        val out = max(max(gasp, 0.74f * hole), if (one && !heard.silent && plan == null) 0.85f * sunk else 0f); hushed += (max(low, out) - hushed) * min(1f, dt * (if (max(low, out) > hushed) (if (gasp > 0f) 16f else if (out > low) lerp(8f, 2.5f, slow) else 9f) else 12f))
         bassGone = if (stroke || clock.onBeat && sense.bassNow > 0.4f || heard.silent || plan != null) 0f else bassGone + dt
         frozen = if (bass.present || heard.silent) 0f else max(0f, frozen - dt)
 
@@ -496,7 +528,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     private fun bloom() { if (t - lastBloom < 20f) return; lastBloom = t; blooms++; opening = 1f; pending = true; if (set.colour > 20) { if (one && !highWas) chorusColours(4) else if (colourBars >= (if (one) 6 else 4)) changeColours() }; tell("bloom", "%.2f".format(java.util.Locale.US, sense.boom)) }
 
     /** The bass has come with all its weight, though nobody would call it a drop: one great blow, and from then on more light. */
-    private fun weight() { surgeT = 0f; surges++; comeBack(); headEnv.fill(1f); if (hard > 0.5f && sense.boom > 0.8f && t - lastCrown > 24f) crowned(clock.spb); if (mayStorm && !storm && hard > 0.5f) beginStorm(8); if (storm) blow = true else if (!mayStorm && set.white > 0 && !flash) flashes(4); tell("surge", "%.2f".format(java.util.Locale.US, sense.boom)) }
+    private fun weight() { surgeT = 0f; surges++; comeBack(); headEnv.fill(1f); if (hard > 0.5f && sense.boom > 0.8f && t - lastCrown > 24f) crowned(clock.spb); if (club) burst(0.9f, false); if (mayStorm && !storm && hard > 0.5f) beginStorm(8); if (storm) blow = true else if (!mayStorm && set.white > 0 && !flash) flashes(4); tell("surge", "%.2f".format(java.util.Locale.US, sense.boom)) }
     var surges = 0; private set
     /** Surges that began a strong part of the song, counted [MusicSense.LASTING_S] later: the next time they are drops. */
     var arrivals = 0; private set
@@ -514,7 +546,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         partyDrop = true; val rest = t - lastDrop; lastDrop = t; sense.release(); dropT = 0f; dropBeat = 0f; dropStep = 0; drops++
         dropSize = ((0.55f + 0.45f * set.drop / 65f) * (1f - 0.35f * exp(-rest / 45f)) * (1f - 0.25f * taste.soft)).coerceIn(0.35f, 1f)
         val p = pick(DropPlan.entries.map { it to 10f - 30f * memory.drops.recent(it.name, t, 1200f) - 5f * memory.moves.recent(it.move.name, t, 60f) + 5f * taste.of("d:" + it.name) + (if (it.label.endsWith("Impact") && set.colour < 30) -4f else 0f) }, 2.5f, rng)
-        plan = p; memory.drops.add(p.name, t); crescendo = 0f; climbK = 0f; racing = false; charge = 0f; hushed = 0f; opening = 1f; since = 0f; beatAge = 0f; if (one) stage.hit(1f); e = max(e, 72f + 0.2f * set.intensity); headEnv.fill(1f); voices.clear(); clock.anchor(); crowned(clock.spb)
+        plan = p; memory.drops.add(p.name, t); crescendo = 0f; climbK = 0f; racing = false; charge = 0f; hushed = 0f; opening = 1f; since = 0f; beatAge = 0f; if (one) stage.hit(1f); e = max(e, 72f + 0.2f * set.intensity); headEnv.fill(1f); voices.clear(); clock.anchor(); crowned(clock.spb); burst(max(0.85f, dropSize), true)
         tell("drop", "${p.name}${if (known) " (știut)" else ""}")
         if (set.colour > 20) { if (one) chorusColours() else if (colourBars >= 8) changeColours() }
         if (mayStorm) { beginStorm(12); blow = surgeT > 2.5f } else if (set.white > 0) flashes(2 + set.white / 25)
@@ -634,7 +666,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (partyK < 1f) full(mix, dt) else sound.step(dt, last, max(slow, lull), if (last.silent) 0f else SOUND * k, clock.spb, lull)
         if (partyK > 0f) { lounge.paint(partyOut, picture, sound, dt, partyMuch); val q = k * smoothstep(0f, 1f, partyK) * 1f; val dark = 1f - 0.94f * hushed; for (i in partyOut.indices) mix.d[i] += (partyOut[i] * dark - mix.d[i]) * q }
         ascent.paint(mix, k * climbK * (1f - min(1f, hushed)) * (if (plan == null) 1f else 0f) * (1f - 0.6f * slow), crescendo, clock.spb, worn.main, worn.second, dt)          // the crescendo has a picture of its own
-        shutter(mix)
+        if (climbK > 0f && plan == null) { val f = 1f - 0.42f * held4 * climbK * k; if (f < 0.999f) for (i in mix.d.indices) mix.d[i] *= f }
+        shutter(mix); if (!storm) release.paint(mix, k * (1f - min(1f, hushed)), worn.main, worn.second, pulseN, pulse())
         if (plan != null || storm || climbK > 0.3f || last.silent) relay.stop()
         relay.step(dt, clock.spb); fun ofHead(s: Int) = rgb[s].let { if (it == 0 || it == WHITE) worn.main else it }
         relay.paint(mix, k * (1f - min(1f, hushed)), ofHead(0), ofHead(1))
@@ -787,7 +820,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     /** A crescendo has its own beat, and that quickens; but as long as the bass plays under it, it beats with the bass. */
     private val racy: Boolean get() = climbK > 0.3f && (crescendo > 0.6f || lowRate < 1f)
     /** 2 = this is the moment of a stroke that has to be seen, 1 = of one that may be, 0 = of none.  A light that would come a tenth of a second late does not come at all: it would only be missing at the next one. */
-    private fun rank(): Int = if (plan != null && dropT < 0.1f || openShut > 0.3f && pulseAge < 0.1f || relay.on > 0.5f) 2 else max(if (bassAge < 0.1f) (if (main) 2 else 1) else 0, if (toBass && stage.bassImpact > 0.12f && stage.sinceHit < 0.1f && bassAge > stage.sinceHit + 0.03f) (if (toMain) 2 else 1) else 0)
+    private fun rank(): Int = if (plan != null && dropT < 0.1f || release.age < 0.3f || openShut > 0.3f && pulseAge < 0.1f || relay.on > 0.5f) 2 else max(if (bassAge < 0.1f) (if (main) 2 else 1) else 0, if (toBass && stage.bassImpact > 0.12f && stage.sinceHit < 0.1f && bassAge > stage.sinceHit + 0.03f) (if (toMain) 2 else 1) else 0)
     private val held get() = guards[0].held + guards[1].held
 
     // ------------------------------------------------------------------------------ the heads
@@ -852,15 +885,16 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         // ---- what they wear
         sinceWheel += dt; wheelT = max(0f, wheelT - dt); val wheel = profile?.colors.orEmpty()
         // while they rest one picture melts into the next: the light goes down, the wheels turn in the dark, and it comes back
-        val still = poise > 0.5f; veil = if (still && (melting || wheelT > 0f)) max(0f, veil - dt / MELT_S) else min(1f, veil + dt / (1.6f * MELT_S)); val hidden = dark || hushed > 0.4f || level < 0.02f || veil < 0.03f
-        val offBeat = clock.phase in 0.4f..0.62f; val ripe = sinceWheel > max(1.8f, 4f * spb) && (offBeat || sinceWheel > 9f * spb); val may = wheelT <= 0f && (hidden && sinceWheel > 0.3f || ripe && !still)
+        val still = poise > 0.5f; veil = if (still && (melting || wheelT > 0f)) max(0f, veil - dt / MELT_S) else min(1f, veil + dt / (1.6f * MELT_S)); // in the dark moment before the bass comes back no wheel may start: the beams have to be there with its first blow.  If it stays away they have all the time
+        val hold = !dark && t - gaspAt < 1.3f * spb || release.beam > 0f || one && !dark && !bass.present && t - strongAt < 9f && bass.gone < 3.2f; val hidden = !hold && (dark || hushed > 0.4f || level < 0.02f || veil < 0.03f)
+        val offBeat = clock.phase in 0.4f..0.62f; val ripe = sinceWheel > max(1.8f, 4f * spb) && (offBeat || sinceWheel > 9f * spb); val may = wheelT <= 0f && !hold && (hidden && sinceWheel > 0.3f || ripe && !still)
         wished = if (wishing) wished + dt else 0f; if (!still || !wishing) melting = false else if (ripe && (sense.voice < 0.35f || wished > BREATH_S)) melting = true; wishing = false          // where the voice takes a breath
         if (wheelOf !== profile) { wheelOf = profile; tints = wheel.filter { it.rgb != WHITE } }
         val named = tints.size >= 2; val p = worn; val second = if (partyK > 0.5f && (!named || wheelFit(tints, p.second) >= wheelFit(tints, p.main) - 0.12f)) p.second else p.main          // in the elegant party each head wears one of the two colours, and they change places with the phrases; one the wheel does not have is left out
         val alone = partyK > 0.5f && named && wheelFit(tints, if (second == p.second) p.main else p.second) < 0.55f
         // the open white only where both beams stand straight up; if the drop was not known its first blow is still a coloured one
-        val sweep = lift && (hidden || heads.upFor > 0f && min(dropT, surgeT) > 0.35f)
-        val white = sweep && whiteOk; val duet = crown > 0f && !whiteOk && partyK < 0.5f          // without white each head wears one of the two colours of the wall
+        val sweep = lift && (hidden || heads.upFor > 0f && min(dropT, surgeT) > 0.35f && (whiteOk || release.beam <= 0f))
+        val white = sweep && whiteOk; val duet = (crown > 0f || swaps > 0f) && !whiteOk && partyK < 0.5f; val dressUp = swaps > 0f && release.age in 1f..1.8f          // without white each head wears one of the two colours of the wall
         for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val free = picked.getOrElse(i) { -1 } < 0 && ownPalette == null; byHand[s] = !free
             var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (duet) (if (s == 0) p.main else p.second) else if (loud != null) loud[s] else if (partyK > 0.5f) (if (alone || contra || (s == 0) == lounge.crossed) second else if (second == p.second) p.main else p.second) else if (p.all) round(s) else if (one && most != WHITE) (if (contra && named && wheelFit(tints, opposite(most)) > 0.5f) opposite(most) else most) else if (colours.roles == 0) p.main else p.second          // the beams wear what most of the wall wears
             // on a ceiling that is lit already amber is hardly seen: by day it is the exception, and the other colour of the wall or its neighbour takes its place
@@ -870,7 +904,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             else if (wheel.isNotEmpty()) c = wheel[FixtureDmx.nearest(wheel, c)].rgb
             if (partyK > 0.5f) { wantRgb[s] = c; continue }
             // to white and back at once, for then the beam is dark anyway; in the storm together with the wall
-            if (c != rgb[s] && (wheelT <= 0f || wheelT == WHEEL_S) && (if (free && named && (c == WHITE || rgb[s] == WHITE) || duet && sweep) true else if (loud != null && free) turn || hidden else may)) { rgb[s] = c; wheelT = WHEEL_S; sinceWheel = 0f } else if (c != rgb[s]) wishing = true }
+            if (c != rgb[s] && (wheelT <= 0f || wheelT == WHEEL_S) && (if (free && named && (c == WHITE || rgb[s] == WHITE) || duet && (sweep || dressUp)) true else if (loud != null && free) turn || hidden else may)) { rgb[s] = c; wheelT = WHEEL_S; sinceWheel = 0f } else if (c != rgb[s]) wishing = true }
         // while they rest a picture stays for a quarter of a minute at least: it is looked at
         goboT += dt; val tale = base.effectId + move.name + goboC; if (goboFor != tale && (!still || goboT > PICTURE_S)) { goboFor = tale; goboN++; goboT = 0f; pattern = HeadOptics.pattern(base.effectId, goboN, goboC) }
         val optics = HeadOptics.of(base.effectId); val clear = move.wear == 3 && e > 60f && haze          // without haze in the air an open beam is only a dot on the wall
@@ -896,7 +930,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             val blow = pulse() * (if (Math.floorMod(pulseN + s, 2) == 0) 1f else 0.7f)          // by turns one of them a little stronger
             if (one && !lift && !last.silent) { v = max(v, blow * lerp(0.8f, 1f, max(force, q)) * (1f - 0.3f * lull) * (1f - 0.9f * hushed)); v = lerp(v, 0.03f + 0.97f * blow, openShut) }
             // in a crescendo they grow with the wall, and on every stroke of it
-            if (climbK > 0.01f && plan == null) { val n = if (crescendo < 0.4f || !fast) 1f else if (crescendo < 0.72f) 2f else 4f; val u = (clock.pos * n - (if (racing || !fast) 0f else 0.5f * s)).let { it - floor(it) }; v = lerp(v, lerp(0.2f, 1f, crescendo) * min(top, 1f) * (0.45f + 0.55f * (1f - u) * (1f - u)) * (1f - hushed), climbK) }
+            if (climbK > 0.01f && plan == null) { val n = if (crescendo < 0.4f || !fast) 1f else if (crescendo < 0.72f) 2f else 4f; val u = (clock.pos * n - (if (racing || !fast) 0f else 0.5f * s)).let { it - floor(it) }; v = lerp(v, lerp(0.2f, 1f, crescendo) * min(top, 1f) * (0.45f + 0.55f * (1f - u) * (1f - u)) * (1f - hushed) * (1f - 0.5f * held4), climbK) }
             val more = HeadOptics.flower(poise, gobo, prism)
             // white is softer than the wall, and so is a filter that is nearly white; a pattern takes half of it away already
             v = if (!allowedWhite(s)) 0f else if (rgb[s] == WHITE) min(v, 1f) * lerp(0.62f, (whiteLight * (if (gobo > 0) 2f else 1f)).coerceIn(0.1f, 1f), if (above) 1f else smoothstep(0.35f, 0.7f, hard)) else tinted(v, rgb[s]) * more
@@ -904,9 +938,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             if (soft > 0.01f) { val w = v * lerp(1f, (0.5f + 0.75f * sense.voice + 0.2f * chordGlow) * pump, soft); val step = dt * more * lerp(12f, 0.9f, soft); v = w.coerceIn(gentle[s] - 1.4f * step, gentle[s] + step) }; gentle[s] = if (wheelT > 0f && !still) 0f else v.coerceIn(0f, 1f)
             val redUp = 1f + 0.7f * redness(rgb[s]) * (1f - openShut) * (1f - min(1f, hushed)); if (!last.silent) v *= redUp
             if (relay.on > 0f) v = lerp(v, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on)
-            val turn2 = byTurns(s); if (turn2 >= 0f && allowedWhite(s)) v = turn2 * crownLight(rgb[s])
+            val turn2 = byTurns(s); if (release.beam > 0f && allowedWhite(s) && !storm) v = max(v, release.beam * (if (rgb[s] == WHITE) whiteLight else 1f)) else if (turn2 >= 0f && allowedWhite(s)) v = turn2 * crownLight(rgb[s])
             v = if (wheelT > 0f) 0f else (v * veil).coerceIn(0f, 1f); if (turn2 >= 0f) v = min(v, v * beamGuard[s].step(dt, v)) else if (!strobeOk && !racing) v = min(v, v * beamGuard[s].step(dt, v, kept(), rank(), ahead(), soon(), spare = spare())) else if (one) beamGuard[s].pass(dt, v)
-            if (partyK > 0f && !(rgb[s] == WHITE && !allowedWhite(s))) { val w = if (wheelT > 0f) 0f else lounge.head(s, if (rgb[s] == WHITE) 0.45f else filterLight(rgb[s]), more, (set.colourLight / 0.84f).coerceIn(0.4f, 1.4f)).let { min(1f, it * redUp) }.let { lerp(it, crownLight(rgb[s]) * (0.03f + 0.97f * blow), openShut) }.let { lerp(it, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on) }.let { if (turn2 >= 0f) max(0.06f, turn2 * crownLight(rgb[s])) else it } * (if (last.silent) 0.4f else 1f) * (1f - 0.92f * hushed) * dressV[s]; v = lerp(v, w, partyK) }
+            if (partyK > 0f && !(rgb[s] == WHITE && !allowedWhite(s))) { val w = if (wheelT > 0f) 0f else lounge.head(s, if (rgb[s] == WHITE) 0.45f else filterLight(rgb[s]), more, (set.colourLight / 0.84f).coerceIn(0.4f, 1.4f)).let { min(1f, it * redUp) }.let { lerp(it, crownLight(rgb[s]) * (0.03f + 0.97f * blow), openShut) }.let { lerp(it, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on) }.let { if (release.beam > 0f) max(it, release.beam) else if (turn2 >= 0f) max(0.06f, turn2 * crownLight(rgb[s])) else it } * (if (last.silent) 0.4f else 1f) * (1f - 0.92f * hushed) * dressV[s]; v = lerp(v, w, partyK) }
             h.px = heads.x(i); h.py = heads.y(i); h.strobe = 0f; h.speed = 1f; h.rgb = rgb[s]; h.gobo = if (dressed) goboOf[s] else gobo; h.prism = if (dressed) prismOf[s] else prism; h.turn = if (prismC > 1 && h.prism == prismC - 1) turning else -1f; h.spin = spun; h.focus = -1f; h.dimmer += (v - h.dimmer) * k
             // the ring knows no half light: a quiet companion in the middle passages, with the stroke in the strong ones, out in the dark
             ringOn[s] = if (e < 14f || hushed > 0.3f || last.silent) false else if (lull > 0.5f) false else if (e < 46f || calm) true else headEnv[s] > (if (ringOn[s]) 0.22f else 0.4f)
@@ -914,7 +948,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             if (partyK > 0.5f) h.ring = if (last.silent || hushed > 0.5f) 0 else FixtureDmx.fullBright(if (ringPick >= 0) ringPick else p.main)          // steady: a small lamp that does not blink
             else if (k > 0.5f) h.ring = if (ringOn[s] && ring != 0) FixtureDmx.fullBright(ring) else 0 }
         // each of them keeps to three flashes a second; both together have to as well, for the eye sees them on the same wall
-        if (one && states.isNotEmpty()) if (strobeOk || racing) pairGuard.pass(dt, states.maxOf { it.dimmer }) else if (partyK > 0.99f || crown > 0f && !whiteOk) { val up = if (crown > 0f) 16f else lerp(10f, 32f, openShut); val fall = if (crown > 0f) 9f else lerp(4.5f, 14f, openShut); val v = states.maxOf { it.dimmer }; val c = v * pairGuard.step(dt, v); for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val w = min(states[i].dimmer, c).coerceIn(shone[s] - fall * dt, shone[s] + up * dt); shone[s] = w * lastGuard[s].step(dt, w); states[i].dimmer = shone[s] }          // the brighter one may hide what the other does: each is counted for itself as well
+        if (one && states.isNotEmpty()) if (strobeOk || racing) pairGuard.pass(dt, states.maxOf { it.dimmer }) else if (partyK > 0.99f || (crown > 0f || swaps > 0f) && !whiteOk) { val quick = crown > 0f || swaps > 0f; val up = if (quick) 16f else lerp(10f, 32f, openShut); val fall = if (quick) 9f else lerp(4.5f, 14f, openShut); val v = states.maxOf { it.dimmer }; val c = v * pairGuard.step(dt, v); for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val w = min(states[i].dimmer, c).coerceIn(shone[s] - fall * dt, shone[s] + up * dt); shone[s] = w * lastGuard[s].step(dt, w); states[i].dimmer = shone[s] }          // the brighter one may hide what the other does: each is counted for itself as well
         } else { val v = states.maxOf { it.dimmer }; val c = v * pairGuard.step(dt, v, kept(), rank(), ahead(), soon(), spare = spare()); for (i in states.indices) { val h = states[i]; h.dimmer = min(h.dimmer, c); shone[if (sides.getOrElse(i) { -1 } < 0) 0 else 1] = h.dimmer } }
     }
 
