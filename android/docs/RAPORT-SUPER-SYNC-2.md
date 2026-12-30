@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (6.1)
+# Super Sync 2.0 – raport de performanță (6.2)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu

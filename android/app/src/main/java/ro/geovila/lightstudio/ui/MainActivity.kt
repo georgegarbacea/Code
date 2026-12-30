@@ -96,7 +96,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         ShowController.init(this)
-        setContent { GeoVilaTheme { AppRoot() } }
+        setContent { GeoVilaTheme {
+            var intro by rememberSaveable { mutableStateOf(true) }          // once for every opening, not after the phone is turned
+            Box(Modifier.fillMaxSize()) { AppRoot(); if (intro) Intro { intro = false } }
+        } }
     }
 
     override fun onStart() { super.onStart(); ShowController.onUiVisible(true) }

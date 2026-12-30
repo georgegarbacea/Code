@@ -177,6 +177,7 @@ fun MoreScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
             Door("Party Studio", "Atmosfere, efecte rapide, favorite, spectacolele tale") { onOpen("studio") }
             Door("Modurile vechi", "Chalet, Lounge, Party, DJ, cu toate efectele") { onOpen("classic") }
             if (cfg.fixtures.isNotEmpty()) Door("Heads, toate reglajele", "Efecte alese de mână, modele, prismă, limite") { onOpen("heads") }
+            Text("GeoVila Light Studio · versiunea ${ro.geovila.lightstudio.BuildConfig.VERSION_NAME}", color = C.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
         }
     }
