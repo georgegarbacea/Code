@@ -248,6 +248,7 @@ private fun ShowTab(st: ShowState, live: Boolean) {
             LabeledSlider("Cât de tare bate culoarea capetelor", s.headsColour.toFloat(), 0f..100f, if (s.headsColour < 45) "stinsă" else if (s.headsColour < 88) "potrivită" else "puternică") { x -> ShowController.editSync2 { it.copy(headsColour = Math.round(x)) } }
             ToggleRow("Alb la dropurile mari", if (s.whiteDrop) "Capetele stau drept în sus și clipesc alb vreo 4 secunde; e cea mai puternică lumină" else "Oprit = la drop capetele clipesc pe rând, stânga-dreapta, în culorile panourilor", s.whiteDrop) { v -> ShowController.editSync2 { it.copy(whiteDrop = v) } }
             if (s.whiteDrop) LabeledSlider("Cât de tare bate albul capetelor", s.headsWhite.toFloat(), 0f..100f, if (s.headsWhite < 30) "stins" else if (s.headsWhite < 70) "potrivit" else "puternic") { x -> ShowController.editSync2 { it.copy(headsWhite = Math.round(x)) } }
+            ToggleRow("Seara crește treptat", if (s.evening) "Mai liniștit până pe la 21, cel mai viu în jurul miezului nopții, cald după 2. Acum: ${ro.geovila.lightstudio.core.Evening.label(ro.geovila.lightstudio.core.Evening.hour())}" else "Oprit = la fel la orice oră", s.evening) { v -> ShowController.editSync2 { it.copy(evening = v) } }
             Hint("Capetele se plimbă colorat pe tavan. Cu cursoarele alegi cât să se vadă, ca să nu acopere panourile.")
         }
     }

@@ -48,6 +48,8 @@ data class Sync2Settings(
     val motionOffsetMs: Int = 80,
     /** One clock and one picture for panels and heads (since 4.9); false = the way it was up to 4.8. */
     val oneClock: Boolean = true,
+    /** The evening begins gently, is at its greatest around midnight and ends warm ([Evening]). */
+    val evening: Boolean = true,
     val beatPrediction: Boolean = true, val beatConfidence: Int = 35, val motionSmoothing: Int = 50,
 ) {
     /** What the sliders would be for music of this strength, [w] 0..1. */
@@ -148,6 +150,8 @@ class ColourDirector(seed: Long) {
     /** How much of each sixth of the circle there has been lately: what has not been seen is owed. */
     private val had = FloatArray(6)
     private var last: LightPalette? = null
+    /** 0..1: the evening comes to its end, and the colours get warm. */
+    var warm = 0f
     /** Who wears what in this phrase: 0 = wall and beam alike, 1 = the beam in the second colour, 2 = the ring against both. */
     var roles = 0; private set
     /** [kept] = colours that are saved for a part of the song to come, so that they are something new there. */
@@ -155,7 +159,7 @@ class ColourDirector(seed: Long) {
         val wants = when { section == Section.DROP || section == Section.PEAK -> 0.3f; section.calm -> -0.4f; energy > 75 -> 0.4f; else -> 0f }
         val liked = genre.colours.split(' ')
         val points = LightPalette.ALL.filter { it.id != now.id }.map { p ->
-            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) - 6f * (if (p.all) had.average().toFloat() else owned(p)) - again(p) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
+            var s = 10f - max(0, max(p.from - energy, energy - p.to)) * 0.6f + (if (p.id in liked) 5f else 0f) - 1.2f * abs(p.heat - wants) + 5f * warm * p.heat - 6f * (if (p.all) had.average().toFloat() else owned(p)) - again(p) - 9f * memory.colours.recent(p.id, t, 240f) + 4f * taste.of("c:" + p.id)
             // few colours: neighbours of the last one; many: rather something else
             val far = abs(hueOf(floatArrayOf((p.main shr 16 and 255) / 255f, (p.main shr 8 and 255) / 255f, (p.main and 255) / 255f)) - hueOf(floatArrayOf((now.main shr 16 and 255) / 255f, (now.main shr 8 and 255) / 255f, (now.main and 255) / 255f))).let { min(it, 1f - it) } * 2f
             s += (colour - 45) / 100f * 6f * far; p to s }

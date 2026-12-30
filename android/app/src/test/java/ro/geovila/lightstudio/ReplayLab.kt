@@ -57,6 +57,7 @@ class LabReport(val name: String) {
 /** Plays a song through the whole app – ear, director, wall, heads, DMX – without a phone, a wall or heads. */
 object ReplayLab {
     const val DT = 1f / 60f
+    init { ro.geovila.lightstudio.core.Evening.hour = { 12f } }          // the hour of the computer is nothing to the tests
     /** The heads as lively as up to 4.8, with the slider at its end; how the app comes, finely and slowly, is a matter of [FineHeadsTest]. */
     val lively = Sync2Settings(headsMove = 100)
     fun state(set: Sync2Settings = Sync2Settings()) = Duos.byId(Duos.SYNC2)!!.apply(ShowState(sync2 = set, brightness = 1f))

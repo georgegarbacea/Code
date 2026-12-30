@@ -57,6 +57,19 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
     private val main = FloatArray(3); private val second = FloatArray(3); private val tex = FloatArray(n); private val a = FloatArray(1); private val b = FloatArray(1)
     private val recentWaves = ArrayDeque<Wave>(); private val recentColours = ArrayDeque<String>()
 
+    /** What the hour adds, -1..1, and how warm the colours should be, 0..1 ([Evening]). */
+    var lift = 0f; var warm = 0f
+    /** How the chorus looked the first time; so it comes back. */
+    private class Sign(val palette: LightPalette, val wave: Wave, val talk: Talk)
+    private var sign: Sign? = null; private var signs = 0; private var signAt = -999f; private var bigEnd = -999f; private var time = 0f; private var due: Wave? = null
+    /** Another song. */
+    fun forget() { sign = null; due = null }
+    private fun chorus(drop: Boolean) {
+        if (time - bigEnd < 10f) return          // it has only stopped for a moment
+        val s = sign?.takeIf { signs < 5 && time - signAt < 200f }; signAt = time
+        if (s == null) { colour(); next(); chat(); sign = Sign(palette, wave, talk); signs = 0 } else { palette = s.palette; worn = 0f; talk = s.talk; talkBars = 0; armed.fill(0f); signs++; if (drop) due = s.wave else if (wave != s.wave) turnTo(s.wave) }
+        pending = drop && s != null
+    }
     fun begin() { fresh = true; walkWas = Float.NaN; tired = 0f; air = 0f; airBars = 0; beam.fill(0f); trim = 1f }
 
     /**
@@ -64,8 +77,8 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
      * [drop] = it has just come, [colours] = two colours picked by hand.
      */
     fun step(dt: Float, walk: Float, spb: Float, drive: Float, section: Section, climb: Float, word: Float, silent: Boolean, drop: Boolean, colours: LightPalette? = null) {
-        val quick = part != section; if (quick) { part = section; if (section in BIG || section.calm || section == Section.VERSE || section == Section.BUILDUP) pending = true }
-        val want = if (silent) 0f else when { section in BIG -> 0.42f + 0.6f * drive; section == Section.BUILDUP || section == Section.PRE_CHORUS || climb > 0.25f -> 0.45f + 0.2f * drive + 0.35f * climb; section == Section.PRE_DROP -> 0.45f; section.calm -> 0.32f * drive; section == Section.VERSE || section == Section.BRIDGE || section == Section.SOLO -> 0.08f + 0.5f * drive * drive; else -> 0.14f + 0.64f * drive }.coerceIn(0f, 1f)
+        time += dt; val quick = part != section; if (quick) { val was = part in BIG; part = section; if (was && section !in BIG) bigEnd = time; if (section in BIG && !was) chorus(drop) else if (section in BIG || section.calm || section == Section.VERSE || section == Section.BUILDUP) pending = true }
+        val want = if (silent) 0f else when { section in BIG -> 0.42f + 0.6f * drive; section == Section.BUILDUP || section == Section.PRE_CHORUS || climb > 0.25f -> 0.45f + 0.2f * drive + 0.35f * climb; section == Section.PRE_DROP -> 0.45f; section.calm -> 0.32f * drive; section == Section.VERSE || section == Section.BRIDGE || section == Section.SOLO -> 0.08f + 0.5f * drive * drive; else -> 0.14f + 0.64f * drive }.let { it * (1f + 0.15f * lift) }.coerceIn(0f, 1f)
         if (fresh) club = want; club += (want - club) * min(1f, dt / (if (want > club) (if (drop || opening < 2f) 0.35f else 1.5f) else 2.8f))
         great = if (section in BIG) great + dt else 0f; opening = if (drop) 0f else opening + dt
         // so many beats a wave takes from one end to the other: the time runs on, only its pace changes
@@ -117,10 +130,11 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
         if (worn > (if (part in BIG && great < 6f) 18f else WORN_S)) colour()
         if (pending || waveBars >= 8) { pending = false; next(); if (talkBars >= 8) chat() } else if (talkBars >= 8) chat() else if (turnBars >= 8) { turnBars = 0; turnTo = 1f - turnTo }
     }
-    private fun next() { val l = Wave.entries.filter { it !in recentWaves && (club < 0.75f || it != Wave.TIDE) && (club > 0.4f || it != Wave.CROSSING) }; turnTo(l[rng.nextInt(l.size)]) }
+    private fun next() { due?.let { due = null; if (it != wave) turnTo(it); return }; val l = Wave.entries.filter { it !in recentWaves && (club < 0.75f || it != Wave.TIDE) && (club > 0.4f || it != Wave.CROSSING) }; turnTo(l[rng.nextInt(l.size)]) }
     private fun turnTo(w: Wave) { before = wave; manyWas = many; wave = w; many = if (club > 0.62f) 1.6f else 1f; swap = 0f; waveBars = 0; recentWaves.addLast(w); while (recentWaves.size > 5) recentWaves.removeFirst() }
     private fun chat() { val l = (if (club < 0.35f) listOf(Talk.WALL, Talk.HEADS, Talk.CALL) else if (club < 0.65f) listOf(Talk.WALL, Talk.CALL, Talk.ARRIVAL, Talk.TURNS, Talk.HEADS) else listOf(Talk.TURNS, Talk.ARRIVAL, Talk.CALL, Talk.WALL)).filter { it != talk }; talk = l[rng.nextInt(l.size)]; talkBars = 0; armed.fill(0f) }
-    private fun colour() { val l = LightPalette.PARTY.filter { it.id !in recentColours && it.id != palette.id && looksLike(it, palette) < 0.6f }.ifEmpty { LightPalette.PARTY.filter { it.id != palette.id } }; palette = l[rng.nextInt(l.size)]; worn = 0f; recentColours.addLast(palette.id); while (recentColours.size > 3) recentColours.removeFirst() }
+    private fun colour() { val hot = if (rng.nextFloat() < warm) LightPalette.PARTY.filter { it.id in WARM && it.id != palette.id } else emptyList(); if (hot.isNotEmpty()) { palette = hot[rng.nextInt(hot.size)]; worn = 0f; return }
+        val l = LightPalette.PARTY.filter { it.id !in recentColours && it.id != palette.id && looksLike(it, palette) < 0.6f }.ifEmpty { LightPalette.PARTY.filter { it.id != palette.id } }; palette = l[rng.nextInt(l.size)]; worn = 0f; recentColours.addLast(palette.id); while (recentColours.size > 3) recentColours.removeFirst() }
 
     private fun wear(own: LightPalette?, dt: Float) { val p = own ?: palette; for ((rgb, c) in arrayOf(p.main to main, (if (contra) neighbour(p.main) else p.second) to second)) { val w = eyeGain(rgb); for (ch in 0..2) { val x = (rgb shr (16 - 8 * ch) and 255) / 255f * w; c[ch] += (x - c[ch]) * (if (fresh) 1f else min(1f, dt / 1.8f)) } } }
 
@@ -178,6 +192,7 @@ class PartyShow(private val g: Geometry, seed: Long = 5) {
 
     companion object {
         private const val TAU = 2f * PI.toFloat()
+        private val WARM = setOf("pt_amber", "pt_ruby", "pt_rose")
         private val BIG = setOf(Section.CHORUS, Section.DROP, Section.PEAK)
         /** Figures that are small, round or swing evenly, and have a mirror image. */
         val FIGURES = listOf(HeadMove.CIRCULAR_ORBIT, HeadMove.COUNTER_ROTATION, HeadMove.DOUBLE_CIRCLE, HeadMove.BUTTERFLY, HeadMove.FIGURE_EIGHT, HeadMove.WAVE_MOTION, HeadMove.PENDULUM, HeadMove.MIRROR_SWEEP, HeadMove.CEILING_WASH, HeadMove.SLOW_DRIFT)

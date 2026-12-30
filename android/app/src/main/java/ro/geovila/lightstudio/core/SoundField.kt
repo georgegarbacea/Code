@@ -39,6 +39,8 @@ class SoundField(private val g: Geometry) {
     var hold: Plan? = null; set(x) { field = x; if (x != null) { plan = x; swap = 1f; means.fill(-1f); evens.fill(-1f) } }
 
     /** The parts of the sound find other places, those that suit a rhythm of the strength [force], and none that has been there lately. */
+    /** A picture that was there before comes back. */
+    fun back(p: Plan) { if (swap < 1f || hold != null || p == plan) return; before = plan; plan = p; swap = 0f; for (s in 0..1) { means[2 + s] = means[s]; means[s] = -1f; evens[2 + s] = evens[s]; evens[s] = -1f } }
     fun next(rng: java.util.Random, force: Float) {
         if (swap < 1f || hold != null) return
         shown.addLast(plan); while (shown.size > Plan.entries.size / 2) shown.removeFirst()
