@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ro.geovila.lightstudio.core.AppConfig
 import ro.geovila.lightstudio.core.MusicSense
+import ro.geovila.lightstudio.core.chaletHeads
 import ro.geovila.lightstudio.core.installedConfig
 import ro.geovila.lightstudio.core.stormy
 import ro.geovila.lightstudio.core.Duos
@@ -149,7 +150,7 @@ object ShowController {
         if (initialised) return
         app = context.applicationContext
         val f = File(app.filesDir, "config.json")
-        val cfg = try { if (f.exists()) configFromJson(f.readText()) else installedConfig() } catch (e: Exception) { installedConfig() }
+        val cfg = try { if (f.exists()) configFromJson(f.readText()) else chaletHeads(installedConfig()) } catch (e: Exception) { chaletHeads(installedConfig()) }
         config.value = cfg
         engine = ShowEngine(cfg, evening())
         Fireplace.init(app)

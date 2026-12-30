@@ -262,7 +262,7 @@ data class AppConfig(
     val guardDance: Boolean = true,       // heads on the floor light the ceiling, the wall behind them and the floor, never the people in front
     val headsOffsetMs: Int = 0,           // the heads are seen this much later than the wall, which then waits for them; negative = the heads wait
     val autoStart: Boolean = true,        // the lights come on by themselves when the app is opened
-    val version: Int = 10,
+    val version: Int = 11,
 ) {
     val rows: Int get() = profiles.maxOf { it.pixels }.coerceIn(8, 512)
 
@@ -382,7 +382,7 @@ fun reachHeads(c: AppConfig, want: HeadReach): AppConfig {
     })
 }
 
-/** The configuration of a new phone: as installed at GeoVila, with the heads on the floor. */
+/** As installed at GeoVila, with the heads on the floor, but nothing shown to them yet; a new phone begins with [chaletHeads] over it. */
 fun installedConfig(): AppConfig = fullLight(reachHeads(AppConfig(), HeadReach.ROOM))
 
 /** The heads up to their full light, where nobody has chosen another ceiling than the 80 % of the first versions. */
@@ -563,7 +563,7 @@ fun sanitize(c: AppConfig): AppConfig {
             else -> c.fireplace.passkey
         }),
         noiseGateDb = if (c.version < 2 && c.noiseGateDb == -52f) -64f else c.noiseGateDb.coerceIn(-80f, -30f),
-        version = 10,
+        version = 11,
     ).let { n ->
         // up to version 5 the heads were set as if hanging, or on the floor but only for the ceiling: the settings nobody
         // changed get the wide movement
@@ -578,6 +578,7 @@ fun sanitize(c: AppConfig): AppConfig {
         // nobody goes below the height of the eyes on the word of a manual
         val low = moved.fixtures.any { f -> f.onFloor && moved.profile(f.profileId)?.kind == "head" && f.tiltSpanDeg > EYES_FROM }
         (if (low && !floorReachable(moved)) reachHeads(moved, HeadReach.WALLS) else moved).let { if (c.version < 10) quickerHeads(it) else it }
+            .let { if (c.version < 11 && headsAsShipped(it)) chaletHeads(it) else it }          // a guest's phone, where nobody set the heads
     }
 }
 

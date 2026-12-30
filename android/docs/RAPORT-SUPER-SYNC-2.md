@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.9.1)
+# Super Sync 2.0 – raport de performanță (5.9.2)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -746,3 +746,12 @@ Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e �
 - **Panourile pe Zi**: între două pulsuri rămâne 34 % în loc de 5 %, înainte de ridicarea făcută de modul Zi. Pe Noapte nu s-a schimbat nimic.
 - **Draperiile**: capul din stânga nu mai luminează lateral la peste 0,75 m (`besideTheCurtain`), în afara locurilor arătate de proprietar. Partea încăperii se află din locul „Mijloc tavan”; dacă nu e arătat, nu se schimbă nimic. Distanța de 0,75 m e o presupunere, nu o măsurătoare. Comutator: „Ferește draperiile din stânga”.
 - **Portocaliul și galbenul pe Zi**: cam un sfert din timp în loc de oricând; în rest capetele iau cealaltă culoare a panourilor sau violet.
+
+## 27. Capetele pe telefonul turiștilor (5.9.2)
+
+Harta încăperii și culorile roții stăteau doar pe telefonul proprietarului. Pe un telefon nou capetele nu aveau hartă (raza rămânea aproape de verticală) și nici culori cunoscute (rămâneau albe).
+
+- **Ce s-a schimbat**: `chaletHeads` pune la prima deschidere reglajele exportate de proprietar: locurile fiecărui cap, centrul, cursa măsurată de 180° și culorile roții. Din fișier s-au luat numai reglajele capetelor.
+- **Telefoanele care au deja aplicația**: primesc reglajele la actualizare numai dacă nimeni nu a umblat la capete (`headsAsShipped`).
+- **Verificat pe calculator**: un telefon nou primește exact capetele proprietarului; configurația proprietarului trece prin încărcare neschimbată; un cap mutat de mână sau agățat de tavan rămâne cum e.
+- **Neverificat**: un telefon nou, la cabană. Suita completă de teste nu a fost rulată.
