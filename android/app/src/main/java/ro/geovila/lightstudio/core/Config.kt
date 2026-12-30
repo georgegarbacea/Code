@@ -216,6 +216,7 @@ data class FixtureCfg(
     val room: List<RoomSpot> = emptyList(),   // the map of the room as this head sees it (see [RoomPlace])
     val ceilingShort: Float = 1f,             // but it turns back this much earlier, metres on the ceiling: in the middle of the room the beams took the eyes away from the panels
     val wholeCeiling: Boolean = true,         // over the room the light goes as far as the places on the ceiling that were shown, not only half a metre past the head
+    val spareCurtain: Boolean = true,         // the left head stays off the curtains beside it
 )
 
 @Serializable

@@ -106,9 +106,11 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     // ---- one pulse for the whole room: in a strong rhythm panels and heads open and shut with it, at most once a beat
     private var pulseAge = 9f; private var pulseV = 0f; private var pulseN = 0; private var openShut = 0f
     private fun pulse(): Float = pulseV * (if (pulseAge < 0.03f) smoothstep(0f, 0.03f, pulseAge) else if (pulseAge < 0.09f) 1f else exp(-(pulseAge - 0.09f) / 0.085f))
-    private fun shutter(mix: Frame) { val s = openShut * k; if (s < 0.01f) return; val p = pulse(); val f = lerp(1f, SHUT + (1.2f - SHUT) * p, s); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * f).coerceAtMost(max(1f, mix.d[i])) }
+    private fun shutter(mix: Frame) { val s = openShut * k; if (s < 0.01f) return; val p = pulse(); val low = lerp(SHUT, SHUT_DAY, day); val f = lerp(1f, low + (1.2f - low) * p, s); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * f).coerceAtMost(max(1f, mix.d[i])) }
     /** The stroke of the bass as the wall shows it, 0..1; the heads swell and sink with the very same one. */
     private fun bassBeat() = smoothstep(0.35f, 0.95f, bassF).let { 0.5f + 0.5f * it } * envelope(bassAge, lerp(0.045f, 0.075f, lull), 0.05f, 0.34f)
+    /** 0..1: the room is bright ([Daylight]). */
+    var day = 0f
     /** The light that goes from the panels to the heads. */
     val relay = Relay(g, (seed + 29).toInt()); private var relayBars = 0
     /** The picture of a crescendo. */
@@ -861,6 +863,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val white = sweep && whiteOk; val duet = crown > 0f && !whiteOk && partyK < 0.5f          // without white each head wears one of the two colours of the wall
         for (i in states.indices) { val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val free = picked.getOrElse(i) { -1 } < 0 && ownPalette == null; byHand[s] = !free
             var c = if (picked.getOrElse(i) { -1 } >= 0) picked[i] else if (ownPalette != null) FixtureDmx.fullBright(rgbInt(litColour(ownPalette, 0.31f * barN / 8 + 0.27f * s))) else if (duet) (if (s == 0) p.main else p.second) else if (loud != null) loud[s] else if (partyK > 0.5f) (if (alone || contra || (s == 0) == lounge.crossed) second else if (second == p.second) p.main else p.second) else if (p.all) round(s) else if (one && most != WHITE) (if (contra && named && wheelFit(tints, opposite(most)) > 0.5f) opposite(most) else most) else if (colours.roles == 0) p.main else p.second          // the beams wear what most of the wall wears
+            // on a ceiling that is lit already amber is hardly seen: by day it is the exception, and the other colour of the wall or its neighbour takes its place
+            if (free && day > 0.5f && !p.all && loud == null && faintByDay(c) && barN / 8 % 4 != 3) c = listOf(p.main, p.second, 0x8A00FF).first { !faintByDay(it) && (!named || it == 0x8A00FF || wheelFit(tints, it) > 0.5f) }
             if (free && named) { if (loud == null && !p.all && !one) { val o = if (c == p.main) p.second else p.main; if (wheelFit(tints, c) < 0.62f && wheelFit(tints, o) > wheelFit(tints, c) + 0.1f) c = o }          // a colour the wheel does not have leaves the beam to its neighbour
                 c = if (white || whiteOk && lift && rgb[s] == WHITE) WHITE else if (one) filter(c, rgb[s]) else tints[FixtureDmx.nearest(tints, c)].rgb }
             else if (wheel.isNotEmpty()) c = wheel[FixtureDmx.nearest(wheel, c)].rgb
@@ -953,7 +957,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         /** What a beam keeps between two strokes while the heads rest and the flower in it turns. */
         const val REST = 0.66f
         /** What stays of the wall between two pulses of a strong rhythm; and so many seconds lie between two at least: never more than three a second. */
-        const val SHUT = 0.05f; const val PULSE_S = 0.35f
+        const val SHUT = 0.05f; /** By day, or with the lamps on, a wall that dark looks switched off (film of 30 December). */ const val SHUT_DAY = 0.34f; const val PULSE_S = 0.35f
         /** The mean light, squared, on which the smallest step can be seen: a wall that is a little less than a third as bright as it can be. */
         const val DIM = 0.085f
         /** So much of the light of the panels goes with the sound itself, and the rest with the effect. */

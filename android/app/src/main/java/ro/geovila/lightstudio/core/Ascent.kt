@@ -55,5 +55,7 @@ fun opposite(rgb: Int): Int { val h = 360f * hueOf(floatArrayOf((rgb shr 16 and 
     return FixtureDmx.fullBright(rgbInt(hsv(o / 360f, 1f, 1f, FloatArray(3)))) }
 /** The next one on the circle: the same family, another shade. */
 fun neighbour(rgb: Int): Int { val h = hueOf(floatArrayOf((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f)); return FixtureDmx.fullBright(rgbInt(hsv((h + 0.08f) % 1f, 1f, 1f, FloatArray(3)))) }
+/** Amber and yellow: the colour of the lamps in the room, so a beam of it is lost between them. */
+fun faintByDay(rgb: Int): Boolean { val c = floatArrayOf((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f); return satOf(c) > 0.3f && 360f * hueOf(c) in 20f..70f }
 /** 0..1: how red it is.  In a dark room the eye hardly sees red: such a beam needs all the light there is. */
 fun redness(rgb: Int): Float { val r = (rgb shr 16 and 255) / 255f; val g = (rgb shr 8 and 255) / 255f; val b = (rgb and 255) / 255f; if (r < 0.3f) return 0f; return 1f - smoothstep(0.18f, 0.4f, max(g, b) / r) }

@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (5.9.0)
+# Super Sync 2.0 – raport de performanță (5.9.1)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -737,3 +737,12 @@ Ce s-a schimbat după aceea și nu e verificat: fundalul capetelor în Party e �
 - **Seara** (`Evening`): după ora telefonului; ziua nu schimbă nimic. De Anul Nou totul e mutat cu două ore mai târziu după miezul nopții. Comutator: „Seara crește treptat”.
 - **Refrenul**: culorile, efectul de pe panouri și felul în care se împarte ritmul revin de cel mult 5 ori, dacă refrenul vine din nou în 200 de secunde.
 - În teste ora e fixată la 12 (`ReplayLab`), ca rezultatele să nu depindă de ceasul calculatorului.
+
+## 26. Reglaje după filmul pe modul Zi (5.9.1)
+
+**Pusă pe codul QR la cererea proprietarului, fără rularea testelor.** Mai jos, cifrele sunt din filmul cu 5.9.0 (192 s, modul Zi, becurile aprinse); schimbările din 5.9.1 nu sunt măsurate.
+
+- **Ce arată filmul cu 5.9.0**: cel mult 3 clipiri pe secundă, la panouri și pe tavan. În pasajul cel mai clar panourile au prins 94 % din loviturile de bas la cel mult 0,1 s, în celelalte pasaje ritmate 46–79 %. În părțile puternice panourile și tavanul cresc odată (corelație 0,81–0,88).
+- **Panourile pe Zi**: între două pulsuri rămâne 34 % în loc de 5 %, înainte de ridicarea făcută de modul Zi. Pe Noapte nu s-a schimbat nimic.
+- **Draperiile**: capul din stânga nu mai luminează lateral la peste 0,75 m (`besideTheCurtain`), în afara locurilor arătate de proprietar. Partea încăperii se află din locul „Mijloc tavan”; dacă nu e arătat, nu se schimbă nimic. Distanța de 0,75 m e o presupunere, nu o măsurătoare. Comutator: „Ferește draperiile din stânga”.
+- **Portocaliul și galbenul pe Zi**: cam un sfert din timp în loc de oricând; în rest capetele iau cealaltă culoare a panourilor sau violet.

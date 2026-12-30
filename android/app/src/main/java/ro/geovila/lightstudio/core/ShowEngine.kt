@@ -654,7 +654,7 @@ class ShowEngine(cfg: AppConfig, seed: Int = 17) {
             val near = map.toDrop >= 0f && map.toDrop < 32f * 60f / a.bpm.coerceIn(48f, 200f); val beats = map.toDrop * a.bpm.coerceIn(48f, 200f) / 60f
             MusicMoment(map.part, m.beatsInPart, m.energy, m.trend, if (near) max(m.tension, 1f - 0.6f * beats / 32f) else if (map.part == SongPart.DROP) 0f else m.tension, if (near && beats <= 16f) beats else -1f, m.minutes, map.changed || map.dropNow, false) } }
         stage2.taste = taste
-        stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner }, elegant && !twin, st.intensity, pickedTwo)
+        stage2.day = dayK; stage2.step(dt, second && still < 0.5f && wall.now == null && fx.now == null && !newYear, heard, moment, drop, map, st.sync2, strobeOk, st.syncMax && !cfg.guestMode, score?.takeIf { !inner }, elegant && !twin, st.intensity, pickedTwo)
         if (show == null && player.index >= 0) player.reset()
         val led = mood != null || show != null            // directed: by the AI Director or by the steps of a show
         val cue = if (show != null) player.cue else ai.cue

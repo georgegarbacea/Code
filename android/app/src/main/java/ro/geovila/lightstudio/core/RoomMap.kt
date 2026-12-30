@@ -35,7 +35,24 @@ fun FixtureCfg.backDeg(): Float? = room.firstOrNull { it.place == RoomPlace.BACK
  * was shown only so little that the light passes over the people in front of it.  While nobody has shown it where that
  * wall is, it stays near the ceiling all round.
  */
-fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float = if (fx.backDeg() == null) FLOOR_TILT_SPAN else maxOf(shyLimit(fx, pan, lean), fx.ceiling(pan, lean))
+fun frontLimit(fx: FixtureCfg, pan: Float, lean: Float): Float = if (fx.backDeg() == null) FLOOR_TILT_SPAN else fx.besideTheCurtain(pan, lean, maxOf(shyLimit(fx, pan, lean), fx.ceiling(pan, lean)))
+
+/**
+ * The left head stands beside the curtains, and what lands on them is lost.  Where the middle of the ceiling is, there is the room; on the
+ * other side of the head, beyond the places somebody has shown it, the light stays within [CURTAIN_M] metres.  A place that was shown is never cut.
+ */
+private fun FixtureCfg.besideTheCurtain(pan: Float, lean: Float, now: Float): Float {
+    if (!spareCurtain || side >= 0 || !onFloor) return now
+    val back = backDeg() ?: return now
+    fun dir(a: RoomSpot) = around(a.pan + (if (a.tilt < tiltCenterDeg) 180f else 0f) - back)
+    fun aside(d: Float) = kotlin.math.sin(Math.toRadians(d.toDouble())).toFloat()
+    val inward = listOf(RoomPlace.CEILING, RoomPlace.PANEL).firstNotNullOfOrNull { p -> room.firstOrNull { it.place == p.name }?.let { aside(dir(it)) }?.takeIf { abs(it) > 0.08f } } ?: return now
+    val d = around(pan + (if (lean < 0f) 180f else 0f) - back); val out = -aside(d) * (if (inward > 0f) 1f else -1f); if (out < 0.2f) return now
+    val gaps = room.filter { it.place in OVERHEAD }.map { around(dir(it) - d) }; if (gaps.any { a -> a <= 0f && gaps.any { b -> b >= 0f && b - a in 1f..150f } }) return now
+    val k = (((gaps.minOfOrNull { abs(it) } ?: 90f) - 12f) / 20f).coerceIn(0f, 1f) * ((abs(d) - 50f) / 25f).coerceIn(0f, 1f)
+    val near = Math.toDegrees(kotlin.math.atan(CURTAIN_M / (LENS_TO_CEILING * out).toDouble())).toFloat(); return now + (minOf(now, near) - now) * k
+}
+const val CURTAIN_M = 0.75f
 
 /** The same when nobody close to the head may ever be met by the light. */
 fun shyLimit(fx: FixtureCfg, pan: Float, lean: Float): Float {
