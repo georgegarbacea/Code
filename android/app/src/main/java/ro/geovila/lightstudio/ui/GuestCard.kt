@@ -33,10 +33,13 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import ro.geovila.lightstudio.Remote
 import ro.geovila.lightstudio.ShowController
 
 /** Where guests download the app (a public file in the project's GitHub repository; it never changes). */
 const val DOWNLOAD_URL = "https://github.com/georgegarbacea/Code/raw/HEAD/download/GeoVila-Light-Studio-Android.apk"
+
+private const val REMOTE_CARD = "GeoVila-telecomanda.png"
 
 object GuestCard {
     /** A QR code as a black-on-white bitmap, [px] pixels wide. */
@@ -54,7 +57,7 @@ object GuestCard {
     }
 
     /** A printable card (A6-ish, 1240 × 1748 px): Wi-Fi code, app code, three steps. */
-    fun card(link: String, ssid: String, password: String): Bitmap {
+    fun card(link: String, ssid: String, password: String, remote: Boolean = false): Bitmap {
         val w = 1240; val h = 1748
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -80,12 +83,18 @@ object GuestCard {
         }
         if (hasWifi) {
             block("1", "Wi-Fi", ssid.take(28), wifiText(ssid, password), w * 0.27f)
-            block("2", "Aplicația", "Android", link, w * 0.73f)
-        } else block("", "Descarcă aplicația", "pentru telefoane Android", link, w / 2f)
+            if (remote) block("2", "Telecomanda", "iPhone și Android", link, w * 0.73f) else block("2", "Aplicația", "Android", link, w * 0.73f)
+        } else if (remote) block("", "Telecomanda luminilor", "iPhone și Android, fără instalare", link, w / 2f)
+        else block("", "Descarcă aplicația", "pentru telefoane Android", link, w / 2f)
 
         var y = top + 70f + size + 170f
         text("Cum pornești luminile", 80f, y, 50f, b = true); y += 80f
-        val steps = listOfNotNull(
+        val steps = if (remote) listOf(
+            if (hasWifi) "Scanează codul Wi-Fi cu camera și conectează-te." else "Conectează telefonul la Wi-Fi-ul cabanei.",
+            "Scanează codul telecomenzii. Nu instalezi nimic.",
+            "Alege atmosfera. Luminile se schimbă imediat.",
+            "Pune muzica pe boxă: luminile dansează pe ea.",
+        ) else listOfNotNull(
             if (hasWifi) "Scanează codul Wi-Fi cu camera și conectează-te." else "Conectează telefonul la Wi-Fi-ul cabanei.",
             "Scanează codul aplicației, descarcă fișierul și instalează-l.",
             "Deschide GeoVila, alege un mod și apasă PORNEȘTE LUMINILE.",
@@ -96,14 +105,14 @@ object GuestCard {
             text("${i + 1}", 108f, y, 36f, Paint(dark).apply { color = 0xFFFFFFFF.toInt() }, b = true, center = true)
             text(s, 162f, y, 34f); y += 74f
         }
-        text("Android poate întreba dacă permiți instalarea din browser: alege Permite.", 80f, h - 90f, 28f, Paint(dark).apply { color = 0xFF6B7085.toInt() })
+        text(if (remote) "Codul merge numai cât ești conectat la Wi-Fi-ul cabanei." else "Android poate întreba dacă permiți instalarea din browser: alege Permite.", 80f, h - 90f, 28f, Paint(dark).apply { color = 0xFF6B7085.toInt() })
         return bmp
     }
 
     /** Saves the card to the gallery (Pictures/GeoVila) and returns its address, or null. */
-    fun save(ctx: Context, bmp: Bitmap): Uri? = try {
+    fun save(ctx: Context, bmp: Bitmap, name: String = "GeoVila-cod-QR-turisti.png"): Uri? = try {
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "GeoVila-cod-QR-turisti.png")
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/GeoVila")
         }
@@ -142,6 +151,28 @@ fun GuestTab() {
             }
         }
         if (msg.isNotEmpty()) Text(msg, color = C.muted, fontSize = 12.sp)
+    }
+    Panel("iPhone: telecomandă fără instalare") {
+        val url by Remote.url.collectAsState(); val status by ShowController.status.collectAsState(); val starter = rememberStarter(); var said by remember { mutableStateOf("") }
+        ToggleRow("Telecomandă în browser", "Turiștii scanează un cod și aleg luminile din Safari sau Chrome", cfg.remote) { on -> ShowController.setRemote(on); if (on) starter.begin() }
+        if (cfg.remote) {
+            val at = url
+            when {
+                at != null -> {
+                    val pic = remember(at, ssid, pass) { GuestCard.card(at, ssid, pass, remote = true) }
+                    Image(pic.asImageBitmap(), "Card cu codul telecomenzii", Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
+                    Text(at, color = C.cyan, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigButton("📤  Trimite", Modifier.weight(1f), brush = C.accentCool, height = 46.dp) { val u = GuestCard.save(ctx, pic, REMOTE_CARD); if (u != null) GuestCard.share(ctx, u) else said = "Nu am putut pregăti imaginea." }
+                        BigButton("💾  În galerie", Modifier.weight(1f), height = 46.dp) { said = if (GuestCard.save(ctx, pic, REMOTE_CARD) != null) "Salvat în Galerie → Pictures/GeoVila." else "Nu am putut salva imaginea." }
+                    }
+                    if (said.isNotEmpty()) Text(said, color = C.muted, fontSize = 12.sp)
+                }
+                !status.live -> { Hint("Pornește luminile de pe acest telefon și apare codul.", warn = true); BigButton("Pornește luminile", Modifier.fillMaxWidth(), brush = C.accentCool, height = 46.dp) { starter.begin() } }
+                else -> Hint("Conectează acest telefon la Wi-Fi-ul cabanei și apare codul.", warn = true)
+            }
+            Hint("Acest telefon rămâne în cabană, cu luminile pornite, aproape de boxă: ascultă muzica prin microfon. Poți stinge ecranul. Dacă primește altă adresă în rețea, codul se schimbă: arată-l din nou de aici.")
+        }
     }
     Panel("Wi-Fi-ul cabanei (opțional)") {
         Hint("Pune pe card și un cod care conectează telefonul la Wi-Fi, fără să scrie parola. Numele și parola rămân doar pe acest telefon și nu sunt incluse în aplicația descărcată.")

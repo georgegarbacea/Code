@@ -190,7 +190,7 @@ object ShowController {
         config.value = s
         if (initialised) engine.shows = s.userShows
         // the fireplace, the favourites, the shows and the look of the screen are not part of the light engine: it runs on undisturbed
-        if (s.copy(fireplace = old.fireplace, userScenes = old.userScenes, userShows = old.userShows, guestMode = old.guestMode, musicMemory = old.musicMemory) != old) pendingConfig = s
+        if (s.copy(fireplace = old.fireplace, userScenes = old.userScenes, userShows = old.userShows, guestMode = old.guestMode, remote = old.remote, musicMemory = old.musicMemory) != old) pendingConfig = s
         try { File(app.filesDir, "config.json").writeText(s.toJson()) } catch (_: Exception) {}
     }
 
@@ -439,6 +439,7 @@ object ShowController {
         engine.softStart()
         link = ArtNetLink(app).also { it.start() }
         live = true
+        remoteTick()
         micRetryAt = 0L
         ensureEngine()          // the engine loop opens the microphone only while a mode actually listens to music
     }
@@ -447,6 +448,7 @@ object ShowController {
     fun stopLive(blackout: Boolean = true) {
         if (!live) return
         live = false; ledSeen = false; ledGoneAt = 0L; ledBackAt = 0L
+        remoteTick()
         setState { it.copy(day = false) }          // every evening begins with the lights of the evening; somebody has to say that it is day
         stopMic()
         dropProjection()
@@ -475,6 +477,20 @@ object ShowController {
         dmxOverride = null
         sleep.value = null; engine.dim = 1f
         _status.value = _status.value.copy(live = false, ledOnline = false, dmxOnline = false, mic = "oprit", testing = false)
+    }
+
+    // ---- the remote in the browser, for iPhones (see Remote)
+    private fun remoteTick() = Remote.run(app, live && config.value.remote)
+
+    /**
+     * On: the guests play their music from their own phones, so the room is listened to; off: the sound comes from where it did before.
+     */
+    fun setRemote(on: Boolean) {
+        val p = app.getSharedPreferences("show", Context.MODE_PRIVATE)
+        if (on && !config.value.remote) { p.edit().putString("sourceBeforeRemote", state.value.source).apply(); setState { it.copy(source = "mic") } }
+        else if (!on && config.value.remote) { val was = p.getString("sourceBeforeRemote", null) ?: state.value.source; setState { it.copy(source = was) } }
+        editConfig { it.copy(remote = on) }
+        remoteTick()
     }
 
     /** First launch on a phone: three short steps for the guests (hidden once they tap "Am înțeles"). */
@@ -665,7 +681,8 @@ object ShowController {
         engine.dim = s.factor(now)
         if (!s.over(now)) return
         // the light is already at zero: stop the show (blackout frames, link and microphone released); the levels stay as they were
-        Handler(Looper.getMainLooper()).post { if (sleep.value === s) { if (live) requestStop(app); sleep.value = null; engine.dim = 1f } }
+        // with the remote on, the phone stays awake for it: the lights only go dark, and somebody can turn them on again from the page
+        Handler(Looper.getMainLooper()).post { if (sleep.value === s) { if (live) { if (config.value.remote) blackout(true) else requestStop(app) }; sleep.value = null; engine.dim = 1f } }
     }
 
     @Volatile private var songs: List<SongMemory> = emptyList()

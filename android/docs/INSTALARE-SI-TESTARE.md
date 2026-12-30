@@ -87,6 +87,7 @@ Riscuri cunoscute, de urmărit la test:
 - **Șemineul:** fila 🔥 Șemineu din bara de jos – aprinde / stinge, flacără, sunet (vezi [SEMINEU.md](SEMINEU.md)).
 - **Oricine are aplicația:** Chalet, Lounge, Party și DJ, reglajele, boxa (🔊), șemineul (🔥, dacă e activat), PORNEȘTE / OPREȘTE, STINGE.
 - **Proprietarul:** *Setări* (cu PIN) – rețea, benzi LED, proiectoare, siguranță și **Turiști**, unde se generează cardul cu coduri QR (Wi-Fi + descărcarea aplicației) de printat sau trimis.
-- **Turiștii** scanează QR-ul, descarcă APK-ul de pe GitHub și îl instalează (Android cere o dată „Permite instalarea din această sursă”). Pe iPhone aplicația nu există.
+- **Turiștii** scanează QR-ul, descarcă APK-ul de pe GitHub și îl instalează (Android cere o dată „Permite instalarea din această sursă”). Pe iPhone aplicația nu se instalează: turiștii folosesc telecomanda din browser.
+- **Telecomanda pentru iPhone:** un telefon sau o tabletă cu Android rămâne în cabană, lângă boxă, cu luminile pornite. În *Setări → Turiști* pornești *Telecomandă în browser* și arăți codul QR. Adresa aparatului se poate schimba după o repornire a routerului; pentru un card tipărit, rezervă-i adresa în router.
 - **Un singur telefon controlează luminile:** ultimul care apasă PORNEȘTE preia controlul; celălalt se oprește fără să stingă camera și vede cine controlează.
 - **Stroboscopul** apare doar dacă îl permiți din *Setări → Siguranță* și se activează separat, cu avertisment. La repornirea aplicației e din nou oprit.

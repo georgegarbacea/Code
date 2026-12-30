@@ -254,6 +254,7 @@ data class AppConfig(
     val guestLink: String = "",           // where guests download the app; empty = the public file on GitHub       // dBFS below which the room counts as silent
     val userScenes: List<UserScene> = emptyList(),
     val userShows: List<UserShow> = emptyList(),      // made in the Show Builder
+    val remote: Boolean = false,          // the page for iPhones: this phone answers the browsers on the Wi-Fi of the chalet while the show runs
     val guestMode: Boolean = false,       // the simple screen for the guests: big choices, nothing technical
     val musicMemory: Boolean = false,     // remember songs (fingerprints only, on this phone) and the look liked with them
     val syncMemory: Boolean = true,       // Super Sync remembers by itself the songs it hears: fingerprints and blows, no sound, only on this phone
