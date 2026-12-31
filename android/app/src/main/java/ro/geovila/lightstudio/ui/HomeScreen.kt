@@ -111,6 +111,7 @@ fun HomeScreen(onMore: () -> Unit) {
                         FlatButton("Folosește microfonul în locul lui", Modifier.fillMaxWidth()) { ShowController.setState { it.copy(source = "mic") }; starter.launchService() }
                     }
                     SyncButton(sync, status.live) { if (!sync) ShowController.superSync2(ShowController.maxWanted()) }
+                    if (sync) AiSwitch(st.sync2.ai.on)
                     // on by default on the owner's phone; out for tonight with one tap, for good in the settings
                     if (sync && drops && owner && !cfg.guestMode) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (!st.syncMax) "⚡ Clipirile rapide la drop sunt oprite." else "⚡ Clipiri rapide la drop: anunță invitații." + (if (left > 0) " Mai țin $left min." else ""), color = if (st.syncMax) C.warn else C.muted, fontSize = 12.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
@@ -173,6 +174,7 @@ fun MoreScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
             FunButton { onOpen("fun") }
             Door("Stinge singur mai târziu", if (left >= 0) "Se sting în $left min" else "Lumina scade încet, apoi se stinge") { sleep = true }
             Panel("Muzica") { MusicSource() }
+            Door("🧠 Super Sync AI", "Ce aude acum, cât se vede vocea, basul, melodia") { onOpen("ai") }
             Door("Super Sync, reglaje și probe", "Lista de petrecere, piese învățate, puterea dropului") { onOpen("sync") }
             Door("Party Studio", "Atmosfere, efecte rapide, favorite, spectacolele tale") { onOpen("studio") }
             Door("Modurile vechi", "Chalet, Lounge, Party, DJ, cu toate efectele") { onOpen("classic") }

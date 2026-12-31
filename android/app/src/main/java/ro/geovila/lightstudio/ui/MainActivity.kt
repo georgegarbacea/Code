@@ -152,6 +152,7 @@ fun AppRoot() {
         when (top) {
             "fun" -> { FunScreen { back() }; return@Box }
             "more" -> if (!cfg.guestMode) { MoreScreen({ open(it) }) { back() }; return@Box }
+            "ai" -> if (!cfg.guestMode) { AiScreen { back() }; return@Box }
             "sync" -> if (!cfg.guestMode) { SyncScreen { back() }; return@Box }
             "studio" -> if (!cfg.guestMode) { WithBack({ back() }) { PartyStudioScreen(onFun = { open("fun") }, onSync = { open("sync") }) }; return@Box }
             "classic" -> if (!cfg.guestMode) { WithBack({ back() }) { ConsoleScreen(onFun = { open("fun") }, onSync = { open("sync") }) }; return@Box }

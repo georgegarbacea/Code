@@ -116,6 +116,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     val relay = Relay(g, (seed + 29).toInt()); private var relayBars = 0
     /** The voice, from the middle of the panels up and down. */
     val voiced = VoiceLight(g); private val voiceEar = VoiceEar()
+    /** Super Sync AI: the model that knows a voice from a guitar, the state of the music, and the wall in layers. [aiK] 0..1 = how much of it is on. */
+    val aiEar = AiEar(); val music = MusicState(); val layers = AiStage(g, (seed + 41).toInt()); var aiK = 0f; private set; private var yields = 0f; private var partWas: Section? = null
+    var aiFrom: () -> AiHeard? = { AiNow.heard }
     /** The picture of a crescendo. */
     val ascent = Ascent(g, (seed + 23).toInt())
     /** For some bars the heads wear the colour opposite to that of the wall. */
@@ -359,7 +362,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         pulseAge += dt; val beaten = if (struck > 0f) 0.75f + 0.25f * struck.coerceIn(0f, 1f) else if (clock.sure && clock.onBeat && force > 0.3f && pulseAge > 0.9f * spb) 0.8f else 0f
         if (beaten > 0f && !heard.silent && pulseAge > max(PULSE_S, 0.75f * spb)) { pulseAge = 0f; pulseV = beaten; pulseN++ }
         val wantOpen = if (heard.silent) 0f else smoothstep(0.3f, 0.6f, max(drivenBy(), force)) * (1f - slow) * (1f - climbK) * (1f - min(1f, hushed)) * (if (pulseAge < 2.5f * spb) 1f else 0f); openShut += (wantOpen - openShut) * min(1f, dt * 2.5f)
-        if (struck > 0f) { answer(struck); if (partyK > 0f) lounge.bass(struck, nearBeat(), clock.sure, max(force, 0.3f)) }
+        if (struck > 0f) { answer(struck); layers.kick(struck); if (partyK > 0f) lounge.bass(struck, nearBeat(), clock.sure, max(force, 0.3f)) }
         val snare = !heard.silent && snareSeen >= 0 && heard.snareCount != snareSeen; snareSeen = heard.snareCount
         if (snare) { sinceSnare = 0f; val ph = clock.phase; if (ph < 0.25f || ph > 0.75f) { val n = nearBeat(); backbeat[Math.floorMod(n, 4)] = min(1f, backbeat[Math.floorMod(n, 4)] + 0.4f) }; if (snapAge > 0.2f) snap() }
         if (byHeart && rhythm.due && due > 0.25f && BlowKind.snare(rhythm.what) && snapAge > 0.2f) snap()          // the score knows it before it is heard
@@ -669,12 +672,29 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (partyK > 0f) { lounge.paint(partyOut, picture, sound, dt, partyMuch); val q = k * smoothstep(0f, 1f, partyK) * 1f; val dark = 1f - 0.94f * hushed; for (i in partyOut.indices) mix.d[i] += (partyOut[i] * dark - mix.d[i]) * q }
         ascent.paint(mix, k * climbK * (1f - min(1f, hushed)) * (if (plan == null) 1f else 0f) * (1f - 0.6f * slow), crescendo, clock.spb, worn.main, worn.second, dt)          // the crescendo has a picture of its own
         if (climbK > 0f && plan == null) { val f = 1f - 0.42f * held4 * climbK * k; if (f < 0.999f) for (i in mix.d.indices) mix.d[i] *= f }
-        voiceEar.step(dt, last); voiced.step(dt, if (plan != null || storm || last.silent) 0f else voiceEar.lead * (1f - climbK) * (1f - min(1f, hushed)) * (1f - release.open), voiceEar.loud, max(slow, lull))
-        voiced.paint(mix, k, worn.main, worn.second, worn.accent, top.coerceIn(0f, 1f) * (0.65f + 0.35f * e / 100f) * lerp(1f, 0.75f, lull), force)
+        voiceEar.step(dt, last); ai(dt)
+        if (aiK < 0.99f) voiced.step(dt, if (plan != null || storm || last.silent) 0f else voiceEar.lead * (1f - climbK) * (1f - min(1f, hushed)) * (1f - release.open), voiceEar.loud, max(slow, lull))
+        if (aiK < 0.99f) voiced.paint(mix, k * (1f - aiK), worn.main, worn.second, worn.accent, top.coerceIn(0f, 1f) * (0.65f + 0.35f * e / 100f) * lerp(1f, 0.75f, lull), force)
+        // in a drop, a storm, a crescendo and the hush before it the wall belongs to them
+        if (aiK > 0f) { val away = if (plan != null || storm) 1f else max(max(release.open, min(1f, 1.4f * hushed)), 0.75f * climbK); yields += (away - yields) * min(1f, dt * (if (away > yields) 25f else 3f))
+            layers.paint(mix, k * aiK * (1f - yields), worn.main, worn.second, worn.accent, top.coerceIn(0f, 1f) * (0.78f + 0.22f * e / 100f) * lerp(1f, 0.85f, lull), force) }
         shutter(mix); if (!storm) release.paint(mix, k * (1f - min(1f, hushed)), worn.main, worn.second, pulseN, pulse())
         if (plan != null || storm || climbK > 0.3f || last.silent) relay.stop()
         relay.step(dt, clock.spb); fun ofHead(s: Int) = rgb[s].let { if (it == 0 || it == WHITE) worn.main else it }
         relay.paint(mix, k * (1f - min(1f, hushed)), ofHead(0), ofHead(1))
+    }
+    /** What the music is now, for all layers; it goes on while they are off, so that they can come at once. */
+    private fun ai(dt: Float) {
+        aiK = (aiK + (if (set.ai.on) dt else -dt) / 0.6f).coerceIn(0f, 1f); if (aiK <= 0f) return
+        val a = last; val s = music; val keen = 10f.pow((set.ai.voice - 50) / 50f * 0.6f); aiEar.step(dt, aiFrom(), AiNow.labels, keen); val p = sound.parts; val quiet = if (a.silent) 0f else 1f; val r = min(1f, dt * 14f)
+        s.t += dt; s.bpm = a.bpm; s.ai = aiEar.ok; s.aiAge = aiEar.since; s.energy = quiet * e / 100f; s.subBass += (quiet * p[0] - s.subBass) * r; s.bass += (quiet * max(p[1], p[2]) - s.bass) * r
+        s.kick = bassBeat() * quiet; s.snare = if (snapAge < 1f) snapEnv.coerceIn(0f, 1f) else 0f; s.mids += (quiet * (p[3] + p[4] + p[5] + p[6] + p[7] + p[8]) / 6f * 1.6f - s.mids).coerceIn(-1f, 1f) * r; s.highs += (quiet * max(p[9], max(p[10], p[11])) - s.highs) * r
+        s.talk = aiEar.talk; s.vocalPresence = if (aiEar.ok) aiEar.vocal * (1f - aiEar.talk) else 0.9f * voiceEar.lead; val loud = (voiceEar.loud * (0.8f + 0.004f * set.ai.voice)).coerceIn(0f, 1f); s.vocalEnergy = loud * s.vocalPresence
+        s.instrumental += (min(1f, s.mids * (1f - 0.6f * s.vocalPresence) + (if (aiEar.ok) 0.3f * max(aiEar.instruments[0], max(aiEar.instruments[1], aiEar.instruments[3])) else 0f)) - s.instrumental) * min(1f, dt * 5f); s.harmonic += (quiet * a.noteSure - s.harmonic) * r; s.transient = (quiet * a.onset).coerceIn(0f, 1f)
+        s.beatConfidence = if (clock.sure) 0.5f + 0.5f * clock.lock else 0.5f * a.bpmConfidence.coerceIn(0f, 1f); s.beatPhase = clock.phase; s.energyTrend = (0.5f + 0.5f * (a.energy - a.energyLong) * 2f).coerceIn(0f, 1f); s.dropConfidence = if (plan != null) 1f else crescendo * climbK; s.silence += ((if (a.silent) 1f else 0f) - s.silence) * r; aiEar.instruments.copyInto(s.instruments)
+        if (form.now != partWas) { if (partWas != null && s.energy > 0.35f && !a.silent) layers.accent(s.energy); partWas = form.now }
+        val busy = plan != null || storm || a.silent
+        layers.step(dt, s, a, set.ai, if (busy) 0f else smoothstep(0.25f, 0.6f, s.vocalPresence) * (1f - climbK) * (1f - min(1f, hushed)), loud, clock.pos, max(slow, lull))
     }
     private fun full(mix: Frame, dt: Float) {
         val t0 = System.nanoTime(); val q = e / 100f; val rows = g.rows; val spb = clock.spb

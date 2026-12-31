@@ -51,6 +51,8 @@ data class Sync2Settings(
     /** The evening begins gently, is at its greatest around midnight and ends warm ([Evening]). */
     val evening: Boolean = true,
     val beatPrediction: Boolean = true, val beatConfidence: Int = 35, val motionSmoothing: Int = 50,
+    /** The layers and the voice of [AiStage]; without them it is Super Sync 2.0. */
+    val ai: AiSettings = AiSettings(),
 ) {
     /** What the sliders would be for music of this strength, [w] 0..1. */
     fun following(w: Float): Sync2Settings { fun m(a: Int, b: Int) = (a + (b - a) * w.coerceIn(0f, 1f)).toInt()
@@ -60,7 +62,7 @@ data class Sync2Settings(
     val colourLight: Float get() = 10f.pow(0.3f * (headsColour / 100f - 1f))
     /** 1 at sixty, a quarter at nothing; at a hundred 1.7, which is still less than the strokes of a strong passage. */
     val restLight: Float get() = headsRest.coerceIn(0, 100).let { if (it > 60) 1f + (it - 60) / 40f * 0.7f else 10f.pow(it / 100f - 0.6f) }
-    fun checked() = copy(intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100), headsRest = headsRest.coerceIn(0, 100), headsMove = headsMove.coerceIn(0, 100),
+    fun checked() = copy(ai = ai.checked(), intensity = intensity.coerceIn(0, 100), bass = bass.coerceIn(0, 100), movement = movement.coerceIn(0, 100), diversity = diversity.coerceIn(0, 100), colour = colour.coerceIn(0, 100), drop = drop.coerceIn(0, 100), complexity = complexity.coerceIn(0, 100), white = white.coerceIn(0, 100), headsWhite = headsWhite.coerceIn(0, 100), headsColour = headsColour.coerceIn(0, 100), headsRest = headsRest.coerceIn(0, 100), headsMove = headsMove.coerceIn(0, 100),
         audioOffsetMs = audioOffsetMs.coerceIn(0, 150), motionOffsetMs = motionOffsetMs.coerceIn(0, 300), beatConfidence = beatConfidence.coerceIn(0, 100), motionSmoothing = motionSmoothing.coerceIn(0, 100))
 }
 

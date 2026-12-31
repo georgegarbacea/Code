@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (6.3)
+# Super Sync 2.0 – raport de performanță (7.0)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -790,3 +790,21 @@ Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** pe
 - Măsurat în simulare, pe trei înregistrări (câte 100 s): vocea conduce 40 %, 31 % și 68 % din timp. Partea aprinsă în acele momente: jumătate din timp peste 73–78 %, 10 % din timp sub 50–70 %. Socotit pe toată piesa, mijlocul e 58–75 %.
 - Lumina se ridică de cel mult trei ori pe secundă; pe fiecare jumătate de perete s-au numărat cel mult 3 clipiri pe secundă.
 - **Limită:** nu deosebește vocea de un instrument din aceeași zonă. **Neverificat:** instalația reală și suita completă de teste.
+
+## 32. Super Sync AI (7.0)
+
+- **Modelul.** YAMNet (521 de feluri de sunet, 4,1 MB), rulat cu LiteRT 1.4.1, motorul de sub MediaPipe. Biblioteca MediaPipe Tasks ar fi adăugat circa 21 MB de cod nativ pentru fiecare tip de procesor, față de 2,6–4,3 MB. APK-ul are 16,6 MB (6.3: 9,4 MB).
+- **Clase.** Modelul nu are „Male singing” și „Female singing”; se folosesc Singing, Choir, Chant, Mantra, Child singing, Synthetic singing, Rapping, Humming, Vocal music și A capella. Scorurile pentru cântat sunt mici când sună și orchestra (cel mult 0,15 pe filmele de la cabană), de aceea se citesc pe scară logaritmică (`core/AiEar.kt`).
+- **Ascultarea** (`AiListener.kt`) folosește captura existentă, pe un fir separat: de 5 ori pe secundă, de 2 ori sau o dată când telefonul e încet ori se încălzește. Lumina nu așteaptă niciodată după ea. Dacă modelul nu pornește, vocea se ghicește după sunet, ca în 6.3; după două porniri întrerupte, AI-ul rămâne oprit până e pornit de mână.
+- **Straturile** (`core/AiStage.kt`): fundal (efectul curent, mai stins), bas, toba mică, melodie, cinele, accent, voce. La drop, crescendo și clipiri rapide peretele rămâne al imaginilor din Super Sync 2.0.
+
+| Înregistrare (90 s) | Strat vocal activ | Partea aprinsă atunci (p10 / p50 / p90) | Lumina medie, AI / clasic | Clipiri pe secundă, cel mult |
+|---|---|---|---|---|
+| Gaga | 84 % | 0,35 / 0,59 / 0,79 | 0,229 / 0,244 | 0 |
+| Sandstorm | 8 % | 0,29 / 0,69 / 0,79 | 0,185 / 0,216 | 3 |
+| Piesa de reglaj (fără voce) | 3 % | 0,74 / 0,79 / 0,83 | 0,204 / 0,223 | 3 |
+| Piesa de petrecere | 50 % | 0,49 / 0,63 / 0,79 | 0,242 / 0,257 | 3 |
+
+- **Conversație fără muzică** (voce sintetică, română și engleză): strat vocal 0,00. Vorbit peste muzică la fel de tare: cel mult 0,01; vorbit încet peste muzică tare: 0,11–0,17.
+- Rezultatele modelului au fost calculate pe calculator, la jumătate de secundă, și date motorului cu întârzierea unei ferestre. **Neverificat:** modelul pe telefon (timp, căldură, baterie), instalația reală, serile lungi, suita completă de teste.
+- **Nefăcut din cerere:** metadate noi pentru efecte (rămâne catalogul măsurat din 4.0), întârziere separată pentru benzi WLED (nu sunt instalate), vocea nu schimbă mișcarea headsurilor.

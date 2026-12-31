@@ -48,6 +48,8 @@ class VoiceEar {
 class VoiceLight(private val g: Geometry) {
     /** How far it opens from the fireplace outwards. */
     enum class Shape { EVEN, HILL, WINGS }
+    /** Always highest at the fireplace, and lower and lower outwards. */
+    var taper = false
     var shape = Shape.EVEN; private set
     /** 0..1: how much of the wall belongs to the voice now; and how much of a column it lights. */
     var lead = 0f; private set
@@ -78,7 +80,7 @@ class VoiceLight(private val g: Geometry) {
         for (ch in 0..2) { val x = gb * (below shr (16 - 8 * ch) and 255) / 255f; val y = ga * (above shr (16 - 8 * ch) and 255) / 255f; b[ch] += (x - b[ch]) * q; a[ch] = max(0f, a[ch]) + (y - max(0f, a[ch])) * q }
         val aside = 0.65f - 0.3f * drum.coerceIn(0f, 1f)
         for (c in 0 until g.cols) { val d = g.dist[c]; val s = ago(LAG_S * d)
-            val reach = (s * when (shape) { Shape.EVEN -> 1f; Shape.HILL -> 1.2f - 0.4f * d; Shape.WINGS -> 0.8f + 0.4f * d }).coerceIn(0.03f, 1f); val light = bright * (0.4f + 0.6f * min(1f, s / 0.85f)); val soft = 0.03f + 0.07f * reach
+            val reach = (s * if (taper) 1.14f - 0.42f * d else when (shape) { Shape.EVEN -> 1f; Shape.HILL -> 1.2f - 0.4f * d; Shape.WINGS -> 0.8f + 0.4f * d }).coerceIn(0.03f, 1f); val light = bright * (0.4f + 0.6f * min(1f, s / 0.85f)); val soft = 0.03f + 0.07f * reach
             for (r in 0 until g.rows) { val o = (c * g.rows + r) * 3; val y = 2f * g.y[r] - 1f; val h = abs(y)
                 // brightest in the middle and once more at its edge, so that one sees it open
                 val inside = smoothstep(reach + soft, reach - soft, h); val l = w * light * min(1f, inside * (1f - 0.5f * min(1f, h / reach)) + 0.3f * s * gauss(h - reach, 0.06f))
@@ -100,10 +102,11 @@ class VoiceLight(private val g: Geometry) {
 
 /** The same as an effect of its own: nothing but the voice, on a dark wall; the two colours wander slowly through the palette. */
 class VoiceWave(g: Geometry) : Effect(g) {
-    private val ear = VoiceEar(); private val light = VoiceLight(g); private val rgb = FloatArray(3)
+    private val ear = VoiceEar(); private val ai = AiEar(); private val light = VoiceLight(g).also { it.taper = true }; private val rgb = FloatArray(3)
     private fun colour(p: Palette, at: Float): Int { p.rgb(at, rgb); return rgbInt(rgb) }
     override fun render(c: Ctx) {
-        ear.step(c.dt, c.a); light.step(c.dt, 1f, if (c.a.silent) 0f else ear.loud, 0f)
+        // with the model it is really the voice, without it whatever plays in its range
+        ear.step(c.dt, c.a); ai.step(c.dt, AiNow.heard, AiNow.labels); light.step(c.dt, 1f, if (c.a.silent) 0f else if (ai.ok) ear.loud * (0.12f + 0.88f * ai.vocal) else ear.loud, 0f)
         val at = t * 0.011f; val low = if (c.a.silent) 0f else 0.1f * c.a.bass          // the bass is only a breath at the floor
         if (low > 0.002f) { val m = colour(c.pal, at); for (col in 0 until g.cols) for (r in 0 until g.rows) { val v = low * smoothstep(0.3f, 0f, g.y[r]); if (v > 0.002f) out.set(col, r, v * (m shr 16 and 255) / 255f, v * (m shr 8 and 255) / 255f, v * (m and 255) / 255f) } }
         light.paint(out, 1f, colour(c.pal, at), colour(c.pal, at + 0.5f), colour(c.pal, at + 0.3f), 1f, 0f)

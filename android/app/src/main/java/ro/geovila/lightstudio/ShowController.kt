@@ -255,7 +255,17 @@ object ShowController {
     val ownerPhone = MutableStateFlow(false)
     private fun showPrefs() = app.getSharedPreferences("show", Context.MODE_PRIVATE)
     fun chooseMax(on: Boolean) { maxDrop.value = on; showPrefs().edit().putBoolean("maxAtDrops", on).apply(); syncMax(on) }
-    fun maxWanted(): Boolean = maxDrop.value && ownerPhone.value && !config.value.guestMode
+    fun maxWanted(): Boolean = maxDrop.value && ownerPhone.value && !config.value.guestMode && !state.value.sync2.ai.comfort
+    // ---- Super Sync AI: the model listens to the capture that runs anyway, and only while something asks for it
+    private val listener by lazy { AiListener(app) { val st = state.value; live && st.sync2.ai.on && !st.blackout && (st.directed || st.djEffect == "voice_wave" && st.mode == Mode.DJ || st.loungeScene == "voice_wave" && st.mode == Mode.LOUNGE) } }
+    /** One tap between Super Sync AI and Super Sync as it was. */
+    fun ai(on: Boolean) { if (on) listener.again(); editSync2 { it.copy(ai = it.ai.copy(on = on)) } }
+    fun comfort(on: Boolean) { editSync2 { it.copy(ai = it.ai.copy(comfort = on)) }; syncMax(maxWanted()) }
+    /** For the page of the AI: the state of the music as the lights see it now, and how the phone copes. */
+    fun music(): ro.geovila.lightstudio.core.MusicState = engine.stage2.music
+    @Volatile var frameMs = 0f; private set
+    @Volatile var lateFrames = 0; private set
+    val framesNow: Float get() = engineFps
     private fun ownerHere() { if (ownerPhone.value) return; ownerPhone.value = true; showPrefs().edit().putBoolean("ownerPhone", true).apply(); if (maxWanted()) syncMax(true) }
     fun syncMax(on: Boolean) = setState { it.copy(syncMax = on && it.duo == Duos.SYNC2) }
     inline fun editSync2(crossinline block: (Sync2Settings) -> Sync2Settings) = setState { it.copy(sync2 = block(it.sync2).checked()) }
@@ -915,19 +925,19 @@ object ShowController {
                     micState = if (zeros > 170 && !phone) "fără semnal" else "activ"
                     an.sensitivity = state.value.sensitivity
                     an.noiseGateDb = config.value.noiseGateDb
-                    an.process(buf, n)
+                    an.process(buf, n); listener.feed(buf, n, sr)
                 }
             } catch (e: Exception) { micState = "eroare: ${e.message}" }
             finally { if (!phone) saveAmbient(); try { rec?.stop() } catch (_: Exception) {}; rec?.release(); if (micState == "activ" || micState == "fără semnal") micState = "oprit" }
         }, "mic")
-        micThread = t
+        micThread = t; listener.start()
         t.start()
     }
 
-    private fun stopMic() { val t = micThread; micThread = null; try { t?.join(600) } catch (_: Exception) {}; micState = "oprit" }
+    private fun stopMic() { val t = micThread; micThread = null; listener.stop(); try { t?.join(600) } catch (_: Exception) {}; micState = "oprit" }
 
     /** Lets the capture thread end on its own (used from the engine loop, which must not block). */
-    private fun releaseMic() { micThread = null; micState = "oprit" }
+    private fun releaseMic() { micThread = null; listener.stop(); micState = "oprit" }
 
     private fun roomPrefs() = app.getSharedPreferences("room", Context.MODE_PRIVATE)
     private fun saveAmbient() { val v = analyzer.ambientDb; if (!v.isNaN()) roomPrefs().edit().putFloat("ambientDb", v).apply() }
@@ -1105,6 +1115,7 @@ object ShowController {
             val target = if (live || uiVisible) 16_666_667L else 200_000_000L
             next += target
             val after = System.nanoTime()
+            frameMs += ((after - made) / 1e6f - frameMs) * 0.05f; if (after > next + target / 2) lateFrames++
             if (next < after - target) next = after              // far behind (the phone was busy): start the beat again
             val wait = next - after
             if (wait > 0) try { Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt()) } catch (_: InterruptedException) {}
