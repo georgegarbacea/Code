@@ -70,6 +70,7 @@ fun AiScreen(onBack: () -> Unit) {
             Panel("Straturile") {
                 Part("Vocea: cât se vede", ai.voiceShow) { v -> edit { it.copy(voiceShow = v) } }; Part("Vocea: cât de ușor o prinde", ai.voice) { v -> edit { it.copy(voice = v) } }
                 Part("Basul, de jos în sus", ai.bass) { v -> edit { it.copy(bass = v) } }; Part("Instrumentele și melodia", ai.instruments) { v -> edit { it.copy(instruments = v) } }; Part("Scânteile de la cinele", ai.highs) { v -> edit { it.copy(highs = v) } }
+                Part("Headsurile cresc cu vocea", ai.heads) { v -> edit { it.copy(heads = v) } }
                 Part("Cât de lin", ai.smooth) { v -> edit { it.copy(smooth = v) } }
                 if (ai != AiSettings(on = ai.on)) FlatButton("Pune-le cum erau", Modifier.fillMaxWidth()) { val was = ai.comfort; edit { AiSettings(on = it.on) }; if (was) ShowController.comfort(false) }
             }

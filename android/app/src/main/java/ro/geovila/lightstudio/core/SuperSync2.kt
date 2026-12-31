@@ -696,6 +696,14 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         val busy = plan != null || storm || a.silent
         layers.step(dt, s, a, set.ai, if (busy) 0f else smoothstep(0.25f, 0.6f, s.vocalPresence) * (1f - climbK) * (1f - min(1f, hushed)), loud, clock.pos, max(slow, lull))
     }
+    /** The beams sing with the voice: how much more (or, where it whispers, less) light each head has than otherwise.  One of them leads a phrase and the other one stays a little behind it, and after a breath they change; neither moves any more for it.
+     *  In a chorus the beams are near their full light anyway: only what steps back between the words lets the words be seen. */
+    val headSing = FloatArray(2); private var singer = 0; private var breath0 = 0f
+    private fun singing(dt: Float) {
+        val l = layers.voice; val led = if (aiK <= 0f || last.silent) 0f else aiK * (1f - yields) * (1f - openShut) * smoothstep(0.1f, 0.6f, l.lead); val tone = ((l.share - 0.05f) / 0.9f).coerceIn(0f, 1f)
+        if (tone < 0.18f || led < 0.1f) breath0 += dt else { if (breath0 > 0.45f) singer = 1 - singer; breath0 = 0f }
+        for (s in 0..1) { val w = led * smoothstep(0.1f, 0.85f, tone).let { if (s == singer) 1.1f * it - 0.35f else 0.85f * it - 0.5f }; headSing[s] += (w - headSing[s]) * min(1f, dt * (if (w > headSing[s]) 6f - 2.5f * slow else 3f)) }
+    }
     private fun full(mix: Frame, dt: Float) {
         val t0 = System.nanoTime(); val q = e / 100f; val rows = g.rows; val spb = clock.spb
         // where and when there is light the music says, whatever effect runs: that lends only its texture and a part of its colours
@@ -942,7 +950,7 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         turning += ((if (partyK > 0.5f) lounge.spin else if (still) 0.10f + 0.22f * drivenBy().coerceIn(0f, 1f) else 0.18f + 0.14f * q) - turning) * min(1f, dt / 1.5f); val turns = prismC > 1 && prism == prismC - 1; turnsNow = turns; if (turns) spun = (spun + dt * HeadOptics.rounds(turning)).let { it - floor(it) }
         above = crown > 0f && heads.upFor > UP_WAIT_S && wheelT <= 0f && (0..1).all { rgb[it] == WHITE || byHand[it] || !whiteOk }; aboveT = if (above) aboveT + dt else 0f
         // ---- how bright: a soft light of their own in the quiet, strokes over a low rest in the strong passages
-        val calm = form.now.calm || sense.pulse < 0.3f; val b = way
+        val calm = form.now.calm || sense.pulse < 0.3f; val b = way; singing(dt); val swell = SING * AiSettings.gain(set.ai.heads)
         for (i in states.indices) { val h = states[i]; val s = if (sides.getOrElse(i) { -1 } < 0) 0 else 1; val side = if (s == 0) -1f else 1f
             // a flash comes out of the dark; any other stroke stays in the room until the next one
             val own = if (calm) (0.16f + 0.42f * q) * (0.85f + 0.15f * sin(t * 0.8f + 1.7f * s)) else lerp(0.09f + 0.26f * q, if (sharp()) 0f else 0.12f + 0.2f * q, hard).let { lerp(it, 0.26f + 0.16f * (0.5f + 0.5f * sin(0.45f * t + PI.toFloat() * s)), lull) }          // in the quiet one of them glows faintly, then the other
@@ -960,11 +968,11 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             v = if (!allowedWhite(s)) 0f else if (rgb[s] == WHITE) min(v, 1f) * lerp(0.62f, (whiteLight * (if (gobo > 0) 2f else 1f)).coerceIn(0.1f, 1f), if (above) 1f else smoothstep(0.35f, 0.7f, hard)) else tinted(v, rgb[s]) * more
             // in a soft song a beam comes and goes like a breath, with the voice and with each chord
             if (soft > 0.01f) { val w = v * lerp(1f, (0.5f + 0.75f * sense.voice + 0.2f * chordGlow) * pump, soft); val step = dt * more * lerp(12f, 0.9f, soft); v = w.coerceIn(gentle[s] - 1.4f * step, gentle[s] + step) }; gentle[s] = if (wheelT > 0f && !still) 0f else v.coerceIn(0f, 1f)
-            val redUp = 1f + 0.7f * redness(rgb[s]) * (1f - openShut) * (1f - min(1f, hushed)); if (!last.silent) v *= redUp
+            val redUp = 1f + 0.7f * redness(rgb[s]) * (1f - openShut) * (1f - min(1f, hushed)); if (!last.silent) v *= redUp; val sing = 1f + swell * headSing[s]; v = min(max(v, 1f), v * sing)          // a voice makes a beam brighter or fainter, and never lights one that is dark
             if (relay.on > 0f) v = lerp(v, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on)
             val turn2 = byTurns(s); if (release.beam > 0f && allowedWhite(s) && !storm) v = max(v, release.beam * (if (rgb[s] == WHITE) whiteLight else 1f)) else if (turn2 >= 0f && allowedWhite(s)) v = turn2 * crownLight(rgb[s])
             v = if (wheelT > 0f) 0f else (v * veil).coerceIn(0f, 1f); if (turn2 >= 0f) v = min(v, v * beamGuard[s].step(dt, v)) else if (!strobeOk && !racing) v = min(v, v * beamGuard[s].step(dt, v, kept(), rank(), ahead(), soon(), spare = spare())) else if (one) beamGuard[s].pass(dt, v)
-            if (partyK > 0f && !(rgb[s] == WHITE && !allowedWhite(s))) { val w = if (wheelT > 0f) 0f else lounge.head(s, if (rgb[s] == WHITE) 0.45f else filterLight(rgb[s]), more, (set.colourLight / 0.84f).coerceIn(0.4f, 1.4f)).let { min(1f, it * redUp) }.let { lerp(it, crownLight(rgb[s]) * (0.03f + 0.97f * blow), openShut) }.let { lerp(it, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on) }.let { if (release.beam > 0f) max(it, release.beam) else if (turn2 >= 0f) max(0.06f, turn2 * crownLight(rgb[s])) else it } * (if (last.silent) 0.4f else 1f) * (1f - 0.92f * hushed) * dressV[s]; v = lerp(v, w, partyK) }
+            if (partyK > 0f && !(rgb[s] == WHITE && !allowedWhite(s))) { val w = if (wheelT > 0f) 0f else lounge.head(s, if (rgb[s] == WHITE) 0.45f else filterLight(rgb[s]), more, (set.colourLight / 0.84f).coerceIn(0.4f, 1.4f)).let { min(1f, it * redUp * sing) }.let { lerp(it, crownLight(rgb[s]) * (0.03f + 0.97f * blow), openShut) }.let { lerp(it, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on) }.let { if (release.beam > 0f) max(it, release.beam) else if (turn2 >= 0f) max(0.06f, turn2 * crownLight(rgb[s])) else it } * (if (last.silent) 0.4f else 1f) * (1f - 0.92f * hushed) * dressV[s]; v = lerp(v, w, partyK) }
             h.px = heads.x(i); h.py = heads.y(i); h.strobe = 0f; h.speed = 1f; h.rgb = rgb[s]; h.gobo = if (dressed) goboOf[s] else gobo; h.prism = if (dressed) prismOf[s] else prism; h.turn = if (prismC > 1 && h.prism == prismC - 1) turning else -1f; h.spin = spun; h.focus = -1f; h.dimmer += (v - h.dimmer) * k
             // the ring knows no half light: a quiet companion in the middle passages, with the stroke in the strong ones, out in the dark
             ringOn[s] = if (e < 14f || hushed > 0.3f || last.silent) false else if (lull > 0.5f) false else if (e < 46f || calm) true else headEnv[s] > (if (ringOn[s]) 0.22f else 0.4f)
@@ -1024,6 +1032,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         const val CLEAN = 0.65f
         /** The light that may stand behind a thin picture, at most. */
         const val FILL = 0.45f
+        /** So much more light a beam has with the strongest voice. */
+        const val SING = 0.7f
         const val WHITE = 0xFFFFFF
         val ANCHORS = setOf(Section.CHORUS, Section.DROP, Section.GROOVE, Section.VERSE, Section.BREAKDOWN, Section.PEAK)
         val TURNABLE = setOf(EffectFamily.FALL, EffectFamily.WAVE, EffectFamily.HELIX, EffectFamily.BARS, EffectFamily.CHASE, EffectFamily.SPIN)

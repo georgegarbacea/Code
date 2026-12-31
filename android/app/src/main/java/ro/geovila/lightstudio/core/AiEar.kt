@@ -15,12 +15,14 @@ data class AiSettings(
     val voice: Int = 50, val voiceShow: Int = 50, val bass: Int = 50, val instruments: Int = 50, val highs: Int = 50,
     /** A name of [VoiceShow.Look]; empty = another one with every phrase. */
     val voiceLook: String = "",
+    /** How far the beams of the heads swell with the voice; 0 = not at all. */
+    val heads: Int = 50,
     /** How softly the strokes come and go. */
     val smooth: Int = 50,
     /** For a long evening: softer strokes, less light at the top, no fast flashes. */
     val comfort: Boolean = false,
 ) {
-    fun checked() = copy(voice = voice.coerceIn(0, 100), voiceShow = voiceShow.coerceIn(0, 100), bass = bass.coerceIn(0, 100), instruments = instruments.coerceIn(0, 100), highs = highs.coerceIn(0, 100), smooth = smooth.coerceIn(0, 100))
+    fun checked() = copy(voice = voice.coerceIn(0, 100), voiceShow = voiceShow.coerceIn(0, 100), bass = bass.coerceIn(0, 100), instruments = instruments.coerceIn(0, 100), highs = highs.coerceIn(0, 100), heads = heads.coerceIn(0, 100), smooth = smooth.coerceIn(0, 100))
     companion object { fun gain(v: Int) = if (v <= 50) v / 50f else 1f + (v - 50) / 50f * 0.6f }
 }
 

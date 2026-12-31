@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (7.1)
+# Super Sync 2.0 – raport de performanță (7.2)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -821,3 +821,15 @@ Pe perete, vocea din 7.0 arăta ca două blocuri de culoare care se umflau. `cor
 | Artezian | 0,160 | 0 |
 
 Măsurat doar în simulare și doar pe această piesă. Pe peretele adevărat nu a fost văzut încă.
+
+## 34. Headsurile urmează vocea (7.2)
+
+Prima încercare doar adăuga lumină. La refrenul din Gaga razele erau deja la maxim 38 % din timp, deci creșterea nu se vedea. Acum factorul merge în ambele sensuri: peste 1 la voce plină, sub 1 la șoaptă și între cuvinte, cu un head care conduce fraza și unul care stă puțin în urmă. Factorul doar înmulțește: o rază stinsă rămâne stinsă. La puls puternic, drop, crescendo și fără muzică nu are efect.
+
+| Simulare, 80 s | Lumina la voce slabă, fără → cu | La voce tare | Diferența dintre heads |
+|---|---|---|---|
+| Gaga | 0,62 → 0,54 | 0,86 → 0,90 | 0,06 → 0,10 |
+| Piesa de petrecere | – | 0,61 → 0,73 | 0,04 → 0,11 |
+| Sandstorm (voce 7 % din timp) | 0,28 → 0,28 | 0,65 → 0,69 | 0,05 → 0,07 |
+
+Drumul headsurilor este același cu și fără voce, iar clipirile rămân la cel mult 3 pe secundă. Efectul e discret la reglajul din mijloc. Nu a fost văzut pe instalația reală.
