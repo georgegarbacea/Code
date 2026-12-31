@@ -655,7 +655,7 @@ object Effects {
         EffectInfo("night", "Noapte", "ambient", "warm") { NightLight(it) },
         EffectInfo("solid_color", "Culoare fixă", "ambient", "mono") { SolidColor(it) },
     ) + MoreEffects.LIST + SeasonEffects.LIST + PartyEffects.LIST + StyleEffects.LIST + WinterEffects.LIST + ReactiveEffects.LIST + GeoEffects.LIST + SignatureEffects.LIST + StageEffects.LIST + CarpathianEffects.LIST
-    private val byId = (ALL + SlowMood.EFFECTS).associateBy { it.id }
+    private val byId = (ALL + SlowMood.EFFECTS + VoiceWave.EFFECTS).associateBy { it.id }
     fun info(id: String): EffectInfo = byId[id] ?: ALL[0]
     /** Pictures that live without music. */
     val QUIET = setOf("ambient", "carpathian")

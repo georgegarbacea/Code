@@ -36,6 +36,7 @@ object Duos {
         Duo(LEVELS, "⚡ Levels", "Stroboscop pe ritm la drop, întuneric în pauze", "club_flash", "festival", look = "show"),
         Duo(MAX, "🌩 Levels MAX", "Capete albe, la maxim, pe fiecare lovitură", "club_flash", "festival", look = "show"),
         Duo(COLOR, "🎨 Levels Color", "Ca MAX, cu capetele în culorile panourilor", "club_flash", "neon", look = "show"),
+        Duo("voice", "🎤 Voice Wave", "Vocea pornește din mijlocul panourilor și se deschide în sus și în jos", "voice_wave", "rainbow", look = "panels"),
         Duo("stage", "🎬 Show de scenă", "Fiecare lovitură a capetelor se vede și pe panouri", "rainbow_waves", "club", look = "show"),
         Duo("room", "🗺 Din perete prin cameră", "Lumina iese din panouri, trece pe tavan și prin cameră, apoi se întoarce", "rainbow_waves", "electric", look = "room"),
         Duo("wave", "🌊 Val prin cameră", "Valul pleacă din perete și trece pe capete", "beat_sweep", "club", choreo = Choreo.EXPANSION),

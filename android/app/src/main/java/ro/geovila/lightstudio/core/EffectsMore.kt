@@ -508,6 +508,7 @@ object Scenes {
         ScenePreset("club_flash", "⚡", "Flash de club", "club_flash", "club", bpm = 126f, program = MhProgram.FAN, calm = false),
         ScenePreset("stage_beams", "🔦", "Proiectoare de scenă", "stage_beams", "club", bpm = 124f, program = MhProgram.FAN, calm = false),
         ScenePreset("music_bars", "📊", "Bare pe muzică", "music_bars", "rainbow", bpm = 120f, program = MhProgram.SYM_SWEEP, calm = false),
+        ScenePreset("voice_wave", "🎤", "Voice Wave", "voice_wave", "rainbow", bpm = 100f, program = MhProgram.FAN, calm = false),
         ScenePreset("color_organ", "🎹", "Orgă de lumini", "color_organ", "rainbow", bpm = 120f, program = MhProgram.FAN, calm = false),
     )
     /** The Carpathian Collection, on its own row. */

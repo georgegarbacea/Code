@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (6.2)
+# Super Sync 2.0 – raport de performanță (6.3)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -783,3 +783,10 @@ Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** pe
 - Se opresc pe moment de pe prima pagină și definitiv din Setări → Siguranță. Alegerea se ține minte pe telefon și nu se exportă.
 - Neschimbat: limita de cel mult o oră pe pornire; în Guest Mode și din telecomandă nu pornesc niciodată.
 - Verificat doar prin compilare, la cererea proprietarului.
+
+## 31. Voice Wave (6.3)
+
+- `core/VoiceLight.kt`: `VoiceEar` măsoară cât de tare e zona vocii (250–4000 Hz) față de nivelul ei obișnuit în piesă și cât stă în fața tobei și a basului; `VoiceLight` o desenează din mijloc în sus și în jos; `VoiceWave` e același lucru ca efect separat.
+- Măsurat în simulare, pe trei înregistrări (câte 100 s): vocea conduce 40 %, 31 % și 68 % din timp. Partea aprinsă în acele momente: jumătate din timp peste 73–78 %, 10 % din timp sub 50–70 %. Socotit pe toată piesa, mijlocul e 58–75 %.
+- Lumina se ridică de cel mult trei ori pe secundă; pe fiecare jumătate de perete s-au numărat cel mult 3 clipiri pe secundă.
+- **Limită:** nu deosebește vocea de un instrument din aceeași zonă. **Neverificat:** instalația reală și suita completă de teste.

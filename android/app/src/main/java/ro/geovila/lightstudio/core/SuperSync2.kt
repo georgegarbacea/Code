@@ -114,6 +114,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     var day = 0f
     /** The light that goes from the panels to the heads. */
     val relay = Relay(g, (seed + 29).toInt()); private var relayBars = 0
+    /** The voice, from the middle of the panels up and down. */
+    val voiced = VoiceLight(g); private val voiceEar = VoiceEar()
     /** The picture of a crescendo. */
     val ascent = Ascent(g, (seed + 23).toInt())
     /** For some bars the heads wear the colour opposite to that of the wall. */
@@ -667,6 +669,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (partyK > 0f) { lounge.paint(partyOut, picture, sound, dt, partyMuch); val q = k * smoothstep(0f, 1f, partyK) * 1f; val dark = 1f - 0.94f * hushed; for (i in partyOut.indices) mix.d[i] += (partyOut[i] * dark - mix.d[i]) * q }
         ascent.paint(mix, k * climbK * (1f - min(1f, hushed)) * (if (plan == null) 1f else 0f) * (1f - 0.6f * slow), crescendo, clock.spb, worn.main, worn.second, dt)          // the crescendo has a picture of its own
         if (climbK > 0f && plan == null) { val f = 1f - 0.42f * held4 * climbK * k; if (f < 0.999f) for (i in mix.d.indices) mix.d[i] *= f }
+        voiceEar.step(dt, last); voiced.step(dt, if (plan != null || storm || last.silent) 0f else voiceEar.lead * (1f - climbK) * (1f - min(1f, hushed)) * (1f - release.open), voiceEar.loud, max(slow, lull))
+        voiced.paint(mix, k, worn.main, worn.second, worn.accent, top.coerceIn(0f, 1f) * (0.65f + 0.35f * e / 100f) * lerp(1f, 0.75f, lull), force)
         shutter(mix); if (!storm) release.paint(mix, k * (1f - min(1f, hushed)), worn.main, worn.second, pulseN, pulse())
         if (plan != null || storm || climbK > 0.3f || last.silent) relay.stop()
         relay.step(dt, clock.spb); fun ofHead(s: Int) = rgb[s].let { if (it == 0 || it == WHITE) worn.main else it }
