@@ -13,6 +13,8 @@ data class AiSettings(
     /** Off = Super Sync exactly as it is without it. */
     val on: Boolean = true,
     val voice: Int = 50, val voiceShow: Int = 50, val bass: Int = 50, val instruments: Int = 50, val highs: Int = 50,
+    /** A name of [VoiceShow.Look]; empty = another one with every phrase. */
+    val voiceLook: String = "",
     /** How softly the strokes come and go. */
     val smooth: Int = 50,
     /** For a long evening: softer strokes, less light at the top, no fast flashes. */

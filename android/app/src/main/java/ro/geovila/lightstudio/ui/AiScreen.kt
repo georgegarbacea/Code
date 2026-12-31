@@ -34,6 +34,7 @@ import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.AiNow
 import ro.geovila.lightstudio.core.AiSettings
 import ro.geovila.lightstudio.core.MusicState
+import ro.geovila.lightstudio.core.VoiceShow
 
 /** With the AI, or Super Sync as it was: one tap, at once, there and back. */
 @Composable
@@ -61,6 +62,10 @@ fun AiScreen(onBack: () -> Unit) {
                 Bar("Voce", C.pink, { tick; m.vocalPresence }); Bar("Cât de tare cântă", C.pink, { tick; m.vocalEnergy }); Bar("Doar vorbit", C.warn, { tick; m.talk }); Bar("Instrumente", C.violet, { tick; m.instrumental }); Bar("Melodie", C.violet, { tick; m.harmonic })
                 Bar("Bas", C.cyan, { tick; m.bass }); Bar("Toba mare", C.cyan, { tick; m.kick }); Bar("Toba mică", C.cyan, { tick; m.snare }); Bar("Cinele", C.ok, { tick; m.highs }); Bar("Energie", C.ok, { tick; m.energy })
                 Text(remember(tick / 8) { heard(m) }, color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            Panel("Cum arată vocea") {
+                ChipGroup(listOf("" to "Se schimbă singură") + VoiceShow.Look.entries.map { it.name to it.label }, ai.voiceLook) { v -> edit { it.copy(voiceLook = v) } }
+                Hint(when (ai.voiceLook) { "WAVE" -> "Două linii se deschid și se închid cu vocea și curg de la șemineu spre margini."; "RINGS" -> "Fiecare silabă pornește un val din mijloc, în sus și în jos."; "STRINGS" -> "Fiecare bandă e o coardă care vibrează la altă parte a vocii."; "SPRAY" -> "Fiecare silabă aruncă scântei din mijloc, în sus și în jos."; else -> "La fiecare frază vine alt desen. Notele înalte îl ridică, cele joase îl coboară." })
             }
             Panel("Straturile") {
                 Part("Vocea: cât se vede", ai.voiceShow) { v -> edit { it.copy(voiceShow = v) } }; Part("Vocea: cât de ușor o prinde", ai.voice) { v -> edit { it.copy(voice = v) } }

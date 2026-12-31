@@ -17,13 +17,13 @@ import kotlin.random.Random
  *  4 melody       a thin ribbon at the height of the tune, running outwards from the fireplace; while somebody sings it steps back
  *  5 cymbals      a few sparks near the ceiling
  *  6 accent       one wave over both panels where a new part of the song begins
- *  7 voice        [VoiceLight], from the middle upwards and downwards
+ *  7 voice        [VoiceShow], from the middle upwards and downwards
  *
  * The colours are those of the evening; where layers meet they do not add up to white.  [SuperSync2] says when: in a drop, a storm
  * or a crescendo its own pictures have the wall.
  */
 class AiStage(private val g: Geometry, seed: Int) {
-    val voice = VoiceLight(g).also { it.taper = true }
+    val voice = VoiceShow(g, seed + 3)
     private val rng = Random(seed); private val rows = g.rows; private val n = g.cols * rows; private val buf = Frame(rows)
     private class Stroke { var age = 9f; var force = 0f; var turn = 0 }
     private val low = Array(3) { Stroke() }; private var lowAt = 0; private var sinceLow = 9f; private var turn = 0
@@ -42,7 +42,7 @@ class AiStage(private val g: Geometry, seed: Int) {
     /** [lead] 0..1 = how much the voice leads, [loud] = how loud it is; [pos] = the beats so far, [soft] 0..1 = a quiet song. */
     fun step(dt: Float, s: MusicState, a: AudioFeatures, settings: AiSettings, lead: Float, loud: Float, pos: Float, soft: Float) {
         set = settings; state = s; this.soft = soft; len = (0.6f + 0.8f * set.smooth / 100f) * (if (set.comfort) 1.35f else 1f) * (1f + 0.8f * soft)
-        voice.step(dt, lead * (if (set.voiceShow > 0) 1f else 0f), loud, max(soft, if (set.comfort) 0.5f else 0f))
+        voice.step(dt, a, lead * (if (set.voiceShow > 0) 1f else 0f), loud, max(soft, if (set.comfort) 0.5f else 0f), VoiceShow.Look.entries.firstOrNull { it.name == set.voiceLook })
         sinceLow += dt; for (k in low) k.age += dt; top.age += dt; wave += dt; sinceHat += dt
         if (snares >= 0 && a.snareCount != snares && !a.silent && top.age > 0.34f) { top.age = 0f; top.force = (0.4f + 0.6f * s.energy) }; snares = a.snareCount
         val p = floor(pos / 32f).toInt(); if (p != phrase) { phrase = p; figure = (figure + 1 + rng.nextInt(3)) % 4 }

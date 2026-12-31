@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (7.0)
+# Super Sync 2.0 – raport de performanță (7.1)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -808,3 +808,16 @@ Sunetul filmelor de la cabană a trecut prin motorul de lumini. **În 5.9.3** pe
 - **Conversație fără muzică** (voce sintetică, română și engleză): strat vocal 0,00. Vorbit peste muzică la fel de tare: cel mult 0,01; vorbit încet peste muzică tare: 0,11–0,17.
 - Rezultatele modelului au fost calculate pe calculator, la jumătate de secundă, și date motorului cu întârzierea unei ferestre. **Neverificat:** modelul pe telefon (timp, căldură, baterie), instalația reală, serile lungi, suita completă de teste.
 - **Nefăcut din cerere:** metadate noi pentru efecte (rămâne catalogul măsurat din 4.0), întârziere separată pentru benzi WLED (nu sunt instalate), vocea nu schimbă mișcarea headsurilor.
+
+## 33. Patru desene pentru voce (7.1)
+
+Pe perete, vocea din 7.0 arăta ca două blocuri de culoare care se umflau. `core/VoiceShow.kt` o înlocuiește: silabele pornesc ceva, înălțimea notei mută mijlocul desenului, nota ținută tremură (cu altă fază în fiecare loc, ca peretele întreg să rămână egal), iar fundalul se stinge mai mult cât se cântă.
+
+| Desen, pe înregistrarea Gaga (70 s) | Lumina medie | Clipiri pe secundă, cel mult |
+|---|---|---|
+| Undă | 0,206 | 0 |
+| Valuri | 0,160 | 0 |
+| Corzi | 0,222 | 0 |
+| Artezian | 0,160 | 0 |
+
+Măsurat doar în simulare și doar pe această piesă. Pe peretele adevărat nu a fost văzut încă.
