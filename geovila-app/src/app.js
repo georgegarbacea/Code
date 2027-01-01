@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -52,6 +52,7 @@ const state = {
   confirmed: {}, // code -> time the thermostat confirmed a command
   dragging: false,
   range: 24, // history range in hours
+  histZone: '', // the zone whose history is shown; empty: all
   outsideHist: [], // [[ms, temp]]
   hist: {}, // code -> [[minute, temp, setpoint, running]]
   service: null, // status of the recording service
@@ -593,6 +594,7 @@ async function refresh({ quiet = false } = {}) {
   } finally {
     state.loading = false;
     render();
+    if (state.view === 'heat' && !state.serviceError) loadRemote();
   }
 }
 
@@ -648,7 +650,8 @@ async function loadRemote(force) {
   } catch (e) {
     if (e.message !== 'NOT_LOGGED_IN') state.serviceError = e.message || String(e);
   }
-  state.remoteLoading = false; render();
+  state.remoteLoading = false; render(); $app.style.minHeight = '';
+  if (state.range !== r.h) loadRemote();          // another period was chosen meanwhile
   if (r.h > 168 && !state.outsideLong.length) loadOutsideLong();
 }
 
@@ -780,11 +783,10 @@ function viewHome() {
   </section>`;
 }
 
+// One page: the boiler, the zones with − and + on them, the whole house at once, and under them the history.
 function viewHeat() {
-  const zs = state.zones.map(zoneView);
-  const heating = zs.filter((z) => z.running).length;
+  const zs = state.zones.map(zoneView), hot = zs.filter((z) => z.running), lost = zs.filter((z) => z.online === false);
   const updated = state.lastUpdate ? state.lastUpdate.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : '–';
-  const offline = zs.filter((z) => z.online === false).length;
   const zoneCard = (z, i) => {
     const status = z.online === false ? '<span class="zstatus warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.300 3.900 2.500 17.500A2 2 0 0 0 4.200 20.500h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/></svg>Fără semnal</span>'
       : z.pending ? '<span class="zstatus pending"><i class="dot"></i>Se trimite</span>'
@@ -792,30 +794,32 @@ function viewHeat() {
       : z.running ? `<span class="zstatus heat">${UI.waves}Încălzește${z.heatMin ? ' · ' + durText(z.heatMin) : ''}</span>`
       : '<span class="zstatus">În repaus</span>';
     const tint = tintStyle(z);
-    return `<button class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''} ${tint ? 'tinted' : ''}"${tint} data-act="zone" data-i="${i}">
-      <span class="zhead"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b></span>
+    return `<div class="zone soft ${z.running ? 'heating' : ''} ${z.online === false ? 'offline' : ''} ${tint ? 'tinted' : ''}"${tint} data-act="zone" data-i="${i}">
+      <button class="zhead" data-act="zone" data-i="${i}" aria-label="${esc(z.label)}: deschide"><i class="zicon">${ZICON[z.key] || ZICON.parter}</i><b>${esc(z.label)}</b></button>
       <span class="ztemp">${fmt(z.temp)}°</span>
-      <span class="zset">${UI.thermo}Setat ${fmt(z.setpoint)}°</span>
       ${status}
-    </button>`;
+      <span class="zstep"><button data-act="step" data-i="${i}" data-d="-0.5" aria-label="${esc(z.label)}: mai rece">${ICON.minus}</button><span><em>setat</em><b>${fmt(z.setpoint)}°</b></span><button data-act="step" data-i="${i}" data-d="0.5" aria-label="${esc(z.label)}: mai cald">${ICON.plus}</button></span>
+    </div>`;
   };
   return `<section class="screen">
-    <div class="row between"><h1 class="title">Climate</h1><button class="chipbtn soft" data-act="history">${ICON.chart}<span>Istoric</span></button></div>
-    <div class="soft boiler ${heating ? 'on' : ''}">
-      <div class="boiler-art">${boilerArt(heating > 0)}</div>
+    <div class="row between"><h1 class="title">Climate</h1><button class="chipbtn soft" data-act="refresh" aria-label="Actualizează. Ultima dată la ${updated}">${ICON.refresh(state.loading)}<span>${updated}</span></button></div>
+    <div class="soft boiler ${hot.length ? 'on' : ''}">
+      <div class="boiler-art">${boilerArt(hot.length > 0)}</div>
       <div class="boiler-txt">
         <b>Ariston 65 kW</b>
-        <span class="bstate">${heating ? UI.okCircle : UI.idleCircle}${heating ? 'Pornită' : 'În repaus'}<i class="sep"></i><em>${heating} din ${zs.length || 4} zone</em></span>
+        <span class="bstate">${hot.length ? UI.okCircle : UI.idleCircle}${hot.length ? 'Pornită' : 'În repaus'}<i class="sep"></i><em>${hot.length === 1 ? `pentru ${esc(hot[0].label)}` : `${hot.length} din ${zs.length || 4} zone`}</em></span>
       </div>
-      <div class="boiler-flame">${heating ? '<i class="aura"></i><i class="aura a2"></i>' + ICON.fire(34) : UI.flameOutline}</div>
+      <div class="boiler-flame">${hot.length ? '<i class="aura"></i><i class="aura a2"></i>' + ICON.fire(34) : UI.flameOutline}</div>
     </div>
+    ${lost.length ? `<p class="zlost">${esc(lost.map((z) => z.label).join(', '))}: fără semnal. Arăt ultima valoare știută. Verifică bateriile termostatului și gateway-ul.</p>` : ''}
 
     <div class="zones">${zs.length ? zs.map(zoneCard).join('') : `<p class="muted">${state.loading ? 'Se încarcă zonele…' : 'Nu am găsit termostate.'}</p>`}</div>
 
-    ${vila.autoCard()}
+    <h2 class="h mon">Toată casa</h2>
     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
+    ${vila.autoCard()}
 
-    <button class="updated" data-act="refresh">${ICON.refresh(state.loading)}<span>Actualizat la ${updated}${offline ? ` · ${offline} fără semnal` : ''}</span></button>
+    ${zs.length ? historyPart() : ''}
   </section>`;
 }
 
@@ -854,6 +858,7 @@ function viewZone() {
     </div>
     <div class="card soft"><h2 class="label" style="margin-bottom:8px">Ultimele 24 de ore</h2>
       ${chart(zoneSeries(z), 24)}
+      <button class="ghost wide" data-act="zoneHist" data-c="${esc(z.code)}">Tot istoricul zonei</button>
     </div>
     <p class="small muted" style="text-align:center">Trage de bulina albă sau apasă − și +. Comanda pleacă atunci când te oprești.</p>
   </section>`;
@@ -869,61 +874,41 @@ function zoneSeries(z) {
   return [{ label: z.label, color: '#F59A45', points: zonePoints(z.code, 1), gapMs: GAP }, { label: 'Setat', color: '#9AA8BF', dashed: true, step: true, points: zonePoints(z.code, 2), gapMs: GAP }];
 }
 
-function viewHistory() {
+// The history, under the zones: one period, and the whole house or a single zone.
+function historyPart() {
   const r = RANGES.find((x) => x.h === state.range) || RANGES[0];
-  const data = state.remote[r.h];
+  const data = state.remote[r.h], zi = state.zones.findIndex((z) => z.code === state.histZone), one = zi >= 0;
+  const shown = one ? [state.zones[zi]] : state.zones, col = (z) => ZONE_COLORS[state.zones.indexOf(z) % 4];
+  const out = outsideSeries(r.h), from = Date.now() - r.h * HOUR, outMean = mean(out.points.filter((p) => p[0] >= from).map((p) => p[1]));
   const seg = `<div class="seg wide">${RANGES.map((x) => `<button data-act="range" data-h="${x.h}" class="${x.h === r.h ? 'active' : ''}">${x.label}</button>`).join('')}</div>`;
-  const out = outsideSeries(r.h);
-  const from = Date.now() - r.h * HOUR;
-  const outMean = mean(out.points.filter((p) => p[0] >= from).map((p) => p[1]));
-  let lines, body;
+  const pick = `<div class="hz"><button data-act="histZone" data-c="" class="${one ? '' : 'active'}" aria-pressed="${!one}">Toate</button>${state.zones.map((z) => `<button data-act="histZone" data-c="${esc(z.code)}" class="${one && z.code === state.histZone ? 'active' : ''}" aria-pressed="${one && z.code === state.histZone}"><i class="swatch" style="background:${col(z)}"></i>${esc(z.label)}</button>`).join('')}</div>`;
+  const k = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`, line = (z) => ({ label: z.label, color: col(z) });
+  let lines, top = '', rest;
   if (data) {
-    lines = state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], gapMs: r.line * 2.5,
-      points: data.series.filter((x) => x.zone === z.code && x.temp != null).map((x) => [Math.min(x.t + r.line / 2, Date.now()), x.temp]) }));
-    const st = (code) => data.stats.find((x) => x.zone === code) || {};
-    const maxHeat = Math.max(1, ...state.zones.map((z) => st(z.code).heatMin || 0));
-    const total = state.zones.reduce((a, z) => a + (st(z.code).heatMin || 0), 0);
-    const cover = Math.min(...state.zones.map((z) => st(z.code).coverage ?? 0));
-    const first = Math.min(...data.stats.map((x) => x.first).filter(Boolean));
-    const temps = state.zones.map((z) => st(z.code).avgTemp).filter((v) => v != null);
-    body = `
-    <div class="card soft">
-      <h2 class="label">Rezumat · ${r.name}</h2>
-      <div class="kpis">
-        <div><b>${heatText(total)}</b><span>încălzire, toate zonele</span></div>
-        <div><b>${fmt1(mean(temps))}°</b><span>medie în casă</span></div>
-        <div><b>${fmt1(outMean)}°</b><span>medie afară</span></div>
-      </div>
-    </div>
-    <div class="card soft">
-      <h2 class="label" style="margin-bottom:4px">Pe etaje</h2>
-      ${state.zones.map((z, i) => { const s = st(z.code); const c = ZONE_COLORS[i % 4]; const pct = s.n ? (s.heatMin || 0) / (s.n * 5) * 100 : 0; return `
-      <div class="zstat">
-        <div class="row between"><span class="row" style="gap:8px"><i class="swatch" style="background:${c}"></i><b>${esc(z.label)}</b></span><span class="zs-main"><b>${heatText(s.heatMin || 0)}</b> pornită · ${pct < 10 ? fmt1(pct) : Math.round(pct)}% din timp</span></div>
-        <div class="bar"><i style="width:${((s.heatMin || 0) / maxHeat * 100).toFixed(1)}%;background:${c}"></i></div>
-        <div class="zs-grid">
-          <span><em>Medie</em><b>${fmt1(s.avgTemp)}°</b></span>
-          <span><em>Min – max</em><b>${fmt1(s.minTemp)}° – ${fmt1(s.maxTemp)}°</b></span>
-          <span><em>Setat mediu</em><b>${fmt1(s.avgSet)}°</b></span>
-          <span><em>Porniri</em><b>${s.starts ?? '–'}</b></span>
-        </div>
-        ${s.avgTempHeating != null ? `<p class="zs-note">Când încălzește: ${fmt1(s.avgTempHeating)}° în cameră, setat ${fmt1(s.avgSetHeating)}°</p>` : ''}
-      </div>`; }).join('')}
-    </div>
-    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Ore de funcționare ${r.barName}</h2>${barChart(data.heat, state.zones, data.from, data.to, r.bar)}
-      <div class="legend small muted">${state.zones.map((z, i) => `<span class="row" style="gap:5px"><i class="swatch" style="background:${ZONE_COLORS[i % 4]}"></i>${esc(z.label)}</span>`).join('')}</div></div>
-    ${cover < 0.9 && Number.isFinite(first) ? `<p class="small muted">Înregistrarea continuă a început pe ${new Date(first).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })}, deci statistica acoperă ${Math.round(cover * 100)}% din perioadă. Orele de funcționare sunt măsurate din 5 în 5 minute.</p>` : '<p class="small muted">Orele de funcționare sunt măsurate din 5 în 5 minute, cât timp zona cere căldură.</p>'}`;
+    const rows = (z, f) => data.series.filter((x) => x.zone === z.code && x[f] != null).map((x) => [Math.min(x.t + r.line / 2, Date.now()), x[f]]);
+    lines = shown.map((z) => ({ ...line(z), gapMs: r.line * 2.5, points: rows(z, 'temp') }));
+    if (one) lines.push({ label: 'Setat', color: '#9AA8BF', dashed: true, step: true, gapMs: r.line * 2.5, points: rows(shown[0], 'setp') });
+    const st = (z) => data.stats.find((x) => x.zone === z.code) || {}, share = (x) => { const p = x.n ? (x.heatMin || 0) / (x.n * 5) * 100 : 0; return `${p < 10 ? fmt1(p) : Math.round(p)}%`; };
+    const maxHeat = Math.max(1, ...state.zones.map((z) => st(z).heatMin || 0)), cover = Math.min(...shown.map((z) => st(z).coverage ?? 0)), first = Math.min(...data.stats.map((x) => x.first).filter(Boolean));
+    if (one) { const x = st(shown[0]); top = `<div class="kpis">${k(heatText(x.heatMin || 0), 'a încălzit')}${k(share(x), 'din timp')}${k(x.starts ?? '–', 'porniri')}${k(`${fmt1(x.avgTemp)}°`, 'medie în cameră')}${k(`${fmt(x.minTemp)}–${fmt(x.maxTemp)}°`, 'minim și maxim')}${k(`${fmt1(x.avgSet)}°`, 'setat, în medie')}</div>`; }
+    else top = `<div class="kpis">${k(heatText(state.zones.reduce((a, z) => a + (st(z).heatMin || 0), 0)), 'încălzire, toate zonele')}${k(`${fmt1(mean(state.zones.map((z) => st(z).avgTemp).filter((v) => v != null)))}°`, 'medie în casă')}${k(`${fmt1(outMean)}°`, 'medie afară')}</div>`;
+    rest = `${one ? '' : `<div class="card soft hrows"><h3 class="h">Cât a încălzit fiecare zonă</h3>${state.zones.map((z) => { const x = st(z); return `
+      <button class="hrow" data-act="histZone" data-c="${esc(z.code)}"><span class="row between"><span class="row" style="gap:8px"><i class="swatch" style="background:${col(z)}"></i><b>${esc(z.label)}</b></span><span class="zs-main"><b>${heatText(x.heatMin || 0)}</b> · ${share(x)} din timp</span></span>
+        <span class="bar"><i style="width:${((x.heatMin || 0) / maxHeat * 100).toFixed(1)}%;background:${col(z)}"></i></span><em>medie ${fmt1(x.avgTemp)}°, setat ${fmt1(x.avgSet)}°</em></button>`; }).join('')}</div>`}
+    <div class="card soft"><h3 class="h">Ore de încălzire ${r.barName}</h3>${barChart(one ? data.heat.filter((x) => x.zone === shown[0].code) : data.heat, state.zones, data.from, data.to, r.bar)}</div>
+    <p class="small muted center">${cover < 0.9 && Number.isFinite(first) ? `Înregistrarea a început pe ${new Date(first).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })} și acoperă ${Math.round(cover * 100)}% din perioadă.` : 'Orele sunt măsurate din 5 în 5 minute.'}</p>`;
   } else {
-    lines = r.h <= 168 ? state.zones.map((z, i) => ({ label: z.label, color: ZONE_COLORS[i % 4], points: zonePoints(z.code, 1), gapMs: GAP })) : [];
-    body = `<div class="card soft"><p class="muted">${state.remoteLoading ? 'Se încarcă statistica…' : state.serviceError ? esc(state.serviceError) : 'Statistica apare după ce serviciul de înregistrare se conectează.'}</p>${!state.remoteLoading ? '<button class="ghost" data-act="reloadStats" style="width:100%;margin-top:10px">Încearcă din nou</button>' : ''}</div>`;
+    lines = r.h <= 168 ? shown.map((z) => ({ ...line(z), points: zonePoints(z.code, 1), gapMs: GAP })) : [];
+    const wait = state.remoteLoading || !state.serviceError;
+    rest = `<div class="card soft"><p class="muted">${wait ? 'Se încarcă istoricul…' : esc(state.serviceError)}</p>${wait ? '' : '<button class="ghost wide" data-act="reloadStats">Încearcă din nou</button>'}</div>`;
   }
-  return `<section class="screen">
-    <div class="row between"><div class="row"><button class="iconbtn soft" data-act="back" aria-label="Înapoi">${ICON.back}</button><h1 class="title">Istoric</h1></div>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
-    ${seg}
-    <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...lines, out], r.h)}</div>
-    ${body}
-  </section>`;
+  return `<div class="row between hist-h" id="istoric"><h2 class="title">Istoric</h2>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
+    ${seg}${pick}${top}
+    <div class="card soft"><h3 class="h">${one ? `${esc(shown[0].label)}, ${r.name}` : `Temperatura, ${r.name}`}</h3>${chart([...lines, out], r.h)}</div>
+    ${rest}`;
 }
+// Shows the part of the page with the history (from the page of a zone).
+function goHistory(code) { state.histZone = code; goTab('heat'); requestAnimationFrame(() => { const el = document.getElementById('istoric'); if (el) el.scrollIntoView({ block: 'start' }); }); }
 
 function limitCard() {
   const s = state.service, on = s && s.limit != null;
@@ -966,7 +951,7 @@ function viewSettings() {
 }
 
 const TABS = ['home', 'bookings', 'heat', 'lights', 'villa'];
-const PARENT = { zone: 'heat', history: 'heat', settings: 'villa', ...vila.PARENT };
+const PARENT = { zone: 'heat', settings: 'villa', ...vila.PARENT };
 const tabOf = (v) => PARENT[v] || v;
 function viewNav() {
   if (!TABS.includes(tabOf(state.view))) return '';
@@ -996,7 +981,6 @@ function render(force) {
   else if (state.view === 'login') html = viewLogin();
   else if (state.view === 'zone' && state.zones[state.selected]) html = viewZone();
   else if (state.view === 'settings') html = viewSettings();
-  else if (state.view === 'history') html = viewHistory();
   else if (state.view === 'heat' || state.view === 'zone') html = viewHeat();
   else html = vila.view(state.view) ?? viewHome();
   $app.innerHTML = html + viewNav() + viewModal();
@@ -1008,7 +992,8 @@ function render(force) {
 }
 
 // ---------- events ----------
-let stepTimer;
+const stepTimers = {}; // one for each zone: changing another one does not stop the first
+const stopStep = () => { const z = state.zones[state.selected]; if (z) clearTimeout(stepTimers[z.code]); };
 $app.addEventListener('click', (ev) => {
   if (ev.target.closest('[data-stop]') && !ev.target.closest('[data-act]:not(.modal)')) return;
   const el = ev.target.closest('[data-act]');
@@ -1018,22 +1003,27 @@ $app.addEventListener('click', (ev) => {
   if (act === 'back') goBack();
   else if (act === 'refresh') refresh();
   else if (TABS.includes(act) || PARENT[act] && act !== 'zone') goTab(act);
-  else if (act === 'range') { state.range = Number(el.dataset.h); render(); loadRemote(); }
+  else if (act === 'range' || act === 'histZone') {          // the page keeps its height while the new numbers come, so it does not jump
+    $app.style.minHeight = `${$app.offsetHeight}px`; vibrate(6);
+    if (act === 'range') state.range = Number(el.dataset.h); else state.histZone = el.dataset.c;
+    render(); loadRemote(); if (!state.remoteLoading) $app.style.minHeight = '';
+  } else if (act === 'zoneHist') goHistory(el.dataset.c);
   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
-  else if (act === 'preset') { clearTimeout(stepTimer); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
+  else if (act === 'preset') { stopStep(); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
   else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
   else if (act === 'scene') { state.modal = { i: Number(el.dataset.i) }; render(); }
   else if (act === 'sceneGo') applyScene(scenes()[Number(el.dataset.i)]);
   else if (act === 'closeModal') { state.modal = null; render(); }
   else if (act === 'step') {
-    const z = state.zones[state.selected];
+    const z = state.zones[el.dataset.i == null ? state.selected : Number(el.dataset.i)];
+    if (!z) return;
     const cur = zoneView(z).setpoint ?? 12;
     const next = Math.min(30, Math.max(5, cur + Number(el.dataset.d)));
     state.pending[z.code] = { target: next, since: Date.now(), local: true };
     vibrate(8);
     render();
-    clearTimeout(stepTimer);
-    stepTimer = setTimeout(() => setZone(z, next), 1200);
+    clearTimeout(stepTimers[z.code]);
+    stepTimers[z.code] = setTimeout(() => setZone(z, next), 1200);
   } else if (act === 'sc') {
     const list = scenes().map((s) => ({ id: s.id, t: s.t }));
     const s = list[Number(el.dataset.i)];
@@ -1055,7 +1045,7 @@ function goTab(tab) {
   state.view = tab;
   render(true);
   window.scrollTo(0, 0);
-  if (tab === 'history') loadRemote();
+  if (tab === 'heat') loadRemote();
   vila.opened(tab);
 }
 function goBack() {
@@ -1070,7 +1060,7 @@ let swipe = null;
 $app.addEventListener('touchstart', (ev) => {
   swipe = null;
   if (ev.touches.length !== 1 || state.modal || !TABS.includes(tabOf(state.view))) return;
-  if (ev.target.closest('#dial, input, textarea, select, .seg, .tl')) return;
+  if (ev.target.closest('#dial, input, textarea, select, .seg, .tl, .hz, .zstep')) return;
   swipe = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
 }, { passive: true });
 $app.addEventListener('touchend', (ev) => {
@@ -1106,7 +1096,7 @@ $app.addEventListener('pointerdown', (ev) => {
   const r = dial.getBoundingClientRect();
   const d = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2)) * 250 / r.width;
   if (d < 62 || d > 140) return; // only the ring, not the centre
-  clearTimeout(stepTimer);
+  stopStep();
   state.dragging = true; dragTarget = null;
   try { dial.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
   dragMove(ev, dial);

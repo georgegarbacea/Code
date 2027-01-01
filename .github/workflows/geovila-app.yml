@@ -16,7 +16,7 @@ jobs:
       run:
         working-directory: geovila-app
     env:
-      VERSION: 2.3.${{ github.run_number }}
+      VERSION: 2.4.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - name: Get Light Studio (the version in light-studio.ref)
