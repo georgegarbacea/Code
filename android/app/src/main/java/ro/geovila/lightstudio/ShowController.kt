@@ -458,6 +458,8 @@ object ShowController {
         }
     }
 
+    fun liveSeconds(): Int = if (live) ((System.currentTimeMillis() - startedAt) / 1000).toInt() else 0
+
     /** START: called by the foreground service once it is running. */
     fun goLive() {
         if (live) return

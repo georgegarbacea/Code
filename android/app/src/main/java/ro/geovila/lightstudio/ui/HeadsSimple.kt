@@ -94,6 +94,18 @@ fun HeadsSimpleScreen(onMore: () -> Unit) {
     }
 }
 
+/** In GeoVila: only where the heads shine, one of them or both, with the button that starts the lights when they are off. */
+@Composable
+fun WhereScreen() {
+    val status by ShowController.status.collectAsState(); val starter = rememberStarter(); var guide by remember { mutableStateOf<List<Int>?>(null) }
+    guide?.let { g -> HeadGuide(g, toPlaces = g.size == 1) { guide = null }; return }
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Unde bat headsurile", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+        if (!status.live) Panel { Hint("Ca să vezi unde cade lumina, luminile trebuie să fie pornite."); BigButton("Pornește luminile", Modifier.fillMaxWidth(), brush = C.accentCool, height = 50.dp) { starter.start() } }
+        WhereToPanel { guide = it }
+    }
+}
+
 /** Where the heads shine: one tile for each, and the guide through everything.  On the Heads page, and in the settings. */
 @Composable
 fun WhereToPanel(onGuide: (List<Int>) -> Unit) {
@@ -137,6 +149,9 @@ private fun ColourAsk(st: ShowState, cfg: AppConfig) = Panel {
 }
 
 private fun knows(cfg: AppConfig, h: Int, p: RoomPlace) = cfg.fixtures[h].room.any { it.place == p.name }
+/** How many of the heads know where everything is, and how many there are. */
+internal fun headsPlaced(cfg: AppConfig): Pair<Int, Int> { val h = cfg.fixtures.indices.filter { cfg.fixtures[it].enabled && cfg.profile(cfg.fixtures[it].profileId)?.kind == "head" }
+    val floor = h.all { cfg.fixtures[it].tiltSpanDeg > EYES_TO }; return h.count { headReady(cfg, it, floor) } to h.size }
 private fun headReady(cfg: AppConfig, h: Int, floor: Boolean): Boolean { val f = cfg.fixtures[h]; val sim = cfg.profile(f.profileId)?.simulated == true
     return f.lampOk && (f.tiltMeasured || sim) && RoomPlace.entries.all { !it.needed(floor) || knows(cfg, h, it) } }
 

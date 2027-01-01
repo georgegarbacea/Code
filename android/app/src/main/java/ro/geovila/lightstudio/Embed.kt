@@ -11,8 +11,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import ro.geovila.lightstudio.core.Mode
 import ro.geovila.lightstudio.core.QuickFx
+import ro.geovila.lightstudio.core.ShowState
 import ro.geovila.lightstudio.core.SlowMood
+import ro.geovila.lightstudio.core.configFromJson
+import ro.geovila.lightstudio.ui.AskActivity
 import ro.geovila.lightstudio.ui.MainActivity
+import ro.geovila.lightstudio.ui.headsPlaced
 import ro.geovila.lightstudio.ui.onSync2
 import kotlin.math.pow
 
@@ -24,15 +28,19 @@ import kotlin.math.pow
 object Embed {
     const val PAGE = "page"
     const val START = "start"
-    /** The pages GeoVila may open: the lights themselves, or one thing alone. */
-    val PAGES = listOf("lights", "fire", "speaker", "heads", "fun", "setup")
+    /** The pages GeoVila may open, each alone, with the way back to it.  The lights themselves are a page of GeoVila. */
+    val PAGES = listOf("fire", "speaker", "heads", "where", "fun", "sync", "studio", "setup")
     /** The first time it is used since the phone started it, Super Sync is the one chosen, as in the app alone. */
     @Volatile private var woken = false
 
     fun inside(context: Context) = context.packageName != "ro.geovila.lightstudio"
 
-    fun intent(context: Context, page: String?, start: Boolean): Intent = Intent(context, MainActivity::class.java)
-        .putExtra(PAGE, page?.takeIf { it in PAGES } ?: "lights").putExtra(START, start)
+    /** One page; or, with [start], only the questions of Android (the microphone, the sound of the phone), over GeoVila, and then the lights. */
+    fun intent(context: Context, page: String?, start: Boolean): Intent = if (start) Intent(context, AskActivity::class.java)
+        else Intent(context, MainActivity::class.java).putExtra(PAGE, page?.takeIf { it in PAGES } ?: "setup")
+
+    /** What the notification opens: the app the lights are in. */
+    fun home(context: Context): Intent = (if (inside(context)) context.packageManager.getLaunchIntentForPackage(context.packageName) else null) ?: Intent(context, MainActivity::class.java)
 
     /** Back to GeoVila, also when this page was opened from the notification and GeoVila is not behind it. */
     fun leave(a: Activity) {
@@ -67,7 +75,18 @@ object Embed {
             one("sync", "Super Sync", listOf(0x7C5CFF, 0x22D3EE)); one("warm", "Lumină caldă", listOf(0xFFE2B0, 0xF0A24A))
             for (m in SlowMood.entries) one(m.name, m.label.removePrefix("🧠 "), m.colours)
         })
-        return o
+        return o.put("set", settings(s, live))
+    }
+
+    /** What stands behind the lights: which of them answers, where the heads shine, what they listen to, and what the last check found. */
+    private fun settings(s: ShowState, live: Boolean): JSONObject {
+        val cfg = ShowController.config.value; val link = ShowController.status.value; val check = ShowController.ledCheck.value; val (ready, all) = headsPlaced(cfg)
+        fun answers(used: Boolean, online: Boolean) = when { !used -> "off"; !live -> ""; online -> "ok"; else -> "none" }
+        return JSONObject().put("led", answers(cfg.ledNode.enabled, link.ledOnline)).put("dmx", answers(cfg.dmxNode.enabled, link.dmxOnline)).put("since", ShowController.liveSeconds())
+            .put("placed", ready).put("toPlace", all).put("headsOn", s.headsEnabled)
+            .put("source", s.source).put("phone", ShowController.phoneAudioPossible).put("owner", ShowController.ownerPhone.value).put("max", ShowController.maxDrop.value)
+            .put("sleep", ShowController.sleep.value?.let { (it.leftS(System.currentTimeMillis()) + 59) / 60 } ?: 0)
+            .put("check", JSONObject().put("running", check.running).put("text", check.text).apply { check.ok?.let { put("ok", it) } })
     }
 
     /**
@@ -90,7 +109,7 @@ object Embed {
 
     /**
      * One thing to do.  False: it cannot be done from here, because Android has to ask something first (the microphone, the
-     * sound of the phone); GeoVila then opens the page of the lights, which asks and starts.
+     * sound of the phone); GeoVila then opens [AskActivity], which asks and starts.
      */
     fun run(context: Context, what: String, value: String): Boolean {
         when (what) {
@@ -103,6 +122,19 @@ object Embed {
             "volume" -> value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { Speaker.setVolume(context, Math.round(it.coerceIn(0f, 1f) * Speaker.maxVolume(context))) }
             "louder" -> value.toIntOrNull()?.let { Speaker.setVolume(context, (Speaker.volume(context) + it.coerceIn(-3, 3)).coerceIn(0, Speaker.maxVolume(context))) }
             "key" -> when (value) { "play" -> Speaker.mediaKey(context, Speaker.PLAY_PAUSE); "next" -> Speaker.mediaKey(context, Speaker.NEXT); "previous" -> Speaker.mediaKey(context, Speaker.PREVIOUS) }
+            "check" -> ShowController.checkLedNode()
+            "headson" -> ShowController.setState { it.copy(headsEnabled = value == "1") }
+            "sleep" -> ShowController.sleepIn(value.toIntOrNull()?.coerceIn(0, 240) ?: 0)
+            "max" -> { if (!ShowController.ownerPhone.value) return false; ShowController.chooseMax(value == "1") }          // the owner says it, after the PIN
+            "source" -> if (value == "mic" || value == "phone" && ShowController.phoneAudioPossible) {
+                ShowController.setState { it.copy(source = value) }
+                if (value == "phone" && ShowController.live && ShowController.projection == null) return false
+            }
+            "import" -> {
+                require("\"fixtures\"" in value) { "Acesta nu e fișierul cu setările luminilor." }
+                val c = try { configFromJson(value) } catch (e: Exception) { throw IllegalArgumentException("Nu am putut citi fișierul.") }
+                ShowController.editConfig { old -> c.copy(adminPinHash = c.adminPinHash.ifEmpty { old.adminPinHash }) }
+            }
             "fire" -> { if (!Fireplace.hasPermission()) return false; Fireplace.setPower(value == "1") }
             "mood" -> {
                 woken = true

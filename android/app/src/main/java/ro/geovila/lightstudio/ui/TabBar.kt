@@ -219,7 +219,7 @@ fun SettingsLock() {
             else ToggleRow("Ține-mă minte pe acest telefon", "Data viitoare setările se deschid fără PIN. Lacătul de sus le încuie la loc.", keep) { keep = it }
             BigButton("Deschide setările", Modifier.fillMaxWidth(), brush = C.accentCool, height = 50.dp) { if (!ShowController.checkPin(pin, keep && !cfg.guestMode)) err = true else pin = "" }
         }
-        Text("Luminile, șemineul și boxa merg fără PIN, din filele de jos.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
+        if (LocalLeave.current == null) Text("Luminile, șemineul și boxa merg fără PIN, din filele de jos.", color = C.muted, fontSize = 12.sp, lineHeight = 16.sp)
       }
     }
 }

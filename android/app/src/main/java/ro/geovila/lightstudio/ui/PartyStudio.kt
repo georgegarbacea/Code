@@ -77,7 +77,7 @@ class Starter(val start: () -> Unit, val launchService: () -> Unit,
     val askFast: () -> Unit)
 
 @Composable
-fun rememberStarter(): Starter {
+fun rememberStarter(onAsked: () -> Unit = {}): Starter {
     val ctx = LocalContext.current
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
     // the phone's own sound (YouTube, Spotify…): Android asks once per show in its own dialog
@@ -86,6 +86,7 @@ fun rememberStarter(): Starter {
         if (r.resultCode == Activity.RESULT_OK && data != null) ShowController.pendingProjection = r.resultCode to data
         else ShowController.phoneAudioRefused()
         ShowController.requestStart(ctx)      // the service picks the consent up (or runs on the microphone)
+        onAsked()
     }
     /** Starts – or re-starts – the show service, asking for the phone's sound first when it is the chosen source. */
     fun launchService() {
@@ -94,6 +95,7 @@ fun rememberStarter(): Starter {
             granted(Manifest.permission.RECORD_AUDIO)
         if (phone) try { phoneLauncher.launch(ShowController.captureIntent(ctx)); return } catch (_: Exception) { ShowController.phoneAudioRefused() }
         ShowController.requestStart(ctx)
+        onAsked()
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchService() }
     fun begin() {

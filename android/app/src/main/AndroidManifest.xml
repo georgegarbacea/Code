@@ -50,6 +50,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- inside the GeoVila app: only the questions Android asks before the lights start, over its own page -->
+        <activity
+            android:name=".ui.AskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.GeoVila.Ask" />
         <service
             android:name=".ShowService"
             android:exported="false"

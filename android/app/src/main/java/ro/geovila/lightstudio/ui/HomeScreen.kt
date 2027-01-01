@@ -98,8 +98,7 @@ fun HomeScreen(onMore: () -> Unit) {
                 }
                 StatusDot(line, dot)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    if (LocalLeave.current != null && !cfg.guestMode) MoveIn()
-                    else if (welcome && !status.live) Panel("Bun venit în GeoVila 👋") {
+                    if (welcome && !status.live) Panel("Bun venit în GeoVila 👋") {
                         Hint("1. Conectează telefonul la Wi-Fi-ul cabanei.\n2. Pornește luminile.\n3. Pune muzică pe telefon: panourile și headsurile o urmează singure.")
                         BigButton("Am înțeles", Modifier.fillMaxWidth(), brush = C.accentCool, height = 44.dp) { ShowController.dismissWelcome() }
                     }

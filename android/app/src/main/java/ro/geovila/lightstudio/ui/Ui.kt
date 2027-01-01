@@ -62,7 +62,16 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 object C {
-    val bg = Color(0xFF07080D); val surface = Color(0xFF10131C); val surface2 = Color(0xFF171B28); val border = Color(0xFF252B3D)
+    var bg = Color(0xFF07080D)
+        private set
+    var surface = Color(0xFF10131C)
+        private set
+    var surface2 = Color(0xFF171B28)
+        private set
+    var border = Color(0xFF252B3D)
+        private set
+    /** As a page of GeoVila: on the same night blue as the pages around it. */
+    fun asGeoVila() { bg = Color(0xFF0A111D); surface = Color(0xFF18212F); surface2 = Color(0xFF222D42); border = Color(0xFF2B374C) }
     val text = Color(0xFFEEF0F7); val muted = Color(0xFF8B91A8); val violet = Color(0xFF7C5CFF); val cyan = Color(0xFF22D3EE)
     val pink = Color(0xFFFF4FA3); val ok = Color(0xFF3DDC97); val warn = Color(0xFFFFB547); val danger = Color(0xFFFF4D5E)
     val accent = Brush.linearGradient(listOf(violet, pink))
