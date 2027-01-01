@@ -80,6 +80,9 @@ object Embed {
             "bright" -> value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { v -> ShowController.setState { it.copy(brightness = v.coerceIn(0.05f, 1f)) } }
             "day" -> ShowController.setState { it.copy(day = value == "1") }
             "volume" -> value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { Speaker.setVolume(context, Math.round(it.coerceIn(0f, 1f) * Speaker.maxVolume(context))) }
+            "louder" -> value.toIntOrNull()?.let { Speaker.setVolume(context, (Speaker.volume(context) + it.coerceIn(-3, 3)).coerceIn(0, Speaker.maxVolume(context))) }
+            "key" -> when (value) { "play" -> Speaker.mediaKey(context, Speaker.PLAY_PAUSE); "next" -> Speaker.mediaKey(context, Speaker.NEXT); "previous" -> Speaker.mediaKey(context, Speaker.PREVIOUS) }
+            "fire" -> { if (!Fireplace.hasPermission()) return false; Fireplace.setPower(value == "1") }
             "mood" -> {
                 woken = true
                 when (value) {
