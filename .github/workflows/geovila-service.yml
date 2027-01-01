@@ -41,6 +41,16 @@ jobs:
           URL=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1)
           echo "URL=$URL" >> "$GITHUB_ENV"
           test -n "$URL"
+      - name: Check that the deployed service answers
+        run: |
+          sleep 10
+          A=$(curl -sS -w ' [%{http_code}]' "$URL/")
+          B=$(curl -sS -w ' [%{http_code}]' "$URL/public/availability" | sed 's/"busy":\[[^]]*\]/"busy":…/g' | head -c 400)
+          C=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$URL/g/aaaaaaaaaaaaaaaaaaaaaa")
+          D=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$URL/img/hero.jpg")
+          E=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/house")
+          echo "::notice::acasa $A | zile libere $B | link gresit $C | imagine $D | fara cont $E"
+          [[ "$A" == *'[200]' && "$B" == *'[200]' && "$C" == 404* && "$D" == '200 image/jpeg' && "$E" == 401 ]]
       - name: Publish the service address
         uses: softprops/action-gh-release@v2
         with:
