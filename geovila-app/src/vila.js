@@ -49,12 +49,14 @@ const uname = (id) => (unit(id) || { name: 'Cameră ștearsă' }).name;
 const live = () => H.d.bookings.filter((b) => active(b) && !b.hidden);
 const who = (b) => b.name || (b.type === 'block' ? 'Blocat' : b.type === 'personal' ? 'Noi' : `Rezervare ${(SRC[b.source] || SRC.altul)[0]}`);
 const today = () => localDate(Date.now());
-export const head = (title, back, extra = '') => `<div class="row between"><div class="row"><button class="iconbtn soft" data-act="${back}" aria-label="Înapoi">${app.back}</button><h1 class="title">${title}</h1></div>${extra}</div>`;
+export const head = (title, extra = '') => `<div class="row between"><div class="row"><button class="iconbtn soft" data-act="back" aria-label="Înapoi">${app.back}</button><h1 class="title">${title}</h1></div>${extra}</div>`;
 const sw = (on, act, label) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"><i></i></button>`;
 
 export function init(a) {
   app = a;
   H.d = app.store.get('house', null);
+  lightState();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'lights'].includes(app.state.view)) lightState(); });
 }
 export function reset() { H.d = null; app.store.set('house', null); }
 
@@ -84,40 +86,91 @@ function toClean() {
 }
 const inside = () => { const now = Date.now(); return live().filter((b) => b.type !== 'block' && arriveAt(b, set()) <= now && now < leaveAt(b, set())); };
 
-// ---------- Azi ----------
+// ---------- Azi: one widget for each category ----------
+const WIDGETS = [['bookings', 'Rezervări'], ['climate', 'Climate'], ['lights', 'Light Studio'], ['guest', 'Turiști'], ['todo', 'De făcut'], ['money', 'Bani']];
+// The order and the hidden ones are kept on the phone: [['bookings', 1], ['money', 0], ...]
+function layout() {
+  const saved = (app.store.get('widgets', []) || []).filter((x) => WIDGETS.some((w) => w[0] === x[0]));
+  return [...saved, ...WIDGETS.filter((w) => !saved.some((x) => x[0] === w[0])).map((w) => [w[0], 1])];
+}
+const W = {
+  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], lights: ['w-light', 'v:lights', () => ICO.bulb],
+  guest: ['w-guest', 'v:guestw', () => ICO.people], todo: ['w-todo', 'tasks', () => ICO.broom], money: ['w-money', 'money', () => ICO.money],
+};
+const dayName = (d) => (d === today() ? 'azi' : d === addDays(today(), 1) ? 'mâine' : `${wd(d)}, ${dm(d)}`);
+function widget(k, solo) {
+  const [cls, act, ico] = W[k], name = WIDGETS.find((w) => w[0] === k)[1], [body, side = ''] = WB[k]();
+  return `<section class="w ${cls}${solo ? ' wide2' : ''}" data-act="${act}"><header><button class="w-t" data-act="${act}"><i>${ico()}</i><b>${name}</b></button>${side}</header>${body}</section>`;
+}
+// A small widget left without a pair takes the whole row.
+function widgets() {
+  const ks = layout().filter((x) => x[1]).map((x) => x[0]), wide = (k) => !k || / wide2/.test(W[k][0]);
+  let col = 0;
+  return ks.map((k, i) => { if (wide(k)) { col = 0; return widget(k); } const solo = col === 0 && wide(ks[i + 1]); col = solo ? 0 : 1 - col; return widget(k, solo); }).join('');
+}
+const nextStay = () => { const now = Date.now(); return live().filter((b) => b.type !== 'block' && arriveAt(b, set()) > now).sort((a, b) => arriveAt(a, set()) - arriveAt(b, set()))[0]; };
+
+const WB = {
+  bookings() {
+    const t = today(), here = inside(), next = nextStay(), all = live(), rooms = H.d.units.filter((u) => u.id !== 'villa'), list = rooms.length ? rooms : H.d.units;
+    const days = Array.from({ length: 7 }, (_, i) => addDays(t, i)).map((d) => {
+      const n = list.filter((u) => all.some((b) => b.start <= d && d < b.end && overlaps({ unit: u.id, start: d, end: addDays(d, 1) }, b, H.d.units))).length;
+      return `<span class="${d === t ? 'tnow' : ''}"><u><i style="height:${Math.round(n / list.length * 100)}%"></i></u><em>${D(d).toLocaleDateString('ro-RO', { weekday: 'narrow', timeZone: 'UTC' })}</em><b>${Number(d.slice(8))}</b></span>`;
+    }).join('');
+    const line = (b, lab, txt) => `<button class="w-line" data-act="v:book" data-id="${b.id}"><i class="stripe" style="background:${color(b)}"></i><span><em>${lab}</em><b>${esc(who(b))}</b><small>${esc(uname(b.unit))}${txt}</small></span></button>`;
+    const out = (b) => `Pleacă ${b.end === t ? 'azi' : b.end === addDays(t, 1) ? 'mâine' : dm(b.end)}, ${b.checkout || set().checkout}`;
+    return [`<div class="w-two"><div class="w-lines">${here.length ? line(here[0], out(here[0]), here.length > 1 ? ` și încă ${here.length - 1}` : '') : '<p class="w-none"><em>Acum</em>Nu e nimeni cazat</p>'}${next ? line(next, `Sosește ${dayName(next.start)}, ${next.checkin || set().checkin}`, '') : '<p class="w-none"><em>Urmează</em>Nicio rezervare</p>'}</div>
+      <div class="w-week" role="img" aria-label="Cât e ocupat în următoarele 7 zile">${days}</div></div>`,
+      `<button class="w-add" data-act="v:new" aria-label="Rezervare nouă">${ICO.plus}</button>`];
+  },
+  climate() {
+    const zs = app.state.zones.map(app.zoneView), on = zs.filter((z) => z.running).length, sc = app.scenes();
+    if (!zs.length) return ['<p class="w-none">Se încarcă termostatele…</p>'];
+    return [`<div class="w-zones">${zs.map((z, i) => `<button class="${z.running ? 'on' : ''}" data-act="zone" data-i="${i}"><em>${esc(z.label)}</em><b>${z.online === false ? '–' : app.fmt(z.temp) + '°'}</b><small>${z.online === false ? 'fără semnal' : `setat ${app.fmt(z.setpoint)}°`}</small></button>`).join('')}</div>
+      <div class="w-acts">${sc.slice(0, 2).map((s, i) => `<button data-act="scene" data-i="${i}">${esc(s.label)} <b>${app.fmt(s.t)}°</b></button>`).join('')}<button data-act="auto">Automat <b>${set().auto ? 'pornit' : 'oprit'}</b></button></div>`,
+      `<span class="w-state ${on ? 'on' : ''}">${on ? `încălzește ${on} din ${zs.length}` : 'centrala în repaus'}</span>`];
+  },
+  lights() {
+    const L = H.lights, on = L && L.live;
+    return [`<span class="w-wall ${on ? 'on' : ''}" aria-hidden="true">${[46, 78, 100, 64].map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join('')}<u></u>${[64, 100, 78, 46].map((h, i) => `<i style="--h:${h}%;--i:${i + 4}"></i>`).join('')}</span>
+      <div class="w-foot"><span>${on ? 'pornite' : L && L.other ? 'pe alt telefon' : 'oprite'}</span>${on ? '<button class="w-btn" data-act="v:lightsoff">Stinge</button>' : '<button class="w-btn" data-act="v:lights">Deschide</button>'}</div>`];
+  },
+  guest() {
+    const b = inside()[0] || nextStay();
+    if (!b) return ['<p class="w-none">Fiecare rezervare primește o pagină cu Wi-Fi, reguli și căldură.</p><div class="w-foot"><button class="w-btn" data-act="guests">Completează</button></div>'];
+    return [`<p class="w-big">${esc(who(b))}</p><p class="w-sub">${esc(uname(b.unit))}${inside().includes(b) ? '' : `, ${dayName(b.start)}`}</p><div class="w-foot"><button class="w-btn" data-act="v:guestqr" data-id="${b.id}">Cod QR</button></div>`];
+  },
+  todo() {
+    const c = toClean(), x = H.d.tasks.filter((y) => !y.done), n = c.length + x.length;
+    if (!n) return [`<p class="w-num ok">${ICO.ok}</p><p class="w-sub">Totul e gata</p>`];
+    const items = [...c.map((b) => `Curățenie ${uname(b.unit)}`), ...x.map((y) => y.text)];
+    return [`<p class="w-num">${n}</p><ul class="w-list">${items.slice(0, 2).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${n > 2 ? `<p class="w-sub">încă ${n - 2}</p>` : ''}`];
+  },
+  money() {
+    const t = today(), st = live().filter((b) => b.type === 'stay'), sum = (m) => st.filter((b) => b.start.startsWith(m)).reduce((a, b) => a + (b.price || 0), 0);
+    const ms = Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - 5 + i, 1)); return d.toISOString().slice(0, 7); }), v = ms.map(sum), max = Math.max(...v, 1);
+    const due = st.filter((b) => b.start >= addDays(t, -60) && (b.price || 0) > (b.paid || 0)).reduce((a, b) => a + b.price - (b.paid || 0), 0);
+    return [`<p class="w-big">${lei(v[5])}</p><p class="w-sub">sosiri în ${dm(t, { month: 'long' })}</p><span class="w-bars" aria-hidden="true">${v.map((x, i) => `<i class="${i === 5 ? 'tnow' : ''}" style="height:${Math.max(6, x / max * 100).toFixed(0)}%"></i>`).join('')}</span><p class="w-sub">${due ? `de încasat ${lei(due)}` : 'nimic de încasat'}</p>`];
+  },
+};
+
 export function today_() {
   if (!H.d) return wait();
-  const now = Date.now(), t = today(), here = inside(), clean = toClean();
-  const next = live().filter((b) => b.type !== 'block' && arriveAt(b, set()) > now).sort((a, b) => arriveAt(a, set()) - arriveAt(b, set()))[0];
-  const al = H.d.alerts.filter((a) => !/^arrive:/.test(a.id));
-  const fresh = H.d.units.length === 1 && !H.d.bookings.length;
-
-  const now_ = here.length ? here.map((b) => `<button class="guest" data-act="v:book" data-id="${b.id}"><i class="stripe" style="background:${color(b)}"></i><span class="g-main"><b>${esc(who(b))}</b><span>${esc(uname(b.unit))}${b.guests ? ` · ${many(b.guests, 'persoană', 'persoane')}` : ''}</span></span><span class="g-when">pleacă<b>${b.end === t ? 'azi' : b.end === addDays(t, 1) ? 'mâine' : dm(b.end)}, ${b.checkout || set().checkout}</b></span></button>`).join('')
-    : `<p class="free">Nu e nimeni cazat.${next ? ` Următoarea sosire: <b>${esc(who(next))}</b>, ${next.start === t ? 'azi' : next.start === addDays(t, 1) ? 'mâine' : `${wd(next.start)}, ${dm(next.start)}`}.` : ''}</p>`;
-
-  let agenda = '';
-  for (let i = 0; i < 8; i++) {
-    const d = addDays(t, i);
-    const ins = live().filter((b) => b.start === d && b.type !== 'block'), outs = live().filter((b) => b.end === d && b.type !== 'block');
-    if (!ins.length && !outs.length) continue;
-    const line = (b, kind) => `<button class="ag ${kind}" data-act="v:book" data-id="${b.id}">${kind === 'in' ? ICO.inn : ICO.out}<span><b>${esc(who(b))}</b> ${kind === 'in' ? 'sosește' : 'pleacă'}<em>${esc(uname(b.unit))} · ${kind === 'in' ? (b.checkin || set().checkin) : (b.checkout || set().checkout)}${kind === 'in' ? ` · ${nn(nights(b.start, b.end))}` : ''}</em></span></button>`;
-    agenda += `<div class="agday"><span class="agd"><b>${i === 0 ? 'Azi' : i === 1 ? 'Mâine' : wd(d)}</b>${dm(d)}</span><div>${outs.map((b) => line(b, 'out')).join('')}${ins.map((b) => line(b, 'in')).join('')}</div></div>`;
-  }
-  const due = H.d.tasks.filter((x) => !x.done && (!x.due || x.due <= addDays(t, 1))).slice(0, 4);
-  const zs = app.state.zones.map(app.zoneView);
-
+  const al = H.d.alerts.filter((a) => !/^arrive:/.test(a.id)), fresh = H.d.units.length === 1 && !H.d.bookings.length;
   return `
     ${H.error ? `<p class="small muted center">${esc(H.error)}</p>` : ''}
+    ${al.length ? `<div class="alerts">${al.slice(0, 3).map((a) => `<button class="alert ${a.level}" data-act="${a.booking ? 'v:book' : /^feed/.test(a.id) ? 'calendars' : 'heat'}" data-id="${a.booking || ''}">${a.level === 'info' ? ICO.info : ICO.warn}<span><b>${esc(a.title)}</b>${esc(datesIn(a.text))}</span></button>`).join('')}${al.length > 3 ? `<p class="small muted center">încă ${al.length - 3}</p>` : ''}</div>` : ''}
     ${fresh ? start() : ''}
-    ${al.length ? `<div class="alerts">${al.slice(0, 4).map((a) => `<button class="alert ${a.level}" data-act="${a.booking ? 'v:book' : /^feed/.test(a.id) ? 'calendars' : 'heat'}" data-id="${a.booking || ''}">${a.level === 'info' ? ICO.info : ICO.warn}<span><b>${esc(a.title)}</b>${esc(datesIn(a.text))}</span></button>`).join('')}${al.length > 4 ? `<p class="small muted center">încă ${al.length - 4}</p>` : ''}</div>` : ''}
-    <div class="card soft"><h2 class="h">Acum la vilă</h2>${now_}
-      ${zs.length ? `<button class="ministrip" data-act="heat">${zs.map((z) => `<span class="${z.running ? 'on' : ''}"><em>${esc(z.label)}</em><b>${z.online === false ? '–' : app.fmt(z.temp) + '°'}</b></span>`).join('')}</button>` : ''}
-    </div>
-    <div class="quick"><button class="soft" data-act="v:new">${ICO.plus}<span>Rezervare</span></button><button class="soft" data-act="lights">${ICO.bulb}<span>Lumini</span></button><button class="soft" data-act="tasks">${ICO.broom}<span>Treburi</span></button></div>
-    ${clean.length || due.length ? `<div class="card soft"><h2 class="h">De făcut</h2>${clean.map((b) => `<div class="todo"><button class="tick" data-act="v:cleaned" data-id="${b.id}" aria-label="Curățenie gata: ${esc(uname(b.unit))}"></button><span><b>Curățenie: ${esc(uname(b.unit))}</b><em>a plecat ${esc(who(b))}, ${dm(b.end)}</em></span></div>`).join('')}${due.map(todo).join('')}</div>` : ''}
-    <div class="card soft"><h2 class="h">Următoarele 7 zile</h2>${agenda || '<p class="muted">Nicio sosire și nicio plecare.</p>'}</div>`;
+    <div class="widgets">${widgets()}</div>
+    <button class="arrange" data-act="v:arrange">Aranjează widgeturile</button>`;
 }
 export { today_ as today };
+function drawArrange() {
+  const l = layout();
+  $sheet.innerHTML = `<div class="shade" data-act="v:close"></div><div class="sheet"><div class="row between sh-head"><h2 class="title">Widgeturile tale</h2><button type="button" class="iconbtn soft" data-act="v:close" aria-label="Închide">${ICO.x}</button></div>
+    <div>${l.map(([k, on], i) => { const n = WIDGETS.find((w) => w[0] === k)[1]; return `<div class="setrow arr"><i class="arr-i ${W[k][0].split(' ')[0]}">${W[k][2]()}</i><span><b>${n}</b></span><button class="mini-i" data-act="v:move" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${n}: mai sus">${ICO.left}</button><button class="mini-i" data-act="v:move" data-k="${k}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="${n}: mai jos">${ICO.left}</button>${sw(on, 'v:showw', `Arată ${n}`).replace('<button ', `<button data-k="${k}" `)}</div>`; }).join('')}</div></div>`;
+  $sheet.hidden = false; document.body.classList.add('locked');
+}
 const datesIn = (s) => String(s || '').replace(/\d{4}-\d{2}-\d{2}/g, (x) => dm(x));
 const todo = (x) => `<div class="todo ${x.done ? 'done' : ''}"><button class="tick" data-act="v:taskdone" data-id="${x.id}" data-on="${x.done ? '' : 1}" aria-label="${x.done ? 'Nefăcut' : 'Gata'}: ${esc(x.text)}">${x.done ? ICO.ok : ''}</button><span><b>${esc(x.text)}</b>${x.due || x.unit ? `<em>${[x.unit && uname(x.unit), x.due && `până ${dm(x.due)}`].filter(Boolean).map(esc).join(' · ')}</em>` : ''}</span></div>`;
 const start = () => `<div class="card soft"><h2 class="h">Primii pași</h2>
@@ -126,6 +179,19 @@ const start = () => `<div class="card soft"><h2 class="h">Primii pași</h2>
   <button class="nav1" data-act="guests"><i>3</i><span><b>Completează pagina turiștilor</b><em>Wi-Fi, reguli, cum se ajunge</em></span>${ICO.right}</button></div>`;
 
 // ---------- Rezervări ----------
+function agendaCard() {
+  const t = today();
+  let agenda = '';
+  for (let i = 0; i < 8; i++) {
+    const d = addDays(t, i);
+    const ins = live().filter((b) => b.start === d && b.type !== 'block'), outs = live().filter((b) => b.end === d && b.type !== 'block');
+    if (!ins.length && !outs.length) continue;
+    const line = (b, kind) => `<button class="ag ${kind}" data-act="v:book" data-id="${b.id}">${kind === 'in' ? ICO.inn : ICO.out}<span><b>${esc(who(b))}</b> ${kind === 'in' ? 'sosește' : 'pleacă'}<em>${esc(uname(b.unit))} · ${kind === 'in' ? (b.checkin || set().checkin) : (b.checkout || set().checkout)}${kind === 'in' ? ` · ${nn(nights(b.start, b.end))}` : ''}</em></span></button>`;
+    agenda += `<div class="agday"><span class="agd"><b>${i === 0 ? 'Azi' : i === 1 ? 'Mâine' : wd(d)}</b>${dm(d)}</span><div>${outs.map((b) => line(b, 'out')).join('')}${ins.map((b) => line(b, 'in')).join('')}</div></div>`;
+  }
+  return agenda ? `<div class="card soft"><h2 class="h">Următoarele 7 zile</h2>${agenda}</div>` : '';
+}
+
 const CW = 38, DAYS = 42;
 function bookings() {
   if (!H.d) return `<section class="screen"><h1 class="title">Rezervări</h1>${wait()}</section>`;
@@ -162,6 +228,7 @@ function bookings() {
       <div class="legend small muted">${Object.entries(SRC).filter(([k]) => k !== 'altul' || all.some((b) => b.source === k)).map(([, [n, c]]) => `<span class="row" style="gap:5px"><i class="swatch" style="background:${c}"></i>${n}</span>`).join('')}<span class="row" style="gap:5px"><i class="swatch" style="background:#B9A2F5"></i>Noi</span></div>
       ${us.length === 1 ? '<button class="ghost wide" data-act="rooms">Adaugă camerele</button>' : ''}
     </div>
+    ${agendaCard()}
     <div class="seg two"><button data-act="v:past" data-v="" class="${H.past ? '' : 'active'}">Urmează</button><button data-act="v:past" data-v="1" class="${H.past ? 'active' : ''}">Trecute</button></div>
     ${cards || `<p class="muted center">${H.past ? 'Nicio rezervare trecută.' : 'Nicio rezervare. Apasă „Adaugă” sau o zi din calendar.'}</p>`}
   </section>`;
@@ -254,7 +321,7 @@ function villa() {
 }
 
 function rooms() {
-  return `<section class="screen">${head('Camere', 'villa', `<button class="addbtn" data-act="v:unit">${ICO.plus}<span>Adaugă</span></button>`)}
+  return `<section class="screen">${head('Camere', `<button class="addbtn" data-act="v:unit">${ICO.plus}<span>Adaugă</span></button>`)}
     <p class="muted small">O rezervare pe toată vila ocupă și camerele ei.</p>
     ${H.d.units.map((u) => `<button class="bk soft" data-act="v:unit" data-id="${u.id}"><span class="g-main"><b>${esc(u.name)}</b><span>${u.zones.length ? u.zones.map(app.zoneLabel).map(esc).join(', ') : 'fără termostat'}${u.id !== 'villa' && !u.inVilla ? ' · separat de vilă' : ''}</span></span><span class="g-when">${u.price ? `<b>${lei(u.price)}</b>pe noapte` : ''}${u.cap ? `${u.price ? ' · ' : ''}${u.cap} pers.` : ''}</span></button>`).join('')}</section>`;
 }
@@ -281,14 +348,14 @@ function calendars() {
       ${k ? `<p class="small ${k.ok ? 'muted' : 'error'}">${k.ok ? `Citit la ${new Date(k.at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}, ${many(k.n, 'rezervare', 'rezervări')}` : `Nu se citește: ${esc(k.error)}`}</p>` : ''}
       <button type="button" class="chipbtn soft" data-act="v:copy" data-t="${esc(`${salus.SERVICE}/ical/${u.ical}.ics?fara=${s}`)}">Copiază linkul nostru pentru ${SRC[s][0]}</button></div>`; }).join('')}
     <button class="ghost wide" type="submit">Salvează</button></form></details>`;
-  return `<section class="screen">${head('Booking și Airbnb', 'villa', `<button class="chipbtn soft" data-act="v:sync">Citește acum</button>`)}
+  return `<section class="screen">${head('Booking și Airbnb', `<button class="chipbtn soft" data-act="v:sync">Citește acum</button>`)}
     <div class="card soft"><p>Pentru fiecare cameră faci schimb de linkuri, o singură dată:</p><ol><li>În Booking sau Airbnb, la calendarul camerei, caută „Sincronizează calendarele” și exportă. Linkul primit îl pui aici.</li><li>Copiezi linkul nostru și îl imporți acolo.</li></ol><p class="small muted">Noi citim calendarele la 30 de minute. Booking și Airbnb le citesc pe ale noastre mai rar, uneori după câteva ore.</p></div>
     ${H.d.units.map(one).join('')}</section>`;
 }
 
 function guests() {
   const s = set(), ta = (k, l, ph) => `<label class="field"><span>${l}</span><textarea name="${k}" rows="3" placeholder="${esc(ph || '')}">${esc(s[k])}</textarea></label>`;
-  return `<section class="screen">${head('Pagina turiștilor', 'villa')}
+  return `<section class="screen">${head('Pagina turiștilor')}
     <p class="muted">Fiecare rezervare are linkul ei. Parola Wi-Fi și căldura apar doar în timpul sejurului.</p>
     <form id="gform" class="stack">
       <div class="card soft stack"><h2 class="h">Wi-Fi și contact</h2><div class="two">${inp('wifiName', 'Rețeaua Wi-Fi', s.wifiName, 'autocomplete="off"')}${inp('wifiPass', 'Parola Wi-Fi', s.wifiPass, 'autocomplete="off"')}</div>${inp('phone', 'Telefonul gazdei', s.phone, 'type="tel"')}${inp('map', 'Link Google Maps', s.map, 'type="url" placeholder="https://maps.app.goo.gl/…"')}</div>
@@ -303,7 +370,7 @@ function guests() {
 const stepper = (k, label, v, d, sub = '') => `<div class="setrow"><span>${label}${sub ? `<em class="small muted">${sub}</em>` : ''}</span><div class="mini"><button data-act="v:step" data-k="${k}" data-d="-${d}" aria-label="Scade">−</button><b>${v}</b><button data-act="v:step" data-k="${k}" data-d="${d}" aria-label="Crește">+</button></div></div>`;
 function auto() {
   const s = set();
-  return `<section class="screen">${head('Încălzire automată', 'villa')}
+  return `<section class="screen">${head('Încălzire automată')}
     <div class="card soft"><div class="setrow"><span><b>${s.auto ? 'Pornită' : 'Oprită'}</b><em class="small muted">Urmează rezervările. Ce schimbi de mână rămâne până la următoarea sosire sau plecare.</em></span>${sw(s.auto, 'v:auto', 'Încălzire automată')}</div></div>
     <div class="card soft">${stepper('comfort', 'Cu oaspeți', app.fmt(s.comfort) + '°', 0.5)}${stepper('eco', 'Casa goală', app.fmt(s.eco) + '°', 0.5)}${stepper('preheatH', 'Pornește înainte de sosire', s.preheatH + ' h', 1, `La o sosire la ${s.checkin}, de la ${hm(s.checkin, -s.preheatH)}.`)}</div>
     <div class="card soft"><div class="setrow"><span>Sosirea, de la</span><input class="time" type="time" value="${s.checkin}" data-time="checkin" aria-label="Ora sosirii"></div><div class="setrow"><span>Plecarea, până la</span><input class="time" type="time" value="${s.checkout}" data-time="checkout" aria-label="Ora plecării"></div></div>
@@ -319,7 +386,7 @@ export function autoCard() {
 
 function tasks() {
   const clean = toClean(), open = H.d.tasks.filter((x) => !x.done), done = H.d.tasks.filter((x) => x.done).slice(-10).reverse();
-  return `<section class="screen">${head('Curățenie și treburi', 'villa', `<button class="addbtn" data-act="v:task">${ICO.plus}<span>Adaugă</span></button>`)}
+  return `<section class="screen">${head('Curățenie și treburi', `<button class="addbtn" data-act="v:task">${ICO.plus}<span>Adaugă</span></button>`)}
     <div class="card soft"><h2 class="h">Camere de curățat</h2>${clean.length ? clean.map((b) => `<div class="todo"><button class="tick" data-act="v:cleaned" data-id="${b.id}" aria-label="Gata: ${esc(uname(b.unit))}"></button><span><b>${esc(uname(b.unit))}</b><em>a plecat ${esc(who(b))}, ${dm(b.end)}${nextIn(b.unit)}</em></span></div>`).join('') : '<p class="muted">Toate sunt curate.</p>'}</div>
     <div class="card soft"><h2 class="h">Treburi</h2>${open.length ? open.map(todo).join('') : '<p class="muted">Nimic de făcut.</p>'}</div>
     ${done.length ? `<div class="card soft"><h2 class="h">Făcute</h2>${done.map(todo).join('')}</div>` : ''}</section>`;
@@ -340,7 +407,7 @@ function money() {
   const taken = new Set(); for (const b of stays) for (let d = b.start; d < b.end; d = addDays(d, 1)) if (d.startsWith(y)) taken.add(d);
   const total = months.reduce((a, b) => a + b, 0), max = Math.max(...months, 1), len = nights(`${y}-01-01`, `${Number(y) + 1}-01-01`);
   const due = stays.filter((b) => (b.price || 0) > (b.paid || 0) && b.start >= addDays(today(), -60));
-  return `<section class="screen">${head('Bani și ocupare', 'villa')}
+  return `<section class="screen">${head('Bani și ocupare')}
     ${years.length > 1 ? `<div class="seg grow">${years.map((x) => `<button data-act="v:year" data-y="${x}" class="${x === y ? 'active' : ''}">${x}</button>`).join('')}</div>` : ''}
     <div class="card soft"><div class="kpis"><div><b>${Math.round(total).toLocaleString('ro-RO')}</b><span>lei din rezervări</span></div><div><b>${taken.size}</b><span>nopți cu turiști</span></div><div><b>${Math.round(taken.size / len * 100)}%</b><span>din nopțile anului</span></div></div>
       ${total ? `<div class="mbars" role="img" aria-label="Lei pe lună">${months.map((v, i) => `<span><i style="height:${(v / max * 100).toFixed(1)}%"></i><em>${'IFMAMIIASOND'[i]}</em></span>`).join('')}</div><p class="small muted center">Luna sosirii. Cea mai bună: ${lei(max)}.</p>` : '<p class="muted center" style="margin-top:12px">Pune prețul la rezervări și apar încasările pe luni.</p>'}</div>
@@ -352,7 +419,7 @@ function money() {
 function lights() {
   const L = H.lights, on = L && L.live;
   const bars = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--h:${[38, 62, 84, 100, 76, 52, 52, 76, 100, 84, 62, 38][i]}%"></i>`);
-  return `<section class="screen"><h1 class="title">Lumini</h1>
+  return `<section class="screen"><h1 class="title">Light Studio</h1>
     <button class="wall soft ${on ? 'on' : ''}" data-act="v:lights" aria-label="Deschide Light Studio"><span class="bars">${bars.slice(0, 6).join('')}</span><span class="hearth"></span><span class="bars">${bars.slice(6).join('')}</span></button>
     <div class="card soft stack"><p><b>${!L ? 'Light Studio' : on ? 'Luminile sunt pornite' : L.other ? `Luminile sunt comandate de ${esc(L.other)}` : 'Luminile sunt oprite'}</b></p>
       <p class="small muted">Peretele, proiectoarele, boxa și șemineul. Merg când telefonul e pe Wi-Fi-ul vilei.</p>
@@ -366,12 +433,12 @@ export function alertsCard() {
   if (!app.isNative()) return '';
   return `<div class="card soft"><div class="setrow"><span>Alerte pe telefon<em class="small muted">Îngheț, termostat fără semnal, cereri, sosiri. Verific cam la 15–30 de minute.</em></span>${sw(H.alertsOn, 'v:alerts', 'Alerte pe telefon')}</div></div>`;
 }
-export function opened(tab) { if (tab === 'lights') lightState(); if (tab === 'settings' && app.isNative()) app.widget.alertsState().then((r) => { H.alertsOn = r.on; app.render(); }).catch(() => {}); if (['home', 'bookings', 'villa'].includes(tab)) load(true); }
+export function opened(tab) { if (tab === 'lights' || tab === 'home') lightState(); if (tab === 'settings' && app.isNative()) app.widget.alertsState().then((r) => { H.alertsOn = r.on; app.render(); }).catch(() => {}); if (['home', 'bookings', 'villa'].includes(tab)) load(true); }
 export function view(v) {
   if (v === 'lights') return lights();
   const f = { bookings, villa, rooms, calendars, guests, auto, tasks, money }[v];
   if (!f) return null;
-  return H.d || v === 'bookings' || v === 'villa' ? f() : `<section class="screen">${head('Vila', 'villa')}${wait()}</section>`;
+  return H.d || v === 'bookings' || v === 'villa' ? f() : `<section class="screen">${head('Vila')}${wait()}</section>`;
 }
 // Keeps the calendar where it was scrolled when the page is drawn again.
 export function keepScroll() { const el = document.querySelector('[data-keep]'), x = el ? el.scrollLeft : null; return () => { const n = document.querySelector('[data-keep]'); if (n && x != null) n.scrollLeft = x; }; }
@@ -387,6 +454,14 @@ export function click(act, el) {
   else if (!H.d && !/^v:(lights|lightsoff|alerts|close)$/.test(act)) { /* still loading */ }
   else if (act === 'v:book') { if (H.d.bookings.some((b) => b.id === id)) openBooking(id); }
   else if (act === 'v:new') openBooking(null, el.dataset.start ? { unit: el.dataset.unit, start: el.dataset.start, end: addDays(el.dataset.start, 1) } : {});
+  else if (act === 'v:guestqr') { openBooking(id, {}); F.qr = true; drawBooking(); const q = $sheet.querySelector('.gl'); if (q) q.scrollIntoView({ block: 'center' }); }
+  else if (act === 'v:guestw') { const b = inside()[0] || nextStay(); if (b) openBooking(b.id); else app.goTab('guests'); }
+  else if (act === 'v:arrange') drawArrange();
+  else if (act === 'v:move' || act === 'v:showw') {
+    const l = layout(), i = l.findIndex((x) => x[0] === el.dataset.k);
+    if (act === 'v:showw') l[i][1] = l[i][1] ? 0 : 1; else { const [x] = l.splice(i, 1); l.splice(i + Number(el.dataset.d), 0, x); }
+    app.store.set('widgets', l); app.vibrate(8); drawArrange(); app.render();
+  }
   else if (act === 'v:close') closeSheet();
   else if (act === 'v:month') { const n = Number(el.dataset.n); H.month = n ? addDays(H.month || addDays(today(), -3), n) : null; const s = document.querySelector('.tl'); if (s) s.scrollLeft = 0; app.render(); }
   else if (act === 'v:past') { H.past = !!el.dataset.v; app.render(); }

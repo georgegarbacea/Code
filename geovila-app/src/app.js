@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -800,7 +800,7 @@ function viewHeat() {
     </button>`;
   };
   return `<section class="screen">
-    <div class="row between"><h1 class="title">Căldură</h1><button class="chipbtn soft" data-act="history">${ICON.chart}<span>Istoric</span></button></div>
+    <div class="row between"><h1 class="title">Climate</h1><button class="chipbtn soft" data-act="history">${ICON.chart}<span>Istoric</span></button></div>
     <div class="soft boiler ${heating ? 'on' : ''}">
       <div class="boiler-art">${boilerArt(heating > 0)}</div>
       <div class="boiler-txt">
@@ -828,7 +828,7 @@ function viewZone() {
   const status = z.pending ? 'Se trimite…' : z.confirmed ? 'Confirmat' : z.running ? (z.heatMin ? 'Încălzește de ' + durText(z.heatMin) : 'Încălzește') : 'În repaus';
   return `<section class="screen">
     <div class="row">
-      <button class="iconbtn soft" data-act="heat" aria-label="Înapoi">${ICON.back}</button>
+      <button class="iconbtn soft" data-act="back" aria-label="Înapoi">${ICON.back}</button>
       <div style="flex:1;min-width:0"><h1 class="title">${esc(z.label)}</h1><p class="small muted">${esc(z.name)}</p></div>
       <span class="pill ${z.running ? 'on' : ''}">${status}</span>
     </div>
@@ -918,7 +918,7 @@ function viewHistory() {
     body = `<div class="card soft"><p class="muted">${state.remoteLoading ? 'Se încarcă statistica…' : state.serviceError ? esc(state.serviceError) : 'Statistica apare după ce serviciul de înregistrare se conectează.'}</p>${!state.remoteLoading ? '<button class="ghost" data-act="reloadStats" style="width:100%;margin-top:10px">Încearcă din nou</button>' : ''}</div>`;
   }
   return `<section class="screen">
-    <div class="row between"><div class="row"><button class="iconbtn soft" data-act="heat" aria-label="Înapoi">${ICON.back}</button><h1 class="title">Istoric</h1></div>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
+    <div class="row between"><div class="row"><button class="iconbtn soft" data-act="back" aria-label="Înapoi">${ICON.back}</button><h1 class="title">Istoric</h1></div>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
     ${seg}
     <div class="card soft"><h2 class="label" style="margin-bottom:8px">Temperatura în zone și afară</h2>${chart([...lines, out], r.h)}</div>
     ${body}
@@ -941,7 +941,7 @@ function limitCard() {
 
 function viewSettings() {
   return `<section class="screen">
-    ${vila.head('Setări și cont', 'villa')}
+    ${vila.head('Setări și cont')}
     ${vila.alertsCard()}
     <div class="card soft">
       <h2 class="label" style="margin-bottom:6px">Scenarii rapide</h2>
@@ -972,7 +972,7 @@ function viewNav() {
   if (!TABS.includes(tabOf(state.view))) return '';
   const on = tabOf(state.view), n = vila.badges();
   const b = (act, icon, label) => `<button class="${on === act ? 'active' : ''}" ${on === act ? 'aria-current="page"' : ''} data-act="${act}">${icon}${n[act] ? `<i class="badge">${n[act]}</i>` : ''}<span>${label}</span></button>`;
-  return `<nav>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Căldură')}${b('lights', vila.ICO.bulb, 'Lumini')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
+  return `<nav>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
 }
 
 function viewModal() {
@@ -1015,12 +1015,13 @@ $app.addEventListener('click', (ev) => {
   if (!el) return;
   const act = el.dataset.act;
   if (vila.click(act, el)) return;
-  if (act === 'refresh') refresh();
+  if (act === 'back') goBack();
+  else if (act === 'refresh') refresh();
   else if (TABS.includes(act) || PARENT[act] && act !== 'zone') goTab(act);
   else if (act === 'range') { state.range = Number(el.dataset.h); render(); loadRemote(); }
   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
   else if (act === 'preset') { clearTimeout(stepTimer); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
-  else if (act === 'zone') { state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
+  else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
   else if (act === 'scene') { state.modal = { i: Number(el.dataset.i) }; render(); }
   else if (act === 'sceneGo') applyScene(scenes()[Number(el.dataset.i)]);
   else if (act === 'closeModal') { state.modal = null; render(); }
@@ -1047,6 +1048,7 @@ $app.addEventListener('click', (ev) => {
 
 // Tabs: tap or swipe left/right; pages inside a tab slide in from the right and back out to the left.
 function goTab(tab) {
+  if (PARENT[tab] && TABS.includes(state.view)) state.backTo = state.view;
   if (state.view === tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const from = TABS.indexOf(tabOf(state.view)), to = TABS.indexOf(tabOf(tab));
   state.slide = to !== from ? (to > from ? 'from-right' : 'from-left') : PARENT[tab] ? 'from-right' : 'from-left';
@@ -1059,7 +1061,7 @@ function goTab(tab) {
 function goBack() {
   if (vila.closeSheet()) return true;
   if (state.modal) { state.modal = null; render(); return true; }
-  if (PARENT[state.view]) { goTab(PARENT[state.view]); return true; }
+  if (PARENT[state.view]) { goTab(state.backTo || PARENT[state.view]); return true; }
   if (TABS.includes(state.view) && state.view !== 'home') { goTab('home'); return true; }
   return false;
 }
@@ -1076,7 +1078,7 @@ $app.addEventListener('touchend', (ev) => {
   const t = ev.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
   swipe = null;
   if (Math.abs(dx) < 64 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  if (PARENT[state.view]) { if (dx > 0) goTab(PARENT[state.view]); return; }
+  if (PARENT[state.view]) { if (dx > 0) goBack(); return; }
   const i = TABS.indexOf(state.view) + (dx < 0 ? 1 : -1);
   if (i >= 0 && i < TABS.length) { vibrate(6); goTab(TABS[i]); }
 }, { passive: true });
@@ -1149,7 +1151,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.view !== 'login' && state.view !== 'loading') { refresh({ quiet: true }); loadWeather(); vila.load(true); }
 });
 
-vila.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, goTab, tempColor, zoneView, heatText, refresh, isNative, widget: GeovilaWidget, back: ICON.back, zoneLabel: (c) => (state.zones.find((z) => z.code === c) || {}).label || 'Zonă' });
+vila.init({ state, scenes, esc, fmt, fmt1, store, toast, vibrate, render, goTab, tempColor, zoneView, heatText, refresh, isNative, widget: GeovilaWidget, back: ICON.back, zoneLabel: (c) => (state.zones.find((z) => z.code === c) || {}).label || 'Zonă' });
 
 // ---------- start ----------
 (async function start() {
