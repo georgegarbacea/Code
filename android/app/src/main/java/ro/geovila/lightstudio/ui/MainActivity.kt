@@ -2,6 +2,7 @@ package ro.geovila.lightstudio.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +51,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.pager.HorizontalPager
@@ -80,6 +84,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import ro.geovila.lightstudio.Embed
 import ro.geovila.lightstudio.Fireplace
 import ro.geovila.lightstudio.ShowController
 import ro.geovila.lightstudio.core.Effects
@@ -96,10 +101,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         ShowController.init(this)
-        setContent { GeoVilaTheme {
+        val inside = Embed.inside(this)          // built into the GeoVila app: a page of it, which opens at once and leads back to it
+        if (inside) { ask.value = Ask.of(intent, fresh = savedInstanceState == null); setContent { GeoVilaTheme {
+            val a = ask.value
+            CompositionLocalProvider(LocalLeave provides { Embed.leave(this) }) { key(a.n) { AppRoot(a.page, a.start, inside = true) } }
+        } } } else setContent { GeoVilaTheme {
             var intro by rememberSaveable { mutableStateOf(true) }          // once for every opening, not after the phone is turned
             Box(Modifier.fillMaxSize()) { AppRoot(); if (intro) Intro { intro = false } }
         } }
+    }
+
+    private class Ask(val page: String, val start: Boolean, val n: Int) {
+        companion object { fun of(i: Intent?, fresh: Boolean, n: Int = 0) = Ask(i?.getStringExtra(Embed.PAGE)?.takeIf { it in Embed.PAGES } ?: "lights", fresh && i?.getBooleanExtra(Embed.START, false) == true, n) }
+    }
+    private val ask = mutableStateOf(Ask("lights", false, 0))
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // GeoVila asks for another page; the notification and the icon only bring back what was open
+        if (Embed.inside(this) && intent.hasExtra(Embed.PAGE)) { setIntent(intent); ask.value = Ask.of(intent, fresh = true, n = ask.value.n + 1) }
     }
 
     override fun onStart() { super.onStart(); ShowController.onUiVisible(true) }
@@ -108,8 +128,9 @@ class MainActivity : ComponentActivity() {
 
 const val STROBE_WARNING = "Luminile intermitente rapide pot declanșa crize la persoanele cu epilepsie fotosensibilă și pot deranja oaspeții sau animalele.\n\nFolosește stroboscopul doar dacă toți cei prezenți sunt de acord. Se dezactivează singur la repornirea aplicației."
 
+/** [page] and [start]: only inside the GeoVila app, which opens one page by itself and may want the lights on at once. */
 @Composable
-fun AppRoot() {
+fun AppRoot(page: String = "lights", start: Boolean = false, inside: Boolean = false) {
     val cfg by ShowController.config.collectAsState()
     val admin by ShowController.adminUnlocked.collectAsState()
     var calib by rememberSaveable { mutableStateOf(false) }
@@ -121,7 +142,13 @@ fun AppRoot() {
     val tabs = remember(cfg.fireplace.enabled, cfg.fireplace.guests, cfg.guestMode, cfg.fixtures.isEmpty()) {
         listOfNotNull(Tab.LIGHTS, if (cfg.guestMode || cfg.fixtures.isEmpty()) null else Tab.MOVING, if (cfg.fireplace.enabled && cfg.fireplace.guests) Tab.FIRE else null, Tab.SPEAKER, Tab.SETUP)
     }
-    val pager = rememberPagerState { tabs.size }
+    val pager = rememberPagerState(initialPage = if (page == "setup") tabs.size - 1 else 0) { tabs.size }          // Settings are always the last
+    val alone = when (page) {
+        "fun", "speaker" -> page
+        "fire" -> page.takeIf { cfg.fireplace.enabled && (cfg.fireplace.guests || !cfg.guestMode) }
+        "heads" -> page.takeIf { !cfg.guestMode && cfg.fixtures.isNotEmpty() }
+        else -> null
+    }
     val scope = rememberCoroutineScope()
     fun lockSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.lockAdmin() }
     fun leaveSetup() { ShowController.setTest(null); ShowController.dmxOverride = null; ShowController.leaveAdmin() }
@@ -133,6 +160,11 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (autoTried) return@LaunchedEffect
         autoTried = true
+        if (inside) {          // in GeoVila looking at the lights does not light them: there is a button for it, here and there
+            Embed.wake()
+            if (start) { kotlinx.coroutines.delay(300); starter.begin() }
+            return@LaunchedEffect
+        }
         // the owner's phone always begins with Super Sync, whatever was on last; what is running already is left alone
         if (!ShowController.config.value.guestMode && !ShowController.status.value.live) ShowController.superSync2(ShowController.maxWanted())
         if (!ShowController.config.value.autoStart || ShowController.status.value.live) return@LaunchedEffect
@@ -141,7 +173,8 @@ fun AppRoot() {
     }
     // leaving Settings (by the bar or by swiping) closes them again: the next visit asks for the PIN, unless the owner is remembered
     LaunchedEffect(onSetup) { if (!onSetup && admin) leaveSetup() }
-    BackHandler(calib || trail.isNotEmpty() || pager.currentPage != 0) {
+    if (inside) DisposableEffect(Unit) { onDispose { leaveSetup() } }
+    BackHandler(calib || trail.isNotEmpty() || alone == null && page != "setup" && pager.currentPage != 0) {
         if (trail.isNotEmpty()) back() else if (calib) { ShowController.setTest(null); calib = false } else scope.launch { pager.animateScrollToPage(0) }
     }
     Box(Modifier.fillMaxSize().background(C.bg).navigationBarsPadding()) {      // the pictures on top go up under the status bar
@@ -158,6 +191,12 @@ fun AppRoot() {
             "classic" -> if (!cfg.guestMode) { WithBack({ back() }) { ConsoleScreen(onFun = { open("fun") }, onSync = { open("sync") }) }; return@Box }
             "heads" -> if (!cfg.guestMode) { WithBack({ back() }) { HeadsScreen() }; return@Box }
         }
+        if (alone != null) { val leave = LocalLeave.current ?: {}; when (alone) {
+            "fun" -> FunScreen { leave() }
+            "fire" -> Box(Modifier.statusBarsPadding()) { FireplaceScreen(onBack = leave) }
+            "speaker" -> Box(Modifier.statusBarsPadding()) { SpeakerScreen(onBack = leave) }
+            else -> UnderBack(leave) { HeadsSimpleScreen { open("heads") } }
+        }; return@Box }
         // coming back, every page is where it was left
         pages.SaveableStateProvider("pages") { Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f), key = { tabs[it] }) { i ->

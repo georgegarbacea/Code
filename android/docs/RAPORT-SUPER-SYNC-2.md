@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (7.3)
+# Super Sync 2.0 – raport de performanță (7.4)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -841,3 +841,11 @@ Drumul headsurilor este același cu și fără voce, iar clipirile rămân la ce
 Comutatorul clipirilor rapide arăta „oprite” după fiecare oprire a luminilor, deși reporneau la următoarea pornire. Acum arată alegerea proprietarului. Limitele au rămas: cel mult o oră, niciodată în Guest Mode, din telecomandă sau pe un telefon fără PIN.
 
 **Netestat:** versiunea a fost doar compilată și recitită, la cererea proprietarului, care o verifică direct pe instalație. Lumina desenelor și numărul de clipiri nu au fost măsurate.
+
+## 36. Parte din aplicația GeoVila (7.4)
+
+`Embed.kt` este tot ce vede aplicația GeoVila: `status` (ce atmosferă merge, BPM, lumina, șemineul, boxa), `run` (o comandă) și `intent` (o singură pagină, cu drum înapoi). `run` întoarce „nu” când Android trebuie să întrebe ceva (microfon, sunetul telefonului), iar GeoVila deschide pagina luminilor, care întreabă și pornește. Lumina caldă și atmosferele lente pornesc fără întrebare; fără sunet nu urmează muzica până nu se dă acordul.
+
+În GeoVila, deschiderea paginii luminilor nu le aprinde singură. Regulile de siguranță sunt aceleași: clipirile rapide cer întâi PIN-ul pe telefonul respectiv. Motorul de lumini nu a fost schimbat.
+
+**Netestat pe telefon:** versiunea a fost compilată și recitită, la cererea proprietarului.

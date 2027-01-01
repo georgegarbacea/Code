@@ -22,8 +22,8 @@ android {
         applicationId = "ro.geovila.lightstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 93
-        versionName = "7.3"
+        versionCode = 94
+        versionName = "7.4"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }          // phones; the engine of the voice model is made for each kind of chip
         // the owner's admin PIN (only its hash) from the local keystore.properties; empty in CI builds
         buildConfigField("String", "DEFAULT_PIN_HASH", "\"" + (ks("adminPinHash") ?: "") + "\"")

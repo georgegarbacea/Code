@@ -73,7 +73,9 @@ fun Hero(wallHeight: Dp? = null, logo: Float = 1f, highlight: Int = -1, onTap: (
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             0f to WALL_BG.copy(alpha = 0.8f), 0.14f to Color.Transparent, 0.84f to Color.Transparent, 1f to C.bg)))
         // the name, small, in the top-left corner (above the LED profiles, nothing of the show is covered)
-        if (logo > 0.02f) NamePlate(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = top + 8.dp).alpha(logo))
+        val leave = LocalLeave.current
+        if (leave != null) BackPlate(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = top + 8.dp), leave)
+        else if (logo > 0.02f) NamePlate(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = top + 8.dp).alpha(logo))
         overlay()
     }
 }
