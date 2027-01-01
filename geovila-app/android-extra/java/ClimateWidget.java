@@ -239,7 +239,7 @@ public class ClimateWidget extends AppWidgetProvider {
             String set = z.has("setp") ? "setat " + fmt(z.optDouble("setp")) + "°" : "";
             String st = !online ? "fără semnal" : run ? "încălzește" : "repaus";
             v.setTextViewText(SET[i], set + " · " + st);
-            v.setTextColor(SET[i], !online ? 0xFFFFC46B : run ? 0xFFFFC28A : 0xFF8A97AD);
+            v.setTextColor(SET[i], !online ? 0xFFFFC46B : run ? 0xFFFFE0BD : 0xFF8A97AD);
             v.setInt(CELL[i], "setBackgroundResource", run ? R.drawable.gw_cell_heat : R.drawable.gw_cell);
         }
 

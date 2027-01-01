@@ -336,3 +336,12 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 .hist-h { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); scroll-margin-top: 12px; }
 .hz { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; } .hz::-webkit-scrollbar { display: none; } .hz button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 7px; border-radius: 13px; font-size: 12.5px; font-weight: 600; color: var(--muted); background: #0E1624; border: 1px solid #2B3850; white-space: nowrap; } .hz .active { color: var(--ink); background: var(--surface2); border-color: #6C7FA3; }
 .hrows { padding-bottom: 4px; } .hrow { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 11px 0; text-align: left; } .hrow + .hrow { border-top: 1px solid var(--line); } .hrow em { font-style: normal; font-size: 12.5px; color: var(--muted); } .hrow .bar { display: block; }
+
+/* Every card also draws its background and edge on a layer of its own: on some phones (Android 16, S25 Ultra) only its shadow was seen. */
+:where(.soft:not(.zone), .card) { position: relative; } :where(.soft, .card) { isolation: isolate; }
+:where(.soft:not(.zone), .card, nav)::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: inherit; border: inherit; pointer-events: none; }
+
+/* What is running is seen at once: bright orange, a clear edge, a light that never goes out */
+@keyframes liveGlow { 0%, 100% { box-shadow: var(--shadow), 0 0 12px rgba(255, 150, 60, .4); } 50% { box-shadow: var(--shadow), 0 0 30px rgba(255, 150, 60, .8); } }
+.zone.heating { background: linear-gradient(180deg, #8F4610 0%, #5E2E0E 55%, #43210D 100%); border: 1.5px solid #FFA64D; box-shadow: var(--shadow), 0 0 18px rgba(255, 150, 60, .55); animation-name: liveGlow; } .zone.heating .zicon { color: #FFD9AE; } .zone.heating .ztemp { color: #FFF1E0; } .zone.heating .zstatus.heat { color: #FFD391; font-size: 12.5px; } .zone.heating .zstep em { color: #F3CDA6; }
+.boiler.on { background: linear-gradient(100deg, #3B2417 0%, #6B3410 55%, #9C4B10 100%); border-color: #FFA64D; box-shadow: var(--shadow), 0 0 18px rgba(255, 150, 60, .55); animation-name: liveGlow; } .boiler.on::before { inset: 0; } .boiler.on .bstate em { color: #FFD9AE; }

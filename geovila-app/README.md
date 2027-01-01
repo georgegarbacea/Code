@@ -6,7 +6,7 @@ O singură aplicație Android pentru vila de la Moieciu de Sus: căldura (Salus)
 |---|---|
 | Azi | câte un widget pentru fiecare: Climate, Light Studio, Șemineu, Boxă, Rezervări, Turiști, De făcut, Bani; alerte și vreme |
 | Rezervări | calendar pe camere și pe toată vila, cereri de pe site, plăți |
-| Climate | cele 4 zone cu − și + pe fiecare, toată casa, încălzirea automată, iar mai jos istoricul, pe perioade și pe zone |
+| Climate | cele 4 zone cu − și + pe fiecare, toată casa, încălzirea automată, iar mai jos istoricul, pe perioade și pe zone; ce merge acum e portocaliu viu |
 | Lumini | pornire, atmosferă, lumină; Șemineu, Boxă, Heads și Jocuri se deschid separat, din Light Studio inclus în aplicație |
 | Vila | curățenie, pagina turiștilor, încălzire automată, camere, Booking și Airbnb, bani, setări |
 

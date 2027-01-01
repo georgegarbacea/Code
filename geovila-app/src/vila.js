@@ -103,10 +103,12 @@ const W = {
   fire: ['w-fire', 'v:fire', () => ICO.fire], sound: ['w-sound', 'v:sound', () => ICO.sound],
   guest: ['w-guest', 'v:guestw', () => ICO.people], todo: ['w-todo', 'tasks', () => ICO.broom], money: ['w-money', 'money', () => ICO.money],
 };
+// Is the thing of this widget running now? Then the widget is drawn brighter.
+const RUNS = { climate: () => app.state.zones.some((z) => app.zoneView(z).running), lights: () => !!(H.lights && H.lights.live && !H.lights.dark), fire: () => !!(H.lights && H.lights.fire && H.lights.fire.on) };
 const dayName = (d) => (d === today() ? 'azi' : d === addDays(today(), 1) ? 'mâine' : `${wd(d)}, ${dm(d)}`);
 function widget(k, solo) {
   const [cls, act, ico] = W[k], name = WIDGETS.find((w) => w[0] === k)[1], [body, side = ''] = WB[k]();
-  return `<section class="w ${cls}${solo ? ' wide2' : ''}" data-act="${act}"><header><button class="w-t" data-act="${act}"><i>${ico()}</i><b>${name}</b></button>${side}</header>${body}</section>`;
+  return `<section class="w ${cls}${solo ? ' wide2' : ''}${RUNS[k] && RUNS[k]() ? ' live' : ''}" data-act="${act}"><header><button class="w-t" data-act="${act}"><i>${ico()}</i><b>${name}</b></button>${side}</header>${body}</section>`;
 }
 // A small widget left without a pair takes the whole row.
 function widgets() {
