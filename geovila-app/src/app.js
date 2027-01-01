@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -1058,6 +1058,7 @@ function goBack() {
 }
 NativeApp.addListener('backButton', () => { if (!goBack()) NativeApp.minimizeApp(); });
 let swipe = null;
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 6), { passive: true });
 $app.addEventListener('touchstart', (ev) => {
   swipe = null;
   if (ev.touches.length !== 1 || state.modal || !TABS.includes(tabOf(state.view))) return;
