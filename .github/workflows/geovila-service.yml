@@ -31,6 +31,10 @@ jobs:
           fi
       - name: Test the temperature ceiling
         run: node --experimental-sqlite test/limit.test.mjs
+      - name: Test rooms, bookings, calendars, automatic heating, guests
+        run: |
+          node test/house.test.mjs
+          node --experimental-sqlite test/rental.test.mjs
       - name: Deploy
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log

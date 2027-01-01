@@ -1,0 +1,16 @@
+# GeoVila
+
+O singură aplicație Android pentru vila de la Moieciu de Sus: căldura (Salus), luminile (Light Studio) și pensiunea.
+
+| Pagina | Ce face |
+|---|---|
+| Azi | vremea, cine e cazat, sosiri și plecări, alerte, ce e de făcut |
+| Rezervări | calendar pe camere și pe toată vila, cereri de pe site, plăți |
+| Căldură | cele 4 zone, scenarii, istoric |
+| Lumini | deschide Light Studio, inclus în aplicație |
+| Vila | curățenie, pagina turiștilor, încălzire automată, camere, Booking și Airbnb, bani, setări |
+
+- `src/app.js` căldura și navigarea, `src/vila.js` pensiunea, `src/salus.js` contul Salus și serviciul.
+- Datele stau în serviciul din `../geovila-service` (Cloudflare), nu în acest depozit public.
+- `android-extra/prepare.py` adaugă la proiectul Capacitor: Light Studio, widgetul, alertele, pictograma.
+- `light-studio.ref` este versiunea de Light Studio inclusă. Pentru alta mai nouă, pune aici commitul ei.

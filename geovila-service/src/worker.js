@@ -6,6 +6,7 @@
 // back to LIMIT, unless the Geovila app announced that value first (POST /allow).
 import { DurableObject } from 'cloudflare:workers';
 import { signRequest, awsEncode } from './sigv4.js'; // same file as geovila-termo/src/sigv4.js
+import * as rental from './rental.js'; // rooms, bookings, calendars, automatic heating, the guests' page
 
 const REGION = 'eu-central-1';
 const USER_POOL_ID = 'eu-central-1_XGRz3CgoY';
@@ -32,7 +33,7 @@ export default {
     return env.RECORDER.get(env.RECORDER.idFromName('main')).fetch(request);
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(env.RECORDER.get(env.RECORDER.idFromName('main')).tick());
+    ctx.waitUntil(env.RECORDER.get(env.RECORDER.idFromName('main')).run());
   },
 };
 
@@ -69,6 +70,7 @@ export class Recorder extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS zones (code TEXT PRIMARY KEY, name TEXT, gateway TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS allowed (zone TEXT PRIMARY KEY, target REAL NOT NULL, ts INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS limit_events (id INTEGER PRIMARY KEY AUTOINCREMENT, zone TEXT NOT NULL, ts INTEGER NOT NULL, from_t REAL, to_t REAL, ok INTEGER DEFAULT 0)`);
+    rental.setup(this);
   }
 
   get(k) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? r.v : null; }
@@ -186,6 +188,9 @@ export class Recorder extends DurableObject {
     return true;
   }
 
+  // Every 5 minutes: the thermostats, then the booking calendars (a slow site must not delay the heating).
+  async run() { await this.tick(); await rental.syncFeeds(this); }
+
   async tick() {
     try {
       if (!this.get('refresh_token')) return;
@@ -211,6 +216,7 @@ export class Recorder extends DurableObject {
       this.set('last_ok', Date.now());
       this.set('last_error', '');
       await this.enforceLimit(readings);
+      await rental.automate(this, readings);
       return n;
     } catch (e) {
       this.set('last_error', `${new Date().toISOString()} ${e.message}`);
@@ -218,11 +224,27 @@ export class Recorder extends DurableObject {
     }
   }
 
+  // Fresh states for the guests' page, asked from Salus at most every 20 seconds: { code: { temp, setp, run, online } }
+  async liveStates() {
+    if (this.live && Date.now() - this.live.at < 20000) return this.live.z;
+    const res = await this.salus('POST', 'devices/device_shadows', { device_codes: this.zoneList().map((z) => z.code) });
+    const z = {};
+    for (const s of (res.data && res.data.success_list) || []) {
+      const p = typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload, rep = (((p || {}).state || {}).reported || {}), pr = (rep['11'] || {}).properties || {};
+      const v = (k) => (typeof pr[P + k] === 'number' ? pr[P + k] / 100 : null);
+      z[s.device_code] = { temp: v('LocalTemperature_x100'), setp: v('HeatingSetpoint_x100'), run: pr[P + 'RunningState'] === 1, online: pr['ep9:sZDOInfo:OnlineStatus_i'] === 1 && rep.connected !== 'false' };
+    }
+    this.live = { at: Date.now(), z };
+    return z;
+  }
+
   // ---------- HTTP ----------
   async fetch(request) {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/') return json({ ok: true, service: 'geovila-climate', connected: !!this.get('owner') });
+      const pub = await rental.open(this, url.pathname, request, url, request.headers.get('CF-Connecting-IP') || '');
+      if (pub) return pub;
 
       const claims = await verifyIdToken(request.headers.get('Authorization')).catch((e) => { throw Object.assign(e, { status: 401 }); });
       const owner = this.get('owner');
@@ -244,6 +266,9 @@ export class Recorder extends DurableObject {
         return this.allow(await request.json()) ? json({ ok: true }) : json({ error: 'Zonă sau temperatură nevalidă.' }, 400);
       }
 
+      const mine = await rental.owner(this, url.pathname, request, url);
+      if (mine) return mine;
+
       const now = Date.now();
       const from = Number(url.searchParams.get('from')) || now - 24 * 3600 * 1000;
       const to = Number(url.searchParams.get('to')) || now;
@@ -256,7 +281,7 @@ export class Recorder extends DurableObject {
       }
       return json({ error: 'Nu există.' }, 404);
     } catch (e) {
-      return json({ error: e.message }, e.status || 500);
+      return json({ error: e.message, ...(e.extra || {}) }, e.status || 500);
     }
   }
 

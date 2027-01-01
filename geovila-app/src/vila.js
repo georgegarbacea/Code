@@ -1,0 +1,450 @@
+// The guesthouse part of the app: today, bookings, rooms, calendars, guests' page, automatic heating, money, lights.
+import { registerPlugin } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { Clipboard } from '@capacitor/clipboard';
+import qrcode from 'qrcode-generator';
+import * as salus from './salus.js';
+import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active } from '../../geovila-service/src/house.js';
+
+const Lights = registerPlugin('GeovilaLights'); // Light Studio, inside the same app
+let app; // helpers handed over by app.js
+const H = { d: null, at: 0, error: '', loading: false, month: null, past: false, year: null, lights: null, alertsOn: null };
+const $sheet = document.getElementById('sheet');
+
+export const PARENT = { rooms: 'villa', guests: 'villa', calendars: 'villa', auto: 'villa', tasks: 'villa', money: 'villa' };
+export const FORMS = ['guests', 'calendars'];
+
+const I = (d, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const ICO = {
+  calendar: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.500v4M16 2.500v4"/>'),
+  flame: I('<path d="M12 22c4 0 7-2.700 7-6.800 0-3.600-2.400-6-4.200-8.200-.600 2-1.800 3.200-3.300 3.600C11.800 7 10.600 4.300 8.500 2 8.300 6 5 8.600 5 13.400 5 18.600 8.200 22 12 22Z"/>'),
+  bulb: I('<path d="M9 18h6M10 21.500h4"/><path d="M12 2.500a6.500 6.500 0 0 0-4 11.600c.700.600 1 1.300 1 2V16h6v.100c0-.700.300-1.400 1-2a6.500 6.500 0 0 0-4-11.600z"/>'),
+  house: I('<path d="M3 11 12 4l9 7"/><path d="M5.500 9.500V20h13V9.500M10 20v-5h4v5"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'), left: I('<path d="M15 18l-6-6 6-6"/>'), right: I('<path d="M9 6l6 6-6 6"/>'), x: I('<path d="M6 6l12 12M18 6 6 18"/>'),
+  bed: I('<path d="M3 19v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 16h18M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/>'),
+  link: I('<path d="M10 14a4.500 4.500 0 0 0 6.400 0l3-3A4.500 4.500 0 0 0 13 4.600l-1 1M14 10a4.500 4.500 0 0 0-6.400 0l-3 3A4.500 4.500 0 0 0 11 19.400l1-1"/>'),
+  people: I('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>'),
+  broom: I('<path d="M19 4 12.500 10.500M9 9l6 6M9.500 8.500 4 14l1 6 6 0 4.500-5.500z"/>'),
+  money: I('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'), clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>'),
+  gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M2.500 12h3M18.500 12h3M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>'),
+  phone: I('<path d="M5 3.500h3.500l1.500 4.500-2 1.500a12 12 0 0 0 6.500 6.500l1.500-2 4.500 1.500V19a2 2 0 0 1-2 2A16 16 0 0 1 3 5.500a2 2 0 0 1 2-2z"/>'),
+  warn: I('<path d="M12 9v4M12 17h.010M10.300 3.900 2.500 17.500A2 2 0 0 0 4.200 20.500h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/>'),
+  info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.010"/>'), inn: I('<path d="M14 4h5a1.500 1.500 0 0 1 1.500 1.500v13A1.500 1.500 0 0 1 19 20h-5M3 12h11M10.500 8.500 14 12l-3.500 3.500"/>'), out: I('<path d="M10 4H5a1.500 1.500 0 0 0-1.500 1.500v13A1.500 1.500 0 0 0 5 20h5M10 12h11M17.500 8.500 21 12l-3.500 3.500"/>'),
+  ok: I('<path d="M5 12.500l4.500 4.500L19 7"/>'),
+};
+const SRC = { direct: ['Direct', '#F59A45'], booking: ['Booking', '#5AA2FF'], airbnb: ['Airbnb', '#FF7A90'], site: ['Site', '#57C98A'], altul: ['Alt site', '#B9A2F5'] };
+const color = (b) => (b.type === 'block' ? '#6B7890' : b.type === 'personal' ? '#B9A2F5' : (SRC[b.source] || SRC.altul)[1]);
+
+// ---------- helpers ----------
+const esc = (s) => app.esc(s);
+const D = (s) => new Date(s + 'T12:00:00Z');
+const dm = (s, o = { day: 'numeric', month: 'short' }) => D(s).toLocaleDateString('ro-RO', { timeZone: 'UTC', ...o }).replace(/\.$/, '');
+const wd = (s) => dm(s, { weekday: 'short' });
+const many = (n, one, more) => `${n} ${n === 1 ? one : n % 100 > 19 || n % 100 === 0 && n > 0 ? 'de ' + more : more}`;
+const nn = (n) => many(n, 'noapte', 'nopți');
+const lei = (n) => `${Math.round(n).toLocaleString('ro-RO')} lei`;
+const set = () => H.d.settings;
+const unit = (id) => H.d.units.find((u) => u.id === id);
+const uname = (id) => (unit(id) || { name: 'Cameră ștearsă' }).name;
+const live = () => H.d.bookings.filter((b) => active(b) && !b.hidden);
+const who = (b) => b.name || (b.type === 'block' ? 'Blocat' : b.type === 'personal' ? 'Noi' : `Rezervare ${(SRC[b.source] || SRC.altul)[0]}`);
+const today = () => localDate(Date.now());
+export const head = (title, back, extra = '') => `<div class="row between"><div class="row"><button class="iconbtn soft" data-act="${back}" aria-label="Înapoi">${app.back}</button><h1 class="title">${title}</h1></div>${extra}</div>`;
+const sw = (on, act, label) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"><i></i></button>`;
+
+export function init(a) {
+  app = a;
+  H.d = app.store.get('house', null);
+}
+export function reset() { H.d = null; app.store.set('house', null); }
+
+export async function load(quiet) {
+  if (H.loading || quiet && Date.now() - H.at < 55000) return;
+  H.loading = true;
+  try { take(await salus.house('')); H.error = ''; } catch (e) { if (e.message !== 'NOT_LOGGED_IN') H.error = /network|failed to fetch|timeout|unable to resolve/i.test(e.message || '') ? 'Fără internet. Arăt ce știam ultima dată.' : e.message || String(e); }
+  H.loading = false;
+  app.render();
+}
+function take(d) { H.d = d; H.at = Date.now(); app.store.set('house', d); }
+// Saves something and shows the new state; returns false (and says why) when it did not work.
+async function post(path, body, ok) {
+  try { const r = await salus.house(path, body || {}); take(r.house); if (ok) app.toast(ok); app.render(true); return r; }
+  catch (e) { if (e.status === 409 && e.data && e.data.conflicts) throw e; app.toast(e.message || 'Nu s-a salvat. Verifică internetul.'); return false; }
+}
+const wait = () => `<div class="card soft"><p class="muted">${H.error ? esc(H.error) : 'Se încarcă…'}</p>${H.error ? '<button class="ghost wide" data-act="v:reload">Încearcă din nou</button>' : ''}</div>`;
+
+export function badges() {
+  if (!H.d) return {};
+  return { bookings: H.d.bookings.filter((b) => b.status === 'request').length, villa: toClean().length };
+}
+function toClean() {
+  const now = Date.now(), from = addDays(today(), -14), out = new Map();
+  for (const b of live()) if (b.type !== 'block' && !b.cleaned && b.end >= from && leaveAt(b, set()) <= now) out.set(b.unit, b);
+  return [...out.values()];
+}
+const inside = () => { const now = Date.now(); return live().filter((b) => b.type !== 'block' && arriveAt(b, set()) <= now && now < leaveAt(b, set())); };
+
+// ---------- Azi ----------
+export function today_() {
+  if (!H.d) return wait();
+  const now = Date.now(), t = today(), here = inside(), clean = toClean();
+  const next = live().filter((b) => b.type !== 'block' && arriveAt(b, set()) > now).sort((a, b) => arriveAt(a, set()) - arriveAt(b, set()))[0];
+  const al = H.d.alerts.filter((a) => !/^arrive:/.test(a.id));
+  const fresh = H.d.units.length === 1 && !H.d.bookings.length;
+
+  const now_ = here.length ? here.map((b) => `<button class="guest" data-act="v:book" data-id="${b.id}"><i class="stripe" style="background:${color(b)}"></i><span class="g-main"><b>${esc(who(b))}</b><span>${esc(uname(b.unit))}${b.guests ? ` · ${many(b.guests, 'persoană', 'persoane')}` : ''}</span></span><span class="g-when">pleacă<b>${b.end === t ? 'azi' : b.end === addDays(t, 1) ? 'mâine' : dm(b.end)}, ${b.checkout || set().checkout}</b></span></button>`).join('')
+    : `<p class="free">Nu e nimeni cazat.${next ? ` Următoarea sosire: <b>${esc(who(next))}</b>, ${next.start === t ? 'azi' : next.start === addDays(t, 1) ? 'mâine' : `${wd(next.start)}, ${dm(next.start)}`}.` : ''}</p>`;
+
+  let agenda = '';
+  for (let i = 0; i < 8; i++) {
+    const d = addDays(t, i);
+    const ins = live().filter((b) => b.start === d && b.type !== 'block'), outs = live().filter((b) => b.end === d && b.type !== 'block');
+    if (!ins.length && !outs.length) continue;
+    const line = (b, kind) => `<button class="ag ${kind}" data-act="v:book" data-id="${b.id}">${kind === 'in' ? ICO.inn : ICO.out}<span><b>${esc(who(b))}</b> ${kind === 'in' ? 'sosește' : 'pleacă'}<em>${esc(uname(b.unit))} · ${kind === 'in' ? (b.checkin || set().checkin) : (b.checkout || set().checkout)}${kind === 'in' ? ` · ${nn(nights(b.start, b.end))}` : ''}</em></span></button>`;
+    agenda += `<div class="agday"><span class="agd"><b>${i === 0 ? 'Azi' : i === 1 ? 'Mâine' : wd(d)}</b>${dm(d)}</span><div>${outs.map((b) => line(b, 'out')).join('')}${ins.map((b) => line(b, 'in')).join('')}</div></div>`;
+  }
+  const due = H.d.tasks.filter((x) => !x.done && (!x.due || x.due <= addDays(t, 1))).slice(0, 4);
+  const zs = app.state.zones.map(app.zoneView);
+
+  return `
+    ${H.error ? `<p class="small muted center">${esc(H.error)}</p>` : ''}
+    ${fresh ? start() : ''}
+    ${al.length ? `<div class="alerts">${al.slice(0, 4).map((a) => `<button class="alert ${a.level}" data-act="${a.booking ? 'v:book' : /^feed/.test(a.id) ? 'calendars' : 'heat'}" data-id="${a.booking || ''}">${a.level === 'info' ? ICO.info : ICO.warn}<span><b>${esc(a.title)}</b>${esc(datesIn(a.text))}</span></button>`).join('')}${al.length > 4 ? `<p class="small muted center">încă ${al.length - 4}</p>` : ''}</div>` : ''}
+    <div class="card soft"><h2 class="h">Acum la vilă</h2>${now_}
+      ${zs.length ? `<button class="ministrip" data-act="heat">${zs.map((z) => `<span class="${z.running ? 'on' : ''}"><em>${esc(z.label)}</em><b>${z.online === false ? '–' : app.fmt(z.temp) + '°'}</b></span>`).join('')}</button>` : ''}
+    </div>
+    <div class="quick"><button class="soft" data-act="v:new">${ICO.plus}<span>Rezervare</span></button><button class="soft" data-act="lights">${ICO.bulb}<span>Lumini</span></button><button class="soft" data-act="tasks">${ICO.broom}<span>Treburi</span></button></div>
+    ${clean.length || due.length ? `<div class="card soft"><h2 class="h">De făcut</h2>${clean.map((b) => `<div class="todo"><button class="tick" data-act="v:cleaned" data-id="${b.id}" aria-label="Curățenie gata: ${esc(uname(b.unit))}"></button><span><b>Curățenie: ${esc(uname(b.unit))}</b><em>a plecat ${esc(who(b))}, ${dm(b.end)}</em></span></div>`).join('')}${due.map(todo).join('')}</div>` : ''}
+    <div class="card soft"><h2 class="h">Următoarele 7 zile</h2>${agenda || '<p class="muted">Nicio sosire și nicio plecare.</p>'}</div>`;
+}
+export { today_ as today };
+const datesIn = (s) => String(s || '').replace(/\d{4}-\d{2}-\d{2}/g, (x) => dm(x));
+const todo = (x) => `<div class="todo ${x.done ? 'done' : ''}"><button class="tick" data-act="v:taskdone" data-id="${x.id}" data-on="${x.done ? '' : 1}" aria-label="${x.done ? 'Nefăcut' : 'Gata'}: ${esc(x.text)}">${x.done ? ICO.ok : ''}</button><span><b>${esc(x.text)}</b>${x.due || x.unit ? `<em>${[x.unit && uname(x.unit), x.due && `până ${dm(x.due)}`].filter(Boolean).map(esc).join(' · ')}</em>` : ''}</span></div>`;
+const start = () => `<div class="card soft"><h2 class="h">Primii pași</h2>
+  <button class="nav1" data-act="rooms"><i>1</i><span><b>Adaugă camerele</b><em>și leagă fiecare cameră de termostatul ei</em></span>${ICO.right}</button>
+  <button class="nav1" data-act="calendars"><i>2</i><span><b>Leagă Booking și Airbnb</b><em>rezervările vin singure aici</em></span>${ICO.right}</button>
+  <button class="nav1" data-act="guests"><i>3</i><span><b>Completează pagina turiștilor</b><em>Wi-Fi, reguli, cum se ajunge</em></span>${ICO.right}</button></div>`;
+
+// ---------- Rezervări ----------
+const CW = 38, DAYS = 42;
+function bookings() {
+  if (!H.d) return `<section class="screen"><h1 class="title">Rezervări</h1>${wait()}</section>`;
+  const t = today(), first = H.month || addDays(t, -3), days = Array.from({ length: DAYS }, (_, i) => addDays(first, i)), end = addDays(first, DAYS);
+  const us = H.d.units, all = live();
+  const bar = (b, ghost) => {
+    const s = b.start < first ? -0.5 : nights(first, b.start), e = b.end > end ? DAYS : nights(first, b.end);
+    const x = (s + 0.5) * CW + 1, w = (e - s) * CW - 3;
+    return ghost ? `<i class="tl-ghost" style="left:${x}px;width:${w}px"></i>` : `<button class="tl-bar ${b.type}" style="left:${x}px;width:${w}px;--c:${color(b)}" data-act="v:book" data-id="${b.id}">${esc(who(b))}</button>`;
+  };
+  const rows = us.map((u) => {
+    const mine = all.filter((b) => b.unit === u.id && b.end > first && b.start < end);
+    const other = [];
+    for (const b of all.filter((b) => b.unit !== u.id && b.end > first && b.start < end && overlaps({ unit: u.id, start: b.start, end: b.end }, b, us)).sort((x, y) => (x.start < y.start ? -1 : 1))) {
+      const o = other[other.length - 1];
+      if (o && b.start < o.end) { if (b.end > o.end) o.end = b.end; } else other.push({ start: b.start, end: b.end });
+    }
+    return `<div class="tl-row"><button class="tl-name" data-act="v:unit" data-id="${u.id}">${esc(u.name)}</button><div class="tl-days" style="width:${DAYS * CW}px">${days.map((d) => `<button class="tl-cell ${d === t ? 'tnow' : ''} ${[0, 6].includes(D(d).getUTCDay()) ? 'we' : ''}" data-act="v:new" data-unit="${u.id}" data-start="${d}" aria-label="Rezervare nouă: ${esc(u.name)}, ${dm(d)}"></button>`).join('')}${other.map((b) => bar(b, true)).join('')}${mine.map((b) => bar(b)).join('')}</div></div>`;
+  }).join('');
+  const req = H.d.bookings.filter((b) => b.status === 'request');
+  const list = H.past ? all.filter((b) => b.end <= t).sort((a, b) => (a.start < b.start ? 1 : -1)).slice(0, 60) : all.filter((b) => b.end > t && b.type !== 'block' || b.type === 'block' && b.end > t && !b.uid);
+  let mon = '';
+  const cards = list.map((b) => {
+    const m = dm(b.start, { month: 'long', year: 'numeric' }), h = m !== mon ? `<h2 class="h mon">${m}</h2>` : ''; mon = m;
+    const left = (b.price || 0) - (b.paid || 0);
+    return `${h}<button class="bk soft" data-act="v:book" data-id="${b.id}"><i class="stripe" style="background:${color(b)}"></i><span class="g-main"><b>${esc(who(b))}</b><span>${esc(uname(b.unit))} · ${b.type === 'stay' ? (SRC[b.source] || SRC.altul)[0] : b.type === 'personal' ? 'noi' : 'blocat'}</span></span><span class="g-when"><b>${dm(b.start)} – ${dm(b.end)}</b>${nn(nights(b.start, b.end))}${b.type === 'stay' && b.price ? ` · ${left > 0 ? `<u>rest ${lei(left)}</u>` : 'achitat'}` : ''}</span></button>`;
+  }).join('');
+  return `<section class="screen">
+    <div class="row between"><h1 class="title">Rezervări</h1><button class="addbtn" data-act="v:new">${ICO.plus}<span>Adaugă</span></button></div>
+    ${req.length ? `<div class="card soft req"><h2 class="h">Cereri de pe site</h2>${req.map((b) => `<div class="rq"><button class="rq-t" data-act="v:book" data-id="${b.id}"><b>${esc(b.name)}</b><em>${esc(uname(b.unit))} · ${dm(b.start)} – ${dm(b.end)} · ${nn(nights(b.start, b.end))}${b.guests ? ` · ${b.guests} pers.` : ''}</em></button><div class="row"><button class="ghost" data-act="v:refuse" data-id="${b.id}">Refuză</button><button class="primary" data-act="v:accept" data-id="${b.id}">Acceptă</button></div></div>`).join('')}</div>` : ''}
+    <div class="card soft tlcard">
+      <div class="row between tl-head"><button class="mini-i" data-act="v:month" data-n="-28" aria-label="Înapoi 4 săptămâni">${ICO.left}</button><b>${dm(first, { month: 'long' })}${dm(first, { month: 'long' }) !== dm(addDays(end, -1), { month: 'long' }) ? ` – ${dm(addDays(end, -1), { month: 'long' })}` : ''} ${dm(addDays(end, -1), { year: 'numeric' })}</b><div class="row" style="gap:6px">${H.month ? '<button class="mini-t" data-act="v:month" data-n="0">Azi</button>' : ''}<button class="mini-i" data-act="v:month" data-n="28" aria-label="Înainte 4 săptămâni">${ICO.right}</button></div></div>
+      <div class="tl" data-keep="tl"><div class="tl-row tl-top"><span class="tl-name"></span><div class="tl-days" style="width:${DAYS * CW}px">${days.map((d) => `<span class="tl-d ${d === t ? 'tnow' : ''}"><em>${D(d).toLocaleDateString('ro-RO', { weekday: 'narrow', timeZone: 'UTC' })}</em>${Number(d.slice(8))}</span>`).join('')}</div></div>${rows}</div>
+      <div class="legend small muted">${Object.entries(SRC).filter(([k]) => k !== 'altul' || all.some((b) => b.source === k)).map(([, [n, c]]) => `<span class="row" style="gap:5px"><i class="swatch" style="background:${c}"></i>${n}</span>`).join('')}<span class="row" style="gap:5px"><i class="swatch" style="background:#B9A2F5"></i>Noi</span></div>
+      ${us.length === 1 ? '<button class="ghost wide" data-act="rooms">Adaugă camerele</button>' : ''}
+    </div>
+    <div class="seg two"><button data-act="v:past" data-v="" class="${H.past ? '' : 'active'}">Urmează</button><button data-act="v:past" data-v="1" class="${H.past ? 'active' : ''}">Trecute</button></div>
+    ${cards || `<p class="muted center">${H.past ? 'Nicio rezervare trecută.' : 'Nicio rezervare. Apasă „Adaugă” sau o zi din calendar.'}</p>`}
+  </section>`;
+}
+
+// ---------- the booking sheet ----------
+const F = { b: null, qr: false, force: false, busy: false, heat: null };
+function openBooking(id, pre = {}) {
+  const t = today();
+  F.b = id ? { ...H.d.bookings.find((b) => b.id === id) } : { type: 'stay', source: 'direct', status: 'confirmed', unit: H.d.units[0].id, start: t, end: addDays(pre.start || t, 1), name: '', phone: '', notes: '', ...pre };
+  if (!F.b.unit) return;
+  F.qr = false; F.force = false; F.heat = null; F.clash = null;
+  drawBooking(); $sheet.hidden = false; document.body.classList.add('locked');
+  if (id && F.b.start <= t && F.b.type !== 'block') salus.house(`/stay?id=${encodeURIComponent(id)}`).then((r) => { if (F.b && F.b.id === id) { F.heat = r.zones; const el = document.getElementById('bheat'); if (el) el.innerHTML = heatLine(); } }).catch(() => {});
+}
+const heatLine = () => (!F.heat || !F.heat.length ? '' : `Căldura a mers ${app.heatText(F.heat.reduce((a, z) => a + (z.heatMin || 0), 0))} în zona lor, cu media ${app.fmt1(F.heat.reduce((a, z) => a + z.avgTemp, 0) / F.heat.length)}° în cameră.`);
+export function closeSheet() { if ($sheet.hidden) return false; $sheet.hidden = true; $sheet.innerHTML = ''; F.b = null; F.u = null; document.body.classList.remove('locked'); return true; }
+const inp = (k, label, v, a = '') => `<label class="field"><span>${label}</span><input name="${k}" value="${esc(v ?? '')}" ${a}></label>`;
+function readForm() { for (const el of $sheet.querySelectorAll('[name]')) F.b[el.name] = el.value; }
+const wa = (b, en) => {
+  const first = (b.name || '').split(' ')[0], url = guestUrl(b);
+  const text = en ? `Hello${first ? ' ' + first : ''}! We look forward to welcoming you at GeoVila, Moieciu de Sus, from ${D(b.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}. Directions, Wi-Fi and everything about the house: ${url}`
+    : `Bună${first ? ', ' + first : ''}! Vă așteptăm la GeoVila, în Moieciu de Sus, din ${dm(b.start, { day: 'numeric', month: 'long' })}. Aici găsiți cum se ajunge, Wi-Fi-ul și tot ce ține de casă: ${url}`;
+  let p = (b.phone || '').replace(/[^\d+]/g, ''); p = p.startsWith('+') ? p.slice(1) : p.startsWith('00') ? p.slice(2) : p.startsWith('0') ? '4' + p : p;
+  return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+};
+const guestUrl = (b) => `${salus.SERVICE}/g/${b.token}`;
+function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
+
+function drawBooking() {
+  const b = F.b, ext = !!b.uid, top = $sheet.querySelector('.sheet') ? $sheet.querySelector('.sheet').scrollTop : 0;
+  const seg = (k, opts) => `<div class="seg grow">${opts.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" class="${b[k] === v ? 'active' : ''}">${l}</button>`).join('')}</div>`;
+  const n = b.start && b.end ? nights(b.start, b.end) : 0, u = unit(b.unit), sum = u && u.price && n > 0 ? u.price * n : null;
+  const link = b.id && b.status === 'confirmed' && b.type !== 'block';
+  $sheet.innerHTML = `<div class="shade" data-act="v:close"></div><form class="sheet" id="bform" novalidate>
+    <div class="row between sh-head"><h2 class="title">${b.id ? esc(who(b)) : 'Rezervare nouă'}</h2><button type="button" class="iconbtn soft" data-act="v:close" aria-label="Închide">${ICO.x}</button></div>
+    ${b.status === 'request' ? '<p class="note">Cerere de pe site. Zilele rămân libere până o accepți.</p>' : b.status === 'cancelled' ? '<p class="note">Rezervare anulată.</p>' : ''}
+    ${seg('type', [['stay', 'Turiști'], ['personal', 'Noi'], ['block', 'Blochează']])}
+    <label class="field"><span>Ce se ocupă</span><select name="unit" ${ext ? 'disabled' : ''}>${H.d.units.map((x) => `<option value="${x.id}" ${x.id === b.unit ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <div class="two">${inp('start', 'Sosire', b.start, `type="date" required ${ext ? 'disabled' : ''}`)}${inp('end', 'Plecare', b.end, `type="date" required min="${b.start ? addDays(b.start, 1) : ''}" ${ext ? 'disabled' : ''}`)}</div>
+    <p class="small muted" id="bn">${n > 0 ? nn(n) : ''}${ext ? ` · datele vin din ${esc((SRC[b.source] || SRC.altul)[0])}` : ''}</p>
+    ${b.type === 'block' ? '' : `
+    ${inp('name', 'Nume', b.name, 'autocomplete="off" maxlength="80"')}
+    <div class="two">${inp('phone', 'Telefon', b.phone, 'type="tel" maxlength="30"')}${inp('guests', 'Persoane', b.guests, 'type="number" inputmode="numeric" min="1"')}</div>
+    ${b.phone || b.email ? `<div class="row wrap">${b.phone ? `<a class="chipbtn soft" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${ICO.phone}<span>Sună</span></a>` : ''}${b.email ? `<a class="chipbtn soft" href="mailto:${esc(b.email)}"><span>${esc(b.email)}</span></a>` : ''}</div>` : ''}`}
+    ${b.type === 'stay' ? `<div class="two">${inp('price', 'Preț total (lei)', b.price ?? (b.id ? '' : sum ?? ''), 'type="number" inputmode="decimal" min="0"')}${inp('paid', 'Încasat (lei)', b.paid, 'type="number" inputmode="decimal" min="0"')}</div>
+    ${ext ? '' : `<label class="field"><span>De unde vine</span><select name="source">${Object.entries(SRC).map(([k, [l]]) => `<option value="${k}" ${b.source === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}` : ''}
+    ${b.type === 'block' ? '' : `<div class="two">${inp('checkin', `Ora sosirii (${set().checkin})`, b.checkin, 'type="time"')}${inp('checkout', `Ora plecării (${set().checkout})`, b.checkout, 'type="time"')}</div>`}
+    <label class="field"><span>Note</span><textarea name="notes" rows="2" maxlength="2000">${esc(b.notes || '')}</textarea></label>
+    ${link ? `<div class="gl"><h3 class="h">Pagina turistului</h3>${F.qr ? `<div class="qr">${qrSvg(guestUrl(b))}</div><p class="small muted center">Turistul scanează codul cu camera telefonului.</p>` : ''}
+      <div class="row wrap"><button type="button" class="chipbtn soft" data-act="v:qr">${F.qr ? 'Ascunde codul' : 'Arată codul QR'}</button><a class="chipbtn soft" href="${esc(wa(b))}" target="_blank">WhatsApp</a><a class="chipbtn soft" href="${esc(wa(b, true))}" target="_blank">WhatsApp, engleză</a><button type="button" class="chipbtn soft" data-act="v:copy" data-t="${esc(guestUrl(b))}">Copiază linkul</button><button type="button" class="chipbtn soft" data-act="v:share">Trimite</button></div>
+      <button type="button" class="linkbtn" data-act="v:newlink">Schimbă linkul (cel vechi nu va mai merge)</button></div>` : ''}
+    <p class="small muted" id="bheat">${heatLine()}</p>
+    ${F.clash ? `<div class="note bad"><b>Se suprapune cu:</b>${F.clash.map((c) => `<span>${esc(c.name || 'rezervare')}, ${esc(uname(c.unit))}, ${dm(c.start)} – ${dm(c.end)}</span>`).join('')}</div>` : ''}
+    <div class="sh-foot">${b.id && !ext ? `<button type="button" class="ghost danger" data-act="v:del">Șterge</button>` : ''}<button class="primary" type="submit">${F.clash ? 'Salvează oricum' : b.status === 'request' ? 'Acceptă' : b.status === 'cancelled' ? 'Salvează' : b.id ? 'Salvează' : 'Adaugă'}</button></div>
+  </form>`;
+  $sheet.querySelector('.sheet').scrollTop = top;
+}
+async function saveBooking(extra = {}) {
+  if (F.busy) return; F.busy = true;
+  const b = { ...F.b, ...extra };
+  if (b.status === 'request' && !extra.status) b.status = 'confirmed';
+  if (F.clash) b.force = true;
+  for (const k of ['token', 'uid', 'hidden', 'created', 'cleaned']) delete b[k];
+  try {
+    const r = await post('/booking', b, F.b.id ? 'Salvat.' : 'Rezervare adăugată.');
+    if (r) { if (!F.b.id && b.type !== 'block') { const id = r.id; closeSheet(); openBooking(id); } else closeSheet(); }
+  } catch (e) { F.clash = e.data.conflicts; document.getElementById('toast').hidden = true; drawBooking(); const s = $sheet.querySelector('.sheet'); s.scrollTop = s.scrollHeight; }
+  F.busy = false;
+}
+
+// ---------- Vila ----------
+function villa() {
+  if (!H.d) return `<section class="screen"><h1 class="title">Vila</h1>${wait()}</section>`;
+  const s = set(), feeds = H.d.feeds, bad = feeds.filter((f) => !f.ok).length, n = H.d.units.filter((u) => u.id !== 'villa').length;
+  const filled = [s.wifiName, s.phone, s.map, s.arrivalRo, s.rulesRo, s.tipsRo].filter(Boolean).length, clean = toClean().length, open = H.d.tasks.filter((x) => !x.done).length;
+  const it = (act, ico, t, sub, warn) => `<button class="nav1" data-act="${act}"><i>${ico}</i><span><b>${t}</b><em class="${warn ? 'w' : ''}">${sub}</em></span>${ICO.right}</button>`;
+  return `<section class="screen"><h1 class="title">Vila</h1>
+    <div class="card soft navs">
+      ${it('tasks', ICO.broom, 'Curățenie și treburi', [clean ? many(clean, 'cameră de curățat', 'camere de curățat') : '', open ? many(open, 'treabă', 'treburi') : ''].filter(Boolean).join(', ') || 'totul e gata', clean)}
+      ${it('guests', ICO.people, 'Pagina turiștilor', filled === 6 ? 'completă' : `completată ${filled} din 6`, !filled)}
+      ${it('auto', ICO.clock, 'Încălzire automată', s.auto ? `pornită: ${app.fmt(s.comfort)}° cu oaspeți, ${app.fmt(s.eco)}° gol` : 'oprită')}
+    </div>
+    <div class="card soft navs">
+      ${it('rooms', ICO.bed, 'Camere', n ? many(n, 'cameră', 'camere') + ' și toată vila' : 'doar toată vila')}
+      ${it('calendars', ICO.link, 'Booking și Airbnb', bad ? 'un calendar nu se citește' : feeds.length ? many(feeds.length, 'calendar legat', 'calendare legate') : 'nelegate', bad)}
+      ${it('money', ICO.money, 'Bani și ocupare', 'încasări, nopți, resturi de plată')}
+      ${it('settings', ICO.gear, 'Setări și cont', 'alerte, scenarii, limita de 23,5°')}
+    </div></section>`;
+}
+
+function rooms() {
+  return `<section class="screen">${head('Camere', 'villa', `<button class="addbtn" data-act="v:unit">${ICO.plus}<span>Adaugă</span></button>`)}
+    <p class="muted small">O rezervare pe toată vila ocupă și camerele ei.</p>
+    ${H.d.units.map((u) => `<button class="bk soft" data-act="v:unit" data-id="${u.id}"><span class="g-main"><b>${esc(u.name)}</b><span>${u.zones.length ? u.zones.map(app.zoneLabel).map(esc).join(', ') : 'fără termostat'}${u.id !== 'villa' && !u.inVilla ? ' · separat de vilă' : ''}</span></span><span class="g-when">${u.price ? `<b>${lei(u.price)}</b>pe noapte` : ''}${u.cap ? `${u.price ? ' · ' : ''}${u.cap} pers.` : ''}</span></button>`).join('')}</section>`;
+}
+function openUnit(id) {
+  F.u = id ? JSON.parse(JSON.stringify(unit(id))) : { name: '', zones: [], inVilla: true, feeds: [] };
+  drawUnit(); $sheet.hidden = false; document.body.classList.add('locked');
+}
+function drawUnit() {
+  const u = F.u, villa_ = u.id === 'villa';
+  $sheet.innerHTML = `<div class="shade" data-act="v:close"></div><form class="sheet" id="uform" novalidate>
+    <div class="row between sh-head"><h2 class="title">${u.id ? esc(u.name) : 'Cameră nouă'}</h2><button type="button" class="iconbtn soft" data-act="v:close" aria-label="Închide">${ICO.x}</button></div>
+    ${inp('name', 'Nume', u.name, 'maxlength="40" placeholder="de exemplu Camera 1"')}
+    <div class="field"><span>Termostatul care o încălzește</span><div class="row wrap">${app.state.zones.map((z) => `<button type="button" class="pick ${u.zones.includes(z.code) ? 'on' : ''}" aria-pressed="${u.zones.includes(z.code)}" data-zone="${esc(z.code)}">${esc(z.label)}</button>`).join('')}</div></div>
+    <div class="two">${inp('price', 'Preț pe noapte (lei)', u.price, 'type="number" inputmode="decimal" min="0"')}${inp('cap', 'Locuri', u.cap, 'type="number" inputmode="numeric" min="1"')}</div>
+    ${villa_ ? '' : `<div class="setrow"><span>Intră în „Toată vila”<em class="small muted">Oprește pentru o clădire închiriată separat.</em></span>${sw(u.inVilla, 'v:uin', 'Intră în toată vila')}</div>`}
+    <div class="sh-foot">${u.id && !villa_ ? '<button type="button" class="ghost danger" data-act="v:udel">Șterge</button>' : ''}<button class="primary" type="submit">Salvează</button></div></form>`;
+}
+
+function calendars() {
+  const st = (u, s) => H.d.feeds.find((f) => f.unit === u.id && f.source === s);
+  const one = (u) => `<details class="card soft calbox" ${u.feeds.length || H.d.units.length === 1 ? 'open' : ''}><summary><b>${esc(u.name)}</b><em>${u.feeds.length ? u.feeds.map((f) => (SRC[f.source] || SRC.altul)[0]).join(', ') : 'nelegată'}</em></summary><form class="cal" data-unit="${u.id}">
+    ${['booking', 'airbnb'].map((s) => { const f = u.feeds.find((x) => x.source === s), k = st(u, s); return `<div class="calsrc"><b style="color:${SRC[s][1]}">${SRC[s][0]}</b>
+      <label class="field"><span>Linkul lor, pus aici</span><input name="${s}" type="url" inputmode="url" autocomplete="off" placeholder="https://…" value="${esc(f ? f.url : '')}"></label>
+      ${k ? `<p class="small ${k.ok ? 'muted' : 'error'}">${k.ok ? `Citit la ${new Date(k.at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}, ${many(k.n, 'rezervare', 'rezervări')}` : `Nu se citește: ${esc(k.error)}`}</p>` : ''}
+      <button type="button" class="chipbtn soft" data-act="v:copy" data-t="${esc(`${salus.SERVICE}/ical/${u.ical}.ics?fara=${s}`)}">Copiază linkul nostru pentru ${SRC[s][0]}</button></div>`; }).join('')}
+    <button class="ghost wide" type="submit">Salvează</button></form></details>`;
+  return `<section class="screen">${head('Booking și Airbnb', 'villa', `<button class="chipbtn soft" data-act="v:sync">Citește acum</button>`)}
+    <div class="card soft"><p>Pentru fiecare cameră faci schimb de linkuri, o singură dată:</p><ol><li>În Booking sau Airbnb, la calendarul camerei, caută „Sincronizează calendarele” și exportă. Linkul primit îl pui aici.</li><li>Copiezi linkul nostru și îl imporți acolo.</li></ol><p class="small muted">Noi citim calendarele la 30 de minute. Booking și Airbnb le citesc pe ale noastre mai rar, uneori după câteva ore.</p></div>
+    ${H.d.units.map(one).join('')}</section>`;
+}
+
+function guests() {
+  const s = set(), ta = (k, l, ph) => `<label class="field"><span>${l}</span><textarea name="${k}" rows="3" placeholder="${esc(ph || '')}">${esc(s[k])}</textarea></label>`;
+  return `<section class="screen">${head('Pagina turiștilor', 'villa')}
+    <p class="muted">Fiecare rezervare are linkul ei. Parola Wi-Fi și căldura apar doar în timpul sejurului.</p>
+    <form id="gform" class="stack">
+      <div class="card soft stack"><h2 class="h">Wi-Fi și contact</h2><div class="two">${inp('wifiName', 'Rețeaua Wi-Fi', s.wifiName, 'autocomplete="off"')}${inp('wifiPass', 'Parola Wi-Fi', s.wifiPass, 'autocomplete="off"')}</div>${inp('phone', 'Telefonul gazdei', s.phone, 'type="tel"')}${inp('map', 'Link Google Maps', s.map, 'type="url" placeholder="https://maps.app.goo.gl/…"')}</div>
+      <div class="card soft stack"><h2 class="h">În română</h2>${ta('arrivalRo', 'Cum se ajunge', 'Drumul, parcarea, unde e cheia')}${ta('rulesRo', 'Regulile casei', 'Liniște după 22, fumatul doar afară')}${ta('tipsRo', 'Recomandări în zonă', 'Restaurante, trasee, pârtii')}</div>
+      <div class="card soft stack"><h2 class="h">În engleză</h2><p class="small muted">Dacă lași gol, apare textul în română.</p>${ta('arrivalEn', 'Cum se ajunge')}${ta('rulesEn', 'Regulile casei')}${ta('tipsEn', 'Recomandări în zonă')}</div>
+      <button class="primary" type="submit">Salvează</button>
+    </form>
+    <div class="card soft"><div class="setrow"><span>Turiștii pot regla căldura<em class="small muted">Între ${app.fmt(s.guestMin)}° și 23,5°, doar în zona lor.</em></span>${sw(s.guestHeat, 'v:gheat', 'Turiștii pot regla căldura')}</div></div>
+  </section>`;
+}
+
+const stepper = (k, label, v, d, sub = '') => `<div class="setrow"><span>${label}${sub ? `<em class="small muted">${sub}</em>` : ''}</span><div class="mini"><button data-act="v:step" data-k="${k}" data-d="-${d}" aria-label="Scade">−</button><b>${v}</b><button data-act="v:step" data-k="${k}" data-d="${d}" aria-label="Crește">+</button></div></div>`;
+function auto() {
+  const s = set();
+  return `<section class="screen">${head('Încălzire automată', 'villa')}
+    <div class="card soft"><div class="setrow"><span><b>${s.auto ? 'Pornită' : 'Oprită'}</b><em class="small muted">Urmează rezervările. Ce schimbi de mână rămâne până la următoarea sosire sau plecare.</em></span>${sw(s.auto, 'v:auto', 'Încălzire automată')}</div></div>
+    <div class="card soft">${stepper('comfort', 'Cu oaspeți', app.fmt(s.comfort) + '°', 0.5)}${stepper('eco', 'Casa goală', app.fmt(s.eco) + '°', 0.5)}${stepper('preheatH', 'Pornește înainte de sosire', s.preheatH + ' h', 1, `La o sosire la ${s.checkin}, de la ${hm(s.checkin, -s.preheatH)}.`)}</div>
+    <div class="card soft"><div class="setrow"><span>Sosirea, de la</span><input class="time" type="time" value="${s.checkin}" data-time="checkin" aria-label="Ora sosirii"></div><div class="setrow"><span>Plecarea, până la</span><input class="time" type="time" value="${s.checkout}" data-time="checkout" aria-label="Ora plecării"></div></div>
+    <div class="card soft"><h2 class="h">Zone comune</h2><p class="small muted">Se încălzesc la orice rezervare de cameră, de exemplu sufrageria.</p><div class="row wrap" style="margin-top:10px">${app.state.zones.map((z) => `<button class="pick ${s.common.includes(z.code) ? 'on' : ''}" aria-pressed="${s.common.includes(z.code)}" data-act="v:common" data-z="${esc(z.code)}">${esc(z.label)}</button>`).join('')}</div></div>
+    ${H.d.autoError ? `<p class="error">${esc(H.d.autoError)}</p>` : ''}
+    ${H.d.autoEvents.length ? `<div class="card soft"><h2 class="h">Ce a făcut</h2>${H.d.autoEvents.map((e) => `<div class="ev"><span><b>${esc(app.zoneLabel(e.zone))}</b> ${app.fmt(e.from_t)}° → ${app.fmt(e.to_t)}°<em>${e.state === 'on' ? `pentru ${esc(e.who || 'sosire')}` : 'după plecare'}</em></span><span class="small muted">${new Date(e.ts).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('')}</div>` : ''}</section>`;
+}
+const hm = (t, h) => { const [a, b] = t.split(':').map(Number), m = (((a * 60 + b + h * 60) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}${a * 60 + b + h * 60 < 0 ? ' din ajun' : ''}`; };
+export function autoCard() {
+  if (!H.d) return '';
+  return `<button class="nav1 soft autoc" data-act="auto"><i>${ICO.clock}</i><span><b>Încălzire automată</b><em>${set().auto ? `pornită, după rezervări` : 'oprită'}</em></span>${ICO.right}</button>`;
+}
+
+function tasks() {
+  const clean = toClean(), open = H.d.tasks.filter((x) => !x.done), done = H.d.tasks.filter((x) => x.done).slice(-10).reverse();
+  return `<section class="screen">${head('Curățenie și treburi', 'villa', `<button class="addbtn" data-act="v:task">${ICO.plus}<span>Adaugă</span></button>`)}
+    <div class="card soft"><h2 class="h">Camere de curățat</h2>${clean.length ? clean.map((b) => `<div class="todo"><button class="tick" data-act="v:cleaned" data-id="${b.id}" aria-label="Gata: ${esc(uname(b.unit))}"></button><span><b>${esc(uname(b.unit))}</b><em>a plecat ${esc(who(b))}, ${dm(b.end)}${nextIn(b.unit)}</em></span></div>`).join('') : '<p class="muted">Toate sunt curate.</p>'}</div>
+    <div class="card soft"><h2 class="h">Treburi</h2>${open.length ? open.map(todo).join('') : '<p class="muted">Nimic de făcut.</p>'}</div>
+    ${done.length ? `<div class="card soft"><h2 class="h">Făcute</h2>${done.map(todo).join('')}</div>` : ''}</section>`;
+}
+function nextIn(u) { const n = live().filter((b) => b.type !== 'block' && b.end > today() && overlaps({ unit: u, start: today(), end: addDays(today(), 60) }, b, H.d.units) && b.start >= today())[0]; return n ? ` · următorii vin ${n.start === today() ? 'azi' : n.start === addDays(today(), 1) ? 'mâine' : dm(n.start)}` : ''; }
+function openTask() {
+  $sheet.innerHTML = `<div class="shade" data-act="v:close"></div><form class="sheet" id="tform" novalidate><div class="row between sh-head"><h2 class="title">Treabă nouă</h2><button type="button" class="iconbtn soft" data-act="v:close" aria-label="Închide">${ICO.x}</button></div>
+    ${inp('text', 'Ce e de făcut', '', 'maxlength="300" autocomplete="off"')}
+    <div class="two"><label class="field"><span>Unde</span><select name="unit"><option value="">Oriunde</option>${H.d.units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>${inp('due', 'Până când', '', 'type="date"')}</div>
+    <div class="sh-foot"><button class="primary" type="submit">Adaugă</button></div></form>`;
+  $sheet.hidden = false; document.body.classList.add('locked'); $sheet.querySelector('input').focus();
+}
+
+function money() {
+  const years = [...new Set([today().slice(0, 4), ...live().map((b) => b.start.slice(0, 4))])].sort(), y = H.year && years.includes(H.year) ? H.year : today().slice(0, 4);
+  const stays = live().filter((b) => b.type === 'stay'), of = stays.filter((b) => b.start.startsWith(y)), months = Array(12).fill(0), by = {};
+  for (const b of of) { months[Number(b.start.slice(5, 7)) - 1] += b.price || 0; const k = by[b.source] || (by[b.source] = { n: 0, s: 0 }); k.n++; k.s += b.price || 0; }
+  const taken = new Set(); for (const b of stays) for (let d = b.start; d < b.end; d = addDays(d, 1)) if (d.startsWith(y)) taken.add(d);
+  const total = months.reduce((a, b) => a + b, 0), max = Math.max(...months, 1), len = nights(`${y}-01-01`, `${Number(y) + 1}-01-01`);
+  const due = stays.filter((b) => (b.price || 0) > (b.paid || 0) && b.start >= addDays(today(), -60));
+  return `<section class="screen">${head('Bani și ocupare', 'villa')}
+    ${years.length > 1 ? `<div class="seg grow">${years.map((x) => `<button data-act="v:year" data-y="${x}" class="${x === y ? 'active' : ''}">${x}</button>`).join('')}</div>` : ''}
+    <div class="card soft"><div class="kpis"><div><b>${Math.round(total).toLocaleString('ro-RO')}</b><span>lei din rezervări</span></div><div><b>${taken.size}</b><span>nopți cu turiști</span></div><div><b>${Math.round(taken.size / len * 100)}%</b><span>din nopțile anului</span></div></div>
+      ${total ? `<div class="mbars" role="img" aria-label="Lei pe lună">${months.map((v, i) => `<span><i style="height:${(v / max * 100).toFixed(1)}%"></i><em>${'IFMAMIIASOND'[i]}</em></span>`).join('')}</div><p class="small muted center">Luna sosirii. Cea mai bună: ${lei(max)}.</p>` : '<p class="muted center" style="margin-top:12px">Pune prețul la rezervări și apar încasările pe luni.</p>'}</div>
+    ${of.length ? `<div class="card soft"><h2 class="h">De unde vin</h2>${Object.entries(by).sort((a, b) => b[1].s - a[1].s || b[1].n - a[1].n).map(([k, v]) => `<div class="ev"><span class="row" style="gap:8px"><i class="swatch" style="background:${SRC[k][1]}"></i><b>${SRC[k][0]}</b></span><span>${many(v.n, 'rezervare', 'rezervări')}${v.s ? ` · ${lei(v.s)}` : ''}</span></div>`).join('')}</div>` : ''}
+    ${due.length ? `<div class="card soft"><h2 class="h">De încasat</h2>${due.map((b) => `<button class="ev" data-act="v:book" data-id="${b.id}"><span><b>${esc(who(b))}</b><em>${dm(b.start)} – ${dm(b.end)}</em></span><b>${lei((b.price || 0) - (b.paid || 0))}</b></button>`).join('')}</div>` : ''}</section>`;
+}
+
+// ---------- Lumini ----------
+function lights() {
+  const L = H.lights, on = L && L.live;
+  const bars = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--h:${[38, 62, 84, 100, 76, 52, 52, 76, 100, 84, 62, 38][i]}%"></i>`);
+  return `<section class="screen"><h1 class="title">Lumini</h1>
+    <button class="wall soft ${on ? 'on' : ''}" data-act="v:lights" aria-label="Deschide Light Studio"><span class="bars">${bars.slice(0, 6).join('')}</span><span class="hearth"></span><span class="bars">${bars.slice(6).join('')}</span></button>
+    <div class="card soft stack"><p><b>${!L ? 'Light Studio' : on ? 'Luminile sunt pornite' : L.other ? `Luminile sunt comandate de ${esc(L.other)}` : 'Luminile sunt oprite'}</b></p>
+      <p class="small muted">Peretele, proiectoarele, boxa și șemineul. Merg când telefonul e pe Wi-Fi-ul vilei.</p>
+      <button class="primary" data-act="v:lights">Deschide Light Studio</button>${on ? '<button class="ghost" data-act="v:lightsoff">Stinge tot</button>' : ''}</div>
+    ${app.isNative() ? '' : '<p class="small muted center">Luminile se pot porni doar din aplicația de pe telefon.</p>'}
+  </section>`;
+}
+async function lightState() { if (!app.isNative()) return; try { H.lights = await Lights.status(); } catch { H.lights = null; } app.render(); }
+
+export function alertsCard() {
+  if (!app.isNative()) return '';
+  return `<div class="card soft"><div class="setrow"><span>Alerte pe telefon<em class="small muted">Îngheț, termostat fără semnal, cereri, sosiri. Verific cam la 15–30 de minute.</em></span>${sw(H.alertsOn, 'v:alerts', 'Alerte pe telefon')}</div></div>`;
+}
+export function opened(tab) { if (tab === 'lights') lightState(); if (tab === 'settings' && app.isNative()) app.widget.alertsState().then((r) => { H.alertsOn = r.on; app.render(); }).catch(() => {}); if (['home', 'bookings', 'villa'].includes(tab)) load(true); }
+export function view(v) {
+  if (v === 'lights') return lights();
+  const f = { bookings, villa, rooms, calendars, guests, auto, tasks, money }[v];
+  if (!f) return null;
+  return H.d || v === 'bookings' || v === 'villa' ? f() : `<section class="screen">${head('Vila', 'villa')}${wait()}</section>`;
+}
+// Keeps the calendar where it was scrolled when the page is drawn again.
+export function keepScroll() { const el = document.querySelector('[data-keep]'), x = el ? el.scrollLeft : null; return () => { const n = document.querySelector('[data-keep]'); if (n && x != null) n.scrollLeft = x; }; }
+
+// ---------- events ----------
+const sure = (() => { let last = ''; let t = 0; return (key, msg) => { if (last === key && Date.now() - t < 5000) { last = ''; return true; } last = key; t = Date.now(); app.toast(msg); return false; }; })();
+let stepT, stepV = {};
+export function click(act, el) {
+  if (act === 'lights' && !app.isNative()) return false;
+  if (!act.startsWith('v:')) return false;
+  const id = el.dataset.id;
+  if (act === 'v:reload') { H.at = 0; load(); }
+  else if (!H.d && !/^v:(lights|lightsoff|alerts|close)$/.test(act)) { /* still loading */ }
+  else if (act === 'v:book') { if (H.d.bookings.some((b) => b.id === id)) openBooking(id); }
+  else if (act === 'v:new') openBooking(null, el.dataset.start ? { unit: el.dataset.unit, start: el.dataset.start, end: addDays(el.dataset.start, 1) } : {});
+  else if (act === 'v:close') closeSheet();
+  else if (act === 'v:month') { const n = Number(el.dataset.n); H.month = n ? addDays(H.month || addDays(today(), -3), n) : null; const s = document.querySelector('.tl'); if (s) s.scrollLeft = 0; app.render(); }
+  else if (act === 'v:past') { H.past = !!el.dataset.v; app.render(); }
+  else if (act === 'v:year') { H.year = el.dataset.y; app.render(); }
+  else if (act === 'v:accept') { openBooking(id); saveBooking(); }
+  else if (act === 'v:refuse') { if (sure('r' + id, 'Apasă încă o dată ca să refuzi cererea.')) post('/booking/delete', { id }, 'Cerere refuzată. Nu i-am trimis niciun mesaj.'); }
+  else if (act === 'v:cleaned') { const b = H.d.bookings.find((x) => x.id === id); app.vibrate(15); Promise.all(live().filter((x) => x.unit === b.unit && !x.cleaned && x.type !== 'block' && leaveAt(x, set()) <= Date.now() && x.end >= addDays(today(), -14)).map((x) => post('/booking', { id: x.id, cleaned: true }))).then(() => app.toast(`${uname(b.unit)}: curată.`)); }
+  else if (act === 'v:taskdone') { app.vibrate(15); post('/task', { id, done: !!el.dataset.on }); }
+  else if (act === 'v:task') openTask();
+  else if (act === 'v:unit') openUnit(id);
+  else if (act === 'v:uin') { keepUnit(); F.u.inVilla = !F.u.inVilla; drawUnit(); }
+  else if (act === 'v:udel') { if (sure('u' + F.u.id, 'Apasă încă o dată ca să ștergi camera.')) post('/unit/delete', { id: F.u.id }, 'Camera a fost ștearsă.').then((r) => r && closeSheet()); }
+  else if (act === 'v:del') { if (sure('b' + F.b.id, 'Apasă încă o dată ca să ștergi rezervarea.')) post('/booking/delete', { id: F.b.id }, 'Rezervare ștearsă.').then((r) => r && closeSheet()); }
+  else if (act === 'v:qr') { readForm(); F.qr = !F.qr; drawBooking(); }
+  else if (act === 'v:newlink') { if (sure('l' + F.b.id, 'Apasă încă o dată: linkul trimis nu va mai merge.')) { readForm(); post('/booking/link', { id: F.b.id }, 'Link nou.').then((r) => { if (r && F.b) { F.b.token = H.d.bookings.find((b) => b.id === F.b.id).token; drawBooking(); } }); } }
+  else if (act === 'v:copy') Clipboard.write({ string: el.dataset.t }).then(() => app.toast('Link copiat.'), () => app.toast('Nu s-a putut copia.'));
+  else if (act === 'v:share') Share.share({ title: 'GeoVila', url: guestUrl(F.b) }).catch(() => {});
+  else if (act === 'v:sync') { app.toast('Citesc calendarele…'); post('/sync', {}, 'Calendarele sunt la zi.'); }
+  else if (act === 'v:auto') post('/settings', { auto: !set().auto }, set().auto ? 'Încălzirea automată e oprită.' : 'Încălzirea automată e pornită.');
+  else if (act === 'v:gheat') { const on = !set().guestHeat; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); salus.house('/settings', { guestHeat: on }).then((r) => take(r.house), () => { el.classList.toggle('on', !on); app.toast('Nu s-a salvat.'); }); }
+  else if (act === 'v:common') { const z = el.dataset.z, c = set().common; post('/settings', { common: c.includes(z) ? c.filter((x) => x !== z) : [...c, z] }); }
+  else if (act === 'v:step') {
+    const k = el.dataset.k, lim = { comfort: [15, 23.5], eco: [5, 18], preheatH: [0, 48] }[k];
+    set()[k] = stepV[k] = Math.min(lim[1], Math.max(lim[0], set()[k] + Number(el.dataset.d))); app.vibrate(8); app.render(true);
+    clearTimeout(stepT); stepT = setTimeout(() => { const v = stepV; stepV = {}; post('/settings', v); }, 900);
+  } else if (act === 'v:lights') { if (app.isNative()) Lights.open().catch((e) => app.toast(e.message || 'Light Studio nu s-a deschis.')); else app.toast('Luminile merg doar din aplicația de pe telefon.'); }
+  else if (act === 'v:lightsoff') Lights.stop().then(() => { app.toast('Luminile se sting.'); setTimeout(lightState, 800); }).catch(() => {});
+  else if (act === 'v:alerts') app.widget.alerts({ on: !H.alertsOn }).then((r) => { H.alertsOn = r.on; if (!r.on && r.denied) app.toast('Android nu a dat voie. Pornește notificările pentru GeoVila din setările telefonului.'); app.render(); }).catch((e) => app.toast(e.message));
+  return true;
+}
+function keepUnit() { for (const el of $sheet.querySelectorAll('[name]')) F.u[el.name] = el.value; }
+
+$sheet.addEventListener('click', (ev) => {
+  const s = ev.target.closest('[data-set]'), z = ev.target.closest('[data-zone]'), a = ev.target.closest('[data-act]');
+  if (s) { readForm(); F.b[s.dataset.set] = s.dataset.v; F.clash = null; drawBooking(); }
+  else if (z) { const c = z.dataset.zone; F.u.zones = F.u.zones.includes(c) ? F.u.zones.filter((x) => x !== c) : [...F.u.zones, c]; z.classList.toggle('on'); z.setAttribute('aria-pressed', F.u.zones.includes(c)); }
+  else if (a) click(a.dataset.act, a);
+});
+$sheet.addEventListener('change', (ev) => {
+  const el = ev.target; if (!F.b || !['start', 'end', 'unit'].includes(el.name)) return;
+  const was = F.b.start && F.b.end ? nights(F.b.start, F.b.end) : 1, oldSum = autoPrice(F.b), priced = $sheet.querySelector('[name=price]');
+  readForm(); F.clash = null;
+  if (el.name === 'start' && F.b.start && (!F.b.end || F.b.end <= F.b.start)) F.b.end = addDays(F.b.start, Math.max(1, was));
+  // The suggested price follows the dates until another one is typed.
+  if (!F.b.id && priced && (priced.value === '' || Number(priced.value) === oldSum)) F.b.price = autoPrice(F.b) ?? '';
+  drawBooking();
+});
+const autoPrice = (b) => { const u = unit(b.unit), n = b.start && b.end ? nights(b.start, b.end) : 0; return u && u.price && n > 0 ? u.price * n : null; };
+document.addEventListener('submit', async (ev) => {
+  const f = ev.target, v = () => Object.fromEntries([...f.querySelectorAll('[name]')].map((x) => [x.name, x.value]));
+  if (f.id === 'bform') { ev.preventDefault(); readForm(); saveBooking(F.b.status === 'cancelled' ? { status: 'cancelled' } : {}); }
+  else if (f.id === 'uform') { ev.preventDefault(); keepUnit(); if (await post('/unit', F.u, 'Salvat.')) closeSheet(); }
+  else if (f.id === 'tform') { ev.preventDefault(); if (await post('/task', v(), 'Adăugat.')) closeSheet(); }
+  else if (f.id === 'gform') { ev.preventDefault(); document.activeElement.blur(); await post('/settings', v(), 'Salvat. Turiștii văd imediat.'); }
+  else if (f.classList.contains('cal')) {
+    ev.preventDefault(); const u = unit(f.dataset.unit), x = v(); document.activeElement.blur();
+    const feeds = [...u.feeds.filter((y) => !(y.source in x)), ...Object.entries(x).filter(([, url]) => url.trim()).map(([source, url]) => ({ source, url: url.trim() }))];
+    if (await post('/unit', { ...u, feeds })) post('/sync', {}, 'Salvat. Am citit calendarele.');
+  }
+});
+document.addEventListener('change', (ev) => { const k = ev.target.dataset && ev.target.dataset.time; if (k && ev.target.value) post('/settings', { [k]: ev.target.value }, 'Salvat.'); });

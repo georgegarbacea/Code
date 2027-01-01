@@ -1,0 +1,24 @@
+{
+  "name": "geovila-app",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=iife --target=es2020 --minify --define:global=globalThis --outfile=www/app.js",
+    "test": "node test/sigv4.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "amazon-cognito-identity-js": "^6.3.12",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "@capacitor/clipboard": "^7.0.0",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "aws4": "^1.13.2",
+    "esbuild": "^0.24.0"
+  }
+}

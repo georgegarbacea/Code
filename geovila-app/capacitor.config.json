@@ -1,0 +1,14 @@
+{
+  "appId": "ro.geovila.app",
+  "appName": "GeoVila",
+  "webDir": "www",
+  "backgroundColor": "#0A111D",
+  "android": {
+    "backgroundColor": "#0A111D"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}
