@@ -10,9 +10,11 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import ro.geovila.lightstudio.core.Mode
+import ro.geovila.lightstudio.core.QuickFx
 import ro.geovila.lightstudio.core.SlowMood
 import ro.geovila.lightstudio.ui.MainActivity
 import ro.geovila.lightstudio.ui.onSync2
+import kotlin.math.pow
 
 /**
  * Light Studio as a part of the GeoVila app.  GeoVila shows what the lights do and commands them from its own pages
@@ -69,6 +71,24 @@ object Embed {
     }
 
     /**
+     * The wall as it is lit at this moment: [ROWS] heights of the 12 profiles from the top down, as the eye sees them, one byte
+     * for each colour; and the two heads, each with its colour and its light.  Only while the lights run: asked 20 times a second.
+     */
+    fun frame(): JSONObject {
+        if (!ShowController.live) return JSONObject()
+        ShowController.watch()
+        val f = ShowController.frame.value; val rows = f.rows; val d = f.leds; val b = ByteArray(12 * ROWS * 3); var n = 0
+        for (r in ROWS - 1 downTo 0) { val from = r * rows / ROWS; val to = maxOf(from + 1, (r + 1) * rows / ROWS)
+            for (c in 0 until 12) for (ch in 0..2) { var v = 0f; for (q in from until to) v += d.getOrElse((c * rows + q) * 3 + ch) { 0f }
+                b[n++] = ((v / (to - from)).coerceIn(0f, 1f).pow(0.45f) * 255f).toInt().toByte() } }
+        val o = JSONObject().put("wall", android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP))
+        if (ShowController.config.value.fixtures.isNotEmpty()) o.put("heads", JSONArray().apply { for (h in f.heads) put(JSONObject().put("c", "#%06X".format(h.rgb and 0xFFFFFF)).put("l", (h.dimmer.coerceIn(0f, 1f) * 100).toInt())) })
+        f.quick?.let { o.put("quick", it.name) }
+        return o
+    }
+    private const val ROWS = 14
+
+    /**
      * One thing to do.  False: it cannot be done from here, because Android has to ask something first (the microphone, the
      * sound of the phone); GeoVila then opens the page of the lights, which asks and starts.
      */
@@ -78,6 +98,7 @@ object Embed {
             "stop" -> if (ShowController.live) ShowController.requestStop(context)
             "dark" -> ShowController.blackout(value == "1")
             "bright" -> value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { v -> ShowController.setState { it.copy(brightness = v.coerceIn(0.05f, 1f)) } }
+            "quick" -> QuickFx.entries.firstOrNull { it.name == value }?.takeIf { ShowController.live }?.let { ShowController.quickFx(it) }
             "day" -> ShowController.setState { it.copy(day = value == "1") }
             "volume" -> value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { Speaker.setVolume(context, Math.round(it.coerceIn(0f, 1f) * Speaker.maxVolume(context))) }
             "louder" -> value.toIntOrNull()?.let { Speaker.setVolume(context, (Speaker.volume(context) + it.coerceIn(-3, 3)).coerceIn(0, Speaker.maxVolume(context))) }

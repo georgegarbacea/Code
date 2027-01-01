@@ -135,7 +135,12 @@ object ShowController {
     private var link: ArtNetLink? = null
     @Volatile private var analyzer = AudioAnalyzer(44100, 512).also { it.adaptive = false }
     @Volatile private var engineThread: Thread? = null
-    @Volatile private var uiVisible = false
+    @Volatile private var pageVisible = false
+    @Volatile private var watchedAt = -10_000L
+    /** Is somebody looking: a page of this app, or the wall in the GeoVila app (see [watch]). */
+    private val uiVisible: Boolean get() = pageVisible || android.os.SystemClock.elapsedRealtime() - watchedAt < 1500L
+    /** The picture of the wall is being shown outside the pages of this app: it is kept fresh as long as it is asked for. */
+    fun watch() { watchedAt = android.os.SystemClock.elapsedRealtime(); ensureEngine() }
     @Volatile var live = false; private set
     @Volatile private var micThread: Thread? = null
     @Volatile private var micState = "oprit"
@@ -408,7 +413,7 @@ object ShowController {
     fun leaveAdmin() { if (!adminRemembered.value || config.value.guestMode) adminUnlocked.value = false }
 
     // ------------------------------------------------------------------ lifecycle
-    fun onUiVisible(visible: Boolean) { uiVisible = visible; if (visible) ensureEngine() }
+    fun onUiVisible(visible: Boolean) { pageVisible = visible; if (visible) ensureEngine() }
 
     /** Another beginning for every evening: the shows chosen by the phone do not repeat the order of yesterday. */
     private fun evening() = (System.currentTimeMillis() / 1000L % 1_000_000L).toInt()
