@@ -108,6 +108,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
     private var pulseAge = 9f; private var pulseV = 0f; private var pulseN = 0; private var openShut = 0f
     private fun pulse(): Float = pulseV * (if (pulseAge < 0.03f) smoothstep(0f, 0.03f, pulseAge) else if (pulseAge < 0.09f) 1f else exp(-(pulseAge - 0.09f) / 0.085f))
     private fun shutter(mix: Frame) { val s = openShut * k; if (s < 0.01f) return; val p = pulse(); val low = lerp(SHUT, SHUT_DAY, day); val f = lerp(lerp(1f, low + (1.2f - low) * p, s), 1f, release.open); for (i in mix.d.indices) mix.d[i] = (mix.d[i] * f).coerceAtMost(max(1f, mix.d[i])) }
+    /** What is seen while the song holds its breath, instead of the dark alone; only with Super Sync AI. */
+    val rest = PauseShow(g, (seed + 53).toInt()); private var restW = 0f
     /** The stroke of the bass as the wall shows it, 0..1; the heads swell and sink with the very same one. */
     private fun bassBeat() = smoothstep(0.35f, 0.95f, bassF).let { 0.5f + 0.5f * it } * envelope(bassAge, lerp(0.045f, 0.075f, lull), 0.05f, 0.34f)
     /** 0..1: the room is bright ([Daylight]). */
@@ -682,6 +684,9 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         if (plan != null || storm || climbK > 0.3f || last.silent) relay.stop()
         relay.step(dt, clock.spb); fun ofHead(s: Int) = rgb[s].let { if (it == 0 || it == WHITE) worn.main else it }
         relay.paint(mix, k * (1f - min(1f, hushed)), ofHead(0), ofHead(1))
+        restW = if (plan != null || storm || last.silent || !set.ai.pauses) 0f else aiK; val n = rest.shown
+        rest.step(dt, if (restW > 0f) min(1f, hushed) else 0f, form.now == Section.PRE_DROP || t - gaspAt < 1.1f * clock.spb, last, music, if (aiEar.ok) voiceEar.loud * (0.15f + 0.85f * music.vocalPresence) else voiceEar.loud, clock.spb); if (rest.shown != n) tell("rest", rest.kind.name)
+        rest.paint(mix, k * restW, worn.main, worn.second, worn.accent, 0.9f * top.coerceIn(0f, 1f))
     }
     /** What the music is now, for all layers; it goes on while they are off, so that they can come at once. */
     private fun ai(dt: Float) {
@@ -969,6 +974,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
             // in a soft song a beam comes and goes like a breath, with the voice and with each chord
             if (soft > 0.01f) { val w = v * lerp(1f, (0.5f + 0.75f * sense.voice + 0.2f * chordGlow) * pump, soft); val step = dt * more * lerp(12f, 0.9f, soft); v = w.coerceIn(gentle[s] - 1.4f * step, gentle[s] + step) }; gentle[s] = if (wheelT > 0f && !still) 0f else v.coerceIn(0f, 1f)
             val redUp = 1f + 0.7f * redness(rgb[s]) * (1f - openShut) * (1f - min(1f, hushed)); if (!last.silent) v *= redUp; val sing = 1f + swell * headSing[s]; v = min(max(v, 1f), v * sing)          // a voice makes a beam brighter or fainter, and never lights one that is dark
+            // in a pause that lasts both beams stay in the room, faintly, one breathing in while the other one breathes out
+            if (restW > 0f && rest.kind.calm && !lift && !last.silent && allowedWhite(s)) v = max(v, REST_GLOW * crownLight(rgb[s]) * restW * rest.k * (0.7f + 0.3f * sin(0.8f * t + PI.toFloat() * s)))
             if (relay.on > 0f) v = lerp(v, crownLight(rgb[s]) * (0.05f + 0.95f * relay.head(s)), relay.on)
             val turn2 = byTurns(s); if (release.beam > 0f && allowedWhite(s) && !storm) v = max(v, release.beam * (if (rgb[s] == WHITE) whiteLight else 1f)) else if (turn2 >= 0f && allowedWhite(s)) v = turn2 * crownLight(rgb[s])
             v = if (wheelT > 0f) 0f else (v * veil).coerceIn(0f, 1f); if (turn2 >= 0f) v = min(v, v * beamGuard[s].step(dt, v)) else if (!strobeOk && !racing) v = min(v, v * beamGuard[s].step(dt, v, kept(), rank(), ahead(), soon(), spare = spare())) else if (one) beamGuard[s].pass(dt, v)
@@ -1032,6 +1039,8 @@ class SuperSync2(private val g: Geometry, count: Int = 2, seed: Long = 23) {
         const val CLEAN = 0.65f
         /** The light that may stand behind a thin picture, at most. */
         const val FILL = 0.45f
+        /** The light of a beam while the song rests. */
+        const val REST_GLOW = 0.34f
         /** So much more light a beam has with the strongest voice. */
         const val SING = 0.7f
         const val WHITE = 0xFFFFFF

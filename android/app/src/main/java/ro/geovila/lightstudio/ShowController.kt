@@ -254,10 +254,11 @@ object ShowController {
     val maxDrop = MutableStateFlow(true)
     val ownerPhone = MutableStateFlow(false)
     private fun showPrefs() = app.getSharedPreferences("show", Context.MODE_PRIVATE)
-    fun chooseMax(on: Boolean) { maxDrop.value = on; showPrefs().edit().putBoolean("maxAtDrops", on).apply(); syncMax(on) }
+    /** Whoever asks for them leaves the comfort mode, for they exclude each other. */
+    fun chooseMax(on: Boolean) { maxDrop.value = on; showPrefs().edit().putBoolean("maxAtDrops", on).apply(); if (on && state.value.sync2.ai.comfort) editSync2 { it.copy(ai = it.ai.copy(comfort = false)) }; syncMax(on) }
     fun maxWanted(): Boolean = maxDrop.value && ownerPhone.value && !config.value.guestMode && !state.value.sync2.ai.comfort
     // ---- Super Sync AI: the model listens to the capture that runs anyway, and only while something asks for it
-    private val listener by lazy { AiListener(app) { val st = state.value; live && st.sync2.ai.on && !st.blackout && (st.directed || st.djEffect == "voice_wave" && st.mode == Mode.DJ || st.loungeScene == "voice_wave" && st.mode == Mode.LOUNGE) } }
+    private val listener by lazy { AiListener(app) { val st = state.value; live && st.sync2.ai.on && !st.blackout && (st.directed || st.djEffect == "voice_wave" && st.mode == Mode.DJ || (st.loungeScene == "voice_wave" || st.loungeScene == ro.geovila.lightstudio.core.SlowMood.LISTENER.scene.id) && st.mode == Mode.LOUNGE) } }
     /** One tap between Super Sync AI and Super Sync as it was. */
     fun ai(on: Boolean) { if (on) listener.again(); editSync2 { it.copy(ai = it.ai.copy(on = on)) } }
     fun comfort(on: Boolean) { editSync2 { it.copy(ai = it.ai.copy(comfort = on)) }; syncMax(maxWanted()) }

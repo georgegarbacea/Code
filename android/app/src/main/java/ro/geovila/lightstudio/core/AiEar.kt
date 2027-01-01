@@ -17,6 +17,8 @@ data class AiSettings(
     val voiceLook: String = "",
     /** How far the beams of the heads swell with the voice; 0 = not at all. */
     val heads: Int = 50,
+    /** In the pauses calm pictures ([PauseShow]) instead of the dark alone. */
+    val pauses: Boolean = true,
     /** How softly the strokes come and go. */
     val smooth: Int = 50,
     /** For a long evening: softer strokes, less light at the top, no fast flashes. */

@@ -42,14 +42,17 @@ class LavaWax(g: Geometry) : Effect(g) {
     }
 }
 
-/** The six quiet evenings of the first page.  They hardly move, listen gently to the music, and the heads glide along in the same colours. */
+/** The quiet evenings of the first page.  They hardly move, listen gently to the music, and the heads glide along in the same colours. */
 enum class SlowMood(val label: String, val colours: List<Int>, val scene: ScenePreset) {
     LAVA("Lava lamp", listOf(0xFF5A2A, 0xFF2E7E, 0x7A2BFF), ScenePreset("slow_lava", "🔴", "Lava lamp", "lava_wax", bpm = 60f, slow = true)),
     AURORA("Auroră", listOf(0x16D98A, 0x1FB6E8, 0x5A3BFF), ScenePreset("slow_aurora", "🌌", "Auroră", "northern_lights", bpm = 60f, program = MhProgram.SYM_SWEEP, slow = true)),
     EMBERS("Jar", listOf(0xFFB040, 0xFF5A14, 0xB81C08), ScenePreset("slow_embers", "🔥", "Jar", "carp_embers", bpm = 60f, slow = true)),
     TIDE("Maree", listOf(0x18D0E0, 0x1478D8, 0x123A9A), ScenePreset("slow_tide", "🌊", "Maree", "tide", "ocean", bpm = 60f, program = MhProgram.SYM_SWEEP, slow = true)),
     FIREFLIES("Licurici", listOf(0xD8E05A, 0x5F9A3A, 0x1B4A2A), ScenePreset("slow_fireflies", "✨", "Licurici", "carp_fireflies", bpm = 60f, slow = true)),
-    CANDLE("Lumânare", listOf(0xFFD9A0, 0xF0A24A, 0xC0702A), ScenePreset("slow_candle", "🕯\uFE0F", "Lumânare", "candles", bpm = 60f, program = MhProgram.HOME, slow = true));
+    CANDLE("Lumânare", listOf(0xFFD9A0, 0xF0A24A, 0xC0702A), ScenePreset("slow_candle", "🕯\uFE0F", "Lumânare", "candles", bpm = 60f, program = MhProgram.HOME, slow = true)),
+    LISTENER("🧠 Relax AI", listOf(0x7C5CFF, 0x22D3EE, 0xFF4FA3), ScenePreset("slow_ai", "🧠", "Relax AI", "rest_ai", "rainbow", bpm = 60f, program = MhProgram.SYM_SWEEP, slow = true)),
+    STARS("Cer înstelat", listOf(0x0A1030, 0x3A4FC8, 0xDDE6FF), ScenePreset("slow_stars", "⭐", "Cer înstelat", "rest_stars", "ocean", bpm = 60f, slow = true)),
+    SNOW("Ninsoare", listOf(0xE8F4FF, 0x8CC8F0, 0x2A5A9A), ScenePreset("slow_snow", "❄\uFE0F", "Ninsoare", "rest_snow", "ocean", bpm = 60f, slow = true));
 
     fun on(s: ShowState) = s.mode == Mode.LOUNGE && s.loungeScene == scene.id && !s.blackout
     fun apply(s: ShowState): ShowState = s.copy(mode = Mode.LOUNGE, loungeScene = scene.id, blackout = false, duo = "", headFx = "auto", choreo = "auto", strobe = false, syncMax = false)

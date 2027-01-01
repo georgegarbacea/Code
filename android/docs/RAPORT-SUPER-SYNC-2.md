@@ -1,4 +1,4 @@
-# Super Sync 2.0 – raport de performanță (7.2)
+# Super Sync 2.0 – raport de performanță (7.3)
 
 **Cum s-a măsurat.** Șaptesprezece piese de laborator, cu bătăi, tobe și dropuri știute dinainte, au trecut prin analizorul de sunet și prin motorul
 de lumini adevărat, cadru cu cadru (60 pe secundă), până la culorile fiecărui pixel și la octeții DMX. Se compară momentul în care lumina *pleacă* cu
@@ -833,3 +833,11 @@ Prima încercare doar adăuga lumină. La refrenul din Gaga razele erau deja la 
 | Sandstorm (voce 7 % din timp) | 0,28 → 0,28 | 0,65 → 0,69 | 0,05 → 0,07 |
 
 Drumul headsurilor este același cu și fără voce, iar clipirile rămân la cel mult 3 pe secundă. Efectul e discret la reglajul din mijloc. Nu a fost văzut pe instalația reală.
+
+## 35. Desene în pauze (7.3)
+
+`core/PauseShow.kt`: patru gesturi pentru ultima bătaie dinainte de drop și opt desene liniștite pentru pauzele mai lungi, doar cu AI-ul pornit („Clasic” rămâne cu întuneric). La drop, la clipiri rapide și în liniște nu au efect. Headsurile rămân slab aprinse în pauzele lungi. Aceleași desene sunt și atmosfere lente („Relax AI”, „Cer înstelat”, „Ninsoare”).
+
+Comutatorul clipirilor rapide arăta „oprite” după fiecare oprire a luminilor, deși reporneau la următoarea pornire. Acum arată alegerea proprietarului. Limitele au rămas: cel mult o oră, niciodată în Guest Mode, din telecomandă sau pe un telefon fără PIN.
+
+**Netestat:** versiunea a fost doar compilată și recitită, la cererea proprietarului, care o verifică direct pe instalație. Lumina desenelor și numărul de clipiri nu au fost măsurate.

@@ -67,6 +67,9 @@ fun AiScreen(onBack: () -> Unit) {
                 ChipGroup(listOf("" to "Se schimbă singură") + VoiceShow.Look.entries.map { it.name to it.label }, ai.voiceLook) { v -> edit { it.copy(voiceLook = v) } }
                 Hint(when (ai.voiceLook) { "WAVE" -> "Două linii se deschid și se închid cu vocea și curg de la șemineu spre margini."; "RINGS" -> "Fiecare silabă pornește un val din mijloc, în sus și în jos."; "STRINGS" -> "Fiecare bandă e o coardă care vibrează la altă parte a vocii."; "SPRAY" -> "Fiecare silabă aruncă scântei din mijloc, în sus și în jos."; else -> "La fiecare frază vine alt desen. Notele înalte îl ridică, cele joase îl coboară." })
             }
+            Panel("Pauzele") {
+                ToggleRow("Desene în pauze", "Înainte de drop lumina se strânge, apoi e întuneric o clipă. Dacă pauza ține mai mult, vin desene liniștite, alese după ce se aude. Oprit: doar întuneric.", ai.pauses) { v -> edit { it.copy(pauses = v) } }
+            }
             Panel("Straturile") {
                 Part("Vocea: cât se vede", ai.voiceShow) { v -> edit { it.copy(voiceShow = v) } }; Part("Vocea: cât de ușor o prinde", ai.voice) { v -> edit { it.copy(voice = v) } }
                 Part("Basul, de jos în sus", ai.bass) { v -> edit { it.copy(bass = v) } }; Part("Instrumentele și melodia", ai.instruments) { v -> edit { it.copy(instruments = v) } }; Part("Scânteile de la cinele", ai.highs) { v -> edit { it.copy(highs = v) } }

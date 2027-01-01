@@ -112,10 +112,11 @@ fun HomeScreen(onMore: () -> Unit) {
                     }
                     SyncButton(sync, status.live) { if (!sync) ShowController.superSync2(ShowController.maxWanted()) }
                     if (sync) AiSwitch(st.sync2.ai.on)
-                    // on by default on the owner's phone; out for tonight with one tap, for good in the settings
-                    if (sync && drops && owner && !cfg.guestMode) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (!st.syncMax) "⚡ Clipirile rapide la drop sunt oprite." else "⚡ Clipiri rapide la drop: anunță invitații." + (if (left > 0) " Mai țin $left min." else ""), color = if (st.syncMax) C.warn else C.muted, fontSize = 12.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                        Chip(if (st.syncMax) "Oprește" else "Pornește", false) { ShowController.syncMax(!st.syncMax) }
+                    // on by themselves on the owner's phone, until they are switched off here; after their hour they can be had once more
+                    if (sync && owner && !cfg.guestMode) Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val want = drops && !st.sync2.ai.comfort; val over = want && status.live && !st.syncMax
+                        ToggleRow("⚡ Clipiri rapide la drop", if (!drops) "Oprite. Rămân așa până le pornești tu." else if (!want) "Oprite de Modul confort." else if (over) "S-au oprit singure, după timpul stabilit." else if (left > 0) "Anunță invitații. Mai țin $left min." else "Pornesc singure. Anunță invitații.", want, warn = true) { v -> ShowController.chooseMax(v) }
+                        if (over) Chip("Pornește-le din nou", false) { ShowController.syncMax(true) }
                     }
                     SectionTitle("Atmosfere lente")
                     for (row in SlowMood.entries.chunked(if (wide) 6 else 3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
