@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 1/5] GeoVila 2.2: the lights are commanded from here, and each
+Subject: [PATCH 1/6] GeoVila 2.2: the lights are commanded from here, and each
  of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 2/5] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 2/6] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 3/5] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20page,?=
+Subject: [PATCH 3/6] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20page,?=
  =?UTF-8?q?=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/=20?=
  =?UTF-8?q?+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 4/5] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 4/6] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 5/5] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 5/6] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5513,6 +5513,370 @@ index 14c9dcd..8adcdb1 100644
 +.mood canvas { display: block; width: 100%; height: 58px; margin-bottom: 8px; background: #0B0A0E; } .mood.on { box-shadow: 0 0 0 1px #B58CFF, 0 0 24px rgba(160, 110, 255, .65); }
 +/* what runs also lights up the place around it */
 +.w.live { box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .8), 0 0 24px rgba(var(--t), .6), 0 0 56px rgba(var(--t), .28), inset 0 1px 0 rgba(255, 255, 255, .2); } .w-zones .on { box-shadow: 0 0 16px rgba(255, 150, 60, .85), 0 0 34px rgba(255, 120, 40, .45); }
+-- 
+2.43.0
+
+
+From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 22:08:36 +0000
+Subject: [PATCH 6/6] GeoVila 2.7: the lights page as a remote control (party,
+ relax, more), commands seen at once, a solid bar at the bottom on every phone
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml |  2 +-
+ geovila-app/README.md             |  2 +-
+ geovila-app/package-lock.json     |  4 +-
+ geovila-app/package.json          |  2 +-
+ geovila-app/src/app.js            |  4 +-
+ geovila-app/src/vila.js           | 83 ++++++++++++++++++-------------
+ geovila-app/src/wall.js           | 27 ++++++----
+ geovila-app/www/styles.css        |  7 ++-
+ geovila-app/www/vila.css          | 32 ++++++++----
+ 9 files changed, 98 insertions(+), 65 deletions(-)
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index 5919c41..9abb1fa 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.6.${{ github.run_number }}
++      VERSION: 2.7.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/geovila-app/README.md b/geovila-app/README.md
+index 6047c9f..1cdcbd8 100644
+--- a/geovila-app/README.md
++++ b/geovila-app/README.md
+@@ -7,7 +7,7 @@ O singură aplicație Android pentru vila de la Moieciu de Sus: căldura (Salus)
+ | Azi | câte un widget pentru fiecare: Climate, Light Studio, Șemineu, Boxă, Rezervări, Turiști, De făcut, Bani; alerte și vreme |
+ | Rezervări | calendar pe camere și pe toată vila, cereri de pe site, plăți |
+ | Climate | cele 4 zone cu − și + pe fiecare, toată casa, încălzirea automată, iar mai jos istoricul, pe perioade și pe zone; ce merge acum e portocaliu viu |
+-| Lumini | pornire, atmosferă, lumină; Șemineu, Boxă, Heads și Jocuri se deschid separat, din Light Studio inclus în aplicație; peretele se vede viu, cum luminează acum, iar fiecare atmosferă are efectul ei în mișcare (`www/effects.png`, filmat din efectele reale) |
++| Light Studio | ca o telecomandă: peretele viu, pornire, lumină, zi/noapte; apoi Petrecere (Super Sync, efecte pe loc, muzica), Relaxare (atmosferele, cu efectul real în mișcare, `www/effects.png`), Mai multe (Heads, Șemineu, Boxă, Jocuri, toate reglajele) |
+ | Vila | curățenie, pagina turiștilor, încălzire automată, camere, Booking și Airbnb, bani, setări |
+ 
+ - `src/app.js` căldura și navigarea, `src/vila.js` pensiunea, `src/salus.js` contul Salus și serviciul.
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index 6fde505..3ab6aa1 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.6.0",
++  "version": "2.7.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.6.0",
++      "version": "2.7.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index 7bb3444..5e537b1 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.6.0",
++  "version": "2.7.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index aeb2525..793d054 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.6.0';
++const APP_VERSION = '2.7.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+@@ -957,7 +957,7 @@ function viewNav() {
+   if (!TABS.includes(tabOf(state.view))) return '';
+   const on = tabOf(state.view), n = vila.badges();
+   const b = (act, icon, label) => `<button class="${on === act ? 'active' : ''}" ${on === act ? 'aria-current="page"' : ''} data-act="${act}">${icon}${n[act] ? `<i class="badge">${n[act]}</i>` : ''}<span>${label}</span></button>`;
+-  return `<nav>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
++  return `<i class="navfade" aria-hidden="true"></i><nav><i class="navbg" aria-hidden="true"></i>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
+ }
+ 
+ function viewModal() {
+diff --git a/geovila-app/src/vila.js b/geovila-app/src/vila.js
+index fae9b0d..8d59747 100644
+--- a/geovila-app/src/vila.js
++++ b/geovila-app/src/vila.js
+@@ -441,36 +441,44 @@ function money() {
+ 
+ // ---------- Lumini: the state and the commands here; each page of Light Studio opens by itself ----------
+ // Six moments for right now, under the thumb while the lights are on.
+-const QUICK = [['DROP', 'Drop', 'M5 5l7 6 7-6M5 13l7 6 7-6'], ['WAVE', 'Val', 'M2 9c3-4 6-4 10 0s7 4 10 0M2 16c3-4 6-4 10 0s7 4 10 0'], ['EXPLOSION', 'Explozie', 'M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19'],
+-  ['CONFETTI', 'Confetti', 'M5 6l2 3M13 3l-1 4M20 8l-3 2M9 13l-3 1M17 15l2 3M5 19l1 2M12 20l2-2'], ['FIREWORKS', 'Artificii', 'M12 22v-6M12 3v3M12 10v2M7.500 7.500H5M19 7.500h-2.500M8.800 4.300 7 2.500M15.200 4.300 17 2.500M8.800 10.700 7 12.500M15.200 10.700 17 12.500'], ['FREEZE', 'Îngheață', 'M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17']];
++const QUICK = [['DROP', 'Drop', 'M5 5l7 6 7-6M5 13l7 6 7-6'], ['EXPLOSION', 'Explozie', 'M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19'], ['FIREWORKS', 'Artificii', 'M12 22v-6M12 3v3M12 10v2M7.500 7.500H5M19 7.500h-2.500M8.800 4.300 7 2.500M15.200 4.300 17 2.500M8.800 10.700 7 12.500M15.200 10.700 17 12.500'],
++  ['WAVE', 'Val', 'M2 9c3-4 6-4 10 0s7 4 10 0M2 16c3-4 6-4 10 0s7 4 10 0'], ['CONFETTI', 'Confetti', 'M5 6l2 3M13 3l-1 4M20 8l-3 2M9 13l-3 1M17 15l2 3M5 19l1 2M12 20l2-2'], ['FREEZE', 'Îngheață', 'M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17']];
++const P = (d, w) => I(`<path d="${d}"/>`, w), NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', MOON = 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z', SUN = 'M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z';
++// Like a remote control: the wall with what it does now, on and off and how bright; under it what one wants: a party, a quiet evening, the rest.
+ function lights() {
+-  const L = H.lights, on = !!(L && L.live && !L.dark), song = (id, name, sub, now) => { const is = on && L.mood === id; return `<button class="syncb soft ${is ? 'on' : ''}" data-act="v:mood" data-id="${id}" aria-pressed="${is}"><canvas data-fx="${id}"></canvas><span><b>${name}</b><em>${is ? now : sub}</em></span></button>`; };
+-  const wall = (title, sub) => `<button class="lwall soft ${on ? 'on' : ''}" data-act="v:lights" data-p="lights" aria-label="Deschide toate reglajele luminilor"><canvas data-wall="page"></canvas><span class="lw-t"><b>${title}</b><em id="lbpm">${sub}</em></span>${on && L.heads ? `<span class="lw-h"><i class="hd"></i><i class="hd"></i><em>Heads</em></span>` : ''}</button>`;
+-  if (!L) return `<section class="screen"><h1 class="title">Light Studio</h1>${wall('Light Studio', '')}<div class="card soft"><p class="muted">${app.isNative() ? 'Se încarcă luminile…' : 'Luminile se pot porni doar din aplicația de pe telefon.'}</p></div></section>`;
+-  const pct = Math.round(L.bright * 100), tile = (p, ico, name, sub, c) => `<button class="lt soft" style="--t:${c}" data-act="v:lights" data-p="${p}"><i>${ico}</i><span><b>${name}</b><em>${esc(sub)}</em></span></button>`;
+-  const why = L.other ? `Comandate de ${esc(L.other)}` : L.wifi ? 'Oprite. Așa ar arăta.' : 'Conectează telefonul la Wi-Fi-ul vilei';
+-  const mood = (m) => `<button class="mood soft ${on && L.mood === m.id ? 'on' : ''}" data-act="v:mood" data-id="${esc(m.id)}" aria-pressed="${on && L.mood === m.id}"><canvas data-fx="${esc(m.id)}"></canvas><b>${esc(m.name)}</b></button>`;
+-  return `<section class="screen"><div class="row between"><h1 class="title">Light Studio</h1><button class="iconbtn soft" data-act="v:lights" data-p="setup" aria-label="Setările luminilor">${ICO.gear}</button></div>
+-    ${wall(on ? esc(L.title) : 'Light Studio', on ? beat(L) : why)}
+-    <button class="lbig ${on ? 'off' : ''}" data-act="${on ? 'v:lightsoff' : 'v:lightson'}">${ICO.power}${on ? 'Stinge luminile' : L.other ? 'Preia luminile' : 'Pornește luminile'}</button>
+-
+-    <h2 class="h mon">Pe muzică</h2>
+-    ${song('sync', 'Super Sync', 'Petrecere: lin la balade, puternic la drop.', 'Merge: panourile și headsurile urmează piesa.')}
+-    ${song('LISTENER', 'Relax AI', 'Seară liniștită: lumini line, care ascultă piesa.', 'Merge: lumini line, care ascultă piesa.')}
+-    ${on ? `<div class="quick">${QUICK.map(([id, name, d]) => `<button data-act="v:quick" data-id="${id}" data-quick="${id}">${I(`<path d="${d}"/>`, 21)}<span>${name}</span></button>`).join('')}</div>` : ''}
+-
+-    <h2 class="h mon">Atmosfere liniștite, fără muzică</h2>
+-    <div class="moods">${L.moods.filter((m) => m.id !== 'sync' && m.id !== 'LISTENER').map(mood).join('')}</div>
+-
+-    <h2 class="h mon">Cât de tare</h2>
+-    <div class="card soft stack">
+-      <label class="lrange"><span>Lumina</span><input type="range" min="5" max="100" value="${pct}" data-light="bright" style="--v:${pct}%" aria-label="Cât de tare luminează"><b>${pct}%</b></label>
+-      <div class="seg grow"><button data-act="v:lday" data-v="0" class="${L.day ? '' : 'active'}">Noapte</button><button data-act="v:lday" data-v="1" class="${L.day ? 'active' : ''}">Zi, mai tare</button></div>
++  const L = H.lights, on = !!(L && L.live && !L.dark), is = (id) => on && L.mood === id;
++  const top = (gear) => `<div class="row between"><h1 class="title">Light Studio</h1>${gear}</div><div class="lwall ${on ? 'on' : ''}"><canvas data-wall="page" role="img" aria-label="Peretele din living, ${on ? 'cum luminează acum' : 'stins'}"></canvas>${on && L.heads ? '<span class="lw-h">Heads<i class="hd"></i><i class="hd"></i></span>' : ''}</div>`;
++  if (!L) return `<section class="screen lights">${top('')}<div class="lctl"><p class="muted">${app.isNative() ? 'Se încarcă luminile…' : 'Luminile se pot porni doar din aplicația de pe telefon.'}</p></div></section>`;
++  const pct = Math.round(L.bright * 100), tab = H.ltab || (on ? (L.mood === 'sync' || L.mood === 'other' ? 'party' : 'relax') : app.store.get('ltab', 'party'));
++  const range = (k, v, min, label, a, b) => `<label class="lrange">${a}<input type="range" min="${min}" max="100" value="${v}" data-light="${k}" style="--v:${v}%" aria-label="${label}"><b>${v}%</b></label>${b || ''}`;
++  const sub = on ? beat(L) : L.other ? `Le comandă ${esc(L.other)}` : L.wifi ? 'Pornește-le sau alege mai jos' : 'Conectează telefonul la Wi-Fi-ul vilei';
++  const ok = `<i class="okb">${ICO.ok}</i>`;
++  const TAB = {
++    party() {
++      const s = is('sync');
++      return `<button class="bigm ${s ? 'on' : ''}" data-act="v:mood" data-id="sync" aria-pressed="${s}"><canvas data-fx="sync"></canvas>${s ? ok : ''}<span><b>Super Sync</b><em>${s ? 'Merge acum: luminile urmează piesa' : 'Atinge: luminile urmează singure piesa'}</em></span></button>
++      <h2 class="h mon">Efect pe loc${on ? '' : '<small>merg după ce pornești luminile</small>'}</h2>
++      <div class="quick ${on ? '' : 'dim'}">${QUICK.map(([id, name, d]) => `<button data-act="v:quick" data-id="${id}" data-quick="${id}">${P(d, 24)}<span>${name}</span></button>`).join('')}</div>
++      <h2 class="h mon">Muzica<small>${esc(L.sound.bluetooth ? L.sound.name : 'din telefon')}</small></h2>
++      <div class="lbox"><div class="keys"><button data-act="v:key" data-v="previous" aria-label="Piesa dinainte">${P('M18 6l-8 6 8 6zM6 6v12')}</button><button class="mid" data-act="v:key" data-v="play" aria-label="Pornește sau oprește muzica">${ICO.play}</button><button data-act="v:key" data-v="next" aria-label="Piesa următoare">${P('M6 6l8 6-8 6zM18 6v12')}</button></div>${range('volume', L.sound.volume, 0, 'Volumul muzicii', ICO.sound)}</div>`;
++    },
++    relax() {
++      const names = { LISTENER: 'ascultă piesa' }, ms = L.moods.filter((m) => m.id !== 'sync'), list = [...ms.filter((m) => m.id === 'LISTENER'), ...ms.filter((m) => m.id !== 'LISTENER')];
++      return `<p class="lhint">Atinge o atmosferă și luminile pornesc.</p><div class="moods">${list.map((m) => `<button class="mood ${is(m.id) ? 'on' : ''}" data-act="v:mood" data-id="${esc(m.id)}" aria-pressed="${is(m.id)}"><canvas data-fx="${esc(m.id)}"></canvas>${is(m.id) ? ok : ''}<b>${esc(m.name)}${names[m.id] ? `<small>${names[m.id]}</small>` : ''}</b></button>`).join('')}</div>`;
++    },
++    more() {
++      const it = (p, ico, c, t, s) => `<button class="lrow" style="--t:${c}" data-act="v:lights" data-p="${p}"><i>${ico}</i><span><b>${t}</b><em>${esc(s)}</em></span>${ICO.right}</button>`, f = L.fire;
++      return `<div class="lrows">${L.heads ? it('heads', ICO.beam, '184, 104, 255', 'Heads', 'Mișcare, culori, unde bat') : ''}${f ? it('fire', ICO.fire, '245, 140, 60', 'Șemineu', f.on == null ? 'Aprinde, flacără, sunet' : f.on ? `Aprins${f.level ? `, flacără ${f.level}` : ''}` : 'Stins') : ''}${it('speaker', ICO.sound, '90, 162, 255', 'Boxă', L.sound.bluetooth ? `${L.sound.name}, ${L.sound.volume}%` : 'Alege boxa și volumul')}${it('fun', ICO.dice, '72, 200, 140', 'Jocuri și mesaje', 'Ruleta, statuile, un nume scris pe perete')}${it('lights', ICO.sliders, '240, 120, 170', 'Toate reglajele', 'Party Studio, piese învățate, oprire automată')}</div>`;
++    },
++  };
++  const t = (id, ico, name) => `<button role="tab" aria-selected="${tab === id}" class="${tab === id ? 'active' : ''}" data-act="v:ltab" data-id="${id}">${ico}<span>${name}</span></button>`;
++  return `<section class="screen lights">${top(`<button class="gearb" data-act="v:lights" data-p="setup" aria-label="Setările luminilor">${ICO.gear}</button>`)}
++    <div class="lctl ${on ? 'on' : ''}">
++      <div class="lnow"><span><b>${on ? esc(L.title) : 'Luminile sunt oprite'}</b><em id="lbpm">${sub}</em></span><button class="lpow ${on ? 'off' : ''}" data-act="${on ? 'v:lightsoff' : 'v:lightson'}">${ICO.power}${on ? 'Stinge' : L.other ? 'Preia' : 'Pornește'}</button></div>
++      <div class="lbright">${range('bright', pct, 5, 'Cât de tare luminează', ICO.bulb, `<div class="dn" role="group" aria-label="Zi sau noapte"><button data-act="v:lday" data-v="0" class="${L.day ? '' : 'active'}" aria-pressed="${!L.day}" aria-label="Noapte">${P(MOON, 19)}</button><button data-act="v:lday" data-v="1" class="${L.day ? 'active' : ''}" aria-pressed="${!!L.day}" aria-label="Zi, mai tare">${P(SUN, 19)}</button></div>`)}</div>
+     </div>
+-
+-    <h2 class="h mon">În living</h2>
+-    <div class="lts">${L.fire ? tile('fire', ICO.fire, 'Șemineu', L.fire.on == null ? 'Aprinde, flacără, sunet' : L.fire.on ? `Aprins${L.fire.level ? `, flacără ${L.fire.level}` : ''}` : 'Stins', '245, 140, 60') : ''}${tile('speaker', ICO.sound, 'Boxă', L.sound.bluetooth ? `${L.sound.name}, ${L.sound.volume}%` : `Telefon, ${L.sound.volume}%`, '90, 162, 255')}${L.heads ? tile('heads', ICO.beam, 'Heads', 'Mișcare, culori, locuri', '184, 104, 255') : ''}${tile('fun', ICO.dice, 'Jocuri', 'Mesaje și jocuri pe perete', '72, 200, 140')}</div>
+-    <button class="ghost" data-act="v:lights" data-p="lights">Toate reglajele luminilor</button>
++    <div class="ltabs" role="tablist">${t('party', P(NOTE, 20), 'Petrecere')}${t('relax', P(MOON, 20), 'Relaxare')}${t('more', ICO.sliders, 'Mai multe')}</div>
++    ${TAB[tab]()}
+   </section>`;
+ }
+ const sliding = () => Date.now() - H.sliding < 1500;
+@@ -491,6 +499,12 @@ async function light(what, value = '', page = { page: 'lights', start: true }) {
+   try { const r = await Lights.run({ what, value: String(value) }); if (!r.ok) await Lights.open(page); } catch (e) { app.toast(e.message || 'Luminile nu au răspuns.'); }
+   setTimeout(lightState, 500);
+ }
++// Shows right away what was asked for; what the phone says afterwards has the last word.
++async function lightNow(what, value, now) {
++  const was = H.lights; H.sliding = Date.now(); if (was) { H.lights = { ...was, ...now, bpm: 0 }; app.render(); }
++  let ok = false; try { ok = (await Lights.run({ what, value: String(value || '') })).ok; if (!ok) await Lights.open({ page: 'lights', start: true }); } catch (e) { app.toast(e.message || 'Luminile nu au răspuns.'); }
++  if (!ok) { H.sliding = 0; H.lights = was; app.render(); } setTimeout(lightState, ok ? 1600 : 600);
++}
+ setInterval(() => { if (app && !document.hidden && ['home', 'lights'].includes(app.state.view)) lightState(); }, 3000);
+ let lastLight = 0;
+ document.addEventListener('input', (ev) => {
+@@ -522,7 +536,7 @@ export function click(act, el) {
+   if (!act.startsWith('v:')) return false;
+   const id = el.dataset.id;
+   if (act === 'v:reload') { H.at = 0; load(); }
+-  else if (!H.d && !/^v:(lights|lightsoff|lightson|lday|mood|quick|fire|fireon|sound|vol|key|alerts|close)$/.test(act)) { /* still loading */ }
++  else if (!H.d && !/^v:(lights|lightsoff|lightson|lday|ltab|mood|quick|fire|fireon|sound|vol|key|alerts|close)$/.test(act)) { /* still loading */ }
+   else if (act === 'v:book') { if (H.d.bookings.some((b) => b.id === id)) openBooking(id); }
+   else if (act === 'v:new') openBooking(null, el.dataset.start ? { unit: el.dataset.unit, start: el.dataset.start, end: addDays(el.dataset.start, 1) } : {});
+   else if (act === 'v:guestqr') { openBooking(id, {}); F.qr = true; drawBooking(); const q = $sheet.querySelector('.gl'); if (q) q.scrollIntoView({ block: 'center' }); }
+@@ -560,16 +574,17 @@ export function click(act, el) {
+     clearTimeout(stepT); stepT = setTimeout(() => { const v = stepV; stepV = {}; post('/settings', v); }, 900);
+   } else if (/^v:(lights|lightson|lightsoff|lday|mood|quick|fire|fireon|sound|vol|key)$/.test(act) && !app.isNative()) app.toast('Luminile merg doar din aplicația de pe telefon.');
+   else if (act === 'v:lights') Lights.open({ page: el.dataset.p || 'lights' }).catch((e) => app.toast(e.message || 'Light Studio nu s-a deschis.'));
+-  else if (act === 'v:lightson') { app.vibrate(15); light('start'); }
+-  else if (act === 'v:lightsoff') { app.vibrate(15); app.toast('Luminile se sting.'); light('stop'); }
+-  else if (act === 'v:lday') light('day', el.dataset.v);
++  else if (act === 'v:lightson') { app.vibrate(15); lightNow('start', '', { live: true, dark: false }); }
++  else if (act === 'v:lightsoff') { app.vibrate(15); lightNow('stop', '', { live: false }); }
++  else if (act === 'v:lday') { app.vibrate(8); lightNow('day', el.dataset.v, { day: el.dataset.v === '1' }); }
++  else if (act === 'v:ltab') { H.ltab = id; app.store.set('ltab', id); app.vibrate(6); app.render(); }
+   else if (act === 'v:fire') Lights.open({ page: 'fire' }).catch(() => {});
+   else if (act === 'v:sound') Lights.open({ page: 'speaker' }).catch(() => {});
+   else if (act === 'v:fireon') { app.vibrate(15); light('fire', el.dataset.v, { page: 'fire' }); }
+   else if (act === 'v:vol') { app.vibrate(6); light('louder', el.dataset.v); }
+   else if (act === 'v:key') { app.vibrate(6); light('key', el.dataset.v); }
+-  else if (act === 'v:quick') { app.vibrate(20); light('quick', id); }
+-  else if (act === 'v:mood') { app.vibrate(10); light('mood', id); }
++  else if (act === 'v:quick') { if (!(H.lights && H.lights.live && !H.lights.dark)) return app.toast('Pornește întâi luminile.'), true; app.vibrate(20); light('quick', id); }
++  else if (act === 'v:mood') { app.vibrate(10); const m = ((H.lights || {}).moods || []).find((x) => x.id === id); lightNow('mood', id, { live: true, dark: false, mood: id, title: m ? m.name : '' }); }
+   else if (act === 'v:alerts') app.widget.alerts({ on: !H.alertsOn }).then((r) => { H.alertsOn = r.on; if (!r.on && r.denied) app.toast('Android nu a dat voie. Pornește notificările pentru GeoVila din setările telefonului.'); app.render(); }).catch((e) => app.toast(e.message));
+   return true;
+ }
+diff --git a/geovila-app/src/wall.js b/geovila-app/src/wall.js
+index c983c9d..3e41931 100644
+--- a/geovila-app/src/wall.js
++++ b/geovila-app/src/wall.js
+@@ -34,22 +34,19 @@ function put(v, dim = 1) { for (let i = 0, o = 0; i < SIZE; i += 3, o += 4) { do
+ function size(c) { const k = Math.min(2, window.devicePixelRatio || 1), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k); if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; } return [c.width, c.height]; }
+ const near = (c) => { const r = c.getBoundingClientRect(); return r.bottom > -40 && r.top < innerHeight + 40; };
+ 
+-// The light on everything around: the twelve colours, spread wide and soft.
+-function light(g, x, w, from, y, h, spread, a) { g.globalAlpha = a; g.drawImage(small, from, 0, 6, ROWS, x - spread, y - h * .06, w + 2 * spread, h * 1.12); }
+-
+ // What never moves on the wall, drawn once for each size: the walnut strips, the chimney, the stone, the benches.
+ function still(w, h) {
+   const key = `${w}x${h}`; if (room[key]) return room[key];
+   const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d'), L = w * .425, R = w * .575, top = h * .05, floor = h * .93, p = w / 88;
+   g.fillStyle = '#0B0A0A'; g.fillRect(0, 0, w, h);
+   for (let x = 0, i = 0; x < w; x += p, i++) if (x + p * .68 < L - 2 || x > R + 2) { const k = .5 * (.82 + .18 * ((i * 7919) % 13) / 13); g.fillStyle = `rgb(${117 * k}, ${79 * k}, ${51 * k})`; g.fillRect(x, top, p * .68, floor - top); }
+-  const gr = g.createLinearGradient(0, 0, 0, h * .6); gr.addColorStop(0, '#8C8B88'); gr.addColorStop(1, '#A09E9A'); g.fillStyle = gr; g.fillRect(L, 0, R - L, h * .6);
++  const gr = g.createLinearGradient(0, 0, 0, h * .6); gr.addColorStop(0, '#3E3D3C'); gr.addColorStop(1, '#5A5855'); g.fillStyle = gr; g.fillRect(L, 0, R - L, h * .6);
+   g.fillStyle = '#0A0807'; g.fillRect(L, h * .6, R - L, h * .15);
+-  g.fillStyle = '#6E6F6D'; g.fillRect(L - w * .004, h * .75, R - L + w * .008, h * .1); g.fillStyle = '#7A5E3B'; g.fillRect(L, h * .85, R - L, h * .08);
++  g.fillStyle = '#4B4C4B'; g.fillRect(L - w * .004, h * .75, R - L + w * .008, h * .1); g.fillStyle = '#57432A'; g.fillRect(L, h * .85, R - L, h * .08);
+   g.fillStyle = '#14110F'; g.fillRect(0, floor, w, h - floor);
+   g.fillStyle = '#5E482F'; g.fillRect(w * .13, h * .83, L - w * .135, h * .022); g.fillStyle = '#4A3926'; g.fillRect(w * .14, h * .852, w * .014, floor - h * .852); g.fillRect(L - w * .024, h * .852, w * .014, floor - h * .852);
+   g.fillStyle = '#34353B'; g.fillRect(R + w * .005, h * .83, w * .26, floor - h * .83);
+-  g.fillStyle = '#77776F'; g.fillRect(w * .19, h * .818, w * .13, h * .04); g.fillRect(R + w * .06, h * .818, w * .12, h * .036);
++  g.fillStyle = '#55554F'; g.fillRect(w * .19, h * .818, w * .13, h * .04); g.fillRect(R + w * .06, h * .818, w * .12, h * .036);
+   return (room = { [key]: c, ...Object.fromEntries(Object.entries(room).slice(0, 3)) })[key];
+ }
+ function flames(g, w, h, t, level) {
+@@ -64,18 +61,27 @@ function flames(g, w, h, t, level) {
+ function wall(c, v, dim, t, fire) {
+   const [w, h] = size(c), g = c.getContext('2d'); if (!w || !h) return;
+   put(v, dim);
+-  const L = w * .425, R = w * .575, top = h * .14, H = h * .66, s = w * .0585, x0 = L - w * .045 - 5 * s, x1 = R + w * .045, W = 5 * s;
++  const L = w * .425, R = w * .575, top = h * .14, H = h * .66, s = w * .0585, x0 = L - w * .045 - 5 * s, x1 = R + w * .045, floor = h * .93;
+   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.drawImage(still(w, h), 0, 0);
+   // the wood takes the colour of the light next to it, the dark gaps between the strips stay dark
+-  g.globalCompositeOperation = 'color-dodge'; for (const [x, f] of [[x0, 0], [x1, 6]]) { light(g, x, W, f, top, H, s * .9, .62); }
+-  g.globalCompositeOperation = 'lighter'; for (const [x, f] of [[x0, 0], [x1, 6]]) { light(g, x, W, f, top, H, s * .9, .16); light(g, x, W, f, h * .93, h * .1, s, .3); }
++  const wood = (x, width, from, y, height, a) => { g.globalAlpha = a; g.drawImage(small, from, 0, 6, ROWS, x, y, width, height); };
++  g.globalCompositeOperation = 'color-dodge'; wood(0, L, 0, 0, floor, .6); wood(R, w - R, 6, 0, floor, .6);
++  g.globalCompositeOperation = 'lighter'; wood(0, L, 0, 0, floor, .14); wood(R, w - R, 6, 0, floor, .14); wood(0, L, 0, floor, h - floor, .3); wood(R, w - R, 6, floor, h - floor, .3);
++  // the white chimney is lit from its two sides
++  const side = (col, from, to) => { let r = 0, q = 0, b = 0; for (let k = 0; k < ROWS; k++) { const o = (k * COLS + col) * 3; r += v[o]; q += v[o + 1]; b += v[o + 2]; } const c = [r, q, b].map((x) => Math.round(x / ROWS * dim)), gr = g.createLinearGradient(from, 0, to, 0); gr.addColorStop(0, `rgba(${c}, .62)`); gr.addColorStop(1, `rgba(${c}, .1)`); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(L, 0, R - L, h * .6); g.fillRect(L, h * .75, R - L, h * .18); };
++  side(5, L, R); side(6, R, L);
+   for (let i = 0; i < COLS; i++) {
+     const x = i < 6 ? x0 + i * s : x1 + (i - 6) * s;
+     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#26282D'; g.fillRect(x - w * .005, top - 2, w * .01, H + 4);
+     g.globalCompositeOperation = 'lighter';
+-    for (const [k, a] of [[.62, .12], [.34, .26], [.19, .4]]) { g.globalAlpha = a; g.drawImage(small, i, 0, 1, ROWS, x - s * k / 2, top, s * k, H); }
++    for (const [k, a] of [[.78, .1], [.5, .16], [.3, .26], [.17, .4]]) { g.globalAlpha = a; g.drawImage(small, i, 0, 1, ROWS, x - s * k / 2, top - h * .01, s * k, H + h * .02); }
+     g.globalAlpha = 1; g.drawImage(small, i, 0, 1, ROWS, x - w * .0045, top, w * .009, H);
+   }
++  // the edges of the picture fade away
++  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
++  const fade = (x1_, y1_, x2_, y2_, a) => { const gr = g.createLinearGradient(x1_, y1_, x2_, y2_); gr.addColorStop(0, `rgba(10, 17, 29, ${a})`); gr.addColorStop(1, 'rgba(10, 17, 29, 0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
++  fade(0, 0, 0, h * .2, 1); fade(0, 0, w * .09, 0, .75); fade(w, 0, w * .91, 0, .75);
++  if (fire > 0) { const gr = g.createRadialGradient(w / 2, h * .74, 0, w / 2, h * .74, w * .2); gr.addColorStop(0, `rgba(255, 140, 50, ${.42 * Math.min(1, fire) * (.88 + .12 * Math.sin(t / 130) * Math.sin(t / 310))})`); gr.addColorStop(1, 'rgba(255, 120, 40, 0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+   if (fire > 0) flames(g, w, h, t / 1000, fire);
+   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+ }
+@@ -95,7 +101,6 @@ export function paint(t = performance.now(), tiles = true) {
+   const s = state(), walls = document.querySelectorAll('canvas[data-wall]');
+   for (const c of walls) if (near(c)) {
+     if (s.live && !s.dark) wall(c, goal ? now : film(s.mood, t, tmp) ? tmp : dark, 1, t, s.fire);
+-    else if (c.dataset.wall === 'page' && !s.dark && film(s.mood, t, tmp)) wall(c, tmp, .5, t, s.fire);          // off: how it would look
+     else wall(c, dark, 1, t, s.fire);
+   }
+   if (tiles) for (const c of document.querySelectorAll('canvas[data-fx]')) if (near(c)) { const k = ORDER.indexOf(c.dataset.fx); tile(c, film(c.dataset.fx, calm ? 2000 : t + k * 700, tmp) ? tmp : dark); }
+diff --git a/geovila-app/www/styles.css b/geovila-app/www/styles.css
+index bb58a49..d4d2400 100644
+--- a/geovila-app/www/styles.css
++++ b/geovila-app/www/styles.css
+@@ -338,10 +338,13 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
+ .hrows { padding-bottom: 4px; } .hrow { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 11px 0; text-align: left; } .hrow + .hrow { border-top: 1px solid var(--line); } .hrow em { font-style: normal; font-size: 12.5px; color: var(--muted); } .hrow .bar { display: block; }
+ 
+ /* Every card also draws its background and edge on a layer of its own: on some phones (Android 16, S25 Ultra) only its shadow was seen. */
+-:where(.soft:not(.zone), .card) { position: relative; } :where(.soft, .card) { isolation: isolate; }
+-:where(.soft:not(.zone), .card, nav)::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: inherit; border: inherit; pointer-events: none; }
++:where(.soft:not(.zone), .card) { position: relative; } :where(.soft, .card, .w) { isolation: isolate; }
++:where(.soft:not(.zone), .card, .w)::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: inherit; border: inherit; pointer-events: none; }
+ 
+ /* What is running is seen at once: bright orange, a clear edge, a light that never goes out */
+ @keyframes liveGlow { 0%, 100% { box-shadow: 0 0 16px rgba(255, 158, 70, .7), 0 0 40px rgba(255, 120, 40, .38); } 50% { box-shadow: 0 0 26px rgba(255, 168, 84, 1), 0 0 72px rgba(255, 120, 40, .7); } } .zone.heating { z-index: 1; }
+ .zone.heating { background: linear-gradient(180deg, #8F4610 0%, #5E2E0E 55%, #43210D 100%); border: 1.5px solid #FFA64D; box-shadow: 0 0 22px rgba(255, 158, 70, .9), 0 0 56px rgba(255, 120, 40, .55); animation-name: liveGlow; } .zone.heating .zicon { color: #FFD9AE; } .zone.heating .ztemp { color: #FFF1E0; } .zone.heating .zstatus.heat { color: #FFD391; font-size: 12.5px; } .zone.heating .zstep em { color: #F3CDA6; }
+ .boiler.on { background: linear-gradient(100deg, #3B2417 0%, #6B3410 55%, #9C4B10 100%); border-color: #FFA64D; box-shadow: 0 0 22px rgba(255, 158, 70, .9), 0 0 56px rgba(255, 120, 40, .55); animation-name: liveGlow; } .boiler.on::before { inset: 0; } .boiler.on .bstate em { color: #FFD9AE; }
++/* The bar at the bottom: its plate is a piece of its own, without an edge, so that it is solid on every phone; what scrolls under it fades away */
++nav { border: 0; background: #1A2436; box-shadow: 0 0 0 1px #2C384F, 0 14px 30px rgba(0, 0, 0, .8); } .navbg { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(180deg, #232F46, #151D2D); }
++.navfade { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: calc(104px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(10, 17, 29, 0), #0A111D 62%); pointer-events: none; }
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index 8adcdb1..dd6723e 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -83,8 +83,6 @@ body.locked { overflow: hidden; }
+ /* lights */
+ @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+ .lrange { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 12px; font-size: 14px; } .lrange b { text-align: right; font-variant-numeric: tabular-nums; } .lrange input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; } .lrange input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #A06BFF, #4FD8EE) 0 0 / var(--v) 100% no-repeat, #0E1624; } .lrange input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%; background: #F3F6FB; box-shadow: 0 3px 8px rgba(0, 0, 0, .55); } .lrange input:focus-visible { outline: 2px solid #8FE3F2; outline-offset: 2px; border-radius: 12px; }
+-.moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } .mood { padding: 0 0 10px; overflow: hidden; text-align: center; } .mood i { display: block; height: 34px; margin-bottom: 9px; } .mood b { display: block; padding: 0 6px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mood.on { border-color: #B58CFF; box-shadow: 0 0 0 1px #B58CFF, 0 8px 22px -8px rgba(150, 110, 255, .8); }
+-.lts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .lt { display: flex; flex-direction: column; gap: 10px; padding: 13px; text-align: left; background: radial-gradient(130% 90% at 0 0, rgba(var(--t), .28), rgba(var(--t), .06) 60%), var(--surface); } .lt i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #0E1726; background: rgb(var(--t)); } .lt i svg { width: 21px; height: 21px; } .lt b { display: block; font-size: 15.5px; } .lt em { display: block; font-size: 12.5px; line-height: 1.3; color: #B4BFCE; }
+ @media (max-width: 350px) { .tl-name { width: 72px; } nav button { font-size: 9.5px; } }
+ 
+ .calbox summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; } .calbox summary::-webkit-details-marker { display: none; } .calbox summary em { font-size: 13px; color: var(--muted); } .calbox summary::after { content: ""; width: 8px; height: 8px; margin: 0 4px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); } .calbox[open] summary::after { transform: rotate(225deg); } .calbox summary b { flex: 1; font-size: 15px; }
+@@ -123,14 +121,26 @@ body.locked { overflow: hidden; }
+ .w-state.on { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; color: #fff; background: rgba(8, 13, 22, .55); } .w-state.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6EF0A0; box-shadow: 0 0 8px #6EF0A0; }
+ .w-zones .on { background: linear-gradient(180deg, #B65A10, #6B330D); border-color: #FFB05C; box-shadow: 0 0 14px rgba(255, 150, 60, .6); } .w-zones .on b { color: #fff; } .w-zones .on em, .w-zones .on small { color: #FFE0BD; }
+ 
+-/* 2.6: the wall alive, the atmospheres in motion */
+-.w-live { display: block; width: 100%; height: 118px; border-radius: 14px; background: #0B0A0A; }
+-.lwall { display: block; width: 100%; padding: 0; overflow: hidden; text-align: left; background: #0B0A0A; } .lwall canvas { display: block; width: 100%; height: 222px; } .lwall.on { border-color: rgba(181, 140, 255, .75); box-shadow: var(--shadow), 0 0 26px rgba(160, 110, 255, .5), 0 0 60px rgba(79, 216, 238, .2); }
+-.lw-t { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 9px; padding: 34px 14px 11px; background: linear-gradient(180deg, rgba(6, 8, 14, 0), rgba(6, 8, 14, .88)); } .lw-t b { font-size: 18px; font-weight: 800; letter-spacing: -.2px; white-space: nowrap; } .lw-t em { font-size: 13px; color: #D3DAE6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+-.lw-h { position: absolute; right: 12px; bottom: 11px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #D3DAE6; } .hd { --c: #fff; --l: 0; width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--c) calc(var(--l) * 100%), #23262E); box-shadow: 0 0 calc(var(--l) * 14px) calc(var(--l) * 3px) var(--c); }
+-.lbig { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; border-radius: 18px; font-size: 17px; font-weight: 700; color: #14102A; background: linear-gradient(135deg, #C3A1FF, #6FDDF0); box-shadow: 0 0 26px -4px rgba(150, 110, 255, .8); } .lbig.off { color: #F0DDE2; background: #2C1C28; border: 1px solid #55303F; box-shadow: none; } .lbig:active { transform: translateY(1px); }
+-.syncb { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 13px; width: 100%; padding: 9px; text-align: left; } .syncb canvas { display: block; width: 104px; height: 66px; border-radius: 12px; background: #0B0A0E; } .syncb b { display: block; font-size: 17.5px; } .syncb em { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #B9C3D2; } .syncb.on { border-color: #B58CFF; background: linear-gradient(120deg, #3B2C86, #17566E); box-shadow: 0 0 0 1px #B58CFF, 0 0 26px rgba(150, 110, 255, .55); } .syncb.on em { color: #E3E8F4; }
+-.quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } .quick button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 56px; padding: 9px 0 7px; border-radius: 14px; color: #D9DFEA; background: #141C2B; border: 1px solid #2B3850; } .quick span { font-size: 11.5px; white-space: nowrap; } .quick .on, .quick button:active { color: #14102A; border-color: transparent; background: linear-gradient(135deg, #C3A1FF, #6FDDF0); }
+-.mood canvas { display: block; width: 100%; height: 58px; margin-bottom: 8px; background: #0B0A0E; } .mood.on { box-shadow: 0 0 0 1px #B58CFF, 0 0 24px rgba(160, 110, 255, .65); }
++/* the wall alive, in the widget and on the lights page */
++.w-live { display: block; width: 100%; height: 118px; border-radius: 14px; background: #0A111D; }
++.hd { --c: #fff; --l: 0; width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--c) calc(var(--l) * 100%), #2A2E38); box-shadow: 0 0 calc(var(--l) * 14px) calc(var(--l) * 3px) var(--c); }
++
++/* ---------- Light Studio: a remote control. Plates without see-through edges (they vanish on some phones), rings made of shadow. ---------- */
++.lights { gap: 14px; } .lights .title { position: relative; z-index: 1; } .lights .mon { margin-top: 2px; } .lights .mon small { margin-left: 9px; font-size: 12.5px; font-weight: 500; color: #8593AA; }
++.gearb { position: relative; z-index: 1; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 15px; color: #DCE3EE; background: #1A2436; }
++.lwall { position: relative; margin: -30px -14px -58px; } .lwall canvas { display: block; width: 100%; height: 264px; } .lw-h { position: absolute; right: 16px; top: 168px; display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 14px; font-size: 12px; font-weight: 600; color: #E2E8F2; background: rgba(10, 17, 29, .82); }
++.lctl { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 22px; background: #18212F; box-shadow: 0 0 0 1px #2B374C, 0 16px 34px rgba(0, 0, 0, .6); } .lctl.on { background: linear-gradient(120deg, #2C2363, #16394C); box-shadow: 0 0 0 1.5px #9C7BFF, 0 0 30px rgba(150, 110, 255, .5), 0 0 70px rgba(79, 216, 238, .18); }
++.lnow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; } .lnow span { min-width: 0; } .lnow b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; } .lnow em { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.3; color: #B4C0D2; font-variant-numeric: tabular-nums; }
++.lpow { flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 20px 0 16px; border-radius: 27px; font-size: 16.5px; font-weight: 700; color: #14102A; background: linear-gradient(135deg, #C3A1FF, #6FDDF0); box-shadow: 0 0 22px -2px rgba(150, 110, 255, .75); } .lpow.off { color: #F1F4FA; background: #0E1524; box-shadow: none; } .lpow:active { transform: scale(.97); }
++.lbright { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; } .lbright .lrange, .lbox .lrange { grid-template-columns: 22px minmax(0, 1fr) 40px; gap: 10px; color: #C5CFDE; } .lbright .lrange input::-webkit-slider-runnable-track, .lbox .lrange input::-webkit-slider-runnable-track { background-color: #0A101C; }
++.dn { display: flex; padding: 3px; border-radius: 14px; background: #0A101C; } .dn button { width: 42px; height: 40px; display: grid; place-items: center; border-radius: 11px; color: #7E8CA4; } .dn .active { color: #1B1408; background: #FFD27A; } .dn button:first-child.active { color: #F0EBFF; background: #5A48B8; }
++.ltabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: #0E1624; } .ltabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border-radius: 14px; font-size: 14.5px; font-weight: 600; color: #9DABC0; white-space: nowrap; } .ltabs .active { color: #fff; background: #2C3A55; box-shadow: 0 4px 12px rgba(0, 0, 0, .45); }
++.bigm { position: relative; display: block; width: 100%; overflow: hidden; text-align: left; border-radius: 20px; background: #18212F; } .bigm canvas { display: block; width: 100%; height: 92px; } .bigm span { display: block; padding: 11px 15px 13px; } .bigm b { display: block; font-size: 18.5px; font-weight: 800; letter-spacing: -.2px; } .bigm em { display: block; margin-top: 1px; font-size: 13.5px; color: #B4C0D2; }
++.bigm.on, .mood.on { background: #33277A; box-shadow: 0 0 0 2px #B58CFF, 0 0 26px rgba(160, 110, 255, .65); } .bigm.on em { color: #DCD6F7; }
++.okb { position: absolute; right: 9px; top: 9px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #14102A; background: #C3A1FF; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); } .okb svg { width: 18px; height: 18px; stroke-width: 3; }
++.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } .quick button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; border-radius: 16px; color: #E4E9F2; background: #1D2739; } .quick svg { width: 20px; height: 20px; color: #B9A2FF; } .quick span { font-size: 14px; font-weight: 600; } .quick.dim button { color: #7F8CA2; background: #141C2A; } .quick.dim svg { color: #66738A; } .quick .on, .quick:not(.dim) button:active { color: #14102A; background: linear-gradient(135deg, #C3A1FF, #6FDDF0); } .quick .on svg, .quick:not(.dim) button:active svg { color: inherit; }
++.lbox { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 8px; border-radius: 20px; background: #18212F; } .keys { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 9px; } .keys button { min-height: 52px; display: grid; place-items: center; border-radius: 16px; color: #E4E9F2; background: #253148; } .keys .mid { color: #10202A; background: #6FDDF0; } .keys button:active { transform: scale(.97); }
++.lhint { margin: 0; font-size: 13.5px; color: #9DABC0; } .moods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; } .mood { position: relative; overflow: hidden; padding: 0; border-radius: 18px; text-align: left; background: #18212F; } .mood canvas { display: block; width: 100%; height: 84px; } .mood b { display: block; padding: 10px 13px 12px; font-size: 15px; font-weight: 700; } .mood small { margin-left: 7px; font-size: 12px; font-weight: 500; color: #A9B6CA; }
++.lrows { border-radius: 20px; background: #18212F; overflow: hidden; } .lrow { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 68px; padding: 10px 14px; text-align: left; } .lrow + .lrow { box-shadow: 0 -1px 0 #27334A; } .lrow:active { background: #202B3F; } .lrow > i { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: 13px; color: #0E1726; background: rgb(var(--t)); } .lrow > span { flex: 1; min-width: 0; } .lrow b { display: block; font-size: 16px; } .lrow em { display: block; font-size: 13px; line-height: 1.3; color: #A3B0C4; } .lrow > svg { width: 18px; height: 18px; color: #6C7A92; flex-shrink: 0; }
+ /* what runs also lights up the place around it */
+ .w.live { box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .8), 0 0 24px rgba(var(--t), .6), 0 0 56px rgba(var(--t), .28), inset 0 1px 0 rgba(255, 255, 255, .2); } .w-zones .on { box-shadow: 0 0 16px rgba(255, 150, 60, .85), 0 0 34px rgba(255, 120, 40, .45); }
 -- 
 2.43.0
 
