@@ -5,7 +5,7 @@ import { registerPlugin, Capacitor } from '@capacitor/core';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -686,7 +686,9 @@ async function setZone(z, target) {
   state.pending[z.code] = { target, since: Date.now() };
   render();
   try {
-    await salus.setSetpoint(z.code, target);
+    const [r] = await salus.setTarget([z.code], target);
+    if (r.status === 'rejected') throw r.reason;
+    if (target > salus.LIMIT) toast(`${z.label}: ${fmt(target)}°, peste limita de ${fmt(salus.LIMIT)}°. Permis doar din aplicație.`);
     schedulePoll(5000);
   } catch (e) {
     delete state.pending[z.code];
@@ -700,7 +702,9 @@ async function applyScene(s) {
   const t = s.t;
   for (const z of state.zones) state.pending[z.code] = { target: t, since: Date.now() };
   render();
-  const results = await Promise.allSettled(state.zones.map((z) => salus.setSetpoint(z.code, t)));
+  let results;
+  try { results = await salus.setTarget(state.zones.map((z) => z.code), t); }
+  catch (e) { results = state.zones.map(() => ({ status: 'rejected', reason: e })); }
   results.forEach((r, i) => { if (r.status === 'rejected') delete state.pending[state.zones[i].code]; });
   const failed = results.filter((r) => r.status === 'rejected');
   if (failed.length) handleError(failed[0].reason);
@@ -908,6 +912,20 @@ function viewHistory() {
   </section>`;
 }
 
+function limitCard() {
+  const s = state.service, on = s && s.limit != null;
+  const name = (code) => (state.zones.find((z) => z.code === code) || {}).label || 'Zonă';
+  const when = (t) => new Date(t).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `<div class="card soft" style="display:flex;flex-direction:column;gap:6px">
+    <h2 class="label">Limită la termostate</h2>
+    <p><b>Maxim ${fmt(on ? s.limit : salus.LIMIT)}°</b>${on ? '' : ` · <span class="muted">${state.serviceError ? 'serviciul nu răspunde' : 'se verifică…'}</span>`}</p>
+    <p class="small muted">Ce se pune mai sus de la termostat coboară singur în circa 5 minute. Din aplicație poți trece peste limită.</p>
+    ${on && s.allowed.length ? `<p class="small">Permis de tine: ${s.allowed.map((a) => `${esc(name(a.zone))} ${fmt(a.target)}°`).join(', ')}</p>` : ''}
+    ${on ? s.limitEvents.map((e) => `<p class="small muted">${when(e.ts)} · ${esc(name(e.zone))}: ${fmt(e.from_t)}° → ${fmt(e.to_t)}°${e.ok ? '' : ' (se așteaptă confirmarea)'}</p>`).join('') : ''}
+    ${on && s.limitError ? `<p class="small error">${esc(s.limitError)}</p>` : ''}
+  </div>`;
+}
+
 function viewSettings() {
   return `<section class="screen">
     <h1 class="title">Setări</h1>
@@ -923,6 +941,7 @@ function viewSettings() {
       <p class="small muted">${state.service.last ? 'Ultima citire la ' + new Date(state.service.last).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. ' : ''}Termostatele sunt citite la 5 minute, și cu aplicația închisă.</p>
       ${state.service.lastError ? `<p class="small error">${esc(state.service.lastError)}</p>` : ''}` : `<p class="muted">${state.serviceError ? esc(state.serviceError) : 'Se conectează…'}</p>`}
     </div>
+    ${limitCard()}
     <div class="card soft" style="display:flex;flex-direction:column;gap:10px">
       <h2 class="label">Cont Salus</h2>
       <p>${esc(salus.currentEmail() || '')}</p>

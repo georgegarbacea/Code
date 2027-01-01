@@ -29,6 +29,8 @@ jobs:
             echo "::error::Lipsește secretul CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+      - name: Test the temperature ceiling
+        run: node --experimental-sqlite test/limit.test.mjs
       - name: Deploy
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log

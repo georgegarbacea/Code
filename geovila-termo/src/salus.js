@@ -219,6 +219,19 @@ export async function registerService() {
 export const serviceStats = (from, to) => service('GET', '/stats', { params: { from, to } });
 export const serviceSeries = (from, to, bucket, tz) => service('GET', '/series', { params: { from, to, bucket, tz } });
 
+// Above this, the service brings a zone back down by itself, unless this app announced the value first.
+export const LIMIT = 23.5;
+export async function setTarget(codes, celsius) {
+  if (celsius > LIMIT) {
+    try { await service('POST', '/allow', { body: { zones: codes, target: celsius } }); }
+    catch (e) {
+      if (e.message === 'NOT_LOGGED_IN') throw e;
+      throw new SalusError('Nu am putut anunța serviciul că treci peste 23,5°, așa că nu am trimis comanda. Încearcă din nou.');
+    }
+  }
+  return Promise.allSettled(codes.map((c) => setSetpoint(c, celsius)));
+}
+
 // Session details for the home-screen widget (it refreshes the Salus session on its own).
 export async function widgetCreds() {
   const u = pool.getCurrentUser();

@@ -2,7 +2,10 @@
 // Every 5 minutes it reads the four Salus thermostats and stores one row per zone.
 // No password is stored: the phone app hands over its Salus session (refresh token) after login.
 // Only the Salus account that registered first can read the data.
+// It also enforces a ceiling: a zone set above LIMIT (at the thermostat or in the Salus app) is brought
+// back to LIMIT, unless the Geovila app announced that value first (POST /allow).
 import { DurableObject } from 'cloudflare:workers';
+import { signRequest, awsEncode } from './sigv4.js'; // same file as geovila-termo/src/sigv4.js
 
 const REGION = 'eu-central-1';
 const USER_POOL_ID = 'eu-central-1_XGRz3CgoY';
@@ -11,6 +14,10 @@ const ISSUER = `https://cognito-idp.${REGION}.amazonaws.com/${USER_POOL_ID}`;
 const API = 'https://service-api.eu.premium.salusconnect.io/api/v1';
 const STEP = 5 * 60 * 1000;
 const P = 'ep9:sIT600TH:';
+const IOT_HOST = 'a24u3z7zzwrtdl-ats.iot.eu-central-1.amazonaws.com';
+const LIMIT = 23.5;
+const MAX = 30;
+const ALLOW_GRACE = 10 * 60 * 1000; // time for a permitted value to reach the thermostat
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -60,6 +67,8 @@ export class Recorder extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS samples (zone TEXT NOT NULL, ts INTEGER NOT NULL, temp REAL, setp REAL, run INTEGER, online INTEGER, PRIMARY KEY (zone, ts)) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS zones (code TEXT PRIMARY KEY, name TEXT, gateway TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS allowed (zone TEXT PRIMARY KEY, target REAL NOT NULL, ts INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS limit_events (id INTEGER PRIMARY KEY AUTOINCREMENT, zone TEXT NOT NULL, ts INTEGER NOT NULL, from_t REAL, to_t REAL, ok INTEGER DEFAULT 0)`);
   }
 
   get(k) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? r.v : null; }
@@ -97,6 +106,8 @@ export class Recorder extends DurableObject {
   async loadZones() {
     const sl = await this.salus('GET', 'occupants/slider_list');
     const gateways = (sl.data || []).filter((d) => d.type === 'gateway').map((d) => d.gateway);
+    const who = gateways.map((g) => g.occupants_permissions && g.occupants_permissions.receiver_occupant && g.occupants_permissions.receiver_occupant.identity_id).find(Boolean);
+    if (who) this.set('identity_id', who);
     const found = [];
     for (const g of gateways) {
       const det = await this.salus('GET', `occupants/slider_details?id=${encodeURIComponent(g.id)}&type=gateway`);
@@ -111,6 +122,70 @@ export class Recorder extends DurableObject {
     }
   }
 
+  // ---------- ceiling ----------
+  async awsCreds() {
+    if (this.creds && this.creds.expiration - Date.now() > 5 * 60 * 1000) return this.creds;
+    if (!this.get('identity_id')) await this.loadZones();
+    const identity = this.get('identity_id');
+    if (!identity) throw new Error('Nu am găsit identitatea AWS a contului.');
+    const r = await fetch(`https://cognito-identity.${REGION}.amazonaws.com/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': 'AWSCognitoIdentityService.GetCredentialsForIdentity' },
+      body: JSON.stringify({ IdentityId: identity, Logins: { [ISSUER.slice(8)]: await this.idToken() } }),
+    });
+    const c = ((await r.json()) || {}).Credentials;
+    if (!r.ok || !c) throw new Error(`AWS ${r.status}: fără chei`);
+    this.creds = {
+      accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretKey, sessionToken: c.SessionToken,
+      expiration: (typeof c.Expiration === 'number' ? c.Expiration * 1000 : Date.parse(c.Expiration)) || Date.now() + 30 * 60 * 1000,
+    };
+    return this.creds;
+  }
+
+  async publishSetpoint(code, celsius) {
+    const path = '/topics/' + awsEncode(`$aws/things/${code}/shadow/update`);
+    const body = JSON.stringify({ state: { desired: { 11: { properties: { [P + 'SetHeatingSetpoint_x100']: Math.round(celsius * 100) } } } } });
+    const signed = await signRequest({ method: 'POST', host: IOT_HOST, path, query: 'qos=1', body, region: REGION, service: 'iotdata', creds: await this.awsCreds() });
+    delete signed.host;
+    const r = await fetch(`https://${IOT_HOST}${path}?qos=1`, { method: 'POST', headers: { ...signed, 'Content-Type': 'text/plain' }, body });
+    if (r.status === 403) this.creds = null;
+    if (!r.ok) throw new Error(`Comanda a fost refuzată (${r.status}).`);
+  }
+
+  // The highest value accepted for a zone right now.
+  cap(zone) {
+    const a = this.sql.exec('SELECT target FROM allowed WHERE zone = ?', zone).toArray()[0];
+    return Math.max(LIMIT, a ? a.target : 0);
+  }
+
+  // readings: [{ zone, setp, online }]
+  async enforceLimit(readings) {
+    let error = '';
+    for (const { zone, setp, online } of readings) {
+      if (typeof setp !== 'number' || !online) continue;
+      // Back at or under the ceiling: the permission has been used up.
+      if (setp <= LIMIT) this.sql.exec('DELETE FROM allowed WHERE zone = ? AND ts < ?', zone, Date.now() - ALLOW_GRACE);
+      const cap = this.cap(zone);
+      if (setp <= cap) { this.sql.exec('UPDATE limit_events SET ok = 1 WHERE zone = ? AND ok = 0', zone); continue; }
+      try {
+        await this.publishSetpoint(zone, cap);
+        // One entry for each raise, even if the command has to be repeated.
+        const open = this.sql.exec('SELECT id FROM limit_events WHERE zone = ? AND ok = 0 AND from_t = ?', zone, setp).toArray()[0];
+        if (!open) this.sql.exec('INSERT INTO limit_events (zone, ts, from_t, to_t) VALUES (?, ?, ?, ?)', zone, Date.now(), setp, cap);
+      } catch (e) { error = `${new Date().toISOString()} ${e.message}`; }
+    }
+    this.set('limit_error', error);
+  }
+
+  allow(body) {
+    const t = Number(body && body.target);
+    const known = this.zoneList().map((z) => z.code);
+    const codes = ((body && body.zones) || []).filter((c) => known.includes(c));
+    if (!(t > LIMIT && t <= MAX) || !codes.length || codes.length !== body.zones.length) return false;
+    for (const c of codes) this.sql.exec('INSERT INTO allowed (zone, target, ts) VALUES (?, ?, ?) ON CONFLICT(zone) DO UPDATE SET target = excluded.target, ts = excluded.ts', c, t, Date.now());
+    return true;
+  }
+
   async tick() {
     try {
       if (!this.get('refresh_token')) return;
@@ -120,6 +195,7 @@ export class Recorder extends DurableObject {
       const res = await this.salus('POST', 'devices/device_shadows', { device_codes: zones });
       const ts = Math.floor(Date.now() / STEP) * STEP;
       let n = 0;
+      const readings = [];
       for (const s of (res.data && res.data.success_list) || []) {
         const p = typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload;
         const rep = (((p || {}).state || {}).reported || {});
@@ -129,10 +205,12 @@ export class Recorder extends DurableObject {
         const online = pr['ep9:sZDOInfo:OnlineStatus_i'] === 1 && rep.connected !== 'false' ? 1 : 0;
         this.sql.exec('INSERT OR REPLACE INTO samples (zone, ts, temp, setp, run, online) VALUES (?, ?, ?, ?, ?, ?)',
           s.device_code, ts, temp / 100, typeof setp === 'number' ? setp / 100 : null, pr[P + 'RunningState'] === 1 ? 1 : 0, online);
+        readings.push({ zone: s.device_code, setp: typeof setp === 'number' ? setp / 100 : null, online });
         n++;
       }
       this.set('last_ok', Date.now());
       this.set('last_error', '');
+      await this.enforceLimit(readings);
       return n;
     } catch (e) {
       this.set('last_error', `${new Date().toISOString()} ${e.message}`);
@@ -162,6 +240,9 @@ export class Recorder extends DurableObject {
 
       if (!owner || owner !== claims.sub) return json({ error: 'Acces interzis.' }, 403);
       if (url.pathname === '/status') return json(this.status());
+      if (url.pathname === '/allow' && request.method === 'POST') {
+        return this.allow(await request.json()) ? json({ ok: true }) : json({ error: 'Zonă sau temperatură nevalidă.' }, 400);
+      }
 
       const now = Date.now();
       const from = Number(url.searchParams.get('from')) || now - 24 * 3600 * 1000;
@@ -183,7 +264,9 @@ export class Recorder extends DurableObject {
 
   status() {
     const c = this.sql.exec('SELECT COUNT(*) n, MIN(ts) first, MAX(ts) last FROM samples').toArray()[0];
-    return { connected: !!this.get('refresh_token'), samples: c.n, first: c.first, last: c.last, lastOk: Number(this.get('last_ok')) || null, lastError: this.get('last_error') || '', zones: this.zoneList() };
+    return { connected: !!this.get('refresh_token'), samples: c.n, first: c.first, last: c.last, lastOk: Number(this.get('last_ok')) || null, lastError: this.get('last_error') || '', zones: this.zoneList(),
+      limit: LIMIT, limitError: this.get('limit_error') || '', allowed: this.sql.exec('SELECT zone, target FROM allowed').toArray(),
+      limitEvents: this.sql.exec('SELECT zone, ts, from_t, to_t, ok FROM limit_events ORDER BY id DESC LIMIT 5').toArray() };
   }
 
   stats(from, to) {
