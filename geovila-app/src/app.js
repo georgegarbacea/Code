@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -957,7 +957,7 @@ function viewNav() {
   if (!TABS.includes(tabOf(state.view))) return '';
   const on = tabOf(state.view), n = vila.badges();
   const b = (act, icon, label) => `<button class="${on === act ? 'active' : ''}" ${on === act ? 'aria-current="page"' : ''} data-act="${act}">${icon}${n[act] ? `<i class="badge">${n[act]}</i>` : ''}<span>${label}</span></button>`;
-  return `<nav>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
+  return `<i class="navfade" aria-hidden="true"></i><nav><i class="navbg" aria-hidden="true"></i>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
 }
 
 function viewModal() {

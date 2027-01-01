@@ -338,10 +338,13 @@ nav button.active svg { filter: drop-shadow(0 0 6px rgba(245, 154, 69, .6)); }
 .hrows { padding-bottom: 4px; } .hrow { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 11px 0; text-align: left; } .hrow + .hrow { border-top: 1px solid var(--line); } .hrow em { font-style: normal; font-size: 12.5px; color: var(--muted); } .hrow .bar { display: block; }
 
 /* Every card also draws its background and edge on a layer of its own: on some phones (Android 16, S25 Ultra) only its shadow was seen. */
-:where(.soft:not(.zone), .card) { position: relative; } :where(.soft, .card) { isolation: isolate; }
-:where(.soft:not(.zone), .card, nav)::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: inherit; border: inherit; pointer-events: none; }
+:where(.soft:not(.zone), .card) { position: relative; } :where(.soft, .card, .w) { isolation: isolate; }
+:where(.soft:not(.zone), .card, .w)::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: inherit; border: inherit; pointer-events: none; }
 
 /* What is running is seen at once: bright orange, a clear edge, a light that never goes out */
 @keyframes liveGlow { 0%, 100% { box-shadow: 0 0 16px rgba(255, 158, 70, .7), 0 0 40px rgba(255, 120, 40, .38); } 50% { box-shadow: 0 0 26px rgba(255, 168, 84, 1), 0 0 72px rgba(255, 120, 40, .7); } } .zone.heating { z-index: 1; }
 .zone.heating { background: linear-gradient(180deg, #8F4610 0%, #5E2E0E 55%, #43210D 100%); border: 1.5px solid #FFA64D; box-shadow: 0 0 22px rgba(255, 158, 70, .9), 0 0 56px rgba(255, 120, 40, .55); animation-name: liveGlow; } .zone.heating .zicon { color: #FFD9AE; } .zone.heating .ztemp { color: #FFF1E0; } .zone.heating .zstatus.heat { color: #FFD391; font-size: 12.5px; } .zone.heating .zstep em { color: #F3CDA6; }
 .boiler.on { background: linear-gradient(100deg, #3B2417 0%, #6B3410 55%, #9C4B10 100%); border-color: #FFA64D; box-shadow: 0 0 22px rgba(255, 158, 70, .9), 0 0 56px rgba(255, 120, 40, .55); animation-name: liveGlow; } .boiler.on::before { inset: 0; } .boiler.on .bstate em { color: #FFD9AE; }
+/* The bar at the bottom: its plate is a piece of its own, without an edge, so that it is solid on every phone; what scrolls under it fades away */
+nav { border: 0; background: #1A2436; box-shadow: 0 0 0 1px #2C384F, 0 14px 30px rgba(0, 0, 0, .8); } .navbg { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(180deg, #232F46, #151D2D); }
+.navfade { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: calc(104px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(10, 17, 29, 0), #0A111D 62%); pointer-events: none; }
