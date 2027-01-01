@@ -7,7 +7,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
