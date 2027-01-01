@@ -1,5 +1,6 @@
 import * as salus from './salus.js';
 import * as vila from './vila.js';
+import * as energy from './energy.js';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 
@@ -7,7 +8,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.10.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -629,7 +630,7 @@ async function connectService() {
   try {
     state.service = await salus.registerService();
     state.serviceError = '';
-    vila.load();
+    vila.load(); energy.loadWeek();
   } catch (e) {
     state.serviceError = e && e.message === 'NOT_LOGGED_IN' ? '' : (e.message || String(e));
     vila.load();
@@ -819,7 +820,7 @@ function viewHeat() {
     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
     ${vila.autoCard()}
 
-    ${zs.length ? historyPart() : ''}
+    ${zs.length ? energy.card() + historyPart() : ''}
   </section>`;
 }
 
@@ -951,7 +952,7 @@ function viewSettings() {
 }
 
 const TABS = ['home', 'bookings', 'heat', 'lights', 'villa'];
-const PARENT = { zone: 'heat', settings: 'villa', ...vila.PARENT };
+const PARENT = { zone: 'heat', energy: 'heat', settings: 'villa', ...vila.PARENT };
 const tabOf = (v) => PARENT[v] || v;
 function viewNav() {
   if (!TABS.includes(tabOf(state.view))) return '';
@@ -981,6 +982,7 @@ function render(force) {
   else if (state.view === 'login') html = viewLogin();
   else if (state.view === 'zone' && state.zones[state.selected]) html = viewZone();
   else if (state.view === 'settings') html = viewSettings();
+  else if (state.view === 'energy') html = energy.view();
   else if (state.view === 'heat' || state.view === 'zone') html = viewHeat();
   else html = vila.view(state.view) ?? viewHome();
   $app.innerHTML = html + viewNav() + viewModal();
@@ -1000,7 +1002,7 @@ $app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (vila.click(act, el)) return;
+  if (vila.click(act, el) || energy.click(act, el)) return;
   if (act === 'back') goBack();
   else if (act === 'refresh') refresh();
   else if (TABS.includes(act) || PARENT[act] && act !== 'zone') goTab(act);
@@ -1046,7 +1048,7 @@ function goTab(tab) {
   state.view = tab;
   render(true);
   window.scrollTo(0, 0);
-  if (tab === 'heat') loadRemote();
+  if (tab === 'heat') { loadRemote(); energy.loadWeek(); } else if (tab === 'energy') energy.opened(); else if (tab === 'home') energy.loadWeek();
   vila.opened(tab);
 }
 function goBack() {
@@ -1144,6 +1146,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 vila.init({ state, scenes, esc, fmt, fmt1, store, toast, vibrate, render, goTab, tempColor, zoneView, heatText, refresh, isNative, widget: GeovilaWidget, back: ICON.back, zoneLabel: (c) => (state.zones.find((z) => z.code === c) || {}).label || 'Zonă' });
+energy.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, heatText, head: vila.head, closeSheet: vila.closeSheet, stays: vila.stays, housed: vila.housed, colors: ZONE_COLORS, outsideLong: loadOutsideLong });
 
 // ---------- start ----------
 (async function start() {

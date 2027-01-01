@@ -4,7 +4,8 @@ import { Share } from '@capacitor/share';
 import { Clipboard } from '@capacitor/clipboard';
 import qrcode from 'qrcode-generator';
 import * as salus from './salus.js';
-import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active } from '../../geovila-service/src/house.js';
+import * as Energy from './energy.js';
+import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active, zonesOf } from '../../geovila-service/src/house.js';
 
 const Lights = registerPlugin('GeovilaLights'); // Light Studio, inside the same app
 let app; // helpers handed over by app.js
@@ -92,17 +93,26 @@ function toClean() {
   for (const b of live()) if (b.type !== 'block' && !b.cleaned && b.end >= from && leaveAt(b, set()) <= now) out.set(b.unit, b);
   return [...out.values()];
 }
+// For the energy page: when each zone had guests (with the warming up before them), and since when there are bookings at all.
+export function stays(from, to) {
+  if (!H.d) return null;
+  const s = set(), all = live().filter((b) => b.type !== 'block').map((b) => ({ from: arriveAt(b, s) - s.preheatH * 3600e3, to: leaveAt(b, s), zones: zonesOf(b, H.d.units, s) }));
+  return all.length ? { list: all.filter((x) => x.to > from && x.from < to), since: Math.min(...all.map((x) => x.from)), eco: s.eco, auto: s.auto } : null;
+}
+export const housed = () => (H.d ? [H.at, H.d.bookings.length, H.d.settings.eco, H.d.settings.auto] : 0);
 const inside = () => { const now = Date.now(); return live().filter((b) => b.type !== 'block' && arriveAt(b, set()) <= now && now < leaveAt(b, set())); };
 
 // ---------- Azi: one widget for each category ----------
-const WIDGETS = [['climate', 'Climate'], ['lights', 'Light Studio'], ['fire', 'Șemineu'], ['sound', 'Boxă'], ['bookings', 'Rezervări'], ['guest', 'Turiști'], ['todo', 'De făcut'], ['money', 'Bani']];
+const WIDGETS = [['climate', 'Climate'], ['energy', 'Energie'], ['lights', 'Light Studio'], ['fire', 'Șemineu'], ['sound', 'Boxă'], ['bookings', 'Rezervări'], ['guest', 'Turiști'], ['todo', 'De făcut'], ['money', 'Bani']];
 // The order and the hidden ones are kept on the phone: [['bookings', 1], ['money', 0], ...]
 function layout() {
   const saved = (app.store.get('widgets', []) || []).filter((x) => WIDGETS.some((w) => w[0] === x[0]));
-  return [...saved, ...WIDGETS.filter((w) => !saved.some((x) => x[0] === w[0])).map((w) => [w[0], 1])];
+  // a new widget takes its place after the one it follows in the list above
+  WIDGETS.forEach((w, i) => { if (!saved.some((x) => x[0] === w[0])) saved.splice(i ? saved.findIndex((x) => x[0] === WIDGETS[i - 1][0]) + 1 : 0, 0, [w[0], 1]); });
+  return saved;
 }
 const W = {
-  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], lights: ['w-light wide2', 'lights', () => ICO.bulb],
+  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], energy: ['w-energy', 'energy', Energy.icon], lights: ['w-light wide2', 'lights', () => ICO.bulb],
   fire: ['w-fire', 'v:fire', () => ICO.fire], sound: ['w-sound', 'v:sound', () => ICO.sound],
   guest: ['w-guest', 'v:guestw', () => ICO.people], todo: ['w-todo', 'tasks', () => ICO.broom], money: ['w-money', 'money', () => ICO.money],
 };
@@ -142,6 +152,7 @@ const WB = {
       <div class="w-acts">${sc.slice(0, 2).map((s, i) => `<button data-act="scene" data-i="${i}">${esc(s.label)} <b>${app.fmt(s.t)}°</b></button>`).join('')}<button data-act="auto">Automat <b>${set().auto ? 'pornit' : 'oprit'}</b></button></div>`,
       `<span class="w-state ${on ? 'on' : ''}">${on ? `încălzește ${on} din ${zs.length}` : 'centrala în repaus'}</span>`];
   },
+  energy: Energy.widget,
   lights() {
     const L = H.lights, on = !!(L && L.live && !L.dark), q = (id, name) => `<button class="${on && L.mood === id ? 'on' : ''}" data-act="v:mood" data-id="${id}">${name}</button>`;
     return [`<canvas class="w-live" data-wall="home" role="img" aria-label="Peretele din living, ${on ? 'cum luminează acum' : 'stins'}"></canvas>
