@@ -8,7 +8,7 @@ import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active } from 
 
 const Lights = registerPlugin('GeovilaLights'); // Light Studio, inside the same app
 let app; // helpers handed over by app.js
-const H = { d: null, at: 0, error: '', loading: false, month: null, past: false, year: null, lights: null, alertsOn: null };
+const H = { d: null, at: 0, error: '', loading: false, month: null, past: false, year: null, lights: null, sliding: 0, alertsOn: null };
 const $sheet = document.getElementById('sheet');
 
 export const PARENT = { rooms: 'villa', guests: 'villa', calendars: 'villa', auto: 'villa', tasks: 'villa', money: 'villa' };
@@ -31,6 +31,10 @@ export const ICO = {
   warn: I('<path d="M12 9v4M12 17h.010M10.300 3.900 2.500 17.500A2 2 0 0 0 4.200 20.500h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/>'),
   info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.010"/>'), inn: I('<path d="M14 4h5a1.500 1.500 0 0 1 1.500 1.500v13A1.500 1.500 0 0 1 19 20h-5M3 12h11M10.500 8.500 14 12l-3.500 3.500"/>'), out: I('<path d="M10 4H5a1.500 1.500 0 0 0-1.500 1.500v13A1.500 1.500 0 0 0 5 20h5M10 12h11M17.500 8.500 21 12l-3.500 3.500"/>'),
   ok: I('<path d="M5 12.500l4.500 4.500L19 7"/>'),
+  power: I('<path d="M12 3.500v8M7 6.500a8 8 0 1 0 10 0"/>'), sliders: I('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  sound: I('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'),
+  beam: I('<path d="M9.500 8 6 2.500M14.500 8 18 2.500"/><circle cx="12" cy="12" r="3.800"/><path d="M6 10.500V18h12v-7.500M8.500 21.500h7M12 18v3.500"/>'),
+  dice: I('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M8.500 8.500h.010M15.500 8.500h.010M12 12h.010M8.500 15.500h.010M15.500 15.500h.010" stroke-width="3"/>'),
 };
 const SRC = { direct: ['Direct', '#F59A45'], booking: ['Booking', '#5AA2FF'], airbnb: ['Airbnb', '#FF7A90'], site: ['Site', '#57C98A'], altul: ['Alt site', '#B9A2F5'] };
 const color = (b) => (b.type === 'block' ? '#6B7890' : b.type === 'personal' ? '#B9A2F5' : (SRC[b.source] || SRC.altul)[1]);
@@ -94,7 +98,7 @@ function layout() {
   return [...saved, ...WIDGETS.filter((w) => !saved.some((x) => x[0] === w[0])).map((w) => [w[0], 1])];
 }
 const W = {
-  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], lights: ['w-light', 'v:lights', () => ICO.bulb],
+  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], lights: ['w-light', 'lights', () => ICO.bulb],
   guest: ['w-guest', 'v:guestw', () => ICO.people], todo: ['w-todo', 'tasks', () => ICO.broom], money: ['w-money', 'money', () => ICO.money],
 };
 const dayName = (d) => (d === today() ? 'azi' : d === addDays(today(), 1) ? 'mâine' : `${wd(d)}, ${dm(d)}`);
@@ -133,7 +137,7 @@ const WB = {
   lights() {
     const L = H.lights, on = L && L.live;
     return [`<span class="w-wall ${on ? 'on' : ''}" aria-hidden="true">${[46, 78, 100, 64].map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join('')}<u></u>${[64, 100, 78, 46].map((h, i) => `<i style="--h:${h}%;--i:${i + 4}"></i>`).join('')}</span>
-      <div class="w-foot"><span>${on ? 'pornite' : L && L.other ? 'pe alt telefon' : 'oprite'}</span>${on ? '<button class="w-btn" data-act="v:lightsoff">Stinge</button>' : '<button class="w-btn" data-act="v:lights">Deschide</button>'}</div>`];
+      <p class="w-sub">${on ? esc(L.title) : L && L.other ? 'pe alt telefon' : 'oprite'}</p><div class="w-foot">${on ? '<button class="w-btn" data-act="v:lightsoff">Stinge</button>' : '<button class="w-btn" data-act="v:lightson">Pornește</button>'}</div>`];
   },
   guest() {
     const b = inside()[0] || nextStay();
@@ -415,19 +419,53 @@ function money() {
     ${due.length ? `<div class="card soft"><h2 class="h">De încasat</h2>${due.map((b) => `<button class="ev" data-act="v:book" data-id="${b.id}"><span><b>${esc(who(b))}</b><em>${dm(b.start)} – ${dm(b.end)}</em></span><b>${lei((b.price || 0) - (b.paid || 0))}</b></button>`).join('')}</div>` : ''}</section>`;
 }
 
-// ---------- Lumini ----------
+// ---------- Lumini: the state and the commands here; each page of Light Studio opens by itself ----------
 function lights() {
-  const L = H.lights, on = L && L.live;
+  const L = H.lights, on = !!(L && L.live && !L.dark);
   const bars = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--h:${[38, 62, 84, 100, 76, 52, 52, 76, 100, 84, 62, 38][i]}%"></i>`);
-  return `<section class="screen"><h1 class="title">Light Studio</h1>
-    <button class="wall soft ${on ? 'on' : ''}" data-act="v:lights" aria-label="Deschide Light Studio"><span class="bars">${bars.slice(0, 6).join('')}</span><span class="hearth"></span><span class="bars">${bars.slice(6).join('')}</span></button>
-    <div class="card soft stack"><p><b>${!L ? 'Light Studio' : on ? 'Luminile sunt pornite' : L.other ? `Luminile sunt comandate de ${esc(L.other)}` : 'Luminile sunt oprite'}</b></p>
-      <p class="small muted">Peretele, proiectoarele, boxa și șemineul. Merg când telefonul e pe Wi-Fi-ul vilei.</p>
-      <button class="primary" data-act="v:lights">Deschide Light Studio</button>${on ? '<button class="ghost" data-act="v:lightsoff">Stinge tot</button>' : ''}</div>
-    ${app.isNative() ? '' : '<p class="small muted center">Luminile se pot porni doar din aplicația de pe telefon.</p>'}
+  const wall = `<button class="wall soft ${on ? 'on' : ''}" data-act="v:lights" data-p="lights" aria-label="Deschide Light Studio"><span class="bars">${bars.slice(0, 6).join('')}</span><span class="hearth"></span><span class="bars">${bars.slice(6).join('')}</span></button>`;
+  if (!L) return `<section class="screen"><h1 class="title">Light Studio</h1>${wall}<div class="card soft"><p class="muted">${app.isNative() ? 'Se încarcă luminile…' : 'Luminile se pot porni doar din aplicația de pe telefon.'}</p></div></section>`;
+  const pct = Math.round(L.bright * 100), tile = (p, ico, name, sub, c) => `<button class="lt soft" style="--t:${c}" data-act="v:lights" data-p="${p}"><i>${ico}</i><span><b>${name}</b><em>${esc(sub)}</em></span></button>`;
+  const sub = on ? 'Atinge ca să le stingi' : L.other ? `Comandate de ${L.other}. Atinge ca să le preiei.` : L.wifi ? 'Atinge ca să le pornești' : 'Conectează telefonul la Wi-Fi-ul vilei';
+  return `<section class="screen"><div class="row between"><h1 class="title">Light Studio</h1><button class="iconbtn soft" data-act="v:lights" data-p="setup" aria-label="Setările luminilor">${ICO.gear}</button></div>
+    ${wall}
+    <div class="card soft stack">
+      <button class="lp ${on ? 'on' : ''}" data-act="${on ? 'v:lightsoff' : 'v:lightson'}"><i>${ICO.power}</i><span><b>${on ? esc(L.title) : 'Luminile sunt oprite'} <small id="lbpm">${on ? beat(L) : ''}</small></b><em>${esc(sub)}</em></span></button>
+      <label class="lrange"><span>Lumina</span><input type="range" min="5" max="100" value="${pct}" data-light="bright" style="--v:${pct}%" aria-label="Cât de tare luminează"><b>${pct}%</b></label>
+      <div class="seg grow"><button data-act="v:lday" data-v="0" class="${L.day ? '' : 'active'}">Noapte</button><button data-act="v:lday" data-v="1" class="${L.day ? 'active' : ''}">Zi</button></div>
+    </div>
+    <h2 class="h mon">Atmosfera</h2>
+    <div class="moods">${L.moods.map((m) => `<button class="mood soft ${on && L.mood === m.id ? 'on' : ''}" data-act="v:mood" data-id="${esc(m.id)}" aria-pressed="${on && L.mood === m.id}"><i style="background:linear-gradient(90deg, ${m.colours.map(esc).join(', ')})"></i><b>${esc(m.name)}</b></button>`).join('')}</div>
+    <h2 class="h mon">În living</h2>
+    <div class="lts">${L.fire ? tile('fire', ICO.flame, 'Șemineu', L.fire.on == null ? 'Aprinde, flacără, sunet' : L.fire.on ? `Aprins${L.fire.level ? `, flacără ${L.fire.level}` : ''}` : 'Stins', '245, 140, 60') : ''}${tile('speaker', ICO.sound, 'Boxă', L.sound.bluetooth ? `${L.sound.name}, ${L.sound.volume}%` : `Telefon, ${L.sound.volume}%`, '90, 162, 255')}${L.heads ? tile('heads', ICO.beam, 'Heads', 'Mișcare, culori, locuri', '184, 104, 255') : ''}${tile('fun', ICO.dice, 'Jocuri', 'Mesaje și jocuri pe perete', '72, 200, 140')}</div>
+    <button class="ghost" data-act="v:lights" data-p="lights">Toate reglajele luminilor</button>
   </section>`;
 }
-async function lightState() { if (!app.isNative()) return; try { H.lights = await Lights.status(); } catch { H.lights = null; } app.render(); }
+const sliding = () => Date.now() - H.sliding < 1500;
+const beat = (L) => (L.bpm ? `${L.bpm} BPM` : '');
+// The page is drawn again only when something other than the beat has changed, and never under a finger on the slider.
+async function lightState() {
+  if (!app.isNative() || sliding()) return;
+  let n = null;
+  try { n = await Lights.status(); } catch { /* not ready yet */ }
+  if (sliding()) return;
+  const k = (x) => x && JSON.stringify({ ...x, bpm: 0, part: 0 }), same = k(n) === k(H.lights);
+  H.lights = n;
+  const el = document.getElementById('lbpm');
+  if (!same) app.render(); else if (el && n && n.live && !n.dark) el.textContent = beat(n);
+}
+async function light(what, value = '') {
+  try { const r = await Lights.run({ what, value: String(value) }); if (!r.ok) await Lights.open({ page: 'lights', start: true }); } catch (e) { app.toast(e.message || 'Luminile nu au răspuns.'); }
+  setTimeout(lightState, 500);
+}
+setInterval(() => { if (app && !document.hidden && ['home', 'lights'].includes(app.state.view)) lightState(); }, 3000);
+let lastLight = 0;
+document.addEventListener('input', (ev) => {
+  const k = ev.target.dataset && ev.target.dataset.light; if (!k) return;
+  const v = Number(ev.target.value); H.sliding = Date.now();
+  ev.target.style.setProperty('--v', `${v}%`); ev.target.nextElementSibling.textContent = `${v}%`;
+  if (Date.now() - lastLight > 120) { lastLight = Date.now(); Lights.run({ what: k, value: String(v / 100) }).catch(() => {}); }
+});
 
 export function alertsCard() {
   if (!app.isNative()) return '';
@@ -451,7 +489,7 @@ export function click(act, el) {
   if (!act.startsWith('v:')) return false;
   const id = el.dataset.id;
   if (act === 'v:reload') { H.at = 0; load(); }
-  else if (!H.d && !/^v:(lights|lightsoff|alerts|close)$/.test(act)) { /* still loading */ }
+  else if (!H.d && !/^v:(lights|lightsoff|lightson|lday|mood|alerts|close)$/.test(act)) { /* still loading */ }
   else if (act === 'v:book') { if (H.d.bookings.some((b) => b.id === id)) openBooking(id); }
   else if (act === 'v:new') openBooking(null, el.dataset.start ? { unit: el.dataset.unit, start: el.dataset.start, end: addDays(el.dataset.start, 1) } : {});
   else if (act === 'v:guestqr') { openBooking(id, {}); F.qr = true; drawBooking(); const q = $sheet.querySelector('.gl'); if (q) q.scrollIntoView({ block: 'center' }); }
@@ -487,8 +525,12 @@ export function click(act, el) {
     const k = el.dataset.k, lim = { comfort: [15, 23.5], eco: [5, 18], preheatH: [0, 48] }[k];
     set()[k] = stepV[k] = Math.min(lim[1], Math.max(lim[0], set()[k] + Number(el.dataset.d))); app.vibrate(8); app.render(true);
     clearTimeout(stepT); stepT = setTimeout(() => { const v = stepV; stepV = {}; post('/settings', v); }, 900);
-  } else if (act === 'v:lights') { if (app.isNative()) Lights.open().catch((e) => app.toast(e.message || 'Light Studio nu s-a deschis.')); else app.toast('Luminile merg doar din aplicația de pe telefon.'); }
-  else if (act === 'v:lightsoff') Lights.stop().then(() => { app.toast('Luminile se sting.'); setTimeout(lightState, 800); }).catch(() => {});
+  } else if (/^v:(lights|lightson|lightsoff|lday|mood)$/.test(act) && !app.isNative()) app.toast('Luminile merg doar din aplicația de pe telefon.');
+  else if (act === 'v:lights') Lights.open({ page: el.dataset.p || 'lights' }).catch((e) => app.toast(e.message || 'Light Studio nu s-a deschis.'));
+  else if (act === 'v:lightson') { app.vibrate(15); light('start'); }
+  else if (act === 'v:lightsoff') { app.vibrate(15); app.toast('Luminile se sting.'); light('stop'); }
+  else if (act === 'v:lday') light('day', el.dataset.v);
+  else if (act === 'v:mood') { app.vibrate(10); light('mood', id); }
   else if (act === 'v:alerts') app.widget.alerts({ on: !H.alertsOn }).then((r) => { H.alertsOn = r.on; if (!r.on && r.denied) app.toast('Android nu a dat voie. Pornește notificările pentru GeoVila din setările telefonului.'); app.render(); }).catch((e) => app.toast(e.message));
   return true;
 }
@@ -522,4 +564,5 @@ document.addEventListener('submit', async (ev) => {
     if (await post('/unit', { ...u, feeds })) post('/sync', {}, 'Salvat. Am citit calendarele.');
   }
 });
+document.addEventListener('change', (ev) => { const k = ev.target.dataset && ev.target.dataset.light; if (k) { H.sliding = 0; light(k, Number(ev.target.value) / 100); } });
 document.addEventListener('change', (ev) => { const k = ev.target.dataset && ev.target.dataset.time; if (k && ev.target.value) post('/settings', { [k]: ev.target.value }, 'Salvat.'); });

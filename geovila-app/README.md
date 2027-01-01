@@ -7,7 +7,7 @@ O singură aplicație Android pentru vila de la Moieciu de Sus: căldura (Salus)
 | Azi | vremea, cine e cazat, sosiri și plecări, alerte, ce e de făcut |
 | Rezervări | calendar pe camere și pe toată vila, cereri de pe site, plăți |
 | Căldură | cele 4 zone, scenarii, istoric |
-| Lumini | deschide Light Studio, inclus în aplicație |
+| Lumini | pornire, atmosferă, lumină; Șemineu, Boxă, Heads și Jocuri se deschid separat, din Light Studio inclus în aplicație |
 | Vila | curățenie, pagina turiștilor, încălzire automată, camere, Booking și Airbnb, bani, setări |
 
 - `src/app.js` căldura și navigarea, `src/vila.js` pensiunea, `src/salus.js` contul Salus și serviciul.

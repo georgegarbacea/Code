@@ -7,26 +7,30 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import ro.geovila.lightstudio.GeoVilaBridge;
 
-/** The Light Studio that lives inside this app: open it, see whether the lights run, switch them off. */
+/** The Light Studio that lives inside this app: what it does now, one command, or one of its pages. */
 @CapacitorPlugin(name = "GeovilaLights")
 public class LightsPlugin extends Plugin {
 
     @PluginMethod
     public void status(PluginCall call) {
-        JSObject o = new JSObject().put("live", GeoVilaBridge.live());
-        String other = GeoVilaBridge.other();
-        if (other != null) o.put("other", other);
-        call.resolve(o);
+        getActivity().runOnUiThread(() -> {
+            try { call.resolve(new JSObject(GeoVilaBridge.status(getContext()))); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    /** ok = false: Android has to ask something first, which only the page of the lights can do (open it with start). */
+    @PluginMethod
+    public void run(PluginCall call) {
+        String what = call.getString("what", ""), value = call.getString("value", "");
+        getActivity().runOnUiThread(() -> {
+            try { call.resolve(new JSObject().put("ok", GeoVilaBridge.run(getContext(), what, value))); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
     }
 
     @PluginMethod
     public void open(PluginCall call) {
-        getActivity().startActivity(GeoVilaBridge.intent(getActivity()));
+        boolean start = Boolean.TRUE.equals(call.getBoolean("start", false));
+        getActivity().startActivity(GeoVilaBridge.intent(getActivity(), call.getString("page", "lights"), start));
         call.resolve();
-    }
-
-    @PluginMethod
-    public void stop(PluginCall call) {
-        getActivity().runOnUiThread(() -> { GeoVilaBridge.stop(getContext()); call.resolve(); });
     }
 }

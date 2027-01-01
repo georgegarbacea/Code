@@ -2,12 +2,10 @@ package ro.geovila.lightstudio
 
 import android.content.Context
 import android.content.Intent
-import ro.geovila.lightstudio.ui.MainActivity
 
-/** What the GeoVila app needs from Light Studio (this file is added when Light Studio is built into it). */
+/** What the GeoVila app needs from Light Studio (this file is added when Light Studio is built into it; see Embed there). */
 object GeoVilaBridge {
-    @JvmStatic fun live(): Boolean = ShowController.live
-    @JvmStatic fun other(): String? = ShowController.otherController.value
-    @JvmStatic fun stop(context: Context) = ShowController.requestStop(context)
-    @JvmStatic fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
+    @JvmStatic fun status(context: Context): String = Embed.status(context).toString()
+    @JvmStatic fun run(context: Context, what: String, value: String): Boolean = Embed.run(context, what, value)
+    @JvmStatic fun intent(context: Context, page: String?, start: Boolean): Intent = Embed.intent(context, page, start)
 }
