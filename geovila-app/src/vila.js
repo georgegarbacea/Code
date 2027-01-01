@@ -9,6 +9,7 @@ import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active } from 
 const Lights = registerPlugin('GeovilaLights'); // Light Studio, inside the same app
 let app; // helpers handed over by app.js
 const H = { d: null, at: 0, error: '', loading: false, month: null, past: false, year: null, lights: null, sliding: 0, alertsOn: null };
+import * as Wall from './wall.js';
 const $sheet = document.getElementById('sheet');
 
 export const PARENT = { rooms: 'villa', guests: 'villa', calendars: 'villa', auto: 'villa', tasks: 'villa', money: 'villa' };
@@ -61,8 +62,10 @@ export function init(a) {
   app = a;
   H.d = app.store.get('house', null);
   lightState();
+  Wall.init(() => Lights.frame(), () => { const L = H.lights, f = L && L.fire; return { live: !!(L && L.live), dark: !!(L && L.dark), mood: L && L.mood && L.mood !== 'other' ? L.mood : 'sync', fire: !f || f.on == null ? 1 : f.on ? .5 + .1 * (f.level || 4) : 0 }; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'lights'].includes(app.state.view)) lightState(); });
 }
+export const paint = () => Wall.paint();
 export function reset() { H.d = null; app.store.set('house', null); }
 
 export async function load(quiet) {
@@ -141,7 +144,7 @@ const WB = {
   },
   lights() {
     const L = H.lights, on = !!(L && L.live && !L.dark), q = (id, name) => `<button class="${on && L.mood === id ? 'on' : ''}" data-act="v:mood" data-id="${id}">${name}</button>`;
-    return [`<span class="w-wall ${on ? 'on' : ''}" aria-hidden="true">${[40, 66, 100, 84, 58].map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join('')}<u></u>${[58, 84, 100, 66, 40].map((h, i) => `<i style="--h:${h}%;--i:${i + 5}"></i>`).join('')}</span>
+    return [`<canvas class="w-live" data-wall="home" role="img" aria-label="Peretele din living, ${on ? 'cum luminează acum' : 'stins'}"></canvas>
       <div class="w-acts"><button class="go" data-act="${on ? 'v:lightsoff' : 'v:lightson'}">${on ? 'Stinge' : 'Pornește'}</button>${q('sync', 'Super Sync')}${q('warm', 'Lumină caldă')}</div>`,
       `<span class="w-state ${on ? 'on' : ''}">${on ? esc(L.title) : L && L.other ? 'pe alt telefon' : 'oprite'}</span>`];
   },
@@ -437,29 +440,41 @@ function money() {
 }
 
 // ---------- Lumini: the state and the commands here; each page of Light Studio opens by itself ----------
+// Six moments for right now, under the thumb while the lights are on.
+const QUICK = [['DROP', 'Drop', 'M5 5l7 6 7-6M5 13l7 6 7-6'], ['WAVE', 'Val', 'M2 9c3-4 6-4 10 0s7 4 10 0M2 16c3-4 6-4 10 0s7 4 10 0'], ['EXPLOSION', 'Explozie', 'M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19'],
+  ['CONFETTI', 'Confetti', 'M5 6l2 3M13 3l-1 4M20 8l-3 2M9 13l-3 1M17 15l2 3M5 19l1 2M12 20l2-2'], ['FIREWORKS', 'Artificii', 'M12 22v-6M12 3v3M12 10v2M7.500 7.500H5M19 7.500h-2.500M8.800 4.300 7 2.500M15.200 4.300 17 2.500M8.800 10.700 7 12.500M15.200 10.700 17 12.500'], ['FREEZE', 'Îngheață', 'M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17']];
 function lights() {
-  const L = H.lights, on = !!(L && L.live && !L.dark);
-  const bars = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--h:${[38, 62, 84, 100, 76, 52, 52, 76, 100, 84, 62, 38][i]}%"></i>`);
-  const wall = `<button class="wall soft ${on ? 'on' : ''}" data-act="v:lights" data-p="lights" aria-label="Deschide Light Studio"><span class="bars">${bars.slice(0, 6).join('')}</span><span class="hearth"></span><span class="bars">${bars.slice(6).join('')}</span></button>`;
-  if (!L) return `<section class="screen"><h1 class="title">Light Studio</h1>${wall}<div class="card soft"><p class="muted">${app.isNative() ? 'Se încarcă luminile…' : 'Luminile se pot porni doar din aplicația de pe telefon.'}</p></div></section>`;
+  const L = H.lights, on = !!(L && L.live && !L.dark), song = (id, name, sub, now) => { const is = on && L.mood === id; return `<button class="syncb soft ${is ? 'on' : ''}" data-act="v:mood" data-id="${id}" aria-pressed="${is}"><canvas data-fx="${id}"></canvas><span><b>${name}</b><em>${is ? now : sub}</em></span></button>`; };
+  const wall = (title, sub) => `<button class="lwall soft ${on ? 'on' : ''}" data-act="v:lights" data-p="lights" aria-label="Deschide toate reglajele luminilor"><canvas data-wall="page"></canvas><span class="lw-t"><b>${title}</b><em id="lbpm">${sub}</em></span>${on && L.heads ? `<span class="lw-h"><i class="hd"></i><i class="hd"></i><em>Heads</em></span>` : ''}</button>`;
+  if (!L) return `<section class="screen"><h1 class="title">Light Studio</h1>${wall('Light Studio', '')}<div class="card soft"><p class="muted">${app.isNative() ? 'Se încarcă luminile…' : 'Luminile se pot porni doar din aplicația de pe telefon.'}</p></div></section>`;
   const pct = Math.round(L.bright * 100), tile = (p, ico, name, sub, c) => `<button class="lt soft" style="--t:${c}" data-act="v:lights" data-p="${p}"><i>${ico}</i><span><b>${name}</b><em>${esc(sub)}</em></span></button>`;
-  const sub = on ? 'Atinge ca să le stingi' : L.other ? `Comandate de ${L.other}. Atinge ca să le preiei.` : L.wifi ? 'Atinge ca să le pornești' : 'Conectează telefonul la Wi-Fi-ul vilei';
+  const why = L.other ? `Comandate de ${esc(L.other)}` : L.wifi ? 'Oprite. Așa ar arăta.' : 'Conectează telefonul la Wi-Fi-ul vilei';
+  const mood = (m) => `<button class="mood soft ${on && L.mood === m.id ? 'on' : ''}" data-act="v:mood" data-id="${esc(m.id)}" aria-pressed="${on && L.mood === m.id}"><canvas data-fx="${esc(m.id)}"></canvas><b>${esc(m.name)}</b></button>`;
   return `<section class="screen"><div class="row between"><h1 class="title">Light Studio</h1><button class="iconbtn soft" data-act="v:lights" data-p="setup" aria-label="Setările luminilor">${ICO.gear}</button></div>
-    ${wall}
+    ${wall(on ? esc(L.title) : 'Light Studio', on ? beat(L) : why)}
+    <button class="lbig ${on ? 'off' : ''}" data-act="${on ? 'v:lightsoff' : 'v:lightson'}">${ICO.power}${on ? 'Stinge luminile' : L.other ? 'Preia luminile' : 'Pornește luminile'}</button>
+
+    <h2 class="h mon">Pe muzică</h2>
+    ${song('sync', 'Super Sync', 'Petrecere: lin la balade, puternic la drop.', 'Merge: panourile și headsurile urmează piesa.')}
+    ${song('LISTENER', 'Relax AI', 'Seară liniștită: lumini line, care ascultă piesa.', 'Merge: lumini line, care ascultă piesa.')}
+    ${on ? `<div class="quick">${QUICK.map(([id, name, d]) => `<button data-act="v:quick" data-id="${id}" data-quick="${id}">${I(`<path d="${d}"/>`, 21)}<span>${name}</span></button>`).join('')}</div>` : ''}
+
+    <h2 class="h mon">Atmosfere liniștite, fără muzică</h2>
+    <div class="moods">${L.moods.filter((m) => m.id !== 'sync' && m.id !== 'LISTENER').map(mood).join('')}</div>
+
+    <h2 class="h mon">Cât de tare</h2>
     <div class="card soft stack">
-      <button class="lp ${on ? 'on' : ''}" data-act="${on ? 'v:lightsoff' : 'v:lightson'}"><i>${ICO.power}</i><span><b>${on ? esc(L.title) : 'Luminile sunt oprite'} <small id="lbpm">${on ? beat(L) : ''}</small></b><em>${esc(sub)}</em></span></button>
       <label class="lrange"><span>Lumina</span><input type="range" min="5" max="100" value="${pct}" data-light="bright" style="--v:${pct}%" aria-label="Cât de tare luminează"><b>${pct}%</b></label>
-      <div class="seg grow"><button data-act="v:lday" data-v="0" class="${L.day ? '' : 'active'}">Noapte</button><button data-act="v:lday" data-v="1" class="${L.day ? 'active' : ''}">Zi</button></div>
+      <div class="seg grow"><button data-act="v:lday" data-v="0" class="${L.day ? '' : 'active'}">Noapte</button><button data-act="v:lday" data-v="1" class="${L.day ? 'active' : ''}">Zi, mai tare</button></div>
     </div>
-    <h2 class="h mon">Atmosfera</h2>
-    <div class="moods">${L.moods.map((m) => `<button class="mood soft ${on && L.mood === m.id ? 'on' : ''}" data-act="v:mood" data-id="${esc(m.id)}" aria-pressed="${on && L.mood === m.id}"><i style="background:linear-gradient(90deg, ${m.colours.map(esc).join(', ')})"></i><b>${esc(m.name)}</b></button>`).join('')}</div>
+
     <h2 class="h mon">În living</h2>
     <div class="lts">${L.fire ? tile('fire', ICO.fire, 'Șemineu', L.fire.on == null ? 'Aprinde, flacără, sunet' : L.fire.on ? `Aprins${L.fire.level ? `, flacără ${L.fire.level}` : ''}` : 'Stins', '245, 140, 60') : ''}${tile('speaker', ICO.sound, 'Boxă', L.sound.bluetooth ? `${L.sound.name}, ${L.sound.volume}%` : `Telefon, ${L.sound.volume}%`, '90, 162, 255')}${L.heads ? tile('heads', ICO.beam, 'Heads', 'Mișcare, culori, locuri', '184, 104, 255') : ''}${tile('fun', ICO.dice, 'Jocuri', 'Mesaje și jocuri pe perete', '72, 200, 140')}</div>
     <button class="ghost" data-act="v:lights" data-p="lights">Toate reglajele luminilor</button>
   </section>`;
 }
 const sliding = () => Date.now() - H.sliding < 1500;
-const beat = (L) => (L.bpm ? `${L.bpm} BPM` : '');
+const beat = (L) => (L.mood !== 'sync' ? 'Aprinse' : L.bpm ? [L.part, `${L.bpm} BPM`].filter(Boolean).map(esc).join(', ') : 'Aștept muzica');
 // The page is drawn again only when something other than the beat has changed, and never under a finger on the slider.
 async function lightState() {
   if (!app.isNative() || sliding()) return;
@@ -469,7 +484,7 @@ async function lightState() {
   const k = (x) => x && JSON.stringify({ ...x, bpm: 0, part: 0 }), same = k(n) === k(H.lights);
   H.lights = n;
   const el = document.getElementById('lbpm');
-  if (!same) app.render(); else if (el && n && n.live && !n.dark) el.textContent = beat(n);
+  if (!same) app.render(); else if (el && n && n.live && !n.dark) el.innerHTML = beat(n);
 }
 // When Android has to ask something first, the page that can ask is opened instead.
 async function light(what, value = '', page = { page: 'lights', start: true }) {
@@ -507,7 +522,7 @@ export function click(act, el) {
   if (!act.startsWith('v:')) return false;
   const id = el.dataset.id;
   if (act === 'v:reload') { H.at = 0; load(); }
-  else if (!H.d && !/^v:(lights|lightsoff|lightson|lday|mood|fire|fireon|sound|vol|key|alerts|close)$/.test(act)) { /* still loading */ }
+  else if (!H.d && !/^v:(lights|lightsoff|lightson|lday|mood|quick|fire|fireon|sound|vol|key|alerts|close)$/.test(act)) { /* still loading */ }
   else if (act === 'v:book') { if (H.d.bookings.some((b) => b.id === id)) openBooking(id); }
   else if (act === 'v:new') openBooking(null, el.dataset.start ? { unit: el.dataset.unit, start: el.dataset.start, end: addDays(el.dataset.start, 1) } : {});
   else if (act === 'v:guestqr') { openBooking(id, {}); F.qr = true; drawBooking(); const q = $sheet.querySelector('.gl'); if (q) q.scrollIntoView({ block: 'center' }); }
@@ -543,7 +558,7 @@ export function click(act, el) {
     const k = el.dataset.k, lim = { comfort: [15, 23.5], eco: [5, 18], preheatH: [0, 48] }[k];
     set()[k] = stepV[k] = Math.min(lim[1], Math.max(lim[0], set()[k] + Number(el.dataset.d))); app.vibrate(8); app.render(true);
     clearTimeout(stepT); stepT = setTimeout(() => { const v = stepV; stepV = {}; post('/settings', v); }, 900);
-  } else if (/^v:(lights|lightson|lightsoff|lday|mood|fire|fireon|sound|vol|key)$/.test(act) && !app.isNative()) app.toast('Luminile merg doar din aplicația de pe telefon.');
+  } else if (/^v:(lights|lightson|lightsoff|lday|mood|quick|fire|fireon|sound|vol|key)$/.test(act) && !app.isNative()) app.toast('Luminile merg doar din aplicația de pe telefon.');
   else if (act === 'v:lights') Lights.open({ page: el.dataset.p || 'lights' }).catch((e) => app.toast(e.message || 'Light Studio nu s-a deschis.'));
   else if (act === 'v:lightson') { app.vibrate(15); light('start'); }
   else if (act === 'v:lightsoff') { app.vibrate(15); app.toast('Luminile se sting.'); light('stop'); }
@@ -553,6 +568,7 @@ export function click(act, el) {
   else if (act === 'v:fireon') { app.vibrate(15); light('fire', el.dataset.v, { page: 'fire' }); }
   else if (act === 'v:vol') { app.vibrate(6); light('louder', el.dataset.v); }
   else if (act === 'v:key') { app.vibrate(6); light('key', el.dataset.v); }
+  else if (act === 'v:quick') { app.vibrate(20); light('quick', id); }
   else if (act === 'v:mood') { app.vibrate(10); light('mood', id); }
   else if (act === 'v:alerts') app.widget.alerts({ on: !H.alertsOn }).then((r) => { H.alertsOn = r.on; if (!r.on && r.denied) app.toast('Android nu a dat voie. Pornește notificările pentru GeoVila din setările telefonului.'); app.render(); }).catch((e) => app.toast(e.message));
   return true;

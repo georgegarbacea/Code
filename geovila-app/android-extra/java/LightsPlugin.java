@@ -18,6 +18,12 @@ public class LightsPlugin extends Plugin {
         });
     }
 
+    /** The wall as it is lit now; asked many times a second, so it is answered at once, off the main thread. */
+    @PluginMethod
+    public void frame(PluginCall call) {
+        try { call.resolve(new JSObject(GeoVilaBridge.frame())); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
     /** ok = false: Android has to ask something first, which only the page of the lights can do (open it with start). */
     @PluginMethod
     public void run(PluginCall call) {
