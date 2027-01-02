@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/19] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/20] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/19] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/20] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/19] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/20] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/19] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/20] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/19] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/20] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/19] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/20] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/19] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/20] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/19] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/20] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/19] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/20] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/19] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/20] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/19] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/20] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/19] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/20] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/19] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/20] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/19] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/20] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8953,7 +8953,7 @@ index 4c5146c..81e3f84 100644
 From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 09:54:55 +0000
-Subject: [PATCH 15/19] GeoVila 2.15: reads the inverter through the stick's
+Subject: [PATCH 15/20] GeoVila 2.15: reads the inverter through the stick's
  own Wi-Fi when the house's does not reach it
 
 Android asks once and keeps that connection for this app alone, so the
@@ -9302,7 +9302,7 @@ index 73b89bf..98ebf74 100644
 From 54bcecb614a507c2676bfa95b5b700a1f8d7ead1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 10:08:33 +0000
-Subject: [PATCH 16/19] Solar widget: the house's power stays on one line
+Subject: [PATCH 16/20] Solar widget: the house's power stays on one line
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
@@ -9344,7 +9344,7 @@ index 81e3f84..e0cf258 100644
 From 5b949201132c926aa2419a3c18262004df477d73 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 12:38:24 +0000
-Subject: [PATCH 17/19] GeoVila 2.16: history that does not disappear when the
+Subject: [PATCH 17/20] GeoVila 2.16: history that does not disappear when the
  server is silent
 
 - service: history questions read only the period asked for, not the whole table;
@@ -9641,7 +9641,7 @@ index f86cda1..ebd72f2 100644
 From fc9e24b90f6c9be05d69640f7c01e8510a1fa1d2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:10:14 +0000
-Subject: [PATCH 18/19] GeoVila 2.17: a read-only report of what the Salus
+Subject: [PATCH 18/20] GeoVila 2.17: a read-only report of what the Salus
  cloud says about the network
 
 Climate has a card that reads the gateways, the devices behind them and their states
@@ -9869,7 +9869,7 @@ index e0cf258..64a5aec 100644
 From cd4e2b4971e5d6f2a64fea3477df88f91e47570c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:15:57 +0000
-Subject: [PATCH 19/19] Network report: leave out the names of the Wi-Fi
+Subject: [PATCH 19/20] Network report: leave out the names of the Wi-Fi
  networks, the postal code and the links; say how old a signal reading is
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -9919,6 +9919,582 @@ index 1b147fa..de5c750 100644
      if (typeof v === 'string') return text(k, v);
      if (Array.isArray(v)) return v.map((x) => walk(x, k));
      if (typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [text('', n), walk(x, n)]));
+-- 
+2.43.0
+
+
+From 4eeb195cb3f73ebbbec28e589f5075928e3c868d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 13:28:04 +0000
+Subject: [PATCH 20/20] GeoVila 2.18: network diagnostics page (Wi-Fi and
+ ZigBee, read only), help with the repeater; the service keeps a diary of
+ signal and breaks
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml     |   2 +-
+ .github/workflows/geovila-service.yml |   1 +
+ geovila-app/package-lock.json         |   4 +-
+ geovila-app/package.json              |   2 +-
+ geovila-app/src/app.js                |  31 ++---
+ geovila-app/src/net.js                | 179 ++++++++++++++++++++++++++
+ geovila-app/src/salus.js              |  47 +++++--
+ geovila-app/www/vila.css              |   8 +-
+ geovila-service/src/worker.js         |  50 ++++++-
+ geovila-service/test/network.test.mjs |  21 +++
+ 10 files changed, 303 insertions(+), 42 deletions(-)
+ create mode 100644 geovila-app/src/net.js
+ create mode 100644 geovila-service/test/network.test.mjs
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index 42181d3..7837375 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.17.${{ github.run_number }}
++      VERSION: 2.18.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/.github/workflows/geovila-service.yml b/.github/workflows/geovila-service.yml
+index a90179f..3d33ffa 100644
+--- a/.github/workflows/geovila-service.yml
++++ b/.github/workflows/geovila-service.yml
+@@ -35,6 +35,7 @@ jobs:
+         run: |
+           node test/house.test.mjs
+           node --experimental-sqlite test/rental.test.mjs
++          node --experimental-sqlite test/network.test.mjs
+       - name: Deploy
+         run: |
+           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index b6e258e..1ba2486 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.17.0",
++  "version": "2.18.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.17.0",
++      "version": "2.18.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index 142904a..53a75b8 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.17.0",
++  "version": "2.18.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index 3b26d08..a8d302f 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -1,6 +1,7 @@
+ import * as salus from './salus.js';
+ import * as vila from './vila.js';
+ import * as energy from './energy.js';
++import * as net from './net.js';
+ import * as solar from './solar.js';
+ import { registerPlugin, Capacitor } from '@capacitor/core';
+ import { App as NativeApp } from '@capacitor/app';
+@@ -9,7 +10,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.17.0';
++const APP_VERSION = '2.18.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+@@ -823,24 +824,10 @@ function viewHeat() {
+     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
+     ${vila.autoCard()}
+ 
+-    ${zs.length ? energy.card() + historyPart() + netPart() : ''}
++    ${zs.length ? energy.card() + historyPart() + net.card() : ''}
+   </section>`;
+ }
+ 
+-// Reads what Salus knows about the gateways and the devices behind them, and lets the owner send it on.  Nothing is changed.
+-function netPart() {
+-  const n = state.net, ago = (s) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 60 ? `acum ${m} min` : m < 2880 ? `acum ${Math.round(m / 60)} h` : `acum ${Math.round(m / 1440)} zile`; };
+-  const row = (x, sub) => `<div class="nrow${sub ? ' sub' : ''}"><b>${esc(x.name || 'fără nume')}</b><span>${[x.model && esc(x.model), !x.found ? 'fără date' : x.online === false || x.connected === false ? 'deconectat' : x.online || x.connected ? 'conectat' : '', x.rssi ? `semnal ${x.rssi[1]} dBm${x.rssi[2] && Date.now() / 1000 - x.rssi[2] > 86400 ? ` (măsurat pe ${new Date(x.rssi[2] * 1000).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}` : '', x.lqi ? `calitate ${x.lqi[1]}` : '', x.heard ? ago(x.heard) : ''].filter(Boolean).join(' · ')}</span></div>`;
+-  return `<div class="card soft net"><h3 class="h">Raport rețea Salus</h3><p class="small muted">Citește ce știe Salus despre gateway-uri și aparatele lor. Nu schimbă nimic.</p>
+-    ${n && n.rows ? n.rows.map((g) => row(g) + g.items.map((i) => row(i, true)).join('')).join('') : ''}${n && n.error ? `<p class="zlost">${esc(n.error)}</p>` : ''}
+-    <div class="row" style="gap:10px"><button class="ghost wide" data-act="netRead" ${n && n.busy ? 'disabled' : ''}>${n && n.busy ? 'Citesc…' : n && n.rows ? 'Citește din nou' : 'Fă raportul'}</button>${n && n.text ? '<button class="ghost wide" data-act="netShare">Trimite raportul</button>' : ''}</div></div>`;
+-}
+-async function netRead() {
+-  state.net = { ...state.net, busy: true, error: '' }; render();
+-  try { state.net = await salus.networkReport(); } catch (e) { state.net = { error: e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : `Nu am putut citi: ${e.message || e}` }; }
+-  render();
+-}
+-
+ function viewZone() {
+   const z = zoneView(state.zones[state.selected]);
+   const t = z.setpoint ?? 12;
+@@ -970,7 +957,7 @@ function viewSettings() {
+ }
+ 
+ const TABS = ['home', 'bookings', 'heat', 'lights', 'villa'];
+-const PARENT = { zone: 'heat', energy: 'heat', solar: 'home', settings: 'villa', ...vila.PARENT };
++const PARENT = { zone: 'heat', energy: 'heat', net: 'heat', solar: 'home', settings: 'villa', ...vila.PARENT };
+ const tabOf = (v) => PARENT[v] || v;
+ function viewNav() {
+   if (!TABS.includes(tabOf(state.view))) return '';
+@@ -1001,6 +988,7 @@ function render(force) {
+   else if (state.view === 'zone' && state.zones[state.selected]) html = viewZone();
+   else if (state.view === 'settings') html = viewSettings();
+   else if (state.view === 'energy') html = energy.view();
++  else if (state.view === 'net') html = net.view();
+   else if (state.view === 'solar') html = solar.view();
+   else if (state.view === 'heat' || state.view === 'zone') html = viewHeat();
+   else html = vila.view(state.view) ?? viewHome();
+@@ -1021,7 +1009,7 @@ $app.addEventListener('click', (ev) => {
+   const el = ev.target.closest('[data-act]');
+   if (!el) return;
+   const act = el.dataset.act;
+-  if (vila.click(act, el) || energy.click(act, el) || solar.click(act, el)) return;
++  if (vila.click(act, el) || energy.click(act, el) || solar.click(act, el) || net.click(act, el)) return;
+   if (act === 'back') goBack();
+   else if (act === 'refresh') refresh();
+   else if (TABS.includes(act) || PARENT[act] && act !== 'zone') goTab(act);
+@@ -1030,8 +1018,6 @@ $app.addEventListener('click', (ev) => {
+     if (act === 'range') state.range = Number(el.dataset.h); else state.histZone = el.dataset.c;
+     render(); loadRemote(); if (!state.remoteLoading) $app.style.minHeight = '';
+   } else if (act === 'zoneHist') goHistory(el.dataset.c);
+-  else if (act === 'netRead') netRead();
+-  else if (act === 'netShare') GeovilaWidget.share({ name: 'GeoVila-raport-retea.json', text: state.net.text }).catch((e) => toast(`Nu am putut trimite: ${e.message || e}`));
+   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
+   else if (act === 'preset') { stopStep(); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
+   else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
+@@ -1056,7 +1042,7 @@ $app.addEventListener('click', (ev) => {
+   } else if (act === 'scReset') { store.set('scenes', DEFAULT_SCENES); render(); }
+   else if (act === 'logout') {
+     if (isNative()) GeovilaWidget.clear().catch(() => {});
+-    vila.reset(); energy.reset(); state.remote = {}; store.set('remote', {}); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
++    vila.reset(); energy.reset(); net.reset(); state.remote = {}; store.set('remote', {}); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
+   }
+ });
+ 
+@@ -1069,7 +1055,7 @@ function goTab(tab) {
+   state.view = tab;
+   render(true);
+   window.scrollTo(0, 0);
+-  if (tab === 'heat') { loadRemote(); energy.loadWeek(); } else if (tab === 'energy') energy.opened(); else if (tab === 'solar') solar.opened(); else if (tab === 'home') { energy.loadWeek(); solar.read(); }
++  if (tab === 'heat') { loadRemote(); energy.loadWeek(); if (net.old()) net.load(); } else if (tab === 'net') net.opened(); else if (tab === 'energy') energy.opened(); else if (tab === 'solar') solar.opened(); else if (tab === 'home') { energy.loadWeek(); solar.read(); }
+   vila.opened(tab);
+ }
+ function goBack() {
+@@ -1167,6 +1153,7 @@ document.addEventListener('visibilitychange', () => {
+ });
+ 
+ vila.init({ state, scenes, esc, fmt, fmt1, store, toast, vibrate, render, goTab, tempColor, zoneView, heatText, refresh, isNative, widget: GeovilaWidget, back: ICON.back, zoneLabel: (c) => (state.zones.find((z) => z.code === c) || {}).label || 'Zonă' });
++net.init({ state, esc, store, toast, vibrate, render, head: vila.head, refreshIcon: ICON.refresh, chevron: UI.chevron, share: (o) => GeovilaWidget.share(o) });
+ energy.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, heatText, head: vila.head, closeSheet: vila.closeSheet, stays: vila.stays, housed: vila.housed, colors: ZONE_COLORS, outsideLong: loadOutsideLong });
+ solar.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, isNative, head: vila.head, closeSheet: vila.closeSheet, place: MOIECIU });
+ 
+diff --git a/geovila-app/src/net.js b/geovila-app/src/net.js
+new file mode 100644
+index 0000000..95cb290
+--- /dev/null
++++ b/geovila-app/src/net.js
+@@ -0,0 +1,179 @@
++// Climate → Diagnostic rețea: how every gateway reaches the internet (Wi-Fi) and how every thermostat reaches its gateway (ZigBee).
++// Only reading. Nothing is sent to a gateway, a thermostat or the repeater; adding a device is done in the Salus app, and this page shows whether it worked.
++import * as salus from './salus.js';
++
++const DAY = 86400e3, WEEK = 7 * DAY, OK = '#7BC67E', MID = '#F2D16B', WEAK = '#FF9F5A', BAD = '#FF6B6B', OFF = '#7E8CA6';
++const N = { zone: '', at: 0, look: [], busy: false, error: '', hist: null, herr: '', pt: '', text: null, seek: null, more: false };
++let app, timer = 0, run = 0;
++export function init(a) {
++  app = a; const k = app.store.get('net', null); if (k && Array.isArray(k.look)) { N.at = k.at || 0; N.look = k.look; N.hist = k.hist || null; }
++  document.addEventListener('visibilitychange', () => { if (!document.hidden && N.seek && app.state.view === 'net') peek(); });   // back from the Salus app
++}
++export function reset() { clearTimeout(timer); run++; Object.assign(N, { zone: '', at: 0, look: [], busy: false, hist: null, error: '', herr: '', text: null, seek: null }); app.store.set('net', null); }
++const keep = () => app.store.set('net', { at: N.at, look: N.look, hist: N.hist });
++
++// ---------- reading ----------
++export async function load(force) {
++  if (N.busy || !force && Date.now() - N.at < 60000) return;
++  N.busy = true; N.error = ''; draw(); const mine = run;
++  try { const r = await salus.network(); if (mine !== run) return; if (r.look.length) { N.look = r.look.map((g) => (g.known ? g : { ...g, devices: N.look.find((o) => o.code === g.code)?.devices || [] })); N.at = r.at * 1000; N.text = r.text; } else N.error = 'Salus nu a trimis niciun gateway.'; }
++  catch (e) { if (mine !== run) return; N.error = e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : 'Nu am putut citi de la Salus. Încearcă din nou peste un minut.'; }
++  N.busy = false; keep(); draw(); history(mine);
++}
++async function history(mine) {
++  try { const r = await salus.serviceNetwork(Date.now() - WEEK); if (mine !== run) return; N.hist = { since: r.since || 0, rows: r.rows || [] }; N.herr = ''; keep(); }
++  catch (e) { if (mine !== run) return; N.herr = e.status === 404 ? 'Serverul încă nu notează rețeaua.' : e.message === 'NOT_LOGGED_IN' ? '' : 'Serverul de istoric nu răspunde acum.'; }
++  draw();
++}
++const draw = () => { if (['net', 'heat'].includes(app.state.view)) app.render(); };
++export function opened() { load(); }
++export const old = () => Date.now() - N.at > 30 * 60000;
++
++// ---------- what the numbers mean ----------
++// [word, colour, how bad]. The limits are the usual ones for 2.4 GHz radio, for orientation.
++const wifiOf = (g) => (g.on === false ? ['fără legătură', BAD, 9] : !g.wifi ? ['necunoscut', OFF, 0] : g.wifi[0] >= -67 ? ['bun', OK, 0] : g.wifi[0] >= -77 ? ['mediu', MID, 1] : ['slab', WEAK, 3]);
++const thermo = (g) => g.devices.find((d) => /^IT|therm/i.test(d.model)) || g.devices[0] || null;
++const fresh = (x) => !!x && Date.now() - x[1] < DAY;
++function zigOf(g) {
++  const d = thermo(g);
++  if (!d) return [g.known ? 'niciun termostat' : 'nu știm', OFF, 0];
++  if (g.on === false) return ['nu știm', OFF, 0];
++  if (d.on === false) return ['fără legătură', BAD, 8];
++  if (!fresh(d.rssi)) return ['răspunde', OFF, 0];
++  return d.rssi[0] >= -70 ? ['bun', OK, 0] : d.rssi[0] >= -79 ? ['mediu', MID, 1] : ['slab', WEAK, 2];
++}
++const zoneOf = (g) => app.state.zones.find((z) => g.devices.some((d) => d.code === z.code));
++const label = (g) => zoneOf(g)?.label || thermo(g)?.name || g.name.replace(/_GT$/, '').replace(/_/g, ' ') || 'Gateway';
++const extras = (g) => { const t = thermo(g); return g.devices.filter((d) => d !== t); };
++const order = (g) => { const i = app.state.zones.findIndex((z) => g.devices.some((d) => d.code === z.code)); return i < 0 ? 99 : i; };
++const list = () => [...N.look].sort((a, b) => order(a) - order(b));
++const bad = (g) => Math.max(wifiOf(g)[2], zigOf(g)[2]) * 100 - (g.wifi ? g.wifi[0] : 0);
++const chosen = () => N.look.find((g) => g.code === N.zone) || [...N.look].sort((a, b) => bad(b) - bad(a))[0];
++const hour = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
++function when(t) {
++  const d = new Date(t), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
++  return days <= 0 ? `azi, ${hour(t)}` : days === 1 ? `ieri, ${hour(t)}` : days < 7 ? `${d.toLocaleDateString('ro-RO', { weekday: 'long' })}, ${hour(t)}` : d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' });
++}
++const dbm = (v) => `${v < 0 ? '−' : ''}${Math.abs(v)}\u00a0dBm`;
++const long = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.round(m / 1440)} zile`; };
++const names = (gs) => gs.map(label).join(', ').replace(/, ([^,]*)$/, ' și $1');
++
++function verdict() {
++  const gs = list(), gone = gs.filter((g) => g.on === false), lost = gs.filter((g) => g.on !== false && thermo(g)?.on === false), weak = gs.filter((g) => wifiOf(g)[2] === 3), zig = gs.filter((g) => zigOf(g)[2] === 2);
++  const some = (x, one, many) => (x.length === 1 ? one : many);
++  if (gone.length) return [BAD, `${some(gone, 'Un gateway nu răspunde', 'Gateway-uri fără legătură')}: ${names(gone)}`, 'Problema e la Wi-Fi, la internet sau la priza gateway-ului, nu la termostat.'];
++  if (lost.length) return [BAD, `${some(lost, 'Un termostat nu răspunde', 'Termostate fără legătură')}: ${names(lost)}`, 'Gateway-ul merge, deci problema e la legătura ZigBee sau la bateriile termostatului.'];
++  if (weak.length) return [WEAK, `Wi-Fi slab la ${weak.length === gs.length && gs.length > 1 ? `toate cele ${gs.length} gateway\u2011uri` : names(weak)}`, 'Răspund acum, dar se pot deconecta. În aplicația Deco, vezi de ce Deco e legat fiecare gateway și alege-l pe cel mai apropiat.'];
++  if (zig.length) return [WEAK, `ZigBee slab la ${names(zig)}`, 'Termostatul răspunde, dar e la limită față de gateway. Aici ajută un amplificator între ele.'];
++  return [OK, 'Rețeaua e în regulă', gs.some((g) => thermo(g) && !fresh(thermo(g).rssi)) ? 'Toate răspund. Salus nu a măsurat de curând semnalul ZigBee.' : 'Toate gateway-urile și termostatele răspund.'];
++}
++
++// ---------- drawing ----------
++const mark = (c) => `<i class="nd-mark" style="color:${c}">${c === OK ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v7.500M12 17.500h.01"/></svg>'}</i>`;
++function map() {
++  const gs = list(), sel = chosen(), H = 74, T = 58, e = app.esc, box = (x, y, w, h, on, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${on ? '#2C3D5F' : '#22304B'}" stroke="${c}"/>`;
++  const t = (x, y, s, o = '') => `<text x="${x}" y="${y}" text-anchor="middle" ${o}>${s}</text>`, big = 'class="nd-b"', small = 'class="nd-s"';
++  const wire = (x1, x2, y, c, w) => `<path d="M${x1} ${y}H${x2}" stroke="${c}" stroke-width="3" ${w >= 8 ? 'stroke-dasharray="2 7" stroke-linecap="round"' : w > 1 ? 'stroke-dasharray="9 6"' : ''}/>`;
++  let s = box(4, 4, 112, 34, false, '#44567A') + t(60, 26, 'Deco · Wi-Fi', big) + `<path d="M18 38V${T + (gs.length - 1) * H + 23}" stroke="#44567A" stroke-width="3" fill="none"/>`;
++  gs.forEach((g, i) => {
++    const y = T + i * H, m = y + 23, a = wifiOf(g), b = zigOf(g), d = thermo(g), on = g === sel, edge = on ? '#8FB4F0' : '#44567A', x = extras(g).length;
++    s += `<g data-act="n:zone" data-c="${e(g.code)}"><rect x="0" y="${y - 12}" width="340" height="${H - 2}" fill="transparent"/>${wire(18, 96, m, a[1], a[2])}${t(58, m - 8, g.on !== false && g.wifi ? dbm(g.wifi[0]) : '', big)}${t(58, m + 17, a[0], small)}`
++      + box(96, y, 70, 46, on, edge) + t(131, y + 20, 'Gateway', big) + t(131, y + 36, x ? `+${x} ${x === 1 ? 'aparat' : 'aparate'}` : 'WZ600', small)
++      + wire(166, 246, m, b[1], b[2]) + t(206, m - 8, d && d.rssi && fresh(d.rssi) && d.on !== false && g.on !== false ? dbm(d.rssi[0]) : '', big) + t(206, m + 17, b[0], small)
++      + box(246, y, 90, 46, on, edge) + t(291, y + 20, e(label(g)), big) + t(291, y + 36, 'termostat', small) + '</g>';
++  });
++  return `<div class="card soft nd-map"><svg viewBox="0 0 340 ${T + (gs.length - 1) * H + 62}" role="img" aria-label="Harta rețelei">${s}</svg>
++    <div class="nd-leg"><span><i style="background:${OK}"></i>bun</span><span><i style="background:${MID}"></i>mediu</span><span><i style="background:${WEAK}"></i>slab</span><span><i style="background:${BAD}"></i>fără legătură</span><span><i style="background:${OFF}"></i>nemăsurat azi</span></div></div>`;
++}
++function outages(g) {
++  const d = thermo(g), rows = (N.hist?.rows || []).filter((r) => d && r.code === d.code), out = [], cut = { g: 'Wi-Fi sau internet', t: 'ZigBee sau baterii', o: '' };
++  for (const k of ['g', 't', 'o']) {
++    let from = null;
++    for (const r of rows.filter((x) => x.kind === k).sort((a, b) => a.ts - b.ts)) { if (!r.v) from = from ?? r.ts; else if (from != null) { out.push({ k, from, to: r.ts }); from = null; } }
++    if (from != null) out.push({ k, from, to: 0 });
++  }
++  const main = out.filter((x) => x.k === 'g'), mine = out.filter((x) => x.k !== 't' || !main.some((m) => x.from >= m.from - 6e5 && x.from <= (m.to || Infinity) + 6e5));   // silent because its gateway was: said once
++  const ev = mine.map((x) => ({ t: x.from, a: x.to ? `Deconectat ${long(x.to - x.from)}` : 'Deconectat și acum', b: cut[x.k] })), near = (t) => main.some((m) => t >= m.from - 6e5 && t <= (m.to || Infinity) + 6e5);
++  const drops = new Map(rows.filter((r) => r.kind === 'd').map((r) => [r.ts, r.v])); if (g.drop && Date.now() - g.drop[1] < WEEK) drops.set(g.drop[1], g.drop[0]);
++  for (const [t] of drops) if (!near(t)) ev.push({ t, a: 'Întrerupere scurtă', b: 'legătura gateway-ului cu internetul' });
++  return ev.sort((a, b) => b.t - a.t);
++}
++function chart(g) {
++  const d = thermo(g), now = Date.now(), from = now - WEEK, rows = (N.hist?.rows || []).filter((r) => d && r.code === d.code && r.ts >= from);
++  const get = (k, last) => { const m = new Map(rows.filter((r) => r.kind === k).map((r) => [r.ts, r.v])); if (last && last[1] >= from) m.set(last[1], last[0]); return [...m].sort((a, b) => a[0] - b[0]); };
++  const S = [['Wi-Fi', '#5AB0FF', get('w', g.wifi)], ['ZigBee', '#F59A45', get('z', d?.rssi)]], n = S[0][2].length + S[1][2].length;
++  if (n < 3) return '';
++  const X = (t) => 36 + (t - from) / WEEK * 294, Y = (v) => 10 + (-45 - Math.max(-100, Math.min(-45, v))) / 55 * 100, pt = N.pt.split('|');
++  const body = S.map(([name, c, p]) => `<path d="${p.map(([t, v], i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>${p.slice(-60).map(([t, v]) => `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${pt[0] === name && Number(pt[1]) === t ? 6 : 4}" fill="${c}" stroke="#1A2437" stroke-width="2"/><circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="15" fill="transparent" data-act="n:pt" data-k="${name}|${t}|${v}"/>`).join('')}`).join('');
++  return `<div class="nd-ch"><p class="small muted">Semnal, ultimele 7 zile (dBm). Mai sus e mai bine.</p><svg viewBox="0 0 340 132" role="img" aria-label="Semnalul în ultimele 7 zile">${[-50, -70, -90].map((v) => `<path d="M36 ${Y(v)}H330" stroke="#2B3852"/><text x="30" y="${Y(v) + 4}" text-anchor="end" class="nd-s">−${-v}</text>`).join('')}${body}<text x="36" y="128" class="nd-s">acum 7 zile</text><text x="330" y="128" text-anchor="end" class="nd-s">acum</text></svg>
++    <div class="nd-leg">${S.map(([name, c]) => `<span><i style="background:${c}"></i>${name}</span>`).join('')}<span>${pt[2] ? `<b>${pt[0]} ${dbm(Number(pt[2]))}</b>${when(Number(pt[1]))}` : 'Apasă pe un punct pentru valoare.'}</span></div></div>`;
++}
++function detail() {
++  const g = chosen(), d = thermo(g), a = wifiOf(g), b = zigOf(g), e = app.esc, ev = outages(g), shown = N.more ? ev : ev.slice(0, 4), c = chart(g);
++  const tile = (name, w, line) => `<div><b><i style="background:${w[1]}"></i>${name} ${w[0]}</b><em>${line}</em></div>`;
++  const zig = !d ? 'Salus nu arată un termostat aici.' : d.rssi ? `${fresh(d.rssi) ? '' : 'ultima măsurătoare: '}${dbm(d.rssi[0])}, ${when(d.rssi[1])}` : 'Salus nu a măsurat semnalul.';
++  return `<div class="card soft nd-col"><div class="row between"><h3 class="h">${e(label(g))}</h3><span class="small muted">${d && d.heard ? `ultima veste ${when(d.heard)}` : ''}</span></div>
++    <div class="nd-two">${tile('Wi-Fi', a, g.wifi ? `${dbm(g.wifi[0])}, ${when(g.wifi[1])}` : 'Salus nu spune cât e semnalul.')}${tile('ZigBee', b, zig)}</div>
++    <p class="small muted">${[g.channel ? `Canal ZigBee ${g.channel}` : '', d && d.battery != null ? `baterii ${d.battery >= 2 ? 'bune' : 'slabe'}` : '', d && d.lqi && fresh(d.rssi) ? `calitate ${d.lqi[0]} din 255` : ''].filter(Boolean).join(' · ')}</p>
++    ${extras(g).map((x) => `<p class="small"><b>${e(x.name || x.model)}</b> · ${e(x.model)} · ${x.on === false ? 'fără legătură' : 'conectat'}</p>`).join('')}
++    ${c}<div class="nd-evs"><p class="small muted">Deconectări, ultimele 7 zile</p>${shown.map((x) => `<div class="nd-ev"><div><b>${x.a}</b>${x.b ? `<em>${x.b}</em>` : ''}</div><span>${when(x.t)}</span></div>`).join('') || `<p class="small">${N.hist && !N.herr ? 'Niciuna notată.' : 'Nu știm încă.'}</p>`}${ev.length > 4 ? `<button class="nd-more" data-act="n:more">${N.more ? 'Arată mai puține' : `Arată toate (${ev.length})`}</button>` : ''}
++    ${N.herr ? `<p class="small muted">${e(N.herr)}</p>` : N.hist && N.hist.since > Date.now() - WEEK ? `<p class="small muted">Semnalul e notat din ${when(N.hist.since)}.</p>` : ''}</div></div>`;
++}
++
++// ---------- the repeater ----------
++const REP = /^(RE\d|SPE?600|SR600)/i;
++function repeater() {
++  const g = chosen(), e = app.esc, k = N.seek, all = list().flatMap((x) => extras(x).map((d) => [x, d])), have = all.filter(([, d]) => REP.test(d.model)), p = k && k.now, more = (x, n) => (x === 1 ? '1 aparat' : `${x} ${n}`);
++  const isOpen = p && p.open && p.open[0] > 0, line = (c, t) => `<p class="nd-live"><i style="background:${c}"></i>${t}</p>`;
++  const live = !k ? '' : `<div class="nd-seek">${k.found ? line(OK, `<b>L-am găsit: ${e(k.found)}.</b>`) : k.joined ? line(OK, '<b>Un aparat nou s-a legat la gateway.</b> Salus încă nu îl arată în cont; termină adăugarea în aplicația Salus.') : line(isOpen ? OK : OFF, isOpen ? '<b>Rețeaua e deschisă.</b> Acum ține apăsat butonul amplificatorului, circa 3 secunde.' : 'Rețeaua ZigBee e închisă. Pornește căutarea în aplicația Salus.')}
++    ${p ? line(OFF, `Aparate legate la gateway: ${p.joined == null ? 'necunoscut' : more(p.joined, 'aparate')}`) : ''}${p && p.open && !isOpen ? line(OFF, `Ultima căutare s-a încheiat ${when(p.open[1])}`) : ''}${k.error ? line(WEAK, e(k.error)) : ''}</div>`;
++  return `<div class="card soft nd-col"><div class="row between"><h3 class="h">Amplificator</h3><span class="small muted">${have.length ? 'legat' : 'nu apare în cont'}</span></div>
++    ${have.map(([x, d]) => `<p>${e(d.model)} la ${e(label(x))}, ${d.on === false ? 'fără legătură' : 'conectat'}.</p>`).join('')}
++    ${have.length && !k ? '' : `<ol class="s-steps"><li>Bagă-l în priză la 1–2 m de gateway-ul de la ${e(label(g))}. Îl muți la locul lui după ce e legat.</li><li>În aplicația Salus, intră la gateway-ul „${e(g.name)}” și pornește căutarea de aparate.</li><li>Ține apăsat butonul amplificatorului, circa 3 secunde. Beculețul roșu aprins continuu înseamnă că e legat.</li></ol>`}
++    ${live}<button class="ghost wide" data-act="n:seek">${k ? 'Oprește urmărirea' : `Urmărește gateway-ul de la ${e(label(g))}`}</button>
++    <p class="small muted">GeoVila doar se uită. Căutarea se pornește din aplicația Salus. Nu apăsa resetare la gateway sau la termostat.</p></div>`;
++}
++function seek() {
++  clearTimeout(timer);
++  if (N.seek) { N.seek = null; return draw(); }
++  const g = chosen(); N.seek = { code: g.code, had: g.devices.map((d) => d.code), base: g.joined, until: Date.now() + 10 * 60000, now: null, busy: false }; draw(); peek();
++}
++async function peek() {
++  const k = N.seek; clearTimeout(timer); if (!k || k.busy) return;
++  const g = N.look.find((x) => x.code === k.code); if (!g || app.state.view !== 'net' || document.hidden) { if (k && app.state.view !== 'net') N.seek = null; return; }
++  k.busy = true;
++  try {
++    const r = await salus.networkPeek(g); if (N.seek !== k) return;
++    k.now = r; k.error = ''; if (k.base == null) k.base = r.joined;
++    k.joined = r.joined != null && k.base != null && r.joined > k.base;
++    const x = (r.devices || []).find((d) => !k.had.includes(d.code)); if (x) { const first = !k.found; k.found = `${x.model}${x.name && x.name !== x.model ? ` „${x.name}”` : ''}`; if (first) { app.vibrate(30); load(true); } }
++  } catch (e) { if (N.seek !== k) return; k.error = e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : 'Salus nu a răspuns acum; încerc din nou.'; }
++  k.busy = false;
++  if (Date.now() > k.until) { N.seek = null; app.toast('Am oprit urmărirea după 10 minute.'); } else timer = setTimeout(peek, 5000);
++  draw();
++}
++
++// ---------- page, and its card in Climate ----------
++export function view() {
++  const head = app.head('Diagnostic rețea', `<button class="iconbtn soft" data-act="n:read" aria-label="Citește din nou">${app.refreshIcon(N.busy)}</button>`);
++  if (!N.look.length) return `<section class="screen">${head}<div class="card soft"><p>${N.error ? app.esc(N.error) : 'Citesc rețeaua de la Salus…'}</p></div></section>`;
++  const v = verdict();
++  return `<section class="screen">${head}<div class="card soft nd-sum">${mark(v[0])}<div><b>${app.esc(v[1])}</b><span>${app.esc(v[2])}</span></div></div>
++    ${N.error ? `<p class="zlost">${app.esc(N.error)} Arăt ce știam la ${when(N.at)}.</p>` : ''}${map()}${detail()}${repeater()}
++    <p class="small muted">Citit ${when(N.at)}. Salus nu măsoară semnalul continuu, așa că fiecare valoare are ora ei. Pragurile sunt orientative.</p>
++    ${N.text ? '<button class="ghost wide" data-act="n:share">Trimite raportul complet</button>' : ''}</section>`;
++}
++export function card() {
++  const v = N.look.length ? verdict() : [OFF, 'Diagnostic rețea', 'Semnalul Wi-Fi și ZigBee, pe fiecare zonă.'];
++  return `<button class="card soft nd-sum nd-go" data-act="net">${N.look.length ? mark(v[0]) : ''}<div><b>Diagnostic rețea</b><span>${N.look.length ? app.esc(v[1]) : v[2]}</span></div>${app.chevron}</button>`;
++}
++export function click(act, el) {
++  if (!act.startsWith('n:')) return false;
++  if (act === 'n:read') { app.vibrate(6); load(true); }
++  else if (act === 'n:zone') { if (N.zone !== el.dataset.c) { N.zone = el.dataset.c; N.pt = ''; N.more = false; if (N.seek) { clearTimeout(timer); N.seek = null; } } app.vibrate(6); app.render(); }
++  else if (act === 'n:pt') { N.pt = el.dataset.k; app.vibrate(4); app.render(); }
++  else if (act === 'n:more') { N.more = !N.more; app.render(); }
++  else if (act === 'n:seek') { app.vibrate(8); seek(); }
++  else if (act === 'n:share') app.share({ name: 'GeoVila-raport-retea.json', text: N.text() }).catch((e) => app.toast(`Nu am putut trimite: ${e.message || e}`));
++  return true;
++}
+diff --git a/geovila-app/src/salus.js b/geovila-app/src/salus.js
+index de5c750..6a23d5a 100644
+--- a/geovila-app/src/salus.js
++++ b/geovila-app/src/salus.js
+@@ -170,29 +170,48 @@ function leaves(o, out = [], k = '') {
+   return out;
+ }
+ 
+-export async function networkReport() {
++// The network as it is now, in a short form for the page, and the whole answer (without the private parts) for sending on.
++export async function network() {
+   const at = Math.floor(Date.now() / 1000), list = await api('GET', 'occupants/slider_list'), errors = [];
+   const gateways = (list.data || []).filter((d) => d.type === 'gateway').map((d) => d.gateway);
+   const details = await Promise.all(gateways.map((g) => api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch((e) => { errors.push(`slider_details: ${e.message}`); return null; })));
+-  const codes = [...codesIn([list, details])], ask = (c) => api('POST', 'devices/device_shadows', { body: { device_codes: c } });
+-  const got = [], rest = [];
++  const codes = [...codesIn([list, details])], got = [], rest = [];
+   const keep = (r) => { got.push(...(r.data?.success_list || [])); for (const [k, v] of Object.entries(r.data || {})) if (k !== 'success_list' && v && v.length) rest.push({ [k]: v }); };
+   try { keep(await ask(codes)); } catch { for (const c of codes) { try { keep(await ask([c])); } catch (e) { errors.push(`device_shadows: ${e.message}`); } } }
+-  const shadows = {};
++  const shadows = open(got);
++  const look = gateways.map((g, i) => ({ id: g.id, name: g.name || '', code: g.device_code, zc: g.coordinator_device?.device_code || '', ...gate(shadows[g.device_code], shadows[g.coordinator_device?.device_code]), known: !!details[i], devices: devicesOf(details[i]).map((d) => ({ ...d, ...node(shadows[d.code]) })) }));
++  const text = () => { const c = cleaner(); return JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1); };
++  return { at, look, text };
++}
++// One gateway again, while something is being added to it: two small questions, nothing else.
++export async function networkPeek(g) {
++  const [r, det] = await Promise.all([ask([g.code, g.zc].filter(Boolean)), api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch(() => null)]);
++  const shadows = open(r.data?.success_list || []);
++  return { ...gate(shadows[g.code], shadows[g.zc]), devices: det && devicesOf(det) };
++}
++const ask = (codes) => api('POST', 'devices/device_shadows', { body: { device_codes: codes } });
++const open = (got) => {
++  const out = {};
+   for (const s of got) {
+     const p = typeof s.payload === 'string' ? safeJson(s.payload) : s.payload;
+-    shadows[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
++    out[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
+   }
+-  // A short list for the screen.
+-  const look = (code) => {
+-    const s = shadows[code]; if (!s) return { found: false };
+-    const all = leaves(s.reported), one = (re) => { const x = all.filter((l) => re.test(l[0]) && typeof l[1] === 'number'); return x[0] || null; }, on = one(/OnlineStatus_i$/), con = all.find((l) => l[0] === 'connected');
+-    return { found: true, n: all.length, rssi: one(/rssi/i), lqi: one(/lqi/i), online: on ? on[1] === 1 : null, connected: con ? String(con[1]) !== 'false' : null, heard: Math.max(0, ...all.map((l) => l[2] || 0)) };
+-  };
+-  const rows = gateways.map((g, i) => ({ name: g.name, model: g.model || '', ...look(g.device_code), items: (details[i]?.data?.items || []).map((it) => ({ name: it.name, model: it.model || '', type: it.dashboard_attributes?.type || '', ...look(it.device_code) })) }));
+-  const c = cleaner();
+-  return { rows, asked: codes.length, text: JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1) };
++  return out;
++};
++const devicesOf = (det) => (det?.data?.items || []).filter((it) => it.dashboard_attributes?.type !== 'gateway' && it.device_code && it.model).map((it) => ({ name: it.name || '', code: it.device_code, model: it.model }));
++// [value, moment in ms] of the first property with this name; null when Salus does not say.
++const prop = (o, name) => { const x = leaves(o || {}).find((l) => l[0] === name || l[0].endsWith(':' + name)); return x && x[1] != null ? [x[1], (x[2] || 0) * 1000] : null; };
++const here = (s) => { const c = s && prop(s.reported, 'connected'); return c ? String(c[0]) !== 'false' : null; };
++function gate(g, zc) {
++  const net = g && prop(g.reported, 'AWSNetMsg_d'), m = net && /^(\S+Z)\s+MQTT Disconnect(?:,times:(\d+))?/.exec(String(net[0])), full = g && leaves(g.reported).find((l) => l[0].endsWith(':deviceFullList')), period = zc && prop(zc.desired, 'SetPermitJoinPeriod');
++  return { on: here(g), wifi: g ? prop(g.reported, 'WiFiRSSI') : null, drop: m && Date.parse(m[1]) ? [Number(m[2]) || 1, Date.parse(m[1])] : null,
++    channel: zc ? prop(zc.reported, 'Channel_d')?.[0] ?? null : null, open: zc ? prop(zc.reported, 'PermitJoinState_d') : null, asked: period,
++    joined: full && Array.isArray(full[1]) ? Math.max(0, full[1].length - 2) : null };   // the list holds the gateway and its own radio too
+ }
++const node = (s) => ({ on: s ? here(s) !== false && (prop(s.reported, 'OnlineStatus_i')?.[0] ?? 1) === 1 : null, rssi: s ? prop(s.reported, 'LastMessageRSSI_d') : null, lqi: s ? prop(s.reported, 'LastMessageLQI_d') : null,
++  battery: s ? prop(s.reported, 'BatteryLevel')?.[0] ?? null : null, heard: s ? Math.max(0, ...leaves(s.reported).map((l) => l[2] || 0)) * 1000 : 0 });
++// What the recording service wrote down: signal readings and the moments when a gateway or a thermostat went silent and came back.
++export const serviceNetwork = (from) => service('GET', '/net', { params: { from } });
+ 
+ function num(x100) {
+   return typeof x100 === 'number' ? x100 / 100 : null;
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index 64a5aec..50c67e2 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -190,4 +190,10 @@ body.locked { overflow: hidden; }
+ .w-solar .w-art { position: absolute; right: 8px; top: 44px; width: 74px; height: 60px; } .w-solar .w-art.low { top: auto; bottom: 8px; opacity: .6; } .w-art .s-mini { width: 100%; height: 100%; } .s-soc { display: flex; align-items: center; gap: 7px; } .s-soc .w-vol { flex: 1; margin: 0; } .s-big .s-mini { width: 50px; height: 50px; }
+ @media (prefers-reduced-motion: reduce) { .s-rays, .s-shine, .s-pulse { animation: none; } } /* the running light stays: it says which way the energy goes */
+ 
+-.net { display: flex; flex-direction: column; gap: 10px; } .nrow { display: flex; flex-direction: column; gap: 1px; } .nrow b { font-size: 15px; } .nrow span { font-size: 13px; color: var(--muted); } .nrow.sub { padding-left: 12px; border-left: 2px solid var(--edge); margin-left: 4px; }
++.nd-sum { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; } .nd-sum > div { flex: 1; min-width: 0; } .nd-sum b { display: block; font-size: 17px; line-height: 1.25; } .nd-sum span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
++.nd-go b { font-size: 16px; } .nd-go > svg { color: var(--muted); flex: none; } .nd-mark { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #101929; }
++.nd-map { padding: 12px 10px 10px; } .nd-map svg, .nd-ch svg { display: block; width: 100%; height: auto; } .nd-b { font-size: 12.5px; font-weight: 600; fill: var(--ink); } .nd-s { font-size: 11px; fill: var(--muted); }
++.nd-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 4px 2px; font-size: 12.5px; color: var(--muted); } .nd-leg span { display: flex; align-items: center; gap: 6px; } .nd-leg i { width: 16px; height: 4px; border-radius: 2px; } .nd-leg b { color: var(--ink); }
++.nd-col { display: flex; flex-direction: column; gap: 12px; } .nd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .nd-two > div { background: #131C2C; border-radius: 14px; padding: 10px 12px; } .nd-two b { display: flex; align-items: center; gap: 7px; font-size: 15px; } .nd-two i, .nd-live i { width: 9px; height: 9px; border-radius: 50%; flex: none; } .nd-two em { display: block; margin-top: 3px; font-style: normal; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
++.nd-ev { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--edge); font-size: 14px; } .nd-evs > p { margin-bottom: 7px; } .nd-evs > p:last-child { margin: 7px 0 0; } .nd-ev em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); } .nd-ev span { font-size: 13px; color: var(--muted); text-align: right; } .nd-more { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--heat2); }
++.nd-seek { display: flex; flex-direction: column; gap: 9px; background: #131C2C; border-radius: 14px; padding: 12px; } .nd-live { display: flex; gap: 9px; font-size: 14px; line-height: 1.4; } .nd-live i { margin-top: 6px; } .nd-live b { display: inline; }
+diff --git a/geovila-service/src/worker.js b/geovila-service/src/worker.js
+index ebd72f2..f4dc1d8 100644
+--- a/geovila-service/src/worker.js
++++ b/geovila-service/src/worker.js
+@@ -73,6 +73,8 @@ export class Recorder extends DurableObject {
+     this.sql.exec(`CREATE TABLE IF NOT EXISTS zones (code TEXT PRIMARY KEY, name TEXT, gateway TEXT)`);
+     this.sql.exec(`CREATE TABLE IF NOT EXISTS allowed (zone TEXT PRIMARY KEY, target REAL NOT NULL, ts INTEGER NOT NULL)`);
+     this.sql.exec(`CREATE TABLE IF NOT EXISTS limit_events (id INTEGER PRIMARY KEY AUTOINCREMENT, zone TEXT NOT NULL, ts INTEGER NOT NULL, from_t REAL, to_t REAL, ok INTEGER DEFAULT 0)`);
++    // code = the zone's thermostat; kind = w: the gateway's Wi-Fi (dBm), z: ZigBee (dBm), q: ZigBee quality, g / t: gateway / thermostat reachable (1) or not (0), o: the same from before the two were told apart, d: short break of the gateway's internet
++    this.sql.exec(`CREATE TABLE IF NOT EXISTS net (code TEXT NOT NULL, kind TEXT NOT NULL, ts INTEGER NOT NULL, v INTEGER, PRIMARY KEY (code, kind, ts)) WITHOUT ROWID`);
+     rental.setup(this);
+   }
+ 
+@@ -192,7 +194,7 @@ export class Recorder extends DurableObject {
+   }
+ 
+   // Every 5 minutes: the thermostats, then the booking calendars (a slow site must not delay the heating).
+-  async run() { await this.tick(); await rental.syncFeeds(this); }
++  async run() { await this.tick(); await this.network(); await rental.syncFeeds(this); }
+ 
+   async tick() {
+     try {
+@@ -227,6 +229,50 @@ export class Recorder extends DurableObject {
+     }
+   }
+ 
++  // Diagnostics: how well the gateways and thermostats are heard. Reads only, stores only what changed, and never gets in the way of the heating.
++  async network() {
++    try {
++      const zones = this.zoneList().map((z) => z.code);
++      if (!this.get('refresh_token') || !zones.length) return;
++      if (!this.get('net_since')) {   // what was already recorded, once
++        this.sql.exec(`INSERT OR IGNORE INTO net (code, kind, ts, v) SELECT zone, 'o', ts, online FROM (SELECT zone, ts, online, LAG(online, 1, 1) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples) WHERE online <> prev`);
++        for (const code of zones) { const l = this.sql.exec(`SELECT v FROM net WHERE code = ? AND kind = 'o' ORDER BY ts DESC LIMIT 1`, code).toArray()[0]; if (l && l.v === 0) this.sql.exec(`INSERT OR IGNORE INTO net (code, kind, ts, v) VALUES (?, 'o', ?, 1)`, code, Date.now()); }   // from here on 'g' and 't' tell it
++        this.set('net_since', Date.now());
++      }
++      const gateway = (code) => code.split('-').slice(0, 2).join('-');   // SAWZ600GW-<mac>-IT700TX-<id>
++      const res = await this.salus('POST', 'devices/device_shadows', { device_codes: [...new Set([...zones.map(gateway), ...zones])] });
++      const said = {};
++      for (const s of (res.data && res.data.success_list) || []) {
++        const p = typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload, rep = ((p || {}).state || {}).reported || {}, meta = ((p || {}).metadata || {}).reported || {}, all = {};
++        for (const [k, x] of Object.entries(rep)) if (x && x.properties) for (const [n, v] of Object.entries(x.properties)) all[n.split(':').pop()] = [v, ((((meta[k] || {}).properties || {})[n] || {}).timestamp || 0) * 1000];
++        said[s.device_code] = { all, connected: String(rep.connected) !== 'false' };
++      }
++      for (const code of zones) {
++        const g = said[gateway(code)], t = said[code], on = (k, v) => this.note(code, k, Date.now(), v ? 1 : 0, true);
++        if (g) {
++          on('g', g.connected);
++          if (g.all.WiFiRSSI) this.note(code, 'w', g.all.WiFiRSSI[1], g.all.WiFiRSSI[0]);
++          const m = /^(\S+Z)\s+MQTT Disconnect(?:,times:(\d+))?/.exec(String((g.all.AWSNetMsg_d || [''])[0]));
++          if (m) this.note(code, 'd', Date.parse(m[1]), Number(m[2]) || 1);
++        }
++        if (t) {
++          if (!g || g.connected) on('t', t.connected && (t.all.OnlineStatus_i || [1])[0] === 1);   // behind a silent gateway nothing is known about it
++          if (t.all.LastMessageRSSI_d) this.note(code, 'z', t.all.LastMessageRSSI_d[1], t.all.LastMessageRSSI_d[0]);
++          if (t.all.LastMessageLQI_d) this.note(code, 'q', t.all.LastMessageLQI_d[1], t.all.LastMessageLQI_d[0]);
++        }
++      }
++      this.set('net_error', '');
++    } catch (e) { try { this.set('net_error', `${new Date().toISOString()} ${e.message}`); } catch { /* the day's allowance is used up */ } }
++  }
++  // A reading is kept once, at the moment Salus wrote it; a state (reachable or not) only when it changes, and the first one only if it is bad.
++  note(code, kind, ts, v, state = false) {
++    if (!(ts > 0) || typeof v !== 'number') return;
++    const last = this.sql.exec('SELECT ts, v FROM net WHERE code = ? AND kind = ? ORDER BY ts DESC LIMIT 1', code, kind).toArray()[0];
++    if (state ? (last ? last.v === v : v === 1) : last && last.ts >= ts) return;
++    this.sql.exec('INSERT OR REPLACE INTO net (code, kind, ts, v) VALUES (?, ?, ?, ?)', code, kind, ts, v);
++    this.sql.exec('DELETE FROM net WHERE code = ? AND kind = ? AND ts < ?', code, kind, Date.now() - 180 * 24 * 3600 * 1000);
++  }
++
+   // Fresh states for the guests' page, asked from Salus at most every 20 seconds: { code: { temp, setp, run, online } }
+   async liveStates() {
+     if (this.live && Date.now() - this.live.at < 20000) return this.live.z;
+@@ -282,6 +328,7 @@ export class Recorder extends DurableObject {
+         const tz = Number(url.searchParams.get('tz')) || 0; // minutes east of UTC, for day-aligned buckets
+         return json({ from, to, bucket, zones: this.zoneList(), rows: this.once(`series ${Math.floor(from / STEP)} ${Math.floor(to / STEP)} ${bucket} ${tz}`, () => this.series(from, to, bucket, tz * 60000)) });
+       }
++      if (url.pathname === '/net') return json({ from, since: Number(this.get('net_since')) || null, error: this.get('net_error') || '', zones: this.zoneList(), rows: this.once(`net ${Math.floor(from / STEP)}`, () => this.sql.exec(NET_SQL, from).toArray()) });
+       return json({ error: 'Nu există.' }, 404);
+     } catch (e) {
+       return json({ error: e.message, ...(e.extra || {}) }, e.status || 500);
+@@ -335,6 +382,7 @@ const MINE = 'zone IN (SELECT code FROM zones) AND';
+ export const STATS_SQL = `SELECT zone, COUNT(*) n, SUM(run) * 5 heatMin, AVG(temp) avgTemp, MIN(temp) minTemp, MAX(temp) maxTemp,
+   AVG(setp) avgSet, AVG(CASE WHEN run = 1 THEN setp END) avgSetHeating, AVG(CASE WHEN run = 1 THEN temp END) avgTempHeating,
+   MIN(ts) first, MAX(ts) last FROM samples WHERE ${MINE} ts >= ? AND ts < ? GROUP BY zone`;
++export const NET_SQL = `SELECT code, kind, ts, v FROM net WHERE code IN (SELECT code FROM zones) AND kind IN ('w', 'z', 'q', 'g', 't', 'o', 'd') AND ts >= ?`;
+ export const STARTS_SQL = `SELECT zone, COUNT(*) starts FROM (
+   SELECT zone, run, LAG(run, 1, 0) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples WHERE ${MINE} ts >= ? AND ts < ?
+ ) WHERE run = 1 AND prev = 0 GROUP BY zone`;
+diff --git a/geovila-service/test/network.test.mjs b/geovila-service/test/network.test.mjs
+new file mode 100644
+index 0000000..2efc164
+--- /dev/null
++++ b/geovila-service/test/network.test.mjs
+@@ -0,0 +1,21 @@
++// The network diary: what is written down, when, and that it never touches the heating. node --experimental-sqlite test/network.test.mjs
++import assert from 'node:assert/strict';
++import { make } from './fake.mjs';
++const w = make(), M5 = 300000, T = 'SAWZ600GW-AA-IT700TX-BB', GW = 'SAWZ600GW-AA';
++let now = Date.UTC(2027, 0, 2, 12); Date.now = () => now;
++const s = { g: 'true', wifi: -88, wat: now - 1000, t: 1, rssi: null, drop: '', broken: false }; let asked = [];
++const shadow = (code) => { const k = code === GW ? '000000000001' : '11', at = (v, t) => [v, { timestamp: Math.floor(t / 1000) }];
++  const p = code === GW ? { 'ep0:sGateway:WiFiRSSI': at(s.wifi, s.wat), ...(s.drop ? { 'ep0:sDebug:AWSNetMsg_d': at(`${new Date(s.drop).toISOString()} MQTT Disconnect,times:3,reconn:1`, s.drop) } : {}) } : { 'ep9:sZDOInfo:OnlineStatus_i': at(s.t, now), ...(s.rssi ? { 'ep9:sIT600I:LastMessageRSSI_d': at(s.rssi, now - 5000) } : {}) };
++  const split = (i) => Object.fromEntries(Object.entries(p).map(([n, x]) => [n, x[i]]));
++  return { device_code: code, payload: JSON.stringify({ state: { reported: { connected: s.g, [k]: { properties: split(0) } } }, metadata: { reported: { [k]: { properties: split(1) } } } }) }; };
++w.rec.salus = async (m, path, body) => { assert.equal(`${m} ${path}`, 'POST devices/device_shadows'); asked = body.device_codes; if (s.broken) throw new Error('Salus 500'); return { data: { success_list: body.device_codes.map(shadow) } }; };
++w.rec.set('refresh_token', 'r'); w.db.exec(`INSERT INTO zones VALUES ('${T}', 'Etaj_1', 'Etaj1_GT')`);
++for (const [i, on] of [1, 1, 0, 0, 1, 0].entries()) w.db.exec(`INSERT INTO samples VALUES ('${T}', ${now - (6 - i) * M5}, 20, 20, 0, ${on})`);
++const rows = (k) => w.db.prepare('SELECT ts, v FROM net WHERE kind = ? ORDER BY ts').all(k).map((r) => r.v), step = async () => { now += M5; await w.rec.network(); };
++await w.rec.network(); assert.deepEqual(asked, [GW, T]); assert.deepEqual(rows('o'), [0, 1, 0, 1], 'older breaks are taken over once, and closed'); assert.deepEqual([rows('w'), rows('g'), rows('t')], [[-88], [], []]);
++await step(); await step(); assert.deepEqual([rows('w'), rows('g'), rows('t')], [[-88], [], []], 'nothing new, nothing written'); assert.equal(rows('o').length, 4);
++s.wifi = -60; s.wat = now; s.t = 0; s.rssi = -83; await step(); s.rssi = null; s.t = 1; await step(); assert.deepEqual([rows('w'), rows('t'), rows('z')], [[-88, -60], [0, 1], [-83]]);
++s.g = 'false'; await step(); s.g = 'true'; s.drop = now - 9000; await step(); await step(); assert.deepEqual([rows('g'), rows('d')], [[0, 1], [3]]);
++s.broken = true; await step(); assert.match(w.rec.get('net_error'), /Salus 500/); assert.deepEqual(w.sent, [], 'nothing was ever sent to a device');
++w.rec.set('owner', 'me'); const r = await w.call('/net?from=' + (now - 864e5)); assert.equal(r.status, 200); assert.equal(r.d.rows.length, rows('w').length + 4 + 4 + 1 + 1); assert.equal((await w.call('/net', null, { auth: 'other' })).status, 403); assert.equal((await w.call('/net', null, { auth: null })).status, 401);
++const plan = w.db.prepare('EXPLAIN QUERY PLAN ' + (await import('../src/worker.js')).NET_SQL).all(0).map((x) => x.detail).join(' | '); assert.match(plan, /SEARCH net USING PRIMARY KEY/); console.log('network ok');
 -- 
 2.43.0
 
