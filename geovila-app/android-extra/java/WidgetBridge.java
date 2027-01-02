@@ -35,6 +35,22 @@ public class WidgetBridge extends Plugin {
         call.resolve();
     }
 
+    /** Hands a text file to another app, chosen by the owner. */
+    @PluginMethod
+    public void share(PluginCall call) {
+        String name = call.getString("name", "GeoVila.txt"), text = call.getString("text", "");
+        try {
+            java.io.File f = new java.io.File(getContext().getCacheDir(), new java.io.File(name).getName());
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+            android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json").putExtra(android.content.Intent.EXTRA_STREAM, u)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri(name, u));
+            getActivity().startActivity(android.content.Intent.createChooser(send, "Trimite raportul"));
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
     @PluginMethod
     public void clear(PluginCall call) {
         prefs().edit().clear().apply();

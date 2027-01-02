@@ -189,3 +189,5 @@ body.locked { overflow: hidden; }
 .s-late { background: #33291F; border-color: #8A6230; } .s-late b { color: #FFC47A; font-size: 16px; } .s-late p { margin-top: 5px; font-size: 14px; line-height: 1.45; color: #EBD9C2; } .s-warn { color: #FFC47A; font-weight: 700; font-size: 14px; }
 .w-solar .w-art { position: absolute; right: 8px; top: 44px; width: 74px; height: 60px; } .w-solar .w-art.low { top: auto; bottom: 8px; opacity: .6; } .w-art .s-mini { width: 100%; height: 100%; } .s-soc { display: flex; align-items: center; gap: 7px; } .s-soc .w-vol { flex: 1; margin: 0; } .s-big .s-mini { width: 50px; height: 50px; }
 @media (prefers-reduced-motion: reduce) { .s-rays, .s-shine, .s-pulse { animation: none; } } /* the running light stays: it says which way the energy goes */
+
+.net { display: flex; flex-direction: column; gap: 10px; } .nrow { display: flex; flex-direction: column; gap: 1px; } .nrow b { font-size: 15px; } .nrow span { font-size: 13px; color: var(--muted); } .nrow.sub { padding-left: 12px; border-left: 2px solid var(--edge); margin-left: 4px; }

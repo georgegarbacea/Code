@@ -132,6 +132,67 @@ export async function readStates(codes) {
   return out;
 }
 
+// ---------- What the Salus cloud really says about the ZigBee network ----------
+// Only reading, and only through the three addresses this app already uses.  Nothing is sent to a gateway or a device.
+// The result is meant to be looked at by someone else, so whatever says who or where is taken out first.
+const HIDE = /token|passw|secret|credential|e-?mail|phone|postal|street|city|country|latitude|longitude|^lat$|^lng$|^lon$|ssid|psk|identity|user|first_?name|last_?name|occupant$|owner|avatar|image|pin_?code/i;
+function cleaner() {
+  const seen = new Map();
+  const alias = (x) => { const k = x.replace(/[^0-9a-z]/gi, '').toLowerCase(); if (!seen.has(k)) seen.set(k, `#${seen.size + 1}`); return seen.get(k); };
+  const text = (k, s) => {
+    if (/^\s*[{[]/.test(s)) { try { return walk(JSON.parse(s), k); } catch { /* plain text */ } }
+    s = s.replace(/[^\s@"]+@[^\s@"]+\.\w+/g, '(email)').replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '(ip)');
+    return /version|firmware/i.test(k) ? s : s.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|([0-9a-f]{2}[:-]){5,7}[0-9a-f]{2}|[0-9a-f]{12,}/gi, alias);
+  };
+  const walk = (v, k = '') => {
+    if (v == null || typeof v === 'boolean' || v === '') return v;
+    if (HIDE.test(k) || /address|location|zip|post_?code/i.test(k) && !(typeof v === 'string' && /^[0-9a-fx:.-]+$/i.test(v))) return '(ascuns)';
+    if (typeof v === 'string') return text(k, v);
+    if (Array.isArray(v)) return v.map((x) => walk(x, k));
+    if (typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [text('', n), walk(x, n)]));
+    return v;
+  };
+  return { walk, text };
+}
+const codesIn = (v, out = new Set()) => {
+  if (Array.isArray(v)) v.forEach((x) => codesIn(x, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'device_code' && typeof x === 'string' && x) out.add(x); else codesIn(x, out); }
+  return out;
+};
+// Every value next to the moment it was last written: [value, seconds].
+function stamped(v, meta) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, stamped(x, meta && meta[k])]));
+  return [v, (meta && !Array.isArray(meta) && meta.timestamp) || null];
+}
+function leaves(o, out = [], k = '') {
+  if (Array.isArray(o)) out.push([k, o[0], o[1]]); else if (o && typeof o === 'object') for (const [n, x] of Object.entries(o)) leaves(x, out, n);
+  return out;
+}
+
+export async function networkReport() {
+  const at = Math.floor(Date.now() / 1000), list = await api('GET', 'occupants/slider_list'), errors = [];
+  const gateways = (list.data || []).filter((d) => d.type === 'gateway').map((d) => d.gateway);
+  const details = await Promise.all(gateways.map((g) => api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch((e) => { errors.push(`slider_details: ${e.message}`); return null; })));
+  const codes = [...codesIn([list, details])], ask = (c) => api('POST', 'devices/device_shadows', { body: { device_codes: c } });
+  const got = [], rest = [];
+  const keep = (r) => { got.push(...(r.data?.success_list || [])); for (const [k, v] of Object.entries(r.data || {})) if (k !== 'success_list' && v && v.length) rest.push({ [k]: v }); };
+  try { keep(await ask(codes)); } catch { for (const c of codes) { try { keep(await ask([c])); } catch (e) { errors.push(`device_shadows: ${e.message}`); } } }
+  const shadows = {};
+  for (const s of got) {
+    const p = typeof s.payload === 'string' ? safeJson(s.payload) : s.payload;
+    shadows[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
+  }
+  // A short list for the screen.
+  const look = (code) => {
+    const s = shadows[code]; if (!s) return { found: false };
+    const all = leaves(s.reported), one = (re) => { const x = all.filter((l) => re.test(l[0]) && typeof l[1] === 'number'); return x[0] || null; }, on = one(/OnlineStatus_i$/), con = all.find((l) => l[0] === 'connected');
+    return { found: true, n: all.length, rssi: one(/rssi/i), lqi: one(/lqi/i), online: on ? on[1] === 1 : null, connected: con ? String(con[1]) !== 'false' : null, heard: Math.max(0, ...all.map((l) => l[2] || 0)) };
+  };
+  const rows = gateways.map((g, i) => ({ name: g.name, model: g.model || '', ...look(g.device_code), items: (details[i]?.data?.items || []).map((it) => ({ name: it.name, model: it.model || '', type: it.dashboard_attributes?.type || '', ...look(it.device_code) })) }));
+  const c = cleaner();
+  return { rows, asked: codes.length, text: JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1) };
+}
+
 function num(x100) {
   return typeof x100 === 'number' ? x100 / 100 : null;
 }

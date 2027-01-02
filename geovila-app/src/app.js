@@ -9,7 +9,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.16.0';
+const APP_VERSION = '2.17.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -823,8 +823,22 @@ function viewHeat() {
     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
     ${vila.autoCard()}
 
-    ${zs.length ? energy.card() + historyPart() : ''}
+    ${zs.length ? energy.card() + historyPart() + netPart() : ''}
   </section>`;
+}
+
+// Reads what Salus knows about the gateways and the devices behind them, and lets the owner send it on.  Nothing is changed.
+function netPart() {
+  const n = state.net, ago = (s) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 60 ? `acum ${m} min` : m < 2880 ? `acum ${Math.round(m / 60)} h` : `acum ${Math.round(m / 1440)} zile`; };
+  const row = (x, sub) => `<div class="nrow${sub ? ' sub' : ''}"><b>${esc(x.name || 'fără nume')}</b><span>${[x.model && esc(x.model), !x.found ? 'fără date' : x.online === false || x.connected === false ? 'deconectat' : x.online || x.connected ? 'conectat' : '', x.rssi ? `semnal ${x.rssi[1]} dBm` : '', x.lqi ? `calitate ${x.lqi[1]}` : '', x.heard ? ago(x.heard) : ''].filter(Boolean).join(' · ')}</span></div>`;
+  return `<div class="card soft net"><h3 class="h">Raport rețea Salus</h3><p class="small muted">Citește ce știe Salus despre gateway-uri și aparatele lor. Nu schimbă nimic.</p>
+    ${n && n.rows ? n.rows.map((g) => row(g) + g.items.map((i) => row(i, true)).join('')).join('') : ''}${n && n.error ? `<p class="zlost">${esc(n.error)}</p>` : ''}
+    <div class="row" style="gap:10px"><button class="ghost wide" data-act="netRead" ${n && n.busy ? 'disabled' : ''}>${n && n.busy ? 'Citesc…' : n && n.rows ? 'Citește din nou' : 'Fă raportul'}</button>${n && n.text ? '<button class="ghost wide" data-act="netShare">Trimite raportul</button>' : ''}</div></div>`;
+}
+async function netRead() {
+  state.net = { ...state.net, busy: true, error: '' }; render();
+  try { state.net = await salus.networkReport(); } catch (e) { state.net = { error: e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : `Nu am putut citi: ${e.message || e}` }; }
+  render();
 }
 
 function viewZone() {
@@ -1016,6 +1030,8 @@ $app.addEventListener('click', (ev) => {
     if (act === 'range') state.range = Number(el.dataset.h); else state.histZone = el.dataset.c;
     render(); loadRemote(); if (!state.remoteLoading) $app.style.minHeight = '';
   } else if (act === 'zoneHist') goHistory(el.dataset.c);
+  else if (act === 'netRead') netRead();
+  else if (act === 'netShare') GeovilaWidget.share({ name: 'GeoVila-raport-retea.json', text: state.net.text }).catch((e) => toast(`Nu am putut trimite: ${e.message || e}`));
   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
   else if (act === 'preset') { stopStep(); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
   else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
