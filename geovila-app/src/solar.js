@@ -8,11 +8,11 @@ import * as Art from './solar-art.js';
 const Stick = registerPlugin('GeovilaSolar');
 const MIN = 60000, DAY = 864e5;
 const $sheet = document.getElementById('sheet');
-const V = { r: null, err: '', busy: false, localBad: 0, cloudAt: 0, histAt: 0, p: 'week', off: 0, sel: null, find: null, wx: null, wxAt: 0 };
+const V = { r: null, err: '', busy: false, localBad: 0, seekAt: 0, near: null, joining: false, cloudAt: 0, histAt: 0, p: 'week', off: 0, sel: null, find: null, wx: null, wxAt: 0 };
 let app; // helpers handed over by app.js
 const cfg = () => app.store.get('solar', null) || {};
 const put = (c) => app.store.set('solar', c);
-const linked = () => { const c = cfg(); return !!(c.local && app.isNative() || c.cloud); };
+const linked = () => { const c = cfg(); return !!((c.local || c.ap) && app.isNative() || c.cloud); };
 export function init(a) { app = a; V.r = app.store.get('solarNow', null); }
 
 // ---------- the inverter, through its stick ----------
@@ -46,12 +46,12 @@ export function decode(kind, regs) {
 }
 async function readStick(l) {
   if (!l.kind) {
-    const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, groups: [[0, 23]] }), a = regs['0'];
+    const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, near: !!l.near, groups: [[0, 23]] }), a = regs['0'];
     if (!a) throw new Error('NO_TYPE');
     l.kind = KIND(a[0]); if (!l.kind) throw new Error(`TYPE ${a[0]}`);
     l.rated = Math.round((l.kind === 'p1' ? a[16] + a[17] * 65536 : a[20] + a[21] * 65536) / 10); if (!(l.rated >= 300 && l.rated <= 130000) || l.kind === 'string' || l.kind === 'micro') l.rated = 0;
   }
-  const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, groups: GROUPS[l.kind] });
+  const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, near: !!l.near, groups: GROUPS[l.kind] });
   if (GROUPS[l.kind].some(([g, n]) => g !== 0x2D7 && !regs[g])) throw new Error('VALUES');
   return { ...decode(l.kind, regs), at: Date.now(), via: 'local' };
 }
@@ -132,14 +132,40 @@ function keep(r) {
   const c = app.store.get('solarCurve', null), cur = c && c.day === dayKey(r.at) ? c : { day: dayKey(r.at), pts: [] }, last = cur.pts[cur.pts.length - 1];
   if (!last || r.at - last[0] >= 4 * MIN) { cur.pts.push([r.at, r.pv, r.load, r.soc]); app.store.set('solarCurve', cur); }
 }
-const why = (e) => { const m = e && e.message || String(e); return /NO_WIFI/.test(m) ? 'Telefonul nu e pe Wi-Fi.' : /timed? ?out|Unreachable|refused|EHOST|ENET|ConnectException|SocketTimeout|NoRoute/i.test(m) ? 'Invertorul nu răspunde.' : /TYPE|VALUES/.test(m) ? 'Invertorul răspunde, dar nu îi cunosc modelul.' : /unable to resolve|network|failed to fetch/i.test(m) ? 'Fără internet.' : m; };
+const why = (e) => { const m = e && e.message || String(e); return /NO_WIFI/.test(m) ? 'Telefonul nu e pe Wi-Fi.' : /NO_STICK/.test(m) ? 'Nu mai sunt legat la stick.' : /timed? ?out|Unreachable|refused|EHOST|ENET|ConnectException|SocketTimeout|NoRoute/i.test(m) ? 'Invertorul nu răspunde.' : /TYPE|VALUES/.test(m) ? 'Invertorul răspunde, dar nu îi cunosc modelul.' : /unable to resolve|network|failed to fetch/i.test(m) ? 'Fără internet.' : m; };
+// The router gives the stick another address now and then, and a stick first met through its own Wi-Fi has none yet: looked for by its number.
+async function seek(serial, was) {
+  if (Date.now() - V.seekAt < 10 * MIN) return '';
+  V.seekAt = Date.now();
+  const s = ((await Stick.find()).sticks || []).find((x) => x.serial === serial);
+  return s && s.ip !== was ? s.ip : '';
+}
+// Next to the inverter, on the stick's own Wi-Fi.
+async function joinStick(a) {
+  const { ips } = await Stick.join({ serial: a.serial, pass: a.pass }); let last;
+  for (const ip of ips) {
+    const l = { ip, serial: a.serial, near: true, kind: a.kind, rated: a.rated };
+    try { const r = await readStick(l); V.near = l; V.find = null; V.err = ''; put({ ...cfg(), ap: { serial: a.serial, pass: a.pass, kind: l.kind, rated: l.rated } }); keep(r); return; } catch (e) { last = e; }
+  }
+  throw Object.assign(last || new Error('timeout'), { joined: true });
+}
+const whyNear = (e) => { const m = e && e.message || String(e); return e && e.joined ? (/TYPE/.test(m) ? `M-am legat la stick, dar nu cunosc modelul invertorului (${m}).` : `M-am legat la Wi-Fi-ul stickului, dar el nu se lasă citit direct. Trimite-mi o poză cu mesajul acesta: ${m}`) : /OLD_ANDROID/.test(m) ? 'Merge doar pe telefoane cu Android 10 sau mai nou.' : /ARGS/.test(m) ? 'Parola are cel puțin 8 semne.' : 'Nu m-am putut lega la Wi-Fi-ul stickului. Stai lângă el și verifică parola de pe etichetă.'; };
 export async function read(force) {
   const c = cfg(); if (V.busy || !linked()) return;
   V.busy = true;
   try {
     let bad = '';
-    if (c.local && app.isNative() && (force || Date.now() - V.localBad > 2 * MIN)) {
-      try { const l = { ...c.local }, r = await readStick(l); if (l.kind !== c.local.kind) put({ ...cfg(), local: l }); keep(r); V.localBad = 0; } catch (e) { V.localBad = Date.now(); bad = why(e); }
+    if (V.near) {
+      try { keep(await readStick(V.near)); V.nearBad = 0; V.busy = false; return show(); } catch (e) { V.nearBad = (V.nearBad || 0) + 1; if (V.nearBad > 2 || /NO_STICK/.test(e.message || '')) { V.near = null; V.nearBad = 0; } bad = why(e); }
+    }
+    if (c.ap && !c.local && !V.near && app.isNative()) {
+      try { const ip = await seek(c.ap.serial); if (ip) { const l = { ip, serial: c.ap.serial, kind: c.ap.kind, rated: c.ap.rated }, r = await readStick(l); put({ ...cfg(), local: l }); keep(r); } else bad = 'Îl văd doar lângă invertor, direct prin stick.'; } catch (e) { bad = 'Îl văd doar lângă invertor, direct prin stick.'; }
+    }
+    if (c.local && !V.near && app.isNative() && (force || Date.now() - V.localBad > 2 * MIN)) {
+      try { const l = { ...c.local }, r = await readStick(l); if (l.kind !== c.local.kind) put({ ...cfg(), local: l }); keep(r); V.localBad = 0; } catch (e) {
+        V.localBad = Date.now(); bad = why(e);
+        try { const ip = /NO_WIFI/.test(e.message || '') ? '' : await seek(c.local.serial, c.local.ip); if (ip) { const l = { ...c.local, ip }; keep(await readStick(l)); put({ ...cfg(), local: l }); V.localBad = 0; bad = ''; } } catch { /* next time */ }
+      }
     }
     if (c.cloud && (!c.local || V.localBad || !app.isNative()) && (force || Date.now() - V.cloudAt > 3 * MIN)) {
       V.cloudAt = Date.now();
@@ -297,14 +323,14 @@ function advice(r) {
 // ---------- pages ----------
 function linkCard() {
   const c = cfg(), row = (act, ic, b, em, cls = '') => `<button class="nav1" data-act="${act}"><i>${I(P[ic])}</i><span><b>${b}</b><em class="${cls}">${em}</em></span>${I(P.right)}</button>`;
-  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 's-bad' : '') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
+  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 's-bad' : '') : ''}${app.isNative() ? row('s:near', 'wifi', 'Direct la stick, lângă invertor', V.joining ? 'mă leg…' : V.near ? 'legat acum' : c.ap ? 'apasă când ești lângă el' : 'când Wi-Fi-ul vilei ajunge slab la el') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
 }
-const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. Telefonul trebuie să fie pe același Wi-Fi cu el. Dacă tot nu apare, scrie datele de pe stick.</p><button class="ghost wide" data-act="s:hand">Le scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
+const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. De obicei Wi-Fi-ul vilei ajunge prea slab la el. Mergi lângă invertor și leagă-te direct la stick.</p><button class="ghost wide" data-act="s:hand">Știu adresa, o scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
 export function view() {
   const page = (x) => `<section class="screen">${app.head('Panouri solare', linked() ? `<button class="chipbtn soft" data-act="s:now" aria-label="Actualizează"><span>${V.busy ? 'se citește' : V.r ? ago(V.r.at) : 'citește'}</span></button>` : '')}${x}</section>`;
   if (!linked()) return page(`
     ${demo()}<p class="s-lead">Leagă invertorul Deye și vezi aici curentul tău, în timp real.</p>
-    ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button></div>` : ''}
+    ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button><button class="ghost wide" data-act="s:near">Direct la stick, lângă invertor</button></div>` : ''}
     <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Solarman Smart sau Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul</button></div>`);
   const r = V.r, err = V.err ? `<p class="zlost">${app.esc(V.err)}${r ? ` Arăt ce știam ${ago(r.at)}.` : ''}</p>` : '';
   if (!r) return page(`${err || '<div class="card soft"><p class="muted">Citesc invertorul…</p></div>'}${found()}${linkCard()}`);
@@ -332,6 +358,7 @@ function gone(r) {
     if (n) return box('Vila pare fără internet', `Ultima veste de la invertor: ${t}. Nici termostatele nu mai trimit nimic, deci cel mai probabil a căzut internetul sau curentul la vilă.`);
     return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă merge internetul la vilă. ${stick}`);
   }
+  if (cfg().ap && !cfg().local) return box('Nu sunt lângă invertor', `Ultima citire: ${t}. Direct prin stick îl văd doar de aproape. Ca să îl văd din toată vila, pune un router mai aproape de el; îl găsesc singur după aceea.`);
   return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul, mai jos.'}`);
 }
 // What feeds the house most now: the widget is lit in its colour.
@@ -365,21 +392,38 @@ function openCloud() {
 }
 $sheet.addEventListener('change', (ev) => { if (ev.target.name !== 'kind') return; document.getElementById('ssteps').innerHTML = steps(ev.target.value); document.getElementById('sregion').hidden = ev.target.value !== 'deye'; });
 $sheet.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-scopy]'); if (!b) return; ev.preventDefault(); try { await Clipboard.write({ string: ASK }); b.textContent = 'Copiat'; } catch { b.outerHTML = `<textarea readonly rows="6">${ASK}</textarea>`; } });
-const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Stickul Wi-Fi are numărul lui, pe eticheta lui sau în Solarman, la Colector („Embedded Device SN”). Nu e numărul invertorului, deși seamănă. Adresa o vezi în aplicația routerului.</p>${fld('serial', 'Numărul stickului', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, de exemplu 192.168.1.50', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
+const openNear = (err = '') => {
+  const c = cfg(), a = c.ap || c.local || {};
+  sheet('snear', 'Direct la stick', `<p class="muted">Stai lângă invertor. Stickul Wi-Fi de sub el are o etichetă cu două rânduri: SN și PWD. Telefonul o să te întrebe dacă te legi la „AP_…”: apasă Conectare. Rămâi și pe Wi-Fi-ul tău.</p>${fld('serial', 'SN (10 cifre)', a.serial || '', 'inputmode="numeric"')}${fld('pass', 'PWD', a.pass || '', 'autocapitalize="none" autocomplete="off" spellcheck="false"')}<p class="error" id="serr" ${err ? '' : 'hidden'}>${app.esc(err)}</p>`, 'Leagă', c.ap ? '<button type="button" class="ghost" data-act="v:close" data-sdrop="ap">Uită stickul</button>' : '');
+};
+async function goNear() {
+  const a = cfg().ap; if (V.joining) return; if (!a) { openNear(); return; }
+  V.joining = true; app.render(true);
+  try { await joinStick(a); app.toast('Legat la stick. Citesc direct din invertor.'); } catch (e) { openNear(whyNear(e)); } finally { V.joining = false; app.render(); }
+}
+const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Stickul Wi-Fi are numărul lui, pe eticheta lui sau în Solarman, la Colector („Embedded Device SN”). Nu e numărul invertorului, deși seamănă. Adresa o vezi în aplicația routerului; dacă o lași goală, o caut eu.</p>${fld('serial', 'Numărul stickului', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, dacă o știi', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
 const openPrice = () => { const p = cfg().price || {}, v = (x) => (x ? String(x).replace('.', ',') : ''); sheet('sprice', 'Prețul curentului', `<p class="muted">Din factură, în lei pentru 1 kWh, cu tot cu taxe.</p><div class="two">${fld('buy', 'Cumperi cu', v(p.buy), 'inputmode="decimal"')}${fld('sell', 'Vinzi cu', v(p.sell), 'inputmode="decimal"')}</div>`, 'Salvează'); };
 $sheet.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sdrop]'); if (b) { const c = cfg(); delete c[b.dataset.sdrop]; put(c); V.err = ''; setTimeout(() => app.render()); } }, true);
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 document.addEventListener('submit', async (ev) => {
-  const f = ev.target; if (!['scloud', 'shand', 'sprice'].includes(f.id)) return;
+  const f = ev.target; if (!['scloud', 'shand', 'snear', 'sprice'].includes(f.id)) return;
   ev.preventDefault();
   const v = Object.fromEntries([...f.querySelectorAll('[name]')].map((x) => [x.name, x.name === 'pass' ? x.value : x.value.trim()])), btn = f.querySelector('.primary'), bad = (t) => { const e = f.querySelector('#serr'); e.textContent = t; e.hidden = false; btn.disabled = false; btn.textContent = 'Leagă'; e.scrollIntoView({ block: 'center' }); };
   if (f.id === 'sprice') { const n = (s) => { const x = Number(String(s).replace(',', '.')); return x > 0 && x < 100 ? x : 0; }; put({ ...cfg(), price: { buy: n(v.buy), sell: n(v.sell) } }); app.closeSheet(); app.render(); return; }
+  if (f.id === 'snear') {
+    if (!/^\d{8,10}$/.test(v.serial)) return bad('SN are 10 cifre.');
+    btn.disabled = true; btn.textContent = 'Apasă Conectare în fereastra telefonului…'; V.joining = true;
+    try { await joinStick({ serial: v.serial, pass: v.pass.trim() }); app.closeSheet(); app.render(); app.toast('Legat la stick. Citesc direct din invertor.'); } catch (e) { bad(whyNear(e)); } finally { V.joining = false; }
+    return;
+  }
   if (f.id === 'shand') {
     if (!/^\d{8,10}$/.test(v.serial)) return bad('Numărul de serie are 10 cifre.');
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v.ip)) return bad('Adresa arată ca 192.168.1.50.');
+    if (v.ip && !/^\d{1,3}(\.\d{1,3}){3}$/.test(v.ip)) return bad('Adresa arată ca 192.168.1.50.');
     btn.disabled = true; btn.textContent = 'Încerc…';
+    if (!v.ip) try { V.seekAt = 0; v.ip = await seek(v.serial); } catch { /* said below */ }
+    if (!v.ip) return bad('Nu îl găsesc în rețea. Încearcă „Direct la stick”, lângă invertor.');
     const l = { ip: v.ip, serial: v.serial };
-    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { const m = why(e); bad(/nu răspunde/.test(m) ? 'Nu răspunde nimic. Vezi dacă telefonul e pe Wi-Fi-ul vilei și dacă numărul e al stickului, nu al invertorului.' : m); }
+    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { const m = why(e); bad(/nu răspunde/.test(m) ? /^10\.10\.100\./.test(v.ip) ? 'Telefonul nu mai e pe Wi-Fi-ul stickului. Închide și apasă „Direct la stick, lângă invertor”.' : 'Nu răspunde nimic. Vezi dacă telefonul e pe Wi-Fi-ul vilei și dacă numărul e al stickului, nu al invertorului.' : m); }
     return;
   }
   const old = cfg().cloud || {};
@@ -411,6 +455,7 @@ export function click(act, el) {
   if (!act.startsWith('s:')) return false;
   if (act === 's:find') find();
   else if (act === 's:hand') openHand();
+  else if (act === 's:near') goNear();
   else if (act === 's:cloud') openCloud();
   else if (act === 's:price') openPrice();
   else if (act === 's:demo') { V.demo = !V.demo; V.step = 0; if (V.demo) roll(DEMO[0]); app.render(); }

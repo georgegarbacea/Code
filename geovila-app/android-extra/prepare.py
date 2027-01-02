@@ -118,5 +118,5 @@ edit(main / 'AndroidManifest.xml',
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/climate_widget_info" />
         </receiver>
     </application>"""),
-     ('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'))
+     ('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />'))
 print(f'GeoVila {name} ({code}) cu Light Studio {ls_version}, AGP {agp}, Kotlin {kotlin}')

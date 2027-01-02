@@ -6,6 +6,10 @@ import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.RouteInfo;
+import android.net.wifi.WifiNetworkSpecifier;
+import android.os.Build;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -21,17 +25,22 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 
-/** The solar inverter, read through its Wi-Fi stick while the phone is on the house's network. Only reading. */
+/** The solar inverter, read through its Wi-Fi stick: on the house's network, or on the stick's own Wi-Fi next to it. Only reading. */
 @CapacitorPlugin(name = "GeovilaSolar")
 public class SolarPlugin extends Plugin {
     private final ExecutorService work = Executors.newSingleThreadExecutor();   // the stick answers one question at a time
+
+    private volatile Network stick;                                            // the stick's own Wi-Fi, once join() has it
+    private volatile ConnectivityManager.NetworkCallback hold;
 
     private ConnectivityManager cm() { return (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE); }
 
     private Network wifi() {
         for (Network n : cm().getAllNetworks()) {
+            if (n.equals(stick)) continue;
             NetworkCapabilities c = cm().getNetworkCapabilities(n);
             if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return n;
         }
@@ -63,7 +72,41 @@ public class SolarPlugin extends Plugin {
         });
     }
 
-    /** groups: [[first register, how many], ...] */
+    /** The stick has a Wi-Fi of its own, for a house whose signal does not reach it. Android asks the person and keeps that connection for this app alone. */
+    @PluginMethod
+    public void join(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { call.reject("OLD_ANDROID"); return; }
+        String serial = call.getString("serial", ""), pass = call.getString("pass", "");
+        if (!serial.matches("\\d{8,10}") || !pass.matches("[\\x20-\\x7E]{8,63}")) { call.reject("ARGS"); return; }
+        leave();
+        AtomicBoolean said = new AtomicBoolean();
+        ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
+            @Override public void onLinkPropertiesChanged(Network n, LinkProperties lp) {
+                if (hold != this) return;
+                stick = n;
+                Set<String> ips = new LinkedHashSet<>();
+                for (RouteInfo r : lp.getRoutes()) if (r.getGateway() instanceof Inet4Address && !r.getGateway().isAnyLocalAddress()) ips.add(r.getGateway().getHostAddress());
+                if (Build.VERSION.SDK_INT >= 30 && lp.getDhcpServerAddress() != null) ips.add(lp.getDhcpServerAddress().getHostAddress());
+                ips.add("10.10.100.254");
+                if (said.compareAndSet(false, true)) call.resolve(new JSObject().put("ips", new JSArray(ips)));
+            }
+            @Override public void onUnavailable() { if (hold == this) hold = null; if (said.compareAndSet(false, true)) call.reject("NO_JOIN"); }
+            @Override public void onLost(Network n) { if (n.equals(stick)) stick = null; }
+        };
+        hold = cb;
+        try {
+            cm().requestNetwork(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(new WifiNetworkSpecifier.Builder().setSsid("AP_" + serial).setWpa2Passphrase(pass).build()).build(), cb, 90000);
+        } catch (RuntimeException e) { hold = null; if (said.compareAndSet(false, true)) call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    private void leave() {
+        ConnectivityManager.NetworkCallback h = hold;
+        hold = null; stick = null;
+        if (h != null) try { cm().unregisterNetworkCallback(h); } catch (RuntimeException e) { /* already gone */ }
+    }
+
+    /** groups: [[first register, how many], ...]; near: on the stick's own Wi-Fi. */
     @PluginMethod
     public void read(PluginCall call) {
         work.execute(() -> {
@@ -73,8 +116,9 @@ public class SolarPlugin extends Plugin {
                 if (!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}") || !InetAddress.getByName(ip).isSiteLocalAddress() || !serial.matches("\\d{1,10}") || g == null) { call.reject("ARGS"); return; }
                 int[][] groups = new int[g.length()][];
                 for (int i = 0; i < groups.length; i++) groups[i] = new int[] { g.getJSONArray(i).getInt(0), Math.max(1, Math.min(120, g.getJSONArray(i).getInt(1))) };
-                Network w = wifi();
-                if (w == null) { call.reject("NO_WIFI"); return; }
+                boolean near = Boolean.TRUE.equals(call.getBoolean("near", false));
+                Network w = near ? stick : wifi();
+                if (w == null) { call.reject(near ? "NO_STICK" : "NO_WIFI"); return; }
                 JSObject out = new JSObject();                              // through Wi-Fi even when the phone prefers mobile data
                 for (Map.Entry<Integer, int[]> e : SolarLink.read(w.getSocketFactory().createSocket(), InetAddress.getByName(ip), Long.parseLong(serial), groups).entrySet()) {
                     if (e.getValue() == null) continue;
@@ -88,5 +132,5 @@ public class SolarPlugin extends Plugin {
     }
 
     @Override
-    protected void handleOnDestroy() { work.shutdownNow(); }
+    protected void handleOnDestroy() { leave(); work.shutdownNow(); }
 }
