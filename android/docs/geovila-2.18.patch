@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/20] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/21] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/20] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/21] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/20] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/21] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/20] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/21] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/20] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/21] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/20] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/21] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/20] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/21] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/20] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/21] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/20] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/21] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/20] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/21] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/20] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/21] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/20] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/21] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/20] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/21] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/20] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/21] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8953,7 +8953,7 @@ index 4c5146c..81e3f84 100644
 From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 09:54:55 +0000
-Subject: [PATCH 15/20] GeoVila 2.15: reads the inverter through the stick's
+Subject: [PATCH 15/21] GeoVila 2.15: reads the inverter through the stick's
  own Wi-Fi when the house's does not reach it
 
 Android asks once and keeps that connection for this app alone, so the
@@ -9302,7 +9302,7 @@ index 73b89bf..98ebf74 100644
 From 54bcecb614a507c2676bfa95b5b700a1f8d7ead1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 10:08:33 +0000
-Subject: [PATCH 16/20] Solar widget: the house's power stays on one line
+Subject: [PATCH 16/21] Solar widget: the house's power stays on one line
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
@@ -9344,7 +9344,7 @@ index 81e3f84..e0cf258 100644
 From 5b949201132c926aa2419a3c18262004df477d73 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 12:38:24 +0000
-Subject: [PATCH 17/20] GeoVila 2.16: history that does not disappear when the
+Subject: [PATCH 17/21] GeoVila 2.16: history that does not disappear when the
  server is silent
 
 - service: history questions read only the period asked for, not the whole table;
@@ -9641,7 +9641,7 @@ index f86cda1..ebd72f2 100644
 From fc9e24b90f6c9be05d69640f7c01e8510a1fa1d2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:10:14 +0000
-Subject: [PATCH 18/20] GeoVila 2.17: a read-only report of what the Salus
+Subject: [PATCH 18/21] GeoVila 2.17: a read-only report of what the Salus
  cloud says about the network
 
 Climate has a card that reads the gateways, the devices behind them and their states
@@ -9869,7 +9869,7 @@ index e0cf258..64a5aec 100644
 From cd4e2b4971e5d6f2a64fea3477df88f91e47570c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:15:57 +0000
-Subject: [PATCH 19/20] Network report: leave out the names of the Wi-Fi
+Subject: [PATCH 19/21] Network report: leave out the names of the Wi-Fi
  networks, the postal code and the links; say how old a signal reading is
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -9926,7 +9926,7 @@ index 1b147fa..de5c750 100644
 From 4eeb195cb3f73ebbbec28e589f5075928e3c868d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:28:04 +0000
-Subject: [PATCH 20/20] GeoVila 2.18: network diagnostics page (Wi-Fi and
+Subject: [PATCH 20/21] GeoVila 2.18: network diagnostics page (Wi-Fi and
  ZigBee, read only), help with the repeater; the service keeps a diary of
  signal and breaks
 
@@ -10495,6 +10495,40 @@ index 0000000..2efc164
 +s.broken = true; await step(); assert.match(w.rec.get('net_error'), /Salus 500/); assert.deepEqual(w.sent, [], 'nothing was ever sent to a device');
 +w.rec.set('owner', 'me'); const r = await w.call('/net?from=' + (now - 864e5)); assert.equal(r.status, 200); assert.equal(r.d.rows.length, rows('w').length + 4 + 4 + 1 + 1); assert.equal((await w.call('/net', null, { auth: 'other' })).status, 403); assert.equal((await w.call('/net', null, { auth: null })).status, 401);
 +const plan = w.db.prepare('EXPLAIN QUERY PLAN ' + (await import('../src/worker.js')).NET_SQL).all(0).map((x) => x.detail).join(' | '); assert.match(plan, /SEARCH net USING PRIMARY KEY/); console.log('network ok');
+-- 
+2.43.0
+
+
+From 4c538c4f161b5c0092ad19f7e9f22190cda8887d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 13:38:42 +0000
+Subject: [PATCH 21/21] Repeater steps: search first, then plug it in; the
+ button may be behind the hole of the white box
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ geovila-app/src/net.js | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/geovila-app/src/net.js b/geovila-app/src/net.js
+index 95cb290..677aef0 100644
+--- a/geovila-app/src/net.js
++++ b/geovila-app/src/net.js
+@@ -125,11 +125,11 @@ const REP = /^(RE\d|SPE?600|SR600)/i;
+ function repeater() {
+   const g = chosen(), e = app.esc, k = N.seek, all = list().flatMap((x) => extras(x).map((d) => [x, d])), have = all.filter(([, d]) => REP.test(d.model)), p = k && k.now, more = (x, n) => (x === 1 ? '1 aparat' : `${x} ${n}`);
+   const isOpen = p && p.open && p.open[0] > 0, line = (c, t) => `<p class="nd-live"><i style="background:${c}"></i>${t}</p>`;
+-  const live = !k ? '' : `<div class="nd-seek">${k.found ? line(OK, `<b>L-am găsit: ${e(k.found)}.</b>`) : k.joined ? line(OK, '<b>Un aparat nou s-a legat la gateway.</b> Salus încă nu îl arată în cont; termină adăugarea în aplicația Salus.') : line(isOpen ? OK : OFF, isOpen ? '<b>Rețeaua e deschisă.</b> Acum ține apăsat butonul amplificatorului, circa 3 secunde.' : 'Rețeaua ZigBee e închisă. Pornește căutarea în aplicația Salus.')}
++  const live = !k ? '' : `<div class="nd-seek">${k.found ? line(OK, `<b>L-am găsit: ${e(k.found)}.</b>`) : k.joined ? line(OK, '<b>Un aparat nou s-a legat la gateway.</b> Salus încă nu îl arată în cont; termină adăugarea în aplicația Salus.') : line(isOpen ? OK : OFF, isOpen ? '<b>Rețeaua e deschisă.</b> Acum bagă amplificatorul în priză sau ține-i apăsat butonul, circa 3 secunde.' : 'Rețeaua ZigBee e închisă. Pornește căutarea în aplicația Salus.')}
+     ${p ? line(OFF, `Aparate legate la gateway: ${p.joined == null ? 'necunoscut' : more(p.joined, 'aparate')}`) : ''}${p && p.open && !isOpen ? line(OFF, `Ultima căutare s-a încheiat ${when(p.open[1])}`) : ''}${k.error ? line(WEAK, e(k.error)) : ''}</div>`;
+   return `<div class="card soft nd-col"><div class="row between"><h3 class="h">Amplificator</h3><span class="small muted">${have.length ? 'legat' : 'nu apare în cont'}</span></div>
+     ${have.map(([x, d]) => `<p>${e(d.model)} la ${e(label(x))}, ${d.on === false ? 'fără legătură' : 'conectat'}.</p>`).join('')}
+-    ${have.length && !k ? '' : `<ol class="s-steps"><li>Bagă-l în priză la 1–2 m de gateway-ul de la ${e(label(g))}. Îl muți la locul lui după ce e legat.</li><li>În aplicația Salus, intră la gateway-ul „${e(g.name)}” și pornește căutarea de aparate.</li><li>Ține apăsat butonul amplificatorului, circa 3 secunde. Beculețul roșu aprins continuu înseamnă că e legat.</li></ol>`}
++    ${have.length && !k ? '' : `<ol class="s-steps"><li>Du-l la 1–2 m de gateway-ul de la ${e(label(g))} și lasă-l scos din priză. Îl muți la locul lui după ce e legat.</li><li>În aplicația Salus, intră la gateway-ul „${e(g.name)}” și pornește căutarea de aparate.</li><li>Cât caută, bagă amplificatorul în priză. Roșu aprins continuu înseamnă că e legat.</li><li>Dacă tot clipește, ține-i apăsat butonul circa 3 secunde. La cutia albă, butonul e probabil în spatele găurii de pe față: apasă cu o scobitoare, nu cu metal.</li></ol>`}
+     ${live}<button class="ghost wide" data-act="n:seek">${k ? 'Oprește urmărirea' : `Urmărește gateway-ul de la ${e(label(g))}`}</button>
+     <p class="small muted">GeoVila doar se uită. Căutarea se pornește din aplicația Salus. Nu apăsa resetare la gateway sau la termostat.</p></div>`;
+ }
 -- 
 2.43.0
 
