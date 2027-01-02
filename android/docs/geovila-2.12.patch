@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/10] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/11] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/10] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/11] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/10] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/11] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/10] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/11] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/10] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/11] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/10] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/11] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/10] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/11] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/10] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/11] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/10] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/11] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/10] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/11] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7809,6 +7809,339 @@ index 2ecaa64..88d2158 100644
 +.s-found { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; color: #FFD79A; background: #2E2A26; border: 1px solid #6A5636; }
 +.s-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #C6D0DF; } .s-steps li + li { margin-top: 5px; } .s-steps a { color: #7FC0FF; }
 +@media (prefers-reduced-motion: reduce) { .s-run { animation: none; } }
+-- 
+2.43.0
+
+
+From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 08:31:31 +0000
+Subject: [PATCH 11/11] GeoVila 2.12: drawings on the Solar page, and a warning
+ when the inverter goes silent
+
+The flow picture, the numbers and the widget now use small isometric
+drawings (panels, inverter, battery with its level, pylon, house). Data
+older than 40 minutes is no longer shown as "now": the page says since
+when the inverter has been silent and what to check.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml |  2 +-
+ geovila-app/README.md             |  2 +-
+ geovila-app/package-lock.json     |  4 +-
+ geovila-app/package.json          |  2 +-
+ geovila-app/src/app.js            |  2 +-
+ geovila-app/src/solar-art.js      | 72 +++++++++++++++++++++++++++++++
+ geovila-app/src/solar.js          | 72 ++++++++++++++++++-------------
+ geovila-app/www/vila.css          | 12 ++++--
+ 8 files changed, 130 insertions(+), 38 deletions(-)
+ create mode 100644 geovila-app/src/solar-art.js
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index e93fc8d..f508242 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.11.${{ github.run_number }}
++      VERSION: 2.12.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/geovila-app/README.md b/geovila-app/README.md
+index ac1355b..585e404 100644
+--- a/geovila-app/README.md
++++ b/geovila-app/README.md
+@@ -12,7 +12,7 @@ O singură aplicație Android pentru vila de la Moieciu de Sus: căldura (Salus)
+ | Light Studio | ca o telecomandă: peretele viu, pornire, lumină, zi/noapte; apoi Petrecere (Super Sync, efecte pe loc, muzica), Relaxare (atmosferele, cu efectul real în mișcare, `www/effects.png`, șemineul), Setări (legătura cu panourile și headsurile, „Verifică și repară”, unde bat, muzica, oprirea automată) |
+ | Vila | curățenie, pagina turiștilor, încălzire automată, camere, Booking și Airbnb, bani, setări |
+ 
+-- `src/app.js` căldura și navigarea, `src/vila.js` pensiunea, `src/energy.js` energia, `src/solar.js` panourile solare, `src/salus.js` contul Salus și serviciul.
++- `src/app.js` căldura și navigarea, `src/vila.js` pensiunea, `src/energy.js` energia, `src/solar.js` panourile solare, `src/solar-art.js` desenele lor, `src/salus.js` contul Salus și serviciul.
+ - Datele stau în serviciul din `../geovila-service` (Cloudflare), nu în acest depozit public.
+ - `android-extra/prepare.py` adaugă la proiectul Capacitor: Light Studio, widgetul, alertele, pictograma.
+ - `light-studio.ref` este versiunea de Light Studio inclusă. Pentru alta mai nouă, pune aici commitul ei.
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index a45ed3c..087dbdf 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.11.0",
++  "version": "2.12.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.11.0",
++      "version": "2.12.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index e3d5775..cee5589 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.11.0",
++  "version": "2.12.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index 28ea4c5..89a2189 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -9,7 +9,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.11.0';
++const APP_VERSION = '2.12.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+diff --git a/geovila-app/src/solar-art.js b/geovila-app/src/solar-art.js
+new file mode 100644
+index 0000000..1cb05fb
+--- /dev/null
++++ b/geovila-app/src/solar-art.js
+@@ -0,0 +1,72 @@
++// The drawings of the Solar page: small isometric pictures, made from corners in space (x to the right, y to the left, z up).
++const n1 = (v) => +v.toFixed(1), at = (x, y, z = 0) => `${n1((x - y) * 0.866)} ${n1((x + y) * 0.5 - z)}`;
++const poly = (c, pts, a = '') => `<path d="M${pts.map((p) => at(...p)).join('L')}Z" fill="${c}" ${a}/>`;
++const line = (c, w, ...runs) => `<path d="${runs.map((r) => `M${r.map((p) => at(...p)).join('L')}`).join('')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
++// A box seen from its front corner: top, left side, right side.
++const box = (x, y, z, dx, dy, dz, t, l, r) => poly(l, [[x, y + dy, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]]) + poly(r, [[x + dx, y + dy, z], [x + dx, y, z], [x + dx, y, z + dz], [x + dx, y + dy, z + dz]]) + poly(t, [[x, y, z + dz], [x + dx, y, z + dz], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]]);
++const onX = (c, x, y0, y1, z0, z1, a) => poly(c, [[x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]], a); // on a right side
++const onY = (c, y, x0, x1, z0, z1, a) => poly(c, [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], a); // on a left side
++
++// The ground under a drawing; its edge takes the colour of what flows there.
++export const tile = (s, col) => { const q = [[-s, -s], [s, -s], [s, s], [-s, s]]; return `<g transform="translate(0 5)">${poly(col || '#111A2A', q, `stroke="${col || '#111A2A'}" stroke-width="10" stroke-linejoin="round" ${col ? 'opacity=".85"' : ''}`)}</g><g transform="translate(0 2.500)">${poly('#16213A', q, 'stroke="#16213A" stroke-width="10" stroke-linejoin="round"')}</g>${poly('#24324D', q, 'stroke="#24324D" stroke-width="10" stroke-linejoin="round"')}`; };
++
++export function panel(on) {
++  const A = [-15, 47], B = [25, 6], W = 46, pt = (u, v) => [A[0] + (B[0] - A[0]) * v, W - 2 * W * u, A[1] + (B[1] - A[1]) * v]; // u along the row, v from top to bottom
++  let o = line('#5E6E8C', 3, [[-15, 34, 0], [-13, 34, 44]], [[-15, -34, 0], [-13, -34, 44]], [[12, 34, 0], [10, 34, 20]], [[12, -34, 0], [10, -34, 20]]);
++  const face = (u0, u1, v0, v1) => [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)], drop = (p) => [p[0] - 1, p[1], p[2] - 4];
++  o += poly('#7D8CA8', [pt(0, 1), pt(1, 1), drop(pt(1, 1)), drop(pt(0, 1))]) + poly('#9FB0CC', [pt(0, 0), pt(0, 1), drop(pt(0, 1)), drop(pt(0, 0))]) + poly('#E3EBF7', face(0, 1, 0, 1));
++  for (let c = 0; c < 4; c++) for (let r = 0; r < 2; r++) {
++    const u0 = c / 4 + 0.011, u1 = (c + 1) / 4 - 0.011, v0 = r / 2 + 0.024, v1 = (r + 1) / 2 - 0.024;
++    o += poly(on ? ['#2A6BD8', '#245FC6', '#1F54B4', '#1A499F'][c] : ['#27406C', '#233A62', '#1F3458', '#1B2E4F'][c], face(u0, u1, v0, v1));
++    const g = []; for (let i = 1; i < 3; i++) g.push([pt(u0 + (u1 - u0) * i / 3, v0), pt(u0 + (u1 - u0) * i / 3, v1)]); for (let i = 1; i < 4; i++) g.push([pt(u0, v0 + (v1 - v0) * i / 4), pt(u1, v0 + (v1 - v0) * i / 4)]);
++    o += line(on ? '#7FB2FF' : '#4A628E', 0.6, ...g);
++  }
++  return o + (on ? poly('#FFFFFF', [pt(0.1, 0), pt(0.26, 0), pt(0.02, 0.62), pt(0.02, 0.2)], 'opacity=".26"') + poly('#FFFFFF', [pt(0.66, 0), pt(0.74, 0), pt(0.4, 1), pt(0.32, 1)], 'opacity=".2"') : '');
++}
++export function battery(soc, flow = 0) {
++  const n = soc == null ? 0 : Math.max(soc > 2 ? 1 : 0, Math.round(soc / 20)), c = soc != null && soc < 21 ? '#FF9A6B' : '#5BE3A4';
++  let o = box(-13, -22, 0, 24, 44, 4, '#5A6984', '#3B4861', '#4B5A76') + box(-12, -21, 4, 22, 42, 60, '#FFFFFF', '#AAB8CF', '#E1E8F3') + onX('#C6D1E2', 10, -21, 21, 58, 59.5) + onX('#0F1A2B', 10, -12, 12, 11, 54, 'stroke="#0F1A2B" stroke-width="3" stroke-linejoin="round"');
++  for (let i = 0; i < 5; i++) o += onX(i < n ? c : '#26354F', 10, -10.5, 10.5, 12.5 + i * 8.3, 18.7 + i * 8.3, i === n - 1 && flow < 0 ? 'class="s-blink"' : '');
++  return o + line('#8896B0', 1, [[-12, 21, 30], [10, 21, 30]]) + box(-6, -15, 64, 7, 7, 3, '#FF8A5C', '#C85B33', '#E87345') + box(-6, 7, 64, 7, 7, 3, '#8FA0BD', '#5D6C88', '#7486A5');
++}
++export function pylon(on) {
++  const L = [[0, 16], [20, 11], [38, 7.5], [54, 5], [70, 4], [86, 3]], far = '#7485A6', near = '#DCE5F4', q = (i) => { const [z, s] = L[i]; return [[-s, -s, z], [s, -s, z], [s, s, z], [-s, s, z]]; };
++  const wire = on ? '#C4A5FF' : '#5F6F8D', back = [], front = [], thin = [];
++  for (let i = 0; i < L.length - 1; i++) { const a = q(i), b = q(i + 1); back.push([a[0], b[0]]); front.push([a[1], b[1]], [a[2], b[2]], [a[3], b[3]]); thin.push([a[1], b[2]], [a[2], b[1]], [a[2], b[3]], [a[3], b[2]], [b[1], b[2], b[3]]); }
++  let o = line(far, 1.6, ...back), ends = [];
++  for (const [z, l] of [[56, 27], [69, 22], [82, 17]]) for (const s of [1, -1]) { front.push([[0, 0, z + 4], [l * s, -l * s, z], [0, 0, z - 1]]); thin.push([[l * s * 0.5, -l * s * 0.5, z + 2], [l * s * 0.5, -l * s * 0.5, z - 0.5]]); ends.push([l * s, -l * s, z]); }
++  for (const e of ends) { const s = Math.sign(e[0]), [x, y] = at(e[0], e[1], e[2] - 7).split(' ').map(Number); o += `<path d="M${x} ${y}q${9 * s} 7 ${19 * s} 5" fill="none" stroke="${wire}" stroke-width="1.300" opacity=".75"/>`; }
++  o += line('#9AAAC8', 1, ...thin) + line(near, 2, ...front) + line(near, 2, [[0, 0, 86], [0, 0, 94]]);
++  for (const e of ends) { const [x, y] = at(...e).split(' ').map(Number); o += `<path d="M${x} ${y}v7" stroke="${on ? '#C4A5FF' : '#8FA0BD'}" stroke-width="3" stroke-linecap="round"/>`; }
++  return o;
++}
++export function house(on) {
++  const x0 = -25, x1 = 21, y = 22, h = 30, top = 56, glow = on ? '#FFD36B' : '#3A4A68', warm = on ? '#FFE9A8' : '#4C5E80', g = (v) => h + (top - h) * (1 - Math.abs(v) / y);
++  const slope = (x, t, up = 0) => [x, 28 * (1 - t), 23 + (top - 23) * t + up]; // the roof side that faces us: t from the eaves to the ridge
++  let o = poly('#C9B79E', [[x0, y, 0], [x1, y, 0], [x1, y, h], [x0, y, h]]) + poly('#F6EFE2', [[x1, y, 0], [x1, -y, 0], [x1, -y, h], [x1, 0, top], [x1, y, h]]);
++  o += onY('#8D7B66', y, x0, x1, 0, 4) + onX('#B8A58C', x1, -y, y, 0, 4) + onY(glow, y, x0 + 7, x0 + 16, 9, 19) + onY(glow, y, x0 + 27, x0 + 36, 9, 19);
++  o += poly('#A9713F', [[x1, 17, g(17)], [x1, -17, g(17)], [x1, 0, top]]);                                                                     // wood under the gable
++  o += onX('#7A4D2B', x1, 1, 11, 0, 19) + onX(warm, x1, 3, 9, 9, 16) + onX(glow, x1, -17, -5, 8, 18) + line('#F6EFE2', 1, [[x1, -11, 8], [x1, -11, 18]]) + onX(glow, x1, -6, 6, 29, 42) + line('#A9713F', 1.2, [[x1, 0, 29], [x1, 0, 42]]);
++  o += box(x1, -15, 24.500, 6, 30, 2, '#C98F58', '#7A4D2B', '#8F5B33') + line('#8F5B33', 1.400, [[x1 + 6, 15, 33], [x1 + 6, -15, 33]], ...[15, 9, 3, -3, -9, -15].map((v) => [[x1 + 6, v, 26], [x1 + 6, v, 33]]));
++  o += box(-16, -7, 42, 7, 7, 24, '#D9C6AC', '#9C8971', '#C2AE94');
++  o += poly('#5A3A2C', [slope(x0 - 4, 0), slope(x1 + 7, 0), slope(x1 + 7, 0, -3), slope(x0 - 4, 0, -3)]) + poly('#8A4B37', [slope(x0 - 4, 0), slope(x1 + 7, 0), slope(x1 + 7, 1), slope(x0 - 4, 1)]) + poly('#6B3728', [slope(x1 + 7, 0), slope(x1 + 7, 1), slope(x1 + 7, 1, -4), slope(x1 + 7, 0, -4)]);
++  o += poly('#5A3A2C', [[x1 + 7, -28, 23], [x1 + 7, 0, top], [x1 + 7, 0, top - 4], [x1 + 7, -28, 19]]);
++  o += line('#A4604A', 0.7, ...[0.2, 0.4, 0.6, 0.8].map((t) => [slope(x0 - 4, t), slope(x1 + 7, t)]));
++  for (let i = 0; i < 3; i++) { const a = x0 + 3 + i * 14; o += poly('#DCE6F5', [slope(a, 0.2, 1.5), slope(a + 13, 0.2, 1.5), slope(a + 13, 0.84, 1.5), slope(a, 0.84, 1.5)]) + poly('#2358B5', [slope(a + 0.9, 0.23, 1.6), slope(a + 12.1, 0.23, 1.6), slope(a + 12.1, 0.81, 1.6), slope(a + 0.9, 0.81, 1.6)]) + line('#79ABF7', 0.6, [slope(a + 6.5, 0.23, 1.6), slope(a + 6.5, 0.81, 1.6)], ...[0.42, 0.61].map((t) => [slope(a + 0.9, t, 1.6), slope(a + 12.1, t, 1.6)])); }
++  return o;
++}
++export function inverter(live) {
++  const c = live ? '#5BE3A4' : '#FF9A6B';
++  return box(-8, -19, 0, 14, 38, 3, '#5A6984', '#3B4861', '#4B5A76') + box(-7, -18, 3, 12, 36, 52, '#FFFFFF', '#A3B1C9', '#E6ECF5') + onX('#CBD5E5', 5, -18, 18, 13, 14.2) + onX('#101B2D', 5, -11, 11, 31, 47, 'stroke="#101B2D" stroke-width="2.500" stroke-linejoin="round"')
++    + (live ? line('#FFC94D', 1.700, [[5, 9, 35], [5, 5, 41], [5, 1, 37], [5, -3, 43], [5, -9, 39]]) : line('#5F6F8D', 1.700, [[5, 7, 39], [5, -7, 39]])) + onX(c, 5, 4, 7, 21, 24, live ? '' : 'class="s-blink"') + onX('#9FB0CC', 5, -1.5, 1.5, 21, 24) + onX('#9FB0CC', 5, -7, -4, 21, 24) + line('#8896B0', 0.9, ...[7, 9.500].map((z) => [[5, 12, z], [5, -12, z]]));
++}
++export const sun = (x, y) => `<g transform="translate(${x} ${y})"><circle r="46" fill="url(#sg)"/><g class="s-rays" stroke="#FFC94D" stroke-width="3" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return `<path d="M${n1(c * 20)} ${n1(s * 20)}L${n1(c * 26)} ${n1(s * 26)}"/>`; }).join('')}</g><circle r="14.500" fill="#FFC94D"/><circle r="14.500" cx="-3" cy="-3" fill="#FFE08A" opacity=".55" transform="scale(.8)"/></g>`;
++export const moon = (x, y) => `<g transform="translate(${x} ${y})"><path d="M6 -14A15 15 0 1 0 14 7 12.500 12.500 0 0 1 6 -14Z" fill="#DDE6F5"/>${[[34, -16, 1.3], [52, 6, 1], [-34, -8, 1.1], [-26, 20, 0.9], [66, -22, 0.9]].map(([a, b, r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="#AFC0DD"/>`).join('')}</g>`;
++export const defs = '<defs><radialGradient id="sg"><stop offset="0" stop-color="#FFC94D" stop-opacity=".55"/><stop offset="1" stop-color="#FFC94D" stop-opacity="0"/></radialGradient></defs>';
++
++// The same drawings, small, for the numbers: what came in (arrow down) and what went out (arrow up).
++const BOX = { pv: '-64 -81 128 116', load: '-50 -81 104 112', grid: '-50 -100 100 122', batt: '-38 -81 76 109' };
++export function mini(kind, mark = '') {
++  const a = kind === 'pv' ? panel(true) : kind === 'load' ? house(true) : kind === 'grid' ? pylon(true) : battery(80), [x, y, w, h] = BOX[kind].split(' ').map(Number), r = h * 0.19, cx = x + w - r, cy = y + h - r;
++  return `<svg class="s-mini" viewBox="${BOX[kind]}" aria-hidden="true">${a}${mark ? `<circle cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(r)}" fill="${mark === 'in' ? '#FF9A3D' : '#3DBB7E'}" stroke="#0E1624" stroke-width="${n1(r * 0.22)}"/><path transform="translate(${n1(cx)} ${n1(cy)}) scale(${n1(r / 12 * 10) / 10})${mark === 'in' ? '' : ' rotate(180)'}" d="M0-6V6M-5 1.500 0 6.500 5 1.500" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>` : ''}</svg>`;
++}
+diff --git a/geovila-app/src/solar.js b/geovila-app/src/solar.js
+index 5e96b48..a001af2 100644
+--- a/geovila-app/src/solar.js
++++ b/geovila-app/src/solar.js
+@@ -2,6 +2,7 @@
+ // Two ways to read them: the inverter's Wi-Fi stick, when the phone is at the house (no account), and Deye Cloud's official API, from anywhere.
+ // Both only read. The account (a hash of the password, never the password) and the numbers stay on this phone.
+ import { registerPlugin, CapacitorHttp } from '@capacitor/core';
++import * as Art from './solar-art.js';
+ 
+ const Stick = registerPlugin('GeovilaSolar');
+ const MIN = 60000, DAY = 864e5;
+@@ -118,6 +119,7 @@ const dayKey = (t) => iso(t);
+ function keep(r) {
+   V.r = r; V.err = ''; app.store.set('solarNow', r);
+   if (r.via === 'local' && r.day) { const d = app.store.get('solarDays', {}), old = d[iso(r.at)]; if (!old || r.day[0] >= (old[0] || 0)) { d[iso(r.at)] = r.day; app.store.set('solarDays', d); } }
++  if (dayKey(r.at) !== dayKey(Date.now())) return;
+   const c = app.store.get('solarCurve', null), cur = c && c.day === dayKey(r.at) ? c : { day: dayKey(r.at), pts: [] }, last = cur.pts[cur.pts.length - 1];
+   if (!last || r.at - last[0] >= 4 * MIN) { cur.pts.push([r.at, r.pv, r.load, r.soc]); app.store.set('solarCurve', cur); }
+ }
+@@ -176,24 +178,25 @@ function sentence(r) {
+ }
+ const ago = (t) => { const m = Math.round((Date.now() - t) / MIN); return m < 1 ? 'acum' : m < 60 ? `acum ${m} min` : m < 1440 ? `acum ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }); };
+ const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+-const P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/>', home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', batt: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 10.500v3M7 10.500v3M11 10.500v3"/>', grid: '<path d="M8 21 12 3l4 18M6 8h12M4.500 12h15M9.500 15h5"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 18l-6-6 6-6"/>', wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.500 16.200a4 4 0 0 1 5 0M12 19.500h.01"/>', cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.600-9A6 6 0 0 1 18 10.500a4 4 0 0 1-.500 8z"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M9 10h4.500a1.800 1.800 0 0 1 0 3.500H9"/>' };
++const P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/>', home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 18l-6-6 6-6"/>', wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.500 16.200a4 4 0 0 1 5 0M12 19.500h.01"/>', cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.600-9A6 6 0 0 1 18 10.500a4 4 0 0 1-.500 8z"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M9 10h4.500a1.800 1.800 0 0 1 0 3.500H9"/>' };
+ export const icon = () => I(P.sun);
+ const COL = { pv: '#FFC94D', load: '#5AB0FF', batt: '#6EE7B7', grid: '#C4A5FF' };
+ 
+-// ---------- the picture of now: four places and what flows between them ----------
+-function flow(r) {
+-  const hub = [170, 118], N = { pv: [170, 42], batt: [50, 118], grid: [290, 118], load: [170, 196] }, f = { pv: r.pv, batt: r.batt, grid: r.grid, load: r.load == null ? null : -r.load };
+-  let lines = '', nodes = '';
+-  for (const k of ['pv', 'batt', 'grid', 'load']) {
+-    if (f[k] == null) continue;
+-    const [x, y] = N[k], v = f[k], on = Math.abs(v) > ON, a = v > 0 ? [x, y] : hub, b = v > 0 ? hub : [x, y];
+-    lines += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#2C3A54" stroke-width="3"/>${on ? `<path class="s-run" style="animation-duration:${Math.max(0.5, 2.2 - Math.abs(v) / 2500).toFixed(2)}s" d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${COL[k]}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 11"/>` : ''}`;
+-    const lab = { pv: 'Panouri', load: 'Casa', grid: !on ? 'Rețea' : v > 0 ? 'iei din rețea' : 'dai în rețea', batt: `${Math.round(r.soc ?? 0)}%${!on ? '' : v > 0 ? ', dă' : ', se încarcă'}` }[k], side = k === 'pv' || k === 'load';
+-    nodes += `<circle cx="${x}" cy="${y}" r="35" fill="#0E1624" stroke="${on ? COL[k] : '#3A4A68'}" stroke-width="2.5"/>${k === 'batt' && r.soc != null ? `<circle cx="${x}" cy="${y}" r="35" fill="none" stroke="#0E1624" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="35" fill="none" stroke="#2C3A54" stroke-width="3.5"/><circle cx="${x}" cy="${y}" r="35" fill="none" stroke="${COL.batt}" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.min(100, r.soc)} 200" transform="rotate(-90 ${x} ${y})"/>` : ''}
+-      <g transform="translate(${x - 9} ${y - 22}) scale(.75)" fill="none" stroke="${on ? COL[k] : '#8A97AD'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${P[{ pv: 'sun', load: 'home', grid: 'grid', batt: 'batt' }[k]]}</g><text x="${x}" y="${y + 15}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F3F6FB">${kw(v)}</text>
+-      <text x="${side ? x + 44 : x}" y="${side ? y + 4 : y + 53}" text-anchor="${side ? 'start' : 'middle'}" font-size="12" fill="#B4BFCE">${lab}</text>`;
+-  }
+-  return `<svg class="s-pic" viewBox="0 0 340 236" width="100%" role="img" aria-label="${app.esc(sentence(r))}">${lines}<circle cx="170" cy="118" r="5" fill="#42547A"/>${nodes}</svg>`;
++// ---------- the picture of now: the house, the battery and the grid around the inverter, and what flows between them ----------
++const LATE = 40 * MIN;                                             // the cloud is refreshed every few minutes: older than this, the inverter has stopped sending
++const late = (r) => Date.now() - r.at > LATE;
++function flow(r, old) {
++  const f = old ? { pv: 0, batt: r.batt == null ? null : 0, grid: 0, load: 0 } : { pv: r.pv, batt: r.batt, grid: r.grid, load: r.load == null ? null : -r.load }, on = (k) => Math.abs(f[k] || 0) > ON;
++  const way = { pv: 'M170 124V160', batt: 'M58 234V226Q58 210 74 210H138', load: 'M202 210H266Q282 210 282 226V242', grid: 'M170 244V286' }, turned = { pv: f.pv < 0, batt: f.batt < 0, load: false, grid: f.grid > 0 };
++  const lines = Object.keys(way).filter((k) => f[k] != null).map((k) => `<path d="${way[k]}" fill="none" stroke="#2B3853" stroke-width="7" stroke-linecap="round"/>${on(k) ? `<path d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="7" stroke-linecap="round" opacity=".22"/><path class="s-run${turned[k] ? ' back' : ''}" style="animation-duration:${Math.max(0.55, 2.2 - Math.abs(f[k]) / 2500).toFixed(2)}s" d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 13.900"/>` : ''}`).join('');
++  const put3 = (x, y, art, off) => `<g transform="translate(${x} ${y})" ${off ? 'opacity=".72"' : ''}>${art}</g>`, edge = (k) => (on(k) ? COL[k] : '');
++  const say = (x, y, k, name, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="16" font-weight="800" fill="${on(k) ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f[k])}</text><text x="${x}" y="${y + 16}" text-anchor="${a}" font-size="12" fill="#B4BFCE">${name}</text>`;
++  const sunny = !old && r.pv > ON, pct = r.soc == null || old ? '' : `${Math.round(r.soc)}%`;
++  return `<svg class="s-pic" viewBox="0 0 340 420" width="100%" role="img" aria-label="${app.esc(old ? 'Fără date noi' : sentence(r))}">${Art.defs}${sunny ? Art.sun(74, 50) : old ? '' : Art.moon(70, 46)}${lines}
++    ${put3(170, 78, Art.tile(37, edge('pv')) + Art.panel(sunny), old)}${put3(170, 218, Art.tile(20, old ? '' : '#5B6C8C') + Art.inverter(!old))}
++    ${f.batt == null ? '' : put3(58, 310, Art.tile(25, edge('batt')) + Art.battery(old ? null : r.soc, f.batt), old)}${f.load == null ? '' : put3(282, 310, Art.tile(30, edge('load')) + Art.house(on('load')), old)}${f.grid == null ? '' : put3(170, 374, Art.tile(19, edge('grid')) + `<g transform="scale(.88)">${Art.pylon(on('grid'))}</g>`, old)}
++    ${say(252, 66, 'pv', 'Panouri', 'start')}${f.batt == null ? '' : say(58, 364, 'batt', pct ? `${pct}${on('batt') ? f.batt > 0 ? ', se descarcă' : ', se încarcă' : ' baterie'}` : 'Baterie')}${f.load == null ? '' : say(282, 364, 'load', 'Casa')}
++    ${f.grid == null ? '' : `<text x="170" y="412" text-anchor="middle" font-size="12" fill="#B4BFCE"><tspan font-size="16" font-weight="800" fill="${on('grid') ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f.grid)}</tspan> ${on('grid') ? f.grid > 0 ? 'iei din rețea' : 'dai în rețea' : 'Rețea'}</text>`}</svg>`;
+ }
+ 
+ // ---------- charts ----------
+@@ -228,21 +231,23 @@ function periodCard() {
+   list.forEach((b, i) => { const cx = L + step * (i + 0.5), v = b.v || []; g += `<g data-act="s:bar" data-k="${b.k}" opacity="${sel && b !== sel ? 0.38 : 1}"><rect x="${(cx - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}" fill="transparent"/>${two ? bar(v[0], cx - bw - 0.6, COL.pv) + bar(v[1], cx + 0.6, COL.load) : bar(v[0], cx - bw / 2, COL.pv)}${b.lab === '' ? '' : `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#9AA8BF">${b.lab}</text>`}</g>`; });
+   const use = sel ? [sel] : list, sum = (i) => { const l = use.filter((b) => b.v && b.v[i] != null); return l.length ? l.reduce((a, b) => a + b.v[i], 0) : null; };
+   return `<div class="card soft ehero">${top0}<svg class="ebars" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Producție și consum, în kWh">${g}</svg>
+-    <p class="ebar">${sel ? `<b>${sel.name}</b>` : 'Toată perioada'}${sel ? '' : ' <em>apasă o bară pentru o singură zi</em>'.replace('o singură zi', V.p === 'year' ? 'o lună' : 'o zi')}</p>${facts(sum(0), sum(1), sum(2), sum(3))}</div>`;
++    <p class="ebar">${sel ? `<b>${sel.name}</b>` : 'Toată perioada'}${sel ? '' : ' <em>apasă o bară pentru o singură zi</em>'.replace('o singură zi', V.p === 'year' ? 'o lună' : 'o zi')}</p>${facts([0, 1, 2, 3, 4, 5].map(sum), true)}</div>`;
+ }
+-// Made, used, bought, sold – and how much of it was the sun.
+-function facts(pv, load, buy, sell) {
+-  const k = (v, l, c) => `<div><b>${v}</b><span>${c ? `<i class="swatch" style="background:${c}"></i> ` : ''}${l}</span></div>`, own = pv > 0.05 && sell != null ? Math.max(0, Math.min(1, (pv - sell) / pv)) : null, cover = load > 0.05 && buy != null ? Math.max(0, Math.min(1, 1 - buy / load)) : null, c = cfg().price;
++// Made, used, bought, sold – and how much of it was the sun. Big tiles for today, small ones for a period.
++function facts([pv, load, buy, sell, ch, dis], small) {
++  const k = (v, l, kind, mark) => (v == null ? '' : `<div class="s-tile">${Art.mini(kind, mark)}<b>${kwh(v)}</b><span>${l}</span></div>`);
++  const own = pv > 0.05 && sell != null ? Math.max(0, Math.min(1, (pv - sell) / pv)) : null, cover = load > 0.05 && buy != null ? Math.max(0, Math.min(1, 1 - buy / load)) : null, c = cfg().price;
++  const bar = (v, l, col) => (v == null ? '' : `<div class="s-bar"><p><span>${l}</span><b>${Math.round(v * 100)}%</b></p><span class="s-track"><i style="width:${Math.round(v * 100)}%;background:${col}"></i></span></div>`);
+   const won = c && c.buy && load != null && buy != null ? Math.max(0, load - buy) * c.buy + (sell || 0) * (c.sell || 0) : null;
+-  return `<div class="kpis">${k(kwh(pv), 'au produs', COL.pv)}${load == null ? '' : k(kwh(load), 'a consumat casa', COL.load)}${buy == null ? '' : k(kwh(buy), 'din rețea')}${sell == null ? '' : k(kwh(sell), 'dat în rețea')}${cover == null ? '' : k(`${Math.round(cover * 100)}%`, 'din consum, fără rețea')}${own == null ? '' : k(`${Math.round(own * 100)}%`, 'din soare, rămas în casă')}</div>${won == null ? '' : `<p class="s-won">Câștigat: cam <b>${lei(won)}</b></p>`}`;
++  return `<div class="s-tiles${small ? ' small' : ''}">${k(pv, 'au produs panourile', 'pv')}${k(load, 'a consumat casa', 'load')}${k(buy, 'luat din rețea', 'grid', 'in')}${k(sell, 'dat în rețea', 'grid', 'out')}${ch || dis ? k(ch, 'intrat în baterie', 'batt', 'in') + k(dis, 'scos din baterie', 'batt', 'out') : ''}</div>${bar(cover, 'Consum acoperit fără rețea', COL.load)}${bar(own, 'Soare folosit în casă', COL.pv)}${won == null ? '' : `<p class="s-won">Câștigat: cam <b>${lei(won)}</b></p>`}`;
+ }
+ 
+ // ---------- advice ----------
+ function advice(r) {
+   const out = [], f = forecast(), fresh = Date.now() - r.at < 15 * MIN, t = (i, b, p, c = '') => out.push(`<div class="etip ${c}"><i>${I(P[i])}</i><div><b>${b}</b><p>${p}</p></div></div>`);
+   if (fresh && r.grid != null && r.grid < -700) t('sun', `Ai ${kw(r.grid)} în plus acum`, 'E momentul bun pentru mașina de spălat, boiler, cuptor sau încărcat mașina.', 't-save');
+-  else if (fresh && r.pv > 800 && r.batt != null && r.batt < -700) t('batt', 'Bateria prinde soarele', `Se încarcă acum cu ${kw(r.batt)}. Ce pornești tu ia tot din soare, dar bateria se umple mai încet.`, 't-save');
+-  if (fresh && r.soc != null && r.soc < 25 && r.pv < 200) t('batt', `Bateria e la ${Math.round(r.soc)}%`, 'Până răsare soarele, restul vine din rețea. Ce poate aștepta, lasă pe mâine la prânz.', 't-warn');
++  else if (fresh && r.pv > 800 && r.batt != null && r.batt < -700) t('sun', 'Bateria prinde soarele', `Se încarcă acum cu ${kw(r.batt)}. Ce pornești tu ia tot din soare, dar bateria se umple mai încet.`, 't-save');
++  if (fresh && r.soc != null && r.soc < 25 && r.pv < 200) t('sun', `Bateria e la ${Math.round(r.soc)}%`, 'Până răsare soarele, restul vine din rețea. Ce poate aștepta, lasă pe mâine la prânz.', 't-warn');
+   if (f && f.next != null) t('sun', `Mâine: cam ${kwh(Math.round(f.next))}`, `Azi, în total, cam ${kwh(Math.round(f.today))}${f.after == null ? '' : `, iar poimâine ${kwh(Math.round(f.after))}`}. După prognoza de soare și cât au produs panourile în ultimele zile.`);
+   else if (f && f.wait) t('sun', 'Prognoza pentru mâine', `O pot face după încă ${f.wait === 1 ? 'o zi' : `${f.wait} zile`} de citiri.`);
+   return out.length ? `<div class="card soft"><h3 class="h">Sfaturi</h3>${out.join('')}</div>` : '';
+@@ -257,24 +262,33 @@ const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invert
+ export function view() {
+   const page = (x) => `<section class="screen">${app.head('Panouri solare', linked() ? `<button class="chipbtn soft" data-act="s:now" aria-label="Actualizează"><span>${V.busy ? 'se citește' : V.r ? ago(V.r.at) : 'citește'}</span></button>` : '')}${x}</section>`;
+   if (!linked()) return page(`
+-    <div class="card soft s-intro"><span class="s-big">${I(P.sun)}</span><p>Leagă invertorul Deye și vezi aici cât produc panourile, cât consumă casa și ce face bateria.</p></div>
++    <div class="card soft s-intro"><span class="s-big">${Art.mini('pv')}</span><p>Leagă invertorul Deye și vezi aici cât produc panourile, cât consumă casa și ce face bateria.</p></div>
+     ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button></div>` : ''}
+     <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul Deye Cloud</button></div>`);
+   const r = V.r, err = V.err ? `<p class="zlost">${app.esc(V.err)}${r ? ` Arăt ce știam ${ago(r.at)}.` : ''}</p>` : '';
+   if (!r) return page(`${err || '<div class="card soft"><p class="muted">Citesc invertorul…</p></div>'}${found()}${linkCard()}`);
+   const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
+-  return page(`${err}
+-    <div class="card soft s-flow"><p class="s-say">${sentence(r)}</p>${flow(r)}</div>
+-    ${d ? `<div class="card soft"><h3 class="h">Azi</h3>${facts(...d)}</div>` : ''}
+-    ${advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
++  const old = late(r);
++  return page(`${old ? '' : err}
++    ${old ? gone(r) : ''}
++    <div class="card soft s-flow">${old ? '' : `<p class="s-say">${sentence(r)}</p>`}${flow(r, old)}</div>
++    ${d ? `<div class="card soft"><h3 class="h">Azi</h3>${facts(d)}</div>` : ''}
++    ${old ? '' : advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
+     <p class="small muted center">${r.via === 'local' ? 'Citit direct din invertor.' : 'Din Deye Cloud, care se actualizează la câteva minute.'}${r.total ? ` De la instalare: ${kwh(r.total)}.` : ''}</p>`);
+ }
++// Nothing new for a while: through the cloud it is the inverter that went silent, through Wi-Fi it is usually the phone that is away.
++function gone(r) {
++  const t = new Date(r.at).toLocaleString('ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), box = (b, p) => `<div class="card soft s-late"><b>${b}</b><p>${p}</p></div>`;
++  if (r.via === 'cloud') return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă ecranul lui e aprins și dacă merge internetul la vilă. Dacă da, scoate stickul Wi-Fi din invertor și pune-l la loc.`);
++  return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul Deye Cloud, mai jos.'}`);
++}
+ export const makes = () => !!(V.r && V.r.pv > 50 && Date.now() - V.r.at < 20 * MIN);
+ export function widget() {
+   if (!linked()) return ['<p class="w-none">Cât produc panourile și cât consumă casa.</p><div class="w-foot"><button class="w-btn" data-act="solar">Leagă panourile</button></div>'];
+   const r = V.r; if (!r) return [`<p class="w-none">${V.err ? app.esc(V.err) : 'Citesc invertorul…'}</p>`];
+-  const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())], old = Date.now() - r.at > 20 * MIN;
+-  return [`<p class="w-big">${kw(r.pv)}</p><p class="w-sub">${old ? ago(r.at) : [r.load == null ? '' : `casa ${kw(r.load)}`, r.soc == null ? '' : `baterie ${Math.round(r.soc)}%`].filter(Boolean).join(', ') || 'produc acum'}</p>${r.soc == null ? '' : `<span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i style="width:${Math.min(100, r.soc)}%;background:${COL.batt}"></i></span>`}<p class="w-sub">${d ? `azi ${kwh(d[0])}` : sentence(r)}</p>`];
++  const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
++  if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p><p class="w-sub">${r.via === 'cloud' ? 'Invertorul nu mai trimite.' : 'Se citește de la vilă.'}</p>`];
++  return [`<span class="w-art">${Art.mini('pv')}</span><p class="w-big">${kw(r.pv)}</p><p class="w-sub">${r.load == null ? 'produc acum' : `casa ${kw(r.load)}`}</p>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i style="width:${Math.min(100, r.soc)}%;background:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}<p class="w-sub">${d ? `azi ${kwh(d[0])}` : sentence(r)}</p>`];
+ }
+ 
+ // ---------- sheets ----------
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index 88d2158..e6d6016 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -172,9 +172,15 @@ body.locked { overflow: hidden; }
+ /* ---------- 2.11: solar panels ---------- */
+ .w-solar { --t: 255, 196, 64; } .w-solar .w-vol { flex: none; }
+ .s-flow { display: flex; flex-direction: column; gap: 4px; } .s-say { font-size: 16px; font-weight: 600; line-height: 1.35; text-align: center; } .s-pic { display: block; }
+-@keyframes sflow { to { stroke-dashoffset: -12; } } .s-run { animation: sflow 1.5s linear infinite; }
+-.s-won { margin-top: 10px; text-align: center; font-size: 14px; color: #C6D0DF; } .s-won b { color: #8FE08F; font-size: 16px; } .kpis .swatch { width: 8px; height: 8px; }
++@keyframes sflow { to { stroke-dashoffset: -14; } } .s-run { animation: sflow 1.5s linear infinite; } .s-run.back { animation-direction: reverse; }
++@keyframes sblink { 50% { opacity: .25; } } .s-blink { animation: sblink 1.6s ease-in-out infinite; } @keyframes srays { to { transform: rotate(45deg); } } .s-rays { animation: srays 9s linear infinite; }
++.s-won { margin-top: 10px; text-align: center; font-size: 14px; color: #C6D0DF; } .s-won b { color: #8FE08F; font-size: 16px; }
+ .s-intro { display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.4; } .s-big { flex: none; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: #FFC94D; background: #0E1624; } .s-big svg { width: 34px; height: 34px; }
+ .s-found { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; color: #FFD79A; background: #2E2A26; border: 1px solid #6A5636; }
+ .s-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #C6D0DF; } .s-steps li + li { margin-top: 5px; } .s-steps a { color: #7FC0FF; }
+-@media (prefers-reduced-motion: reduce) { .s-run { animation: none; } }
++.s-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 4px; } .s-tile { position: relative; min-height: 84px; padding: 12px 74px 10px 13px; border-radius: 16px; background: #0F1828; display: flex; flex-direction: column; justify-content: center; } .s-tile b { font-size: 17px; letter-spacing: -.3px; white-space: nowrap; } .s-tile span { margin-top: 3px; font-size: 12px; line-height: 1.3; color: #A9B6CA; } .s-tile .s-mini { position: absolute; right: 7px; top: 50%; width: 64px; height: 64px; margin-top: -32px; }
++.s-tiles.small { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .small .s-tile { min-height: 0; padding: 8px 4px 9px; align-items: center; text-align: center; } .small .s-tile b { font-size: 15px; } .small .s-tile span { font-size: 11px; } .small .s-tile .s-mini { position: static; width: 42px; height: 42px; margin: 0 0 3px; }
++.s-bar { margin-top: 12px; } .s-bar p { display: flex; justify-content: space-between; font-size: 13.5px; color: #C6D0DF; } .s-bar p b { color: #F3F6FB; } .s-track { display: block; height: 9px; margin-top: 6px; border-radius: 5px; background: #0F1828; overflow: hidden; } .s-track i { display: block; height: 100%; border-radius: 5px; }
++.s-late { background: #33291F; border-color: #8A6230; } .s-late b { color: #FFC47A; font-size: 16px; } .s-late p { margin-top: 5px; font-size: 14px; line-height: 1.45; color: #EBD9C2; } .s-warn { color: #FFC47A; font-weight: 700; font-size: 14px; }
++.w-solar .w-art { position: absolute; right: 8px; top: 44px; width: 74px; height: 60px; } .w-solar .w-art.low { top: auto; bottom: 8px; opacity: .6; } .w-art .s-mini { width: 100%; height: 100%; } .s-soc { display: flex; align-items: center; gap: 7px; } .s-soc .w-vol { flex: 1; margin: 0; } .s-big .s-mini { width: 50px; height: 50px; }
++@media (prefers-reduced-motion: reduce) { .s-run, .s-rays, .s-blink { animation: none; } }
 -- 
 2.43.0
 
