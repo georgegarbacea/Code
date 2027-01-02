@@ -2,6 +2,7 @@
 // Two ways to read them: the inverter's Wi-Fi stick, when the phone is at the house (no account), and Deye Cloud's official API, from anywhere.
 // Both only read. The account (a hash of the password, never the password) and the numbers stay on this phone.
 import { registerPlugin, CapacitorHttp } from '@capacitor/core';
+import * as Art from './solar-art.js';
 
 const Stick = registerPlugin('GeovilaSolar');
 const MIN = 60000, DAY = 864e5;
@@ -118,6 +119,7 @@ const dayKey = (t) => iso(t);
 function keep(r) {
   V.r = r; V.err = ''; app.store.set('solarNow', r);
   if (r.via === 'local' && r.day) { const d = app.store.get('solarDays', {}), old = d[iso(r.at)]; if (!old || r.day[0] >= (old[0] || 0)) { d[iso(r.at)] = r.day; app.store.set('solarDays', d); } }
+  if (dayKey(r.at) !== dayKey(Date.now())) return;
   const c = app.store.get('solarCurve', null), cur = c && c.day === dayKey(r.at) ? c : { day: dayKey(r.at), pts: [] }, last = cur.pts[cur.pts.length - 1];
   if (!last || r.at - last[0] >= 4 * MIN) { cur.pts.push([r.at, r.pv, r.load, r.soc]); app.store.set('solarCurve', cur); }
 }
@@ -176,24 +178,25 @@ function sentence(r) {
 }
 const ago = (t) => { const m = Math.round((Date.now() - t) / MIN); return m < 1 ? 'acum' : m < 60 ? `acum ${m} min` : m < 1440 ? `acum ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }); };
 const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/>', home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', batt: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 10.500v3M7 10.500v3M11 10.500v3"/>', grid: '<path d="M8 21 12 3l4 18M6 8h12M4.500 12h15M9.500 15h5"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 18l-6-6 6-6"/>', wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.500 16.200a4 4 0 0 1 5 0M12 19.500h.01"/>', cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.600-9A6 6 0 0 1 18 10.500a4 4 0 0 1-.500 8z"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M9 10h4.500a1.800 1.800 0 0 1 0 3.500H9"/>' };
+const P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/>', home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 18l-6-6 6-6"/>', wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.500 16.200a4 4 0 0 1 5 0M12 19.500h.01"/>', cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.600-9A6 6 0 0 1 18 10.500a4 4 0 0 1-.500 8z"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M9 10h4.500a1.800 1.800 0 0 1 0 3.500H9"/>' };
 export const icon = () => I(P.sun);
 const COL = { pv: '#FFC94D', load: '#5AB0FF', batt: '#6EE7B7', grid: '#C4A5FF' };
 
-// ---------- the picture of now: four places and what flows between them ----------
-function flow(r) {
-  const hub = [170, 118], N = { pv: [170, 42], batt: [50, 118], grid: [290, 118], load: [170, 196] }, f = { pv: r.pv, batt: r.batt, grid: r.grid, load: r.load == null ? null : -r.load };
-  let lines = '', nodes = '';
-  for (const k of ['pv', 'batt', 'grid', 'load']) {
-    if (f[k] == null) continue;
-    const [x, y] = N[k], v = f[k], on = Math.abs(v) > ON, a = v > 0 ? [x, y] : hub, b = v > 0 ? hub : [x, y];
-    lines += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#2C3A54" stroke-width="3"/>${on ? `<path class="s-run" style="animation-duration:${Math.max(0.5, 2.2 - Math.abs(v) / 2500).toFixed(2)}s" d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${COL[k]}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 11"/>` : ''}`;
-    const lab = { pv: 'Panouri', load: 'Casa', grid: !on ? 'Rețea' : v > 0 ? 'iei din rețea' : 'dai în rețea', batt: `${Math.round(r.soc ?? 0)}%${!on ? '' : v > 0 ? ', dă' : ', se încarcă'}` }[k], side = k === 'pv' || k === 'load';
-    nodes += `<circle cx="${x}" cy="${y}" r="35" fill="#0E1624" stroke="${on ? COL[k] : '#3A4A68'}" stroke-width="2.5"/>${k === 'batt' && r.soc != null ? `<circle cx="${x}" cy="${y}" r="35" fill="none" stroke="#0E1624" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="35" fill="none" stroke="#2C3A54" stroke-width="3.5"/><circle cx="${x}" cy="${y}" r="35" fill="none" stroke="${COL.batt}" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.min(100, r.soc)} 200" transform="rotate(-90 ${x} ${y})"/>` : ''}
-      <g transform="translate(${x - 9} ${y - 22}) scale(.75)" fill="none" stroke="${on ? COL[k] : '#8A97AD'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${P[{ pv: 'sun', load: 'home', grid: 'grid', batt: 'batt' }[k]]}</g><text x="${x}" y="${y + 15}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F3F6FB">${kw(v)}</text>
-      <text x="${side ? x + 44 : x}" y="${side ? y + 4 : y + 53}" text-anchor="${side ? 'start' : 'middle'}" font-size="12" fill="#B4BFCE">${lab}</text>`;
-  }
-  return `<svg class="s-pic" viewBox="0 0 340 236" width="100%" role="img" aria-label="${app.esc(sentence(r))}">${lines}<circle cx="170" cy="118" r="5" fill="#42547A"/>${nodes}</svg>`;
+// ---------- the picture of now: the house, the battery and the grid around the inverter, and what flows between them ----------
+const LATE = 40 * MIN;                                             // the cloud is refreshed every few minutes: older than this, the inverter has stopped sending
+const late = (r) => Date.now() - r.at > LATE;
+function flow(r, old) {
+  const f = old ? { pv: 0, batt: r.batt == null ? null : 0, grid: 0, load: 0 } : { pv: r.pv, batt: r.batt, grid: r.grid, load: r.load == null ? null : -r.load }, on = (k) => Math.abs(f[k] || 0) > ON;
+  const way = { pv: 'M170 124V160', batt: 'M58 234V226Q58 210 74 210H138', load: 'M202 210H266Q282 210 282 226V242', grid: 'M170 244V286' }, turned = { pv: f.pv < 0, batt: f.batt < 0, load: false, grid: f.grid > 0 };
+  const lines = Object.keys(way).filter((k) => f[k] != null).map((k) => `<path d="${way[k]}" fill="none" stroke="#2B3853" stroke-width="7" stroke-linecap="round"/>${on(k) ? `<path d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="7" stroke-linecap="round" opacity=".22"/><path class="s-run${turned[k] ? ' back' : ''}" style="animation-duration:${Math.max(0.55, 2.2 - Math.abs(f[k]) / 2500).toFixed(2)}s" d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 13.900"/>` : ''}`).join('');
+  const put3 = (x, y, art, off) => `<g transform="translate(${x} ${y})" ${off ? 'opacity=".72"' : ''}>${art}</g>`, edge = (k) => (on(k) ? COL[k] : '');
+  const say = (x, y, k, name, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="16" font-weight="800" fill="${on(k) ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f[k])}</text><text x="${x}" y="${y + 16}" text-anchor="${a}" font-size="12" fill="#B4BFCE">${name}</text>`;
+  const sunny = !old && r.pv > ON, pct = r.soc == null || old ? '' : `${Math.round(r.soc)}%`;
+  return `<svg class="s-pic" viewBox="0 0 340 420" width="100%" role="img" aria-label="${app.esc(old ? 'Fără date noi' : sentence(r))}">${Art.defs}${sunny ? Art.sun(74, 50) : old ? '' : Art.moon(70, 46)}${lines}
+    ${put3(170, 78, Art.tile(37, edge('pv')) + Art.panel(sunny), old)}${put3(170, 218, Art.tile(20, old ? '' : '#5B6C8C') + Art.inverter(!old))}
+    ${f.batt == null ? '' : put3(58, 310, Art.tile(25, edge('batt')) + Art.battery(old ? null : r.soc, f.batt), old)}${f.load == null ? '' : put3(282, 310, Art.tile(30, edge('load')) + Art.house(on('load')), old)}${f.grid == null ? '' : put3(170, 374, Art.tile(19, edge('grid')) + `<g transform="scale(.88)">${Art.pylon(on('grid'))}</g>`, old)}
+    ${say(252, 66, 'pv', 'Panouri', 'start')}${f.batt == null ? '' : say(58, 364, 'batt', pct ? `${pct}${on('batt') ? f.batt > 0 ? ', se descarcă' : ', se încarcă' : ' baterie'}` : 'Baterie')}${f.load == null ? '' : say(282, 364, 'load', 'Casa')}
+    ${f.grid == null ? '' : `<text x="170" y="412" text-anchor="middle" font-size="12" fill="#B4BFCE"><tspan font-size="16" font-weight="800" fill="${on('grid') ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f.grid)}</tspan> ${on('grid') ? f.grid > 0 ? 'iei din rețea' : 'dai în rețea' : 'Rețea'}</text>`}</svg>`;
 }
 
 // ---------- charts ----------
@@ -228,21 +231,23 @@ function periodCard() {
   list.forEach((b, i) => { const cx = L + step * (i + 0.5), v = b.v || []; g += `<g data-act="s:bar" data-k="${b.k}" opacity="${sel && b !== sel ? 0.38 : 1}"><rect x="${(cx - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}" fill="transparent"/>${two ? bar(v[0], cx - bw - 0.6, COL.pv) + bar(v[1], cx + 0.6, COL.load) : bar(v[0], cx - bw / 2, COL.pv)}${b.lab === '' ? '' : `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#9AA8BF">${b.lab}</text>`}</g>`; });
   const use = sel ? [sel] : list, sum = (i) => { const l = use.filter((b) => b.v && b.v[i] != null); return l.length ? l.reduce((a, b) => a + b.v[i], 0) : null; };
   return `<div class="card soft ehero">${top0}<svg class="ebars" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Producție și consum, în kWh">${g}</svg>
-    <p class="ebar">${sel ? `<b>${sel.name}</b>` : 'Toată perioada'}${sel ? '' : ' <em>apasă o bară pentru o singură zi</em>'.replace('o singură zi', V.p === 'year' ? 'o lună' : 'o zi')}</p>${facts(sum(0), sum(1), sum(2), sum(3))}</div>`;
+    <p class="ebar">${sel ? `<b>${sel.name}</b>` : 'Toată perioada'}${sel ? '' : ' <em>apasă o bară pentru o singură zi</em>'.replace('o singură zi', V.p === 'year' ? 'o lună' : 'o zi')}</p>${facts([0, 1, 2, 3, 4, 5].map(sum), true)}</div>`;
 }
-// Made, used, bought, sold – and how much of it was the sun.
-function facts(pv, load, buy, sell) {
-  const k = (v, l, c) => `<div><b>${v}</b><span>${c ? `<i class="swatch" style="background:${c}"></i> ` : ''}${l}</span></div>`, own = pv > 0.05 && sell != null ? Math.max(0, Math.min(1, (pv - sell) / pv)) : null, cover = load > 0.05 && buy != null ? Math.max(0, Math.min(1, 1 - buy / load)) : null, c = cfg().price;
+// Made, used, bought, sold – and how much of it was the sun. Big tiles for today, small ones for a period.
+function facts([pv, load, buy, sell, ch, dis], small) {
+  const k = (v, l, kind, mark) => (v == null ? '' : `<div class="s-tile">${Art.mini(kind, mark)}<b>${kwh(v)}</b><span>${l}</span></div>`);
+  const own = pv > 0.05 && sell != null ? Math.max(0, Math.min(1, (pv - sell) / pv)) : null, cover = load > 0.05 && buy != null ? Math.max(0, Math.min(1, 1 - buy / load)) : null, c = cfg().price;
+  const bar = (v, l, col) => (v == null ? '' : `<div class="s-bar"><p><span>${l}</span><b>${Math.round(v * 100)}%</b></p><span class="s-track"><i style="width:${Math.round(v * 100)}%;background:${col}"></i></span></div>`);
   const won = c && c.buy && load != null && buy != null ? Math.max(0, load - buy) * c.buy + (sell || 0) * (c.sell || 0) : null;
-  return `<div class="kpis">${k(kwh(pv), 'au produs', COL.pv)}${load == null ? '' : k(kwh(load), 'a consumat casa', COL.load)}${buy == null ? '' : k(kwh(buy), 'din rețea')}${sell == null ? '' : k(kwh(sell), 'dat în rețea')}${cover == null ? '' : k(`${Math.round(cover * 100)}%`, 'din consum, fără rețea')}${own == null ? '' : k(`${Math.round(own * 100)}%`, 'din soare, rămas în casă')}</div>${won == null ? '' : `<p class="s-won">Câștigat: cam <b>${lei(won)}</b></p>`}`;
+  return `<div class="s-tiles${small ? ' small' : ''}">${k(pv, 'au produs panourile', 'pv')}${k(load, 'a consumat casa', 'load')}${k(buy, 'luat din rețea', 'grid', 'in')}${k(sell, 'dat în rețea', 'grid', 'out')}${ch || dis ? k(ch, 'intrat în baterie', 'batt', 'in') + k(dis, 'scos din baterie', 'batt', 'out') : ''}</div>${bar(cover, 'Consum acoperit fără rețea', COL.load)}${bar(own, 'Soare folosit în casă', COL.pv)}${won == null ? '' : `<p class="s-won">Câștigat: cam <b>${lei(won)}</b></p>`}`;
 }
 
 // ---------- advice ----------
 function advice(r) {
   const out = [], f = forecast(), fresh = Date.now() - r.at < 15 * MIN, t = (i, b, p, c = '') => out.push(`<div class="etip ${c}"><i>${I(P[i])}</i><div><b>${b}</b><p>${p}</p></div></div>`);
   if (fresh && r.grid != null && r.grid < -700) t('sun', `Ai ${kw(r.grid)} în plus acum`, 'E momentul bun pentru mașina de spălat, boiler, cuptor sau încărcat mașina.', 't-save');
-  else if (fresh && r.pv > 800 && r.batt != null && r.batt < -700) t('batt', 'Bateria prinde soarele', `Se încarcă acum cu ${kw(r.batt)}. Ce pornești tu ia tot din soare, dar bateria se umple mai încet.`, 't-save');
-  if (fresh && r.soc != null && r.soc < 25 && r.pv < 200) t('batt', `Bateria e la ${Math.round(r.soc)}%`, 'Până răsare soarele, restul vine din rețea. Ce poate aștepta, lasă pe mâine la prânz.', 't-warn');
+  else if (fresh && r.pv > 800 && r.batt != null && r.batt < -700) t('sun', 'Bateria prinde soarele', `Se încarcă acum cu ${kw(r.batt)}. Ce pornești tu ia tot din soare, dar bateria se umple mai încet.`, 't-save');
+  if (fresh && r.soc != null && r.soc < 25 && r.pv < 200) t('sun', `Bateria e la ${Math.round(r.soc)}%`, 'Până răsare soarele, restul vine din rețea. Ce poate aștepta, lasă pe mâine la prânz.', 't-warn');
   if (f && f.next != null) t('sun', `Mâine: cam ${kwh(Math.round(f.next))}`, `Azi, în total, cam ${kwh(Math.round(f.today))}${f.after == null ? '' : `, iar poimâine ${kwh(Math.round(f.after))}`}. După prognoza de soare și cât au produs panourile în ultimele zile.`);
   else if (f && f.wait) t('sun', 'Prognoza pentru mâine', `O pot face după încă ${f.wait === 1 ? 'o zi' : `${f.wait} zile`} de citiri.`);
   return out.length ? `<div class="card soft"><h3 class="h">Sfaturi</h3>${out.join('')}</div>` : '';
@@ -257,24 +262,33 @@ const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invert
 export function view() {
   const page = (x) => `<section class="screen">${app.head('Panouri solare', linked() ? `<button class="chipbtn soft" data-act="s:now" aria-label="Actualizează"><span>${V.busy ? 'se citește' : V.r ? ago(V.r.at) : 'citește'}</span></button>` : '')}${x}</section>`;
   if (!linked()) return page(`
-    <div class="card soft s-intro"><span class="s-big">${I(P.sun)}</span><p>Leagă invertorul Deye și vezi aici cât produc panourile, cât consumă casa și ce face bateria.</p></div>
+    <div class="card soft s-intro"><span class="s-big">${Art.mini('pv')}</span><p>Leagă invertorul Deye și vezi aici cât produc panourile, cât consumă casa și ce face bateria.</p></div>
     ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button></div>` : ''}
     <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul Deye Cloud</button></div>`);
   const r = V.r, err = V.err ? `<p class="zlost">${app.esc(V.err)}${r ? ` Arăt ce știam ${ago(r.at)}.` : ''}</p>` : '';
   if (!r) return page(`${err || '<div class="card soft"><p class="muted">Citesc invertorul…</p></div>'}${found()}${linkCard()}`);
   const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
-  return page(`${err}
-    <div class="card soft s-flow"><p class="s-say">${sentence(r)}</p>${flow(r)}</div>
-    ${d ? `<div class="card soft"><h3 class="h">Azi</h3>${facts(...d)}</div>` : ''}
-    ${advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
+  const old = late(r);
+  return page(`${old ? '' : err}
+    ${old ? gone(r) : ''}
+    <div class="card soft s-flow">${old ? '' : `<p class="s-say">${sentence(r)}</p>`}${flow(r, old)}</div>
+    ${d ? `<div class="card soft"><h3 class="h">Azi</h3>${facts(d)}</div>` : ''}
+    ${old ? '' : advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
     <p class="small muted center">${r.via === 'local' ? 'Citit direct din invertor.' : 'Din Deye Cloud, care se actualizează la câteva minute.'}${r.total ? ` De la instalare: ${kwh(r.total)}.` : ''}</p>`);
+}
+// Nothing new for a while: through the cloud it is the inverter that went silent, through Wi-Fi it is usually the phone that is away.
+function gone(r) {
+  const t = new Date(r.at).toLocaleString('ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), box = (b, p) => `<div class="card soft s-late"><b>${b}</b><p>${p}</p></div>`;
+  if (r.via === 'cloud') return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă ecranul lui e aprins și dacă merge internetul la vilă. Dacă da, scoate stickul Wi-Fi din invertor și pune-l la loc.`);
+  return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul Deye Cloud, mai jos.'}`);
 }
 export const makes = () => !!(V.r && V.r.pv > 50 && Date.now() - V.r.at < 20 * MIN);
 export function widget() {
   if (!linked()) return ['<p class="w-none">Cât produc panourile și cât consumă casa.</p><div class="w-foot"><button class="w-btn" data-act="solar">Leagă panourile</button></div>'];
   const r = V.r; if (!r) return [`<p class="w-none">${V.err ? app.esc(V.err) : 'Citesc invertorul…'}</p>`];
-  const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())], old = Date.now() - r.at > 20 * MIN;
-  return [`<p class="w-big">${kw(r.pv)}</p><p class="w-sub">${old ? ago(r.at) : [r.load == null ? '' : `casa ${kw(r.load)}`, r.soc == null ? '' : `baterie ${Math.round(r.soc)}%`].filter(Boolean).join(', ') || 'produc acum'}</p>${r.soc == null ? '' : `<span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i style="width:${Math.min(100, r.soc)}%;background:${COL.batt}"></i></span>`}<p class="w-sub">${d ? `azi ${kwh(d[0])}` : sentence(r)}</p>`];
+  const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
+  if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p><p class="w-sub">${r.via === 'cloud' ? 'Invertorul nu mai trimite.' : 'Se citește de la vilă.'}</p>`];
+  return [`<span class="w-art">${Art.mini('pv')}</span><p class="w-big">${kw(r.pv)}</p><p class="w-sub">${r.load == null ? 'produc acum' : `casa ${kw(r.load)}`}</p>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i style="width:${Math.min(100, r.soc)}%;background:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}<p class="w-sub">${d ? `azi ${kwh(d[0])}` : sentence(r)}</p>`];
 }
 
 // ---------- sheets ----------
