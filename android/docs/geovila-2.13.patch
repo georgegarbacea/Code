@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/12] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/13] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/12] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/13] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/12] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/13] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/12] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/13] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/12] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/13] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/12] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/13] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/12] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/13] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/12] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/13] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/12] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/13] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/12] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/13] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/12] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/13] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/12] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/13] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8677,6 +8677,35 @@ index e6d6016..4c5146c 100644
  .w-solar .w-art { position: absolute; right: 8px; top: 44px; width: 74px; height: 60px; } .w-solar .w-art.low { top: auto; bottom: 8px; opacity: .6; } .w-art .s-mini { width: 100%; height: 100%; } .s-soc { display: flex; align-items: center; gap: 7px; } .s-soc .w-vol { flex: 1; margin: 0; } .s-big .s-mini { width: 50px; height: 50px; }
 -@media (prefers-reduced-motion: reduce) { .s-run, .s-rays, .s-blink { animation: none; } }
 +@media (prefers-reduced-motion: reduce) { .s-rays, .s-shine, .s-pulse { animation: none; } } /* the running light stays: it says which way the energy goes */
+-- 
+2.43.0
+
+
+From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 08:40:46 +0000
+Subject: [PATCH 13/13] Solar: fetch the monthly history of the last four years
+ once, not only of two
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ geovila-app/src/solar.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/geovila-app/src/solar.js b/geovila-app/src/solar.js
+index aedf570..052f832 100644
+--- a/geovila-app/src/solar.js
++++ b/geovila-app/src/solar.js
+@@ -108,7 +108,7 @@ async function history() {
+     const l = await ask(2, iso(+a), iso(+b)), plain = l.every((x) => !x.day && when(x) == null);
+     l.forEach((x, i) => { const k = x.year && x.month && x.day ? key3(x.year, x.month, x.day) : when(x) != null ? iso(when(x)) : plain ? iso(+new Date(a.getFullYear(), a.getMonth(), a.getDate() + i)) : ''; const v = six(x); if (k && v.some((y) => y != null)) days[k] = v; });
+   } catch (e) { if (e.auth) throw e; }
+-  for (const y of [now.getFullYear() - 1, now.getFullYear()]) try {
++  for (const y of V.histAt ? [now.getFullYear()] : [3, 2, 1, 0].map((k) => now.getFullYear() - k)) try { // the years before only once; one without the panels is just empty
+     const to = y === now.getFullYear() ? iso(+now).slice(0, 7) : `${y}-12`;
+     for (const x of await ask(3, `${y}-01`, to)) if (x.year && x.month) months[key3(x.year, x.month, 1).slice(0, 7)] = six(x);
+   } catch (e) { if (e.auth) throw e; }
 -- 
 2.43.0
 
