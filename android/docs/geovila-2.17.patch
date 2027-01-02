@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/17] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/18] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/17] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/18] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/17] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/18] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/17] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/18] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/17] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/18] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/17] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/18] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/17] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/18] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/17] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/18] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/17] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/18] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/17] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/18] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/17] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/18] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/17] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/18] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/17] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/18] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/17] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/18] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8953,7 +8953,7 @@ index 4c5146c..81e3f84 100644
 From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 09:54:55 +0000
-Subject: [PATCH 15/17] GeoVila 2.15: reads the inverter through the stick's
+Subject: [PATCH 15/18] GeoVila 2.15: reads the inverter through the stick's
  own Wi-Fi when the house's does not reach it
 
 Android asks once and keeps that connection for this app alone, so the
@@ -9302,7 +9302,7 @@ index 73b89bf..98ebf74 100644
 From 54bcecb614a507c2676bfa95b5b700a1f8d7ead1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 10:08:33 +0000
-Subject: [PATCH 16/17] Solar widget: the house's power stays on one line
+Subject: [PATCH 16/18] Solar widget: the house's power stays on one line
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
@@ -9344,7 +9344,7 @@ index 81e3f84..e0cf258 100644
 From 5b949201132c926aa2419a3c18262004df477d73 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 12:38:24 +0000
-Subject: [PATCH 17/17] GeoVila 2.16: history that does not disappear when the
+Subject: [PATCH 17/18] GeoVila 2.16: history that does not disappear when the
  server is silent
 
 - service: history questions read only the period asked for, not the whole table;
@@ -9634,6 +9634,234 @@ index f86cda1..ebd72f2 100644
  export const SERIES_SQL = `SELECT zone, ((ts + ?) / ?) * ? - ? t, AVG(temp) temp, AVG(setp) setp, SUM(run) * 5 heatMin, COUNT(*) n
 -  FROM samples WHERE ts >= ? AND ts < ? GROUP BY zone, t ORDER BY t`;
 +  FROM samples WHERE ${MINE} ts >= ? AND ts < ? GROUP BY zone, t ORDER BY t`;
+-- 
+2.43.0
+
+
+From fc9e24b90f6c9be05d69640f7c01e8510a1fa1d2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 13:10:14 +0000
+Subject: [PATCH 18/18] GeoVila 2.17: a read-only report of what the Salus
+ cloud says about the network
+
+Climate has a card that reads the gateways, the devices behind them and their states
+through the three addresses the app already uses, and hands the owner a file to send.
+E-mail, Wi-Fi name, addresses, passwords and serial numbers are taken out first.
+Nothing is sent to a gateway or a device.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml             |  2 +-
+ .../android-extra/java/WidgetBridge.java      | 16 +++++
+ geovila-app/package-lock.json                 |  4 +-
+ geovila-app/package.json                      |  2 +-
+ geovila-app/src/app.js                        | 20 +++++-
+ geovila-app/src/salus.js                      | 61 +++++++++++++++++++
+ geovila-app/www/vila.css                      |  2 +
+ 7 files changed, 101 insertions(+), 6 deletions(-)
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index 9dec5f3..42181d3 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.16.${{ github.run_number }}
++      VERSION: 2.17.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/geovila-app/android-extra/java/WidgetBridge.java b/geovila-app/android-extra/java/WidgetBridge.java
+index 5f943c4..9b27486 100644
+--- a/geovila-app/android-extra/java/WidgetBridge.java
++++ b/geovila-app/android-extra/java/WidgetBridge.java
+@@ -35,6 +35,22 @@ public class WidgetBridge extends Plugin {
+         call.resolve();
+     }
+ 
++    /** Hands a text file to another app, chosen by the owner. */
++    @PluginMethod
++    public void share(PluginCall call) {
++        String name = call.getString("name", "GeoVila.txt"), text = call.getString("text", "");
++        try {
++            java.io.File f = new java.io.File(getContext().getCacheDir(), new java.io.File(name).getName());
++            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
++            android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
++            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json").putExtra(android.content.Intent.EXTRA_STREAM, u)
++                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
++            send.setClipData(android.content.ClipData.newRawUri(name, u));
++            getActivity().startActivity(android.content.Intent.createChooser(send, "Trimite raportul"));
++            call.resolve();
++        } catch (Exception e) { call.reject(e.getMessage()); }
++    }
++
+     @PluginMethod
+     public void clear(PluginCall call) {
+         prefs().edit().clear().apply();
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index d7d6b7b..b6e258e 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.16.0",
++  "version": "2.17.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.16.0",
++      "version": "2.17.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index 1f28de4..142904a 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.16.0",
++  "version": "2.17.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index f34e44c..51b38de 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -9,7 +9,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.16.0';
++const APP_VERSION = '2.17.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+@@ -823,10 +823,24 @@ function viewHeat() {
+     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
+     ${vila.autoCard()}
+ 
+-    ${zs.length ? energy.card() + historyPart() : ''}
++    ${zs.length ? energy.card() + historyPart() + netPart() : ''}
+   </section>`;
+ }
+ 
++// Reads what Salus knows about the gateways and the devices behind them, and lets the owner send it on.  Nothing is changed.
++function netPart() {
++  const n = state.net, ago = (s) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 60 ? `acum ${m} min` : m < 2880 ? `acum ${Math.round(m / 60)} h` : `acum ${Math.round(m / 1440)} zile`; };
++  const row = (x, sub) => `<div class="nrow${sub ? ' sub' : ''}"><b>${esc(x.name || 'fără nume')}</b><span>${[x.model && esc(x.model), !x.found ? 'fără date' : x.online === false || x.connected === false ? 'deconectat' : x.online || x.connected ? 'conectat' : '', x.rssi ? `semnal ${x.rssi[1]} dBm` : '', x.lqi ? `calitate ${x.lqi[1]}` : '', x.heard ? ago(x.heard) : ''].filter(Boolean).join(' · ')}</span></div>`;
++  return `<div class="card soft net"><h3 class="h">Raport rețea Salus</h3><p class="small muted">Citește ce știe Salus despre gateway-uri și aparatele lor. Nu schimbă nimic.</p>
++    ${n && n.rows ? n.rows.map((g) => row(g) + g.items.map((i) => row(i, true)).join('')).join('') : ''}${n && n.error ? `<p class="zlost">${esc(n.error)}</p>` : ''}
++    <div class="row" style="gap:10px"><button class="ghost wide" data-act="netRead" ${n && n.busy ? 'disabled' : ''}>${n && n.busy ? 'Citesc…' : n && n.rows ? 'Citește din nou' : 'Fă raportul'}</button>${n && n.text ? '<button class="ghost wide" data-act="netShare">Trimite raportul</button>' : ''}</div></div>`;
++}
++async function netRead() {
++  state.net = { ...state.net, busy: true, error: '' }; render();
++  try { state.net = await salus.networkReport(); } catch (e) { state.net = { error: e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : `Nu am putut citi: ${e.message || e}` }; }
++  render();
++}
++
+ function viewZone() {
+   const z = zoneView(state.zones[state.selected]);
+   const t = z.setpoint ?? 12;
+@@ -1016,6 +1030,8 @@ $app.addEventListener('click', (ev) => {
+     if (act === 'range') state.range = Number(el.dataset.h); else state.histZone = el.dataset.c;
+     render(); loadRemote(); if (!state.remoteLoading) $app.style.minHeight = '';
+   } else if (act === 'zoneHist') goHistory(el.dataset.c);
++  else if (act === 'netRead') netRead();
++  else if (act === 'netShare') GeovilaWidget.share({ name: 'GeoVila-raport-retea.json', text: state.net.text }).catch((e) => toast(`Nu am putut trimite: ${e.message || e}`));
+   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
+   else if (act === 'preset') { stopStep(); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
+   else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
+diff --git a/geovila-app/src/salus.js b/geovila-app/src/salus.js
+index b05665e..1b147fa 100644
+--- a/geovila-app/src/salus.js
++++ b/geovila-app/src/salus.js
+@@ -132,6 +132,67 @@ export async function readStates(codes) {
+   return out;
+ }
+ 
++// ---------- What the Salus cloud really says about the ZigBee network ----------
++// Only reading, and only through the three addresses this app already uses.  Nothing is sent to a gateway or a device.
++// The result is meant to be looked at by someone else, so whatever says who or where is taken out first.
++const HIDE = /token|passw|secret|credential|e-?mail|phone|postal|street|city|country|latitude|longitude|^lat$|^lng$|^lon$|ssid|psk|identity|user|first_?name|last_?name|occupant$|owner|avatar|image|pin_?code/i;
++function cleaner() {
++  const seen = new Map();
++  const alias = (x) => { const k = x.replace(/[^0-9a-z]/gi, '').toLowerCase(); if (!seen.has(k)) seen.set(k, `#${seen.size + 1}`); return seen.get(k); };
++  const text = (k, s) => {
++    if (/^\s*[{[]/.test(s)) { try { return walk(JSON.parse(s), k); } catch { /* plain text */ } }
++    s = s.replace(/[^\s@"]+@[^\s@"]+\.\w+/g, '(email)').replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '(ip)');
++    return /version|firmware/i.test(k) ? s : s.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|([0-9a-f]{2}[:-]){5,7}[0-9a-f]{2}|[0-9a-f]{12,}/gi, alias);
++  };
++  const walk = (v, k = '') => {
++    if (v == null || typeof v === 'boolean' || v === '') return v;
++    if (HIDE.test(k) || /address|location|zip|post_?code/i.test(k) && !(typeof v === 'string' && /^[0-9a-fx:.-]+$/i.test(v))) return '(ascuns)';
++    if (typeof v === 'string') return text(k, v);
++    if (Array.isArray(v)) return v.map((x) => walk(x, k));
++    if (typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [text('', n), walk(x, n)]));
++    return v;
++  };
++  return { walk, text };
++}
++const codesIn = (v, out = new Set()) => {
++  if (Array.isArray(v)) v.forEach((x) => codesIn(x, out));
++  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'device_code' && typeof x === 'string' && x) out.add(x); else codesIn(x, out); }
++  return out;
++};
++// Every value next to the moment it was last written: [value, seconds].
++function stamped(v, meta) {
++  if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, stamped(x, meta && meta[k])]));
++  return [v, (meta && !Array.isArray(meta) && meta.timestamp) || null];
++}
++function leaves(o, out = [], k = '') {
++  if (Array.isArray(o)) out.push([k, o[0], o[1]]); else if (o && typeof o === 'object') for (const [n, x] of Object.entries(o)) leaves(x, out, n);
++  return out;
++}
++
++export async function networkReport() {
++  const at = Math.floor(Date.now() / 1000), list = await api('GET', 'occupants/slider_list'), errors = [];
++  const gateways = (list.data || []).filter((d) => d.type === 'gateway').map((d) => d.gateway);
++  const details = await Promise.all(gateways.map((g) => api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch((e) => { errors.push(`slider_details: ${e.message}`); return null; })));
++  const codes = [...codesIn([list, details])], ask = (c) => api('POST', 'devices/device_shadows', { body: { device_codes: c } });
++  const got = [], rest = [];
++  const keep = (r) => { got.push(...(r.data?.success_list || [])); for (const [k, v] of Object.entries(r.data || {})) if (k !== 'success_list' && v && v.length) rest.push({ [k]: v }); };
++  try { keep(await ask(codes)); } catch { for (const c of codes) { try { keep(await ask([c])); } catch (e) { errors.push(`device_shadows: ${e.message}`); } } }
++  const shadows = {};
++  for (const s of got) {
++    const p = typeof s.payload === 'string' ? safeJson(s.payload) : s.payload;
++    shadows[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
++  }
++  // A short list for the screen.
++  const look = (code) => {
++    const s = shadows[code]; if (!s) return { found: false };
++    const all = leaves(s.reported), one = (re) => { const x = all.filter((l) => re.test(l[0]) && typeof l[1] === 'number'); return x[0] || null; }, on = one(/OnlineStatus_i$/), con = all.find((l) => l[0] === 'connected');
++    return { found: true, n: all.length, rssi: one(/rssi/i), lqi: one(/lqi/i), online: on ? on[1] === 1 : null, connected: con ? String(con[1]) !== 'false' : null, heard: Math.max(0, ...all.map((l) => l[2] || 0)) };
++  };
++  const rows = gateways.map((g, i) => ({ name: g.name, model: g.model || '', ...look(g.device_code), items: (details[i]?.data?.items || []).map((it) => ({ name: it.name, model: it.model || '', type: it.dashboard_attributes?.type || '', ...look(it.device_code) })) }));
++  const c = cleaner();
++  return { rows, asked: codes.length, text: JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1) };
++}
++
+ function num(x100) {
+   return typeof x100 === 'number' ? x100 / 100 : null;
+ }
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index e0cf258..64a5aec 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -189,3 +189,5 @@ body.locked { overflow: hidden; }
+ .s-late { background: #33291F; border-color: #8A6230; } .s-late b { color: #FFC47A; font-size: 16px; } .s-late p { margin-top: 5px; font-size: 14px; line-height: 1.45; color: #EBD9C2; } .s-warn { color: #FFC47A; font-weight: 700; font-size: 14px; }
+ .w-solar .w-art { position: absolute; right: 8px; top: 44px; width: 74px; height: 60px; } .w-solar .w-art.low { top: auto; bottom: 8px; opacity: .6; } .w-art .s-mini { width: 100%; height: 100%; } .s-soc { display: flex; align-items: center; gap: 7px; } .s-soc .w-vol { flex: 1; margin: 0; } .s-big .s-mini { width: 50px; height: 50px; }
+ @media (prefers-reduced-motion: reduce) { .s-rays, .s-shine, .s-pulse { animation: none; } } /* the running light stays: it says which way the energy goes */
++
++.net { display: flex; flex-direction: column; gap: 10px; } .nrow { display: flex; flex-direction: column; gap: 1px; } .nrow b { font-size: 15px; } .nrow span { font-size: 13px; color: var(--muted); } .nrow.sub { padding-left: 12px; border-left: 2px solid var(--edge); margin-left: 4px; }
 -- 
 2.43.0
 
