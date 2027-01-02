@@ -135,18 +135,19 @@ export async function readStates(codes) {
 // ---------- What the Salus cloud really says about the ZigBee network ----------
 // Only reading, and only through the three addresses this app already uses.  Nothing is sent to a gateway or a device.
 // The result is meant to be looked at by someone else, so whatever says who or where is taken out first.
-const HIDE = /token|passw|secret|credential|e-?mail|phone|postal|street|city|country|latitude|longitude|^lat$|^lng$|^lon$|ssid|psk|identity|user|first_?name|last_?name|occupant$|owner|avatar|image|pin_?code/i;
+const HIDE = /token|passw|secret|credential|e-?mail|phone|postal|street|city|country|latitude|longitude|^lat$|^lng$|^lon$|ssid|psk|identity|user|first_?name|last_?name|occupant$|owner|avatar|image|photo|zip|post_?code|otp|pin_?code/i;
 function cleaner() {
   const seen = new Map();
   const alias = (x) => { const k = x.replace(/[^0-9a-z]/gi, '').toLowerCase(); if (!seen.has(k)) seen.set(k, `#${seen.size + 1}`); return seen.get(k); };
   const text = (k, s) => {
     if (/^\s*[{[]/.test(s)) { try { return walk(JSON.parse(s), k); } catch { /* plain text */ } }
-    s = s.replace(/[^\s@"]+@[^\s@"]+\.\w+/g, '(email)').replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '(ip)');
+    if (/dBm/.test(s)) return `signal of the networks in reach: ${(s.match(/-\d+(?= dBm)/g) || []).join(', ')} dBm`;   // without the names of the networks, the neighbours' among them
+    s = s.replace(/https?:\/\/([^\s/"]+)[^\s"]*/g, '(link $1)').replace(/[^\s@"]+@[^\s@"]+\.\w+/g, '(email)').replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '(ip)');
     return /version|firmware/i.test(k) ? s : s.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|([0-9a-f]{2}[:-]){5,7}[0-9a-f]{2}|[0-9a-f]{12,}/gi, alias);
   };
   const walk = (v, k = '') => {
     if (v == null || typeof v === 'boolean' || v === '') return v;
-    if (HIDE.test(k) || /address|location|zip|post_?code/i.test(k) && !(typeof v === 'string' && /^[0-9a-fx:.-]+$/i.test(v))) return '(ascuns)';
+    if (HIDE.test(k) || /address|location/i.test(k) && !(typeof v === 'string' && /^[0-9a-fx:.-]{8,}$/i.test(v))) return '(ascuns)';
     if (typeof v === 'string') return text(k, v);
     if (Array.isArray(v)) return v.map((x) => walk(x, k));
     if (typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [text('', n), walk(x, n)]));
