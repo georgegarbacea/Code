@@ -30,7 +30,10 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    return env.RECORDER.get(env.RECORDER.idFromName('main')).fetch(request);
+    try { return await env.RECORDER.get(env.RECORDER.idFromName('main')).fetch(request); }
+    catch (e) {   // the recorder could not even start: the free plan's daily allowance is used up, or Cloudflare has a problem
+      return json({ error: /exceed|limit|quota/i.test(e.message || '') ? 'Serverul a ajuns la limita gratuită de azi. Istoricul e păstrat; revine singur după ora 02:00.' : 'Serverul de istoric nu răspunde acum. Istoricul e păstrat.' }, 503);
+    }
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(env.RECORDER.get(env.RECORDER.idFromName('main')).run());
@@ -273,11 +276,11 @@ export class Recorder extends DurableObject {
       const from = Number(url.searchParams.get('from')) || now - 24 * 3600 * 1000;
       const to = Number(url.searchParams.get('to')) || now;
 
-      if (url.pathname === '/stats') return json({ from, to, step: STEP, zones: this.zoneList(), stats: this.stats(from, to) });
+      if (url.pathname === '/stats') return json({ from, to, step: STEP, zones: this.zoneList(), stats: this.once(`stats ${Math.floor(from / STEP)} ${Math.floor(to / STEP)}`, () => this.stats(from, to)) });
       if (url.pathname === '/series') {
         const bucket = Math.max(STEP, Number(url.searchParams.get('bucket')) || STEP);
         const tz = Number(url.searchParams.get('tz')) || 0; // minutes east of UTC, for day-aligned buckets
-        return json({ from, to, bucket, zones: this.zoneList(), rows: this.series(from, to, bucket, tz * 60000) });
+        return json({ from, to, bucket, zones: this.zoneList(), rows: this.once(`series ${Math.floor(from / STEP)} ${Math.floor(to / STEP)} ${bucket} ${tz}`, () => this.series(from, to, bucket, tz * 60000)) });
       }
       return json({ error: 'Nu există.' }, 404);
     } catch (e) {
@@ -285,11 +288,31 @@ export class Recorder extends DurableObject {
     }
   }
 
+  // The same question within five minutes has the same answer: nothing new was recorded, so nothing is read again.
+  once(key, make) {
+    this.kept = this.kept || new Map();
+    const k = `${key} ${this.get('last_ok')}`, have = this.kept.get(k);
+    if (have) return have;
+    const v = make();
+    if (this.kept.size >= 24) this.kept.delete(this.kept.keys().next().value);
+    this.kept.set(k, v);
+    return v;
+  }
+
+  // Counting goes through the whole history, so once a day is enough.
+  counted() {
+    if (Date.now() - Number(this.get('count_at') || 0) > 24 * 3600 * 1000) {
+      const c = this.sql.exec('SELECT COUNT(*) n, MIN(ts) first FROM samples').toArray()[0];
+      this.set('count_n', c.n); this.set('count_first', c.first || ''); this.set('count_at', Date.now());
+    }
+    return { n: Number(this.get('count_n')) || 0, first: Number(this.get('count_first')) || null };
+  }
+
   zoneList() { return this.sql.exec('SELECT code, name, gateway FROM zones').toArray(); }
 
   status() {
-    const c = this.sql.exec('SELECT COUNT(*) n, MIN(ts) first, MAX(ts) last FROM samples').toArray()[0];
-    return { connected: !!this.get('refresh_token'), samples: c.n, first: c.first, last: c.last, lastOk: Number(this.get('last_ok')) || null, lastError: this.get('last_error') || '', zones: this.zoneList(),
+    const c = this.counted(), last = this.sql.exec('SELECT MAX((SELECT MAX(ts) FROM samples WHERE zone = code)) t FROM zones').toArray()[0];
+    return { connected: !!this.get('refresh_token'), samples: c.n, first: c.first, last: last ? last.t : null, lastOk: Number(this.get('last_ok')) || null, lastError: this.get('last_error') || '', zones: this.zoneList(),
       limit: LIMIT, limitError: this.get('limit_error') || '', allowed: this.sql.exec('SELECT zone, target FROM allowed').toArray(),
       limitEvents: this.sql.exec('SELECT zone, ts, from_t, to_t, ok FROM limit_events ORDER BY id DESC LIMIT 5').toArray() };
   }
@@ -306,11 +329,14 @@ export class Recorder extends DurableObject {
   }
 }
 
+// The table is ordered by zone, then time. Naming the zones lets SQLite go straight to the period asked for;
+// without them every question reads the whole history, and the free plan allows 5 million rows a day.
+const MINE = 'zone IN (SELECT code FROM zones) AND';
 export const STATS_SQL = `SELECT zone, COUNT(*) n, SUM(run) * 5 heatMin, AVG(temp) avgTemp, MIN(temp) minTemp, MAX(temp) maxTemp,
   AVG(setp) avgSet, AVG(CASE WHEN run = 1 THEN setp END) avgSetHeating, AVG(CASE WHEN run = 1 THEN temp END) avgTempHeating,
-  MIN(ts) first, MAX(ts) last FROM samples WHERE ts >= ? AND ts < ? GROUP BY zone`;
+  MIN(ts) first, MAX(ts) last FROM samples WHERE ${MINE} ts >= ? AND ts < ? GROUP BY zone`;
 export const STARTS_SQL = `SELECT zone, COUNT(*) starts FROM (
-  SELECT zone, run, LAG(run, 1, 0) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples WHERE ts >= ? AND ts < ?
+  SELECT zone, run, LAG(run, 1, 0) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples WHERE ${MINE} ts >= ? AND ts < ?
 ) WHERE run = 1 AND prev = 0 GROUP BY zone`;
 export const SERIES_SQL = `SELECT zone, ((ts + ?) / ?) * ? - ? t, AVG(temp) temp, AVG(setp) setp, SUM(run) * 5 heatMin, COUNT(*) n
-  FROM samples WHERE ts >= ? AND ts < ? GROUP BY zone, t ORDER BY t`;
+  FROM samples WHERE ${MINE} ts >= ? AND ts < ? GROUP BY zone, t ORDER BY t`;

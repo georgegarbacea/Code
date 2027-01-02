@@ -7,7 +7,8 @@ const PS = [['day', 'Zi'], ['week', 'Săptămână'], ['month', 'Lună'], ['year
 const E = { p: 'week', off: null, zone: '', sel: null, less: 1, d: {}, busy: new Set(), error: '' };
 const $sheet = document.getElementById('sheet');
 let app; // helpers handed over by app.js
-export function init(a) { app = a; }
+export function reset() { E.d = {}; app.store.set('energy', {}); }
+export function init(a) { app = a; E.d = app.store.get('energy', {}); }
 
 // ---------- periods ----------
 function span(p, off) {
@@ -41,6 +42,7 @@ export async function load(force, s = now()) {
     const bucket = s.p === 'year' ? 6 * HOUR : HOUR;
     const [rows, cur, prev] = await Promise.all([salus.serviceSeries(s.from, s.to, bucket, -new Date(s.from).getTimezoneOffset()), salus.serviceStats(s.from, s.to), salus.serviceStats(s.pfrom, s.pto)]);
     E.d[k] = { s, bucket, rows: rows.rows || [], cur: cur.stats || [], prev: prev.stats || [], at: Date.now() };
+    app.store.set('energy', Object.fromEntries(Object.entries(E.d).sort((a, b) => b[1].at - a[1].at).slice(0, 4)));
     E.error = '';
   } catch (e) { if (e.message !== 'NOT_LOGGED_IN') E.error = /network|failed to fetch|timeout|unable to resolve/i.test(e.message || '') ? 'Fără internet. Încearcă din nou puțin mai târziu.' : e.message || String(e); }
   E.busy.delete(k); app.render();
@@ -257,7 +259,8 @@ export function view() {
   const s = now(), d = E.d[keyOf(s)], busy = E.busy.has(keyOf(s));
   const top = `<div class="seg two">${PS.map(([k, l]) => `<button data-act="e:p" data-p="${k}" class="${k === E.p ? 'active' : ''}" aria-pressed="${k === E.p}">${l}</button>`).join('')}</div>
     <div class="eper"><button class="mini-i" data-act="e:go" data-n="-1" aria-label="Perioada dinainte">${IC.left}</button><b>${name(s)}</b><button class="mini-i" data-act="e:go" data-n="1" ${s.off >= 0 ? 'disabled' : ''} aria-label="Perioada următoare">${IC.right}</button></div>`;
-  const page = (x) => `<section class="screen">${app.head('Energie')}${top}${x}</section>`;
+  const old = d && E.error && !busy && Date.now() - d.at > 10 * MIN ? `<p class="zlost">${app.esc(E.error)} Arăt ce știam ${new Date(d.at).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</p>` : '';
+  const page = (x) => `<section class="screen">${app.head('Energie')}${top}${old}${x}</section>`;
   if (!d) return page(`<div class="card soft"><p class="muted">${busy || !E.error ? 'Se citesc termostatele…' : app.esc(E.error)}</p>${busy || !E.error ? '' : '<button class="ghost wide" data-act="e:retry">Încearcă din nou</button>'}</div>`);
   const o = look(d), one = E.zone && o.zones.find((z) => z.code === E.zone), k = perUnit(), list = bins(d);
   if (!d.cur.length) return page(`<div class="card soft"><p class="muted">Nu am citiri din perioada asta. Înregistrarea a început mai târziu.</p></div>`);

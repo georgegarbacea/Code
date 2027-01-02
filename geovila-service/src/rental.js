@@ -58,8 +58,10 @@ export function alerts(rec) {
   // --- the house
   const lastOk = Number(rec.get('last_ok')) || 0;
   if (rec.get('refresh_token') && now - lastOk > 30 * 60 * 1000) out.push({ id: `service:${today}`, level: 'bad', title: 'Nu mai pot citi termostatele', text: (rec.get('last_error') || '').replace(/^\S+Z /, '') || 'Deschide aplicația ca să reînnoiești legătura.' });
-  const last = rec.sql.exec('SELECT s.zone, s.ts, s.temp, s.setp, s.run, s.online FROM samples s JOIN (SELECT zone, MAX(ts) m FROM samples WHERE ts > ? GROUP BY zone) x ON x.zone = s.zone AND x.m = s.ts', now - 30 * 60 * 1000).toArray();
-  const off = last.filter((z) => !z.online).map((z) => ({ ...z, since: (rec.sql.exec('SELECT MAX(ts) t FROM samples WHERE zone = ? AND online = 1 AND ts > ?', z.zone, now - 30 * 86400000).toArray()[0] || {}).t })).filter((z) => now - (z.since || 0) > 40 * 60 * 1000);
+  // one zone at a time: the newest row is found at once, without going through the history
+  const one = (sql, ...a) => rec.sql.exec(sql, ...a).toArray()[0];
+  const last = rec.sql.exec('SELECT code FROM zones').toArray().map((z) => one('SELECT zone, ts, temp, setp, run, online FROM samples WHERE zone = ? AND ts > ? ORDER BY ts DESC LIMIT 1', z.code, now - 30 * 60 * 1000)).filter(Boolean);
+  const off = last.filter((z) => !z.online).map((z) => ({ ...z, since: (one('SELECT ts t FROM samples WHERE zone = ? AND online = 1 AND ts > ? ORDER BY ts DESC LIMIT 1', z.zone, now - 30 * 86400000) || {}).t })).filter((z) => now - (z.since || 0) > 40 * 60 * 1000);
   if (off.length > 1 && off.length === last.length) out.push({ id: `power:${Math.floor((off[0].since || 0) / 3600000)}`, level: 'bad', title: 'Toată casa e fără semnal', text: 'Poate e pană de curent sau a căzut internetul la Moieciu.' });
   else for (const z of off) out.push({ id: `offline:${z.zone}:${z.since || 0}`, level: 'warn', title: `${zn(z.zone)}: fără semnal`, text: z.since ? `Din ${new Date(z.since).toLocaleDateString('ro-RO', { timeZone: H.TZ, day: 'numeric', month: 'short' })}, ora ${hm(z.since)}. Verifică bateriile și internetul.` : 'Verifică bateriile și internetul.' });
   const warm = H.warmZones(now, all, us, set);

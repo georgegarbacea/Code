@@ -9,7 +9,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.15.0';
+const APP_VERSION = '2.16.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -40,6 +40,7 @@ const DIAL = { c: 125, r: 100, arc: 471.24, full: 628.32 };
 // Moieciu de Sus (GeoNames), with the house's real altitude so the temperature is corrected for 1100 m.
 const MOIECIU = { lat: 45.4433, lon: 25.3304, elev: 1100 };
 
+function store0(k, d) { try { return JSON.parse(localStorage.getItem('gt.' + k)) || d; } catch { return d; } }   // `store` is not there yet
 const state = {
   view: 'loading', // loading | login | home | zone | settings
   zones: [], // {key,label,name,code,gatewayName, ...live}
@@ -59,7 +60,7 @@ const state = {
   hist: {}, // code -> [[minute, temp, setpoint, running]]
   service: null, // status of the recording service
   serviceError: '',
-  remote: {}, // range hours -> { series, heat, stats, from, to, at }
+  remote: store0('remote', {}), // range hours -> { series, heat, stats, from, to, at }
   remoteLoading: false,
   outsideLong: [], // daily means for the past year
 };
@@ -642,12 +643,13 @@ async function connectService() {
 async function loadRemote(force) {
   const r = RANGES.find((x) => x.h === state.range) || RANGES[0];
   const have = state.remote[r.h];
-  if (state.remoteLoading || (!force && have && Date.now() - have.at < 2 * MIN)) return;
+  if (state.remoteLoading || (!force && have && Date.now() - have.at < 5 * MIN)) return;
   state.remoteLoading = true; render();
   try {
     const to = Date.now(), from = to - r.h * HOUR, tz = -new Date().getTimezoneOffset();
     const [series, heat, stats] = await Promise.all([salus.serviceSeries(from, to, r.line, tz), salus.serviceSeries(from, to, r.bar, tz), salus.serviceStats(from, to)]);
     state.remote[r.h] = { series: series.rows || [], heat: heat.rows || [], stats: stats.stats || [], from, to, at: Date.now() };
+    store.set('remote', Object.fromEntries(Object.entries(state.remote).sort((a, b) => b[1].at - a[1].at).slice(0, 3)));   // shown at once next time, also when the server is silent
     state.serviceError = '';
   } catch (e) {
     if (e.message !== 'NOT_LOGGED_IN') state.serviceError = e.message || String(e);
@@ -904,8 +906,9 @@ function historyPart() {
     const wait = state.remoteLoading || !state.serviceError;
     rest = `<div class="card soft"><p class="muted">${wait ? 'Se încarcă istoricul…' : esc(state.serviceError)}</p>${wait ? '' : '<button class="ghost wide" data-act="reloadStats">Încearcă din nou</button>'}</div>`;
   }
+  const old = data && state.serviceError && !state.remoteLoading && Date.now() - data.at > 10 * MIN ? `<p class="zlost">${esc(state.serviceError)} Arăt ce știam ${new Date(data.at).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</p>` : '';
   return `<div class="row between hist-h" id="istoric"><h2 class="title">Istoric</h2>${state.remoteLoading ? `<span class="small muted row" style="gap:6px">${ICON.refresh(true)}se încarcă</span>` : ''}</div>
-    ${seg}${pick}${top}
+    ${seg}${old}${pick}${top}
     <div class="card soft"><h3 class="h">${one ? `${esc(shown[0].label)}, ${r.name}` : `Temperatura, ${r.name}`}</h3>${chart([...lines, out], r.h)}</div>
     ${rest}`;
 }
@@ -1037,7 +1040,7 @@ $app.addEventListener('click', (ev) => {
   } else if (act === 'scReset') { store.set('scenes', DEFAULT_SCENES); render(); }
   else if (act === 'logout') {
     if (isNative()) GeovilaWidget.clear().catch(() => {});
-    vila.reset(); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
+    vila.reset(); energy.reset(); state.remote = {}; store.set('remote', {}); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
   }
 });
 

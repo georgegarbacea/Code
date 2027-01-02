@@ -210,7 +210,7 @@ async function service(method, path, { params, body } = {}) {
     readTimeout: 25000,
   });
   const data = typeof res.data === 'string' ? safeJson(res.data) : res.data;
-  if (res.status < 200 || res.status >= 300) throw Object.assign(new SalusError((data && data.error) || `Serviciul nu răspunde (${res.status}).`), { status: res.status, data });
+  if (res.status < 200 || res.status >= 300) throw Object.assign(new SalusError((data && data.error) || (res.status >= 500 ? 'Serverul de istoric nu răspunde acum. Istoricul tău e păstrat acolo și revine singur.' : `Serviciul nu răspunde (${res.status}).`)), { status: res.status, data });
   return data;
 }
 

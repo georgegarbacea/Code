@@ -71,7 +71,8 @@ export const paint = () => Wall.paint();
 export function reset() { H.d = null; app.store.set('house', null); }
 
 export async function load(quiet) {
-  if (H.loading || quiet && Date.now() - H.at < 55000) return;
+  if (H.loading || quiet && Date.now() - Math.max(H.at || 0, H.tried || 0) < 290000) return;   // the server reads the house every 5 minutes
+  H.tried = Date.now();
   H.loading = true;
   try { take(await salus.house('')); H.error = ''; } catch (e) { if (e.message !== 'NOT_LOGGED_IN') H.error = /network|failed to fetch|timeout|unable to resolve/i.test(e.message || '') ? 'Fără internet. Arăt ce știam ultima dată.' : e.message || String(e); }
   H.loading = false;
