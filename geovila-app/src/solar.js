@@ -108,7 +108,7 @@ async function history() {
     const l = await ask(2, iso(+a), iso(+b)), plain = l.every((x) => !x.day && when(x) == null);
     l.forEach((x, i) => { const k = x.year && x.month && x.day ? key3(x.year, x.month, x.day) : when(x) != null ? iso(when(x)) : plain ? iso(+new Date(a.getFullYear(), a.getMonth(), a.getDate() + i)) : ''; const v = six(x); if (k && v.some((y) => y != null)) days[k] = v; });
   } catch (e) { if (e.auth) throw e; }
-  for (const y of [now.getFullYear() - 1, now.getFullYear()]) try {
+  for (const y of V.histAt ? [now.getFullYear()] : [3, 2, 1, 0].map((k) => now.getFullYear() - k)) try { // the years before only once; one without the panels is just empty
     const to = y === now.getFullYear() ? iso(+now).slice(0, 7) : `${y}-12`;
     for (const x of await ask(3, `${y}-01`, to)) if (x.year && x.month) months[key3(x.year, x.month, 1).slice(0, 7)] = six(x);
   } catch (e) { if (e.auth) throw e; }
