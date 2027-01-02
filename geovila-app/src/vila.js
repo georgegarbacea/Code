@@ -5,6 +5,7 @@ import { Clipboard } from '@capacitor/clipboard';
 import qrcode from 'qrcode-generator';
 import * as salus from './salus.js';
 import * as Energy from './energy.js';
+import * as Solar from './solar.js';
 import { addDays, nights, localDate, arriveAt, leaveAt, overlaps, active, zonesOf } from '../../geovila-service/src/house.js';
 
 const Lights = registerPlugin('GeovilaLights'); // Light Studio, inside the same app
@@ -103,7 +104,7 @@ export const housed = () => (H.d ? [H.at, H.d.bookings.length, H.d.settings.eco,
 const inside = () => { const now = Date.now(); return live().filter((b) => b.type !== 'block' && arriveAt(b, set()) <= now && now < leaveAt(b, set())); };
 
 // ---------- Azi: one widget for each category ----------
-const WIDGETS = [['climate', 'Climate'], ['energy', 'Energie'], ['lights', 'Light Studio'], ['fire', 'Șemineu'], ['sound', 'Boxă'], ['bookings', 'Rezervări'], ['guest', 'Turiști'], ['todo', 'De făcut'], ['money', 'Bani']];
+const WIDGETS = [['climate', 'Climate'], ['energy', 'Energie'], ['solar', 'Solar'], ['lights', 'Light Studio'], ['fire', 'Șemineu'], ['sound', 'Boxă'], ['bookings', 'Rezervări'], ['guest', 'Turiști'], ['todo', 'De făcut'], ['money', 'Bani']];
 // The order and the hidden ones are kept on the phone: [['bookings', 1], ['money', 0], ...]
 function layout() {
   const saved = (app.store.get('widgets', []) || []).filter((x) => WIDGETS.some((w) => w[0] === x[0]));
@@ -112,12 +113,12 @@ function layout() {
   return saved;
 }
 const W = {
-  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], energy: ['w-energy', 'energy', Energy.icon], lights: ['w-light wide2', 'lights', () => ICO.bulb],
+  bookings: ['w-book wide2', 'bookings', () => ICO.calendar], climate: ['w-clim wide2', 'heat', () => ICO.flame], energy: ['w-energy', 'energy', Energy.icon], solar: ['w-solar', 'solar', Solar.icon], lights: ['w-light wide2', 'lights', () => ICO.bulb],
   fire: ['w-fire', 'v:fire', () => ICO.fire], sound: ['w-sound', 'v:sound', () => ICO.sound],
   guest: ['w-guest', 'v:guestw', () => ICO.people], todo: ['w-todo', 'tasks', () => ICO.broom], money: ['w-money', 'money', () => ICO.money],
 };
 // Is the thing of this widget running now? Then the widget is drawn brighter.
-const RUNS = { climate: () => app.state.zones.some((z) => app.zoneView(z).running), lights: () => !!(H.lights && H.lights.live && !H.lights.dark), fire: () => !!(H.lights && H.lights.fire && H.lights.fire.on) };
+const RUNS = { solar: Solar.makes, climate: () => app.state.zones.some((z) => app.zoneView(z).running), lights: () => !!(H.lights && H.lights.live && !H.lights.dark), fire: () => !!(H.lights && H.lights.fire && H.lights.fire.on) };
 const dayName = (d) => (d === today() ? 'azi' : d === addDays(today(), 1) ? 'mâine' : `${wd(d)}, ${dm(d)}`);
 function widget(k, solo) {
   const [cls, act, ico] = W[k], name = WIDGETS.find((w) => w[0] === k)[1], [body, side = ''] = WB[k]();
@@ -153,6 +154,7 @@ const WB = {
       `<span class="w-state ${on ? 'on' : ''}">${on ? `încălzește ${on} din ${zs.length}` : 'centrala în repaus'}</span>`];
   },
   energy: Energy.widget,
+  solar: Solar.widget,
   lights() {
     const L = H.lights, on = !!(L && L.live && !L.dark), q = (id, name) => `<button class="${on && L.mood === id ? 'on' : ''}" data-act="v:mood" data-id="${id}">${name}</button>`;
     return [`<canvas class="w-live" data-wall="home" role="img" aria-label="Peretele din living, ${on ? 'cum luminează acum' : 'stins'}"></canvas>
