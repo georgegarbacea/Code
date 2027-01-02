@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/23] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/24] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/23] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/24] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/23] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/24] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/23] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/24] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/23] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/24] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/23] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/24] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/23] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/24] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/23] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/24] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/23] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/24] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/23] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/24] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/23] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/24] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/23] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/24] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/23] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/24] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/23] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/24] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8953,7 +8953,7 @@ index 4c5146c..81e3f84 100644
 From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 09:54:55 +0000
-Subject: [PATCH 15/23] GeoVila 2.15: reads the inverter through the stick's
+Subject: [PATCH 15/24] GeoVila 2.15: reads the inverter through the stick's
  own Wi-Fi when the house's does not reach it
 
 Android asks once and keeps that connection for this app alone, so the
@@ -9302,7 +9302,7 @@ index 73b89bf..98ebf74 100644
 From 54bcecb614a507c2676bfa95b5b700a1f8d7ead1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 10:08:33 +0000
-Subject: [PATCH 16/23] Solar widget: the house's power stays on one line
+Subject: [PATCH 16/24] Solar widget: the house's power stays on one line
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
@@ -9344,7 +9344,7 @@ index 81e3f84..e0cf258 100644
 From 5b949201132c926aa2419a3c18262004df477d73 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 12:38:24 +0000
-Subject: [PATCH 17/23] GeoVila 2.16: history that does not disappear when the
+Subject: [PATCH 17/24] GeoVila 2.16: history that does not disappear when the
  server is silent
 
 - service: history questions read only the period asked for, not the whole table;
@@ -9641,7 +9641,7 @@ index f86cda1..ebd72f2 100644
 From fc9e24b90f6c9be05d69640f7c01e8510a1fa1d2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:10:14 +0000
-Subject: [PATCH 18/23] GeoVila 2.17: a read-only report of what the Salus
+Subject: [PATCH 18/24] GeoVila 2.17: a read-only report of what the Salus
  cloud says about the network
 
 Climate has a card that reads the gateways, the devices behind them and their states
@@ -9869,7 +9869,7 @@ index e0cf258..64a5aec 100644
 From cd4e2b4971e5d6f2a64fea3477df88f91e47570c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:15:57 +0000
-Subject: [PATCH 19/23] Network report: leave out the names of the Wi-Fi
+Subject: [PATCH 19/24] Network report: leave out the names of the Wi-Fi
  networks, the postal code and the links; say how old a signal reading is
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -9926,7 +9926,7 @@ index 1b147fa..de5c750 100644
 From 4eeb195cb3f73ebbbec28e589f5075928e3c868d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:28:04 +0000
-Subject: [PATCH 20/23] GeoVila 2.18: network diagnostics page (Wi-Fi and
+Subject: [PATCH 20/24] GeoVila 2.18: network diagnostics page (Wi-Fi and
  ZigBee, read only), help with the repeater; the service keeps a diary of
  signal and breaks
 
@@ -10502,7 +10502,7 @@ index 0000000..2efc164
 From 4c538c4f161b5c0092ad19f7e9f22190cda8887d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:38:42 +0000
-Subject: [PATCH 21/23] Repeater steps: search first, then plug it in; the
+Subject: [PATCH 21/24] Repeater steps: search first, then plug it in; the
  button may be behind the hole of the white box
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -10536,7 +10536,7 @@ index 95cb290..677aef0 100644
 From 3a276c666cf4c1175b479f858bc6fc98902d0c82 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 13:53:09 +0000
-Subject: [PATCH 22/23] GeoVila 2.19: a lost signal is shown in Climate only,
+Subject: [PATCH 22/24] GeoVila 2.19: a lost signal is shown in Climate only,
  and only while the thermostat really does not answer
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -10669,7 +10669,7 @@ index c993c96..1457b97 100644
 From df76dea0a766798d8b1ba52fdb19a08584515e98 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 14:30:07 +0000
-Subject: [PATCH 23/23] Repeater card: what the official guides say (light and
+Subject: [PATCH 23/24] Repeater card: what the official guides say (light and
  button are separate, RE600 asks for UG600/UGE600, 10 s on the gateway deletes
  devices)
 
@@ -10700,6 +10700,297 @@ index 677aef0..4e8aaef 100644
  }
  function seek() {
    clearTimeout(timer);
+-- 
+2.43.0
+
+
+From fb104522b317d790b4f48ed586971f2fe3dece7d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 15:20:17 +0000
+Subject: [PATCH 24/24] GeoVila 2.20: a clean first page (widgets only);
+ warnings live in their own page, marked on the bottom bar
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml |  2 +-
+ geovila-app/package-lock.json     |  4 +--
+ geovila-app/package.json          |  2 +-
+ geovila-app/src/app.js            |  6 ++---
+ geovila-app/src/energy.js         |  4 +--
+ geovila-app/src/solar.js          |  8 +++---
+ geovila-app/src/vila.js           | 42 +++++++++++++++----------------
+ geovila-app/www/vila.css          |  8 ++++--
+ 8 files changed, 40 insertions(+), 36 deletions(-)
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index fb65449..4adcda1 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.19.${{ github.run_number }}
++      VERSION: 2.20.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index b8665f9..850b825 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.19.0",
++  "version": "2.20.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.19.0",
++      "version": "2.20.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index d3b954e..338ca04 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.19.0",
++  "version": "2.20.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index 319a960..ac5a7fe 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -10,7 +10,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.19.0';
++const APP_VERSION = '2.20.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+@@ -781,7 +781,7 @@ function viewHome() {
+     </header>
+     <div class="now soft">
+       <b id="clock" class="now-time">${clockText()}</b><i class="now-sep"></i>
+-      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic">${WXI[k.kind]}</span><span class="now-lab">${k.known ? (k.label || wxLabel(k.code)) : 'afară'}</span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
++      ${(() => { const k = sky(); const hm = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); return `<span class="now-ic" role="img" aria-label="${k.known ? (k.label || wxLabel(k.code)) : 'afară'}">${WXI[k.kind]}</span><span class="now-lab"></span><span class="now-sun"><span>↑ ${hm(k.sr)}</span><span>↓ ${hm(k.ss)}</span></span>`; })()}
+     </div>
+ 
+     ${vila.today()}
+@@ -962,7 +962,7 @@ const tabOf = (v) => PARENT[v] || v;
+ function viewNav() {
+   if (!TABS.includes(tabOf(state.view))) return '';
+   const on = tabOf(state.view), n = vila.badges();
+-  const b = (act, icon, label) => `<button class="${on === act ? 'active' : ''}" ${on === act ? 'aria-current="page"' : ''} data-act="${act}">${icon}${n[act] ? `<i class="badge">${n[act]}</i>` : ''}<span>${label}</span></button>`;
++  const b = (act, icon, label) => `<button class="${on === act ? 'active' : ''}" ${on === act ? 'aria-current="page"' : ''} data-act="${act}">${icon}${n[act] ? `<i class="badge${n[act] === '!' ? ' warn' : ''}">${n[act]}</i>` : ''}<span>${label}</span></button>`;
+   return `<i class="navfade" aria-hidden="true"></i><nav><i class="navbg" aria-hidden="true"></i>${b('home', ICON.home, 'Azi')}${b('bookings', vila.ICO.calendar, 'Rezervări')}${b('heat', vila.ICO.flame, 'Climate')}${b('lights', vila.ICO.bulb, 'Light Studio')}${b('villa', vila.ICO.house, 'Vila')}</nav>`;
+ }
+ 
+diff --git a/geovila-app/src/energy.js b/geovila-app/src/energy.js
+index 4078352..c370912 100644
+--- a/geovila-app/src/energy.js
++++ b/geovila-app/src/energy.js
+@@ -282,10 +282,10 @@ export function card() {
+   return `<button class="nav1 soft autoc" data-act="energy"><i class="ebolt">${IC.bolt}</i><span><b>Energie și economii</b><em>${o ? `${name(d.s).toLowerCase()}: ${app.heatText(o.min)} de încălzire` : 'unde se duce căldura, pe zi, săptămână, lună'}</em></span>${o && o.delta != null ? change(o.delta, '', '') : ''}${IC.right}</button>`;
+ }
+ export function widget() {
+-  const d = week(); if (!d) return ['<p class="w-none">Cât încălzești și unde poți economisi.</p><div class="w-foot"><button class="w-btn" data-act="energy">Deschide</button></div>'];
++  const d = week(); if (!d) return [`<p class="w-big" aria-label="Încă fără date">–</p><span class="w-bars seven w-wait" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`];
+   const o = look(d), z = E.zone; E.zone = ''; const l = bins(d); E.zone = z;
+   const max = Math.max(...l.map((b) => b.min), 1), t = dayKey(Date.now());
+-  return [`<p class="w-big">${app.heatText(o.min)}</p><p class="w-sub">${name(d.s).toLowerCase()}</p><span class="w-bars seven" aria-hidden="true">${l.map((b) => `<i class="${dayKey(b.t) === t ? 'tnow' : ''}" style="height:${Math.max(6, b.min / max * 100).toFixed(0)}%"></i>`).join('')}</span><p class="w-sub">${o.delta == null ? 'încălzire, pe zile' : Math.abs(o.delta) < 0.03 ? 'la fel ca săptămâna dinainte' : `${times(o.delta)} ${o.delta < 0 ? 'mai puțin' : 'mai mult'}`}</p>`];
++  return [`<p class="w-big">${app.heatText(o.min)}</p><p class="w-sub">${name(d.s).toLowerCase()}</p><span class="w-bars seven" aria-hidden="true">${l.map((b) => `<i class="${dayKey(b.t) === t ? 'tnow' : ''}" style="height:${Math.max(6, b.min / max * 100).toFixed(0)}%"></i>`).join('')}</span>${o.delta == null || Math.abs(o.delta) < 0.03 ? '' : `<p class="w-sub" role="img" aria-label="${times(o.delta)} ${o.delta < 0 ? 'mai puțin' : 'mai mult'} decât săptămâna dinainte">${o.delta < 0 ? '↓' : '↑'} ${times(o.delta).replace(/^(cu|de) /, '')}</p>`}`];
+ }
+ 
+ // ---------- the bill ----------
+diff --git a/geovila-app/src/solar.js b/geovila-app/src/solar.js
+index c55b953..9a03fe5 100644
+--- a/geovila-app/src/solar.js
++++ b/geovila-app/src/solar.js
+@@ -365,13 +365,13 @@ function gone(r) {
+ const source = (r) => { const s = [['pv', r.pv], ['batt', r.batt || 0], ['grid', r.grid || 0]].sort((a, b) => b[1] - a[1])[0]; return s[1] > ON ? s[0] : ''; };
+ export const makes = () => (V.r && linked() && !late(V.r) ? source(V.r) && `by-${source(V.r)}` : '');
+ export function widget() {
+-  if (!linked()) return ['<p class="w-none">Cât produc panourile și cât consumă casa.</p><div class="w-foot"><button class="w-btn" data-act="solar">Leagă panourile</button></div>'];
+-  const r = V.r; if (!r) return [`<p class="w-none">${V.err ? app.esc(V.err) : 'Citesc invertorul…'}</p>`];
++  if (!linked()) return [`<span class="w-pic">${Art.mini('pv')}</span><div class="w-foot"><button class="w-btn" data-act="solar">Leagă</button></div>`];
++  const r = V.r; if (!r) return [`<p class="w-big" aria-label="${V.err ? app.esc(V.err) : 'Citesc invertorul'}">–</p><span class="w-pic">${Art.mini('pv')}</span>`];
+   const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
+-  if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p><p class="w-sub">${r.via === 'cloud' ? 'Invertorul nu mai trimite.' : 'Se citește de la vilă.'}</p>`];
++  if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p>`];
+   const from = source(r), load = r.load == null ? r.pv : r.load;
+   const k = from || 'pv', lab = { pv: 'din panouri', batt: 'din baterie', grid: 'din rețea' }[k];
+-  return [`<p class="w-big" data-n="${k}">${kw(r[k])}</p><p class="w-sub">${from ? lab : 'panourile nu produc'}${r.load == null ? '' : `, <span class="s-one">casa <span data-n="load">${kw(r.load)}</span></span>`}</p><div class="w-run">${Art.mini(from || 'pv')}<svg viewBox="0 0 60 20" aria-hidden="true"><path d="M5 10H55" stroke="#1B2436" stroke-width="9" stroke-linecap="round"/>${from ? Art.run('M5 10H55', blend(r), load) : ''}</svg>${Art.mini('load')}</div>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i class="${r.batt < -ON ? 's-fill' : ''}" style="width:${Math.min(100, r.soc)}%;background-color:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}`];
++  return [`<p class="w-big" data-n="${k}" aria-label="${from ? lab : 'panourile nu produc'}: ${kw(r[k])}">${kw(r[k])}</p>${r.load == null ? '' : `<p class="w-sub"><span class="s-one">casa <span data-n="load">${kw(r.load)}</span></span></p>`}<div class="w-run">${Art.mini(from || 'pv')}<svg viewBox="0 0 60 20" aria-hidden="true"><path d="M5 10H55" stroke="#1B2436" stroke-width="9" stroke-linecap="round"/>${from ? Art.run('M5 10H55', blend(r), load) : ''}</svg>${Art.mini('load')}</div>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i class="${r.batt < -ON ? 's-fill' : ''}" style="width:${Math.min(100, r.soc)}%;background-color:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}`];
+ }
+ 
+ // ---------- sheets ----------
+diff --git a/geovila-app/src/vila.js b/geovila-app/src/vila.js
+index 1457b97..2179d62 100644
+--- a/geovila-app/src/vila.js
++++ b/geovila-app/src/vila.js
+@@ -87,8 +87,9 @@ async function post(path, body, ok) {
+ const wait = () => `<div class="card soft"><p class="muted">${H.error ? esc(H.error) : 'Se încarcă…'}</p>${H.error ? '<button class="ghost wide" data-act="v:reload">Încearcă din nou</button>' : ''}</div>`;
+ 
+ export function badges() {
+-  if (!H.d) return {};
+-  return { bookings: H.d.bookings.filter((b) => b.status === 'request').length, villa: toClean().length };
++  const lost = app.state.zones.some((z) => app.zoneView(z).online === false), heat = lost || ofHeat().length ? '!' : 0;
++  if (!H.d) return { heat };
++  return { heat, bookings: H.d.bookings.filter((b) => b.status === 'request').length || (ofBookings().length ? '!' : 0), villa: toClean().length };
+ }
+ function toClean() {
+   const now = Date.now(), from = addDays(today(), -14), out = new Map();
+@@ -143,16 +144,16 @@ const WB = {
+     }).join('');
+     const line = (b, lab, txt) => `<button class="w-line" data-act="v:book" data-id="${b.id}"><i class="stripe" style="background:${color(b)}"></i><span><em>${lab}</em><b>${esc(who(b))}</b><small>${esc(uname(b.unit))}${txt}</small></span></button>`;
+     const out = (b) => `Pleacă ${b.end === t ? 'azi' : b.end === addDays(t, 1) ? 'mâine' : dm(b.end)}, ${b.checkout || set().checkout}`;
+-    return [`<div class="w-two"><div class="w-lines">${here.length ? line(here[0], out(here[0]), here.length > 1 ? ` și încă ${here.length - 1}` : '') : '<p class="w-none"><em>Acum</em>Nu e nimeni cazat</p>'}${next ? line(next, `Sosește ${dayName(next.start)}, ${next.checkin || set().checkin}`, '') : '<p class="w-none"><em>Urmează</em>Nicio rezervare</p>'}</div>
++    return [`<div class="w-two"><div class="w-lines">${here.length ? line(here[0], out(here[0]), here.length > 1 ? ` și încă ${here.length - 1}` : '') : '<p class="w-none"><em>Acum</em>Liber</p>'}${next ? line(next, `Sosește ${dayName(next.start)}, ${next.checkin || set().checkin}`, '') : '<p class="w-none"><em>Urmează</em>–</p>'}</div>
+       <div class="w-week" role="img" aria-label="Cât e ocupat în următoarele 7 zile">${days}</div></div>`,
+       `<button class="w-add" data-act="v:new" aria-label="Rezervare nouă">${ICO.plus}</button>`];
+   },
+   climate() {
+     const zs = app.state.zones.map(app.zoneView), on = zs.filter((z) => z.running).length, sc = app.scenes();
+     if (!zs.length) return ['<p class="w-none">Se încarcă termostatele…</p>'];
+-    return [`<div class="w-zones">${zs.map((z, i) => `<button class="${z.running ? 'on' : ''}" data-act="zone" data-i="${i}"><em>${esc(z.label)}</em><b>${z.online === false ? '–' : app.fmt(z.temp) + '°'}</b><small>${z.online === false ? 'fără semnal' : `setat ${app.fmt(z.setpoint)}°`}</small></button>`).join('')}</div>
++    return [`<div class="w-zones">${zs.map((z, i) => `<button class="${z.running ? 'on' : ''}" data-act="zone" data-i="${i}"><em>${esc(z.label)}</em><b>${z.online === false ? '–' : app.fmt(z.temp) + '°'}</b><small>${z.online === false ? `<i class="w-lost" role="img" aria-label="fără semnal">${ICO.warn}</i>` : `setat ${app.fmt(z.setpoint)}°`}</small></button>`).join('')}</div>
+       <div class="w-acts">${sc.slice(0, 2).map((s, i) => `<button data-act="scene" data-i="${i}">${esc(s.label)} <b>${app.fmt(s.t)}°</b></button>`).join('')}<button data-act="auto">Automat <b>${set().auto ? 'pornit' : 'oprit'}</b></button></div>`,
+-      `<span class="w-state ${on ? 'on' : ''}">${on ? `încălzește ${on} din ${zs.length}` : 'centrala în repaus'}</span>`];
++      on ? `<span class="w-state on" aria-label="încălzește ${on} din ${zs.length}">${on} din ${zs.length}</span>` : ''];
+   },
+   energy: Energy.widget,
+   solar: Solar.widget,
+@@ -160,27 +161,27 @@ const WB = {
+     const L = H.lights, on = !!(L && L.live && !L.dark), q = (id, name) => `<button class="${on && L.mood === id ? 'on' : ''}" data-act="v:mood" data-id="${id}">${name}</button>`;
+     return [`<canvas class="w-live" data-wall="home" role="img" aria-label="Peretele din living, ${on ? 'cum luminează acum' : 'stins'}"></canvas>
+       <div class="w-acts"><button class="go" data-act="${on ? 'v:lightsoff' : 'v:lightson'}">${on ? 'Stinge' : 'Pornește'}</button>${q('sync', 'Super Sync')}${q('warm', 'Lumină caldă')}</div>`,
+-      `<span class="w-state ${on ? 'on' : ''}">${on ? esc(L.title) : L && L.other ? 'pe alt telefon' : 'oprite'}</span>`];
++      on || (L && L.other) ? `<span class="w-state ${on ? 'on' : ''}">${on ? esc(L.title) : 'alt telefon'}</span>` : ''];
+   },
+   fire() {
+     const f = (H.lights || {}).fire, on = f && f.on;
+-    return [`<span class="w-fl ${on ? 'on' : ''}" aria-hidden="true">${ICO.fire}</span><p class="w-sub">${!f || f.on == null ? 'încă neconectat' : on ? `aprins${f.level ? `, flacără ${f.level}` : ''}` : 'stins'}</p>
+-      <div class="w-foot">${!f || f.on == null ? '<button class="w-btn" data-act="v:fire">Deschide</button>' : `<button class="w-btn" data-act="v:fireon" data-v="${on ? 0 : 1}">${on ? 'Stinge' : 'Aprinde'}</button>`}</div>`];
++    return [`<span class="w-fl ${on ? 'on' : ''}" aria-hidden="true">${ICO.fire}</span>${on && f.level ? `<p class="w-sub">flacără ${f.level}</p>` : ''}
++      <div class="w-foot">${!f || f.on == null ? '<button class="w-btn" data-act="v:fire">Leagă</button>' : `<button class="w-btn" data-act="v:fireon" data-v="${on ? 0 : 1}">${on ? 'Stinge' : 'Aprinde'}</button>`}</div>`];
+   },
+   sound() {
+     const b = (H.lights || {}).sound;
+-    return [`<p class="w-sub">${b ? esc(b.bluetooth ? b.name : 'Difuzorul telefonului') : '…'}</p><span class="w-vol" role="img" aria-label="Volum ${b ? b.volume : 0}%"><i style="width:${b ? b.volume : 0}%"></i></span>
++    return [`<p class="w-sub">${b ? esc(b.bluetooth ? String(b.name).replace(/^\[[^\]]*\]\s*/, '') : 'Telefon') : '…'}</p><span class="w-vol" role="img" aria-label="Volum ${b ? b.volume : 0}%"><i style="width:${b ? b.volume : 0}%"></i></span>
+       <div class="w-foot w-keys"><button class="w-btn" data-act="v:vol" data-v="-1" aria-label="Mai încet">−</button><button class="w-btn" data-act="v:key" data-v="play" aria-label="Pornește sau oprește muzica">${ICO.play}</button><button class="w-btn" data-act="v:vol" data-v="1" aria-label="Mai tare">+</button></div>`,
+       `<span class="w-state">${b ? `${b.volume}%` : ''}</span>`];
+   },
+   guest() {
+     const b = inside()[0] || nextStay();
+-    if (!b) return ['<p class="w-none">Fiecare rezervare primește o pagină cu Wi-Fi, reguli și căldură.</p><div class="w-foot"><button class="w-btn" data-act="guests">Completează</button></div>'];
++    if (!b) return [`<span class="w-fl" aria-hidden="true">${ICO.people}</span><div class="w-foot"><button class="w-btn" data-act="guests">Completează</button></div>`];
+     return [`<p class="w-big">${esc(who(b))}</p><p class="w-sub">${esc(uname(b.unit))}${inside().includes(b) ? '' : `, ${dayName(b.start)}`}</p><div class="w-foot"><button class="w-btn" data-act="v:guestqr" data-id="${b.id}">Cod QR</button></div>`];
+   },
+   todo() {
+     const c = toClean(), x = H.d.tasks.filter((y) => !y.done), n = c.length + x.length;
+-    if (!n) return [`<p class="w-num ok">${ICO.ok}</p><p class="w-sub">Totul e gata</p>`];
++    if (!n) return [`<p class="w-num ok" role="img" aria-label="Totul e gata">${ICO.ok}</p>`];
+     const items = [...c.map((b) => `Curățenie ${uname(b.unit)}`), ...x.map((y) => y.text)];
+     return [`<p class="w-num">${n}</p><ul class="w-list">${items.slice(0, 2).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${n > 2 ? `<p class="w-sub">încă ${n - 2}</p>` : ''}`];
+   },
+@@ -188,18 +189,19 @@ const WB = {
+     const t = today(), st = live().filter((b) => b.type === 'stay'), sum = (m) => st.filter((b) => b.start.startsWith(m)).reduce((a, b) => a + (b.price || 0), 0);
+     const ms = Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - 5 + i, 1)); return d.toISOString().slice(0, 7); }), v = ms.map(sum), max = Math.max(...v, 1);
+     const due = st.filter((b) => b.start >= addDays(t, -60) && (b.price || 0) > (b.paid || 0)).reduce((a, b) => a + b.price - (b.paid || 0), 0);
+-    return [`<p class="w-big">${lei(v[5])}</p><p class="w-sub">sosiri în ${dm(t, { month: 'long' })}</p><span class="w-bars" aria-hidden="true">${v.map((x, i) => `<i class="${i === 5 ? 'tnow' : ''}" style="height:${Math.max(6, x / max * 100).toFixed(0)}%"></i>`).join('')}</span><p class="w-sub">${due ? `de încasat ${lei(due)}` : 'nimic de încasat'}</p>`];
++    return [`<p class="w-big">${lei(v[5])}</p><p class="w-sub">sosiri în ${dm(t, { month: 'long' })}</p><span class="w-bars" aria-hidden="true">${v.map((x, i) => `<i class="${i === 5 ? 'tnow' : ''}" style="height:${Math.max(6, x / max * 100).toFixed(0)}%"></i>`).join('')}</span>${due ? `<p class="w-sub">de încasat ${lei(due)}</p>` : ''}`];
+   },
+ };
+ 
+-// Warnings on the first page. A lost signal belongs to Climate, where it is read live from the thermostat; here only what needs the owner,
+-// and nothing about a room that is no longer true: the server's answer can be old, the thermostat's is not.
++// The first page has no messages at all: a warning is shown in the page it belongs to, and that page's button gets a mark.
++// Nothing is said about a room that is no longer true: the server's answer can be old, the thermostat's is not.
+ const recent = () => !H.error && Date.now() - (H.at || 0) < 30 * 60000;
+ function stillTrue(a) {
+   const [kind, zone] = a.id.split(':'); if (kind !== 'frost' && kind !== 'cold') return true;
+   const z = app.state.live[zone]; return z && z.online && typeof z.temp === 'number' ? z.temp < (kind === 'frost' ? 6 : 18) : recent();
+ }
+-const warnings = () => H.d.alerts.filter((a) => !/^(arrive|service|power|offline|auto):/.test(a.id) && stillTrue(a));
++const ofBookings = () => ((H.d && H.d.alerts) || []).filter((a) => /^(conflict|feed):/.test(a.id));   // requests have their own card there
++const ofHeat = () => ((H.d && H.d.alerts) || []).filter((a) => (/^(frost|cold):/.test(a.id) && stillTrue(a)) || (recent() && /^(service|auto):/.test(a.id)));
+ const alertBox = (a, act) => `<button class="alert ${a.level}" data-act="${act}" data-id="${a.booking || ''}">${a.level === 'info' ? ICO.info : ICO.warn}<span><b>${esc(a.title)}</b>${esc(datesIn(a.text))}</span></button>`;
+ // For Climate: zones that do not answer right now, and what only the server can know.
+ export function heatAlerts(lost) {
+@@ -208,18 +210,14 @@ export function heatAlerts(lost) {
+     const since = lost.length === 1 && recent() ? (al.find((a) => a.id.startsWith(`offline:${lost[0].code}:`)) || {}).text || '' : '', from = (/^(Din [^.]*\.?,? ora [\d:]+)/.exec(since) || [])[1];
+     out.push(alertBox({ level: 'warn', title: `${lost.length > 1 && lost.length === app.state.zones.length ? 'Toate zonele' : lost.map((z) => z.label).join(', ')}: fără semnal`, text: `${from ? `${from}. ` : ''}Arăt ultima valoare știută. Apasă ca să vezi dacă e de la Wi-Fi sau de la termostat.` }, 'net'));
+   }
+-  if (recent()) for (const a of al) if (/^(service|auto):/.test(a.id)) out.push(alertBox(a, 'heat'));
++  for (const a of ofHeat()) out.push(alertBox(a, a.booking ? 'v:book' : 'heat'));
+   return out.length ? `<div class="alerts">${out.join('')}</div>` : '';
+ }
+ export function today_() {
+   if (!H.d) return wait();
+-  const al = warnings(), fresh = H.d.units.length === 1 && !H.d.bookings.length;
+   return `
+-    ${/^Fără internet/.test(H.error) ? `<p class="small muted center">${esc(H.error)}</p>` : ''}
+-    ${al.length ? `<div class="alerts">${al.slice(0, 3).map((a) => alertBox(a, a.booking ? 'v:book' : /^feed/.test(a.id) ? 'calendars' : 'heat')).join('')}${al.length > 3 ? `<p class="small muted center">încă ${al.length - 3}</p>` : ''}</div>` : ''}
+-    ${fresh ? start() : ''}
+     <div class="widgets">${widgets()}</div>
+-    <button class="arrange" data-act="v:arrange">Aranjează widgeturile</button>`;
++    <button class="arrange" data-act="v:arrange" aria-label="Aranjează widgeturile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>`;
+ }
+ export { today_ as today };
+ function drawArrange() {
+@@ -279,6 +277,8 @@ function bookings() {
+   return `<section class="screen">
+     <div class="row between"><h1 class="title">Rezervări</h1><button class="addbtn" data-act="v:new">${ICO.plus}<span>Adaugă</span></button></div>
+     ${H.error ? `<p class="small muted">${esc(H.error)}</p>` : ''}
++    ${H.d.units.length === 1 && !H.d.bookings.length ? start() : ''}
++    ${ofBookings().length ? `<div class="alerts">${ofBookings().slice(0, 3).map((a) => alertBox(a, a.booking ? 'v:book' : 'calendars')).join('')}</div>` : ''}
+     ${req.length ? `<div class="card soft req"><h2 class="h">Cereri de pe site</h2>${req.map((b) => `<div class="rq"><button class="rq-t" data-act="v:book" data-id="${b.id}"><b>${esc(b.name)}</b><em>${esc(uname(b.unit))} · ${dm(b.start)} – ${dm(b.end)} · ${nn(nights(b.start, b.end))}${b.guests ? ` · ${b.guests} pers.` : ''}</em></button><div class="row"><button class="ghost" data-act="v:refuse" data-id="${b.id}">Refuză</button><button class="primary" data-act="v:accept" data-id="${b.id}">Acceptă</button></div></div>`).join('')}</div>` : ''}
+     <div class="card soft tlcard">
+       <div class="row between tl-head"><button class="mini-i" data-act="v:month" data-n="-28" aria-label="Înapoi 4 săptămâni">${ICO.left}</button><b>${dm(first, { month: 'long' })}${dm(first, { month: 'long' }) !== dm(addDays(end, -1), { month: 'long' }) ? ` – ${dm(addDays(end, -1), { month: 'long' })}` : ''} ${dm(addDays(end, -1), { year: 'numeric' })}</b><div class="row" style="gap:6px">${H.month ? '<button class="mini-t" data-act="v:month" data-n="0">Azi</button>' : ''}<button class="mini-i" data-act="v:month" data-n="28" aria-label="Înainte 4 săptămâni">${ICO.right}</button></div></div>
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index 50c67e2..14bf76c 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -1,7 +1,7 @@
+ /* GeoVila 2: the guesthouse pages */
+ nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 5px; }
+ nav button { position: relative; font-size: 10.5px; letter-spacing: 0; }
+-.badge { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #F0603F; color: #fff; font: 700 11px/17px var(--sans); text-align: center; }
++.badge { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #F0603F; color: #fff; font: 700 11px/17px var(--sans); text-align: center; } .badge.warn { background: #FFC46B; color: #2A1D06; font-weight: 800; }
+ .h { font-size: 15px; font-weight: 700; letter-spacing: -.2px; margin: 0 0 8px; color: var(--ink); }
+ .h.mon { margin: 8px 2px -2px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+ .h.mon::first-letter { text-transform: uppercase; }
+@@ -110,7 +110,7 @@ body.locked { overflow: hidden; }
+ .w-big { font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .w-sub { font-size: 12.5px; line-height: 1.35; color: #B4BFCE; } .w-big + .w-sub { margin-top: -5px; }
+ .w-num { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -1px; } .w-num.ok svg { width: 34px; height: 34px; color: #6ED39A; animation: none; } .w-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; color: #D5DCE6; } .w-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .w-bars { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; align-items: end; min-height: 34px; max-height: 52px; } .w-bars i { border-radius: 4px; background: rgba(236, 190, 80, .38); } .w-bars .tnow { background: linear-gradient(180deg, #FFDf8C, #E0A93A); }
+-.arrange { align-self: center; min-height: 44px; padding: 0 16px; font-size: 13.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
++.arrange { align-self: center; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--muted); } .arrange svg { width: 24px; height: 24px; }
+ .arr { gap: 9px; } .arr .mini-i svg { transform: rotate(90deg); } .arr .mini-i + .mini-i svg { transform: rotate(-90deg); } .mini-i:disabled { opacity: .3; }
+ .w-acts .go { font-weight: 700; color: #170F2C; background: linear-gradient(135deg, #C3A1FF, #6FDDF0); border: 0; } .w-acts .on { border-color: #C3A1FF; background: rgba(184, 104, 255, .28); }
+ .w-fl { display: grid; place-items: center; flex: 1; min-height: 54px; color: #8C7A78; } .w-fl svg { width: 50px; height: 50px; stroke-width: 1.5; } .w-fl.on { color: #FFB04D; filter: drop-shadow(0 0 12px rgba(255, 112, 60, .85)); } .w-fire .w-sub, .w-sound .w-sub { text-align: center; }
+@@ -197,3 +197,7 @@ body.locked { overflow: hidden; }
+ .nd-col { display: flex; flex-direction: column; gap: 12px; } .nd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .nd-two > div { background: #131C2C; border-radius: 14px; padding: 10px 12px; } .nd-two b { display: flex; align-items: center; gap: 7px; font-size: 15px; } .nd-two i, .nd-live i { width: 9px; height: 9px; border-radius: 50%; flex: none; } .nd-two em { display: block; margin-top: 3px; font-style: normal; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+ .nd-ev { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--edge); font-size: 14px; } .nd-evs > p { margin-bottom: 7px; } .nd-evs > p:last-child { margin: 7px 0 0; } .nd-ev em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); } .nd-ev span { font-size: 13px; color: var(--muted); text-align: right; } .nd-more { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--heat2); }
+ .nd-seek { display: flex; flex-direction: column; gap: 9px; background: #131C2C; border-radius: 14px; padding: 12px; } .nd-live { display: flex; gap: 9px; font-size: 14px; line-height: 1.4; } .nd-live i { margin-top: 6px; } .nd-live b { display: inline; }
++/* first page without sentences */
++.w-lost { display: inline-flex; color: #FFC46B; } .w-lost svg { width: 15px; height: 15px; }
++.w-pic { display: grid; place-items: center; flex: 1; min-height: 54px; opacity: .8; } .w-pic .s-mini { width: 62px; height: 62px; }
++.w-wait i { height: 34%; opacity: .55; }
 -- 
 2.43.0
 
