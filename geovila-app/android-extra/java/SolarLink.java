@@ -24,15 +24,24 @@ final class SolarLink {
     private static final int PORT = 8899, FIND_PORT = 48899;
     private static final Random RND = new Random();
 
-    /** Asks the network "which sticks are here?": { serial: ip }. */
-    static Map<String, String> find(DatagramSocket s, Collection<InetAddress> to, long millis) throws IOException {
+    /** Asks the network "which sticks are here?": { serial: ip }. A mesh router may not pass the call to everyone: if nobody answers, each address is asked by itself. */
+    static Map<String, String> find(DatagramSocket s, Collection<InetAddress> to, Collection<InetAddress> each, long millis) throws IOException {
         Map<String, String> out = new LinkedHashMap<>();
         byte[][] ask = { "WIFIKIT-214028-READ".getBytes(StandardCharsets.US_ASCII), "HF-A11ASSISTHREAD".getBytes(StandardCharsets.US_ASCII) };
         s.setBroadcast(true);
         s.setSoTimeout(250);
         long end = System.currentTimeMillis() + millis, next = 0;
+        boolean asked = each.isEmpty();
         byte[] buf = new byte[512];
-        while (System.currentTimeMillis() < end) {
+        while (System.currentTimeMillis() < end || !asked && out.isEmpty()) {
+            if (System.currentTimeMillis() >= end) {
+                asked = true;
+                for (InetAddress a : each) {
+                    try { s.send(new DatagramPacket(ask[0], ask[0].length, a, FIND_PORT)); } catch (IOException e) { /* nobody there */ }
+                    try { Thread.sleep(3); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return out; }
+                }
+                end = System.currentTimeMillis() + 2500; next = end;
+            }
             if (System.currentTimeMillis() >= next) {
                 for (InetAddress a : to) for (byte[] q : ask) try { s.send(new DatagramPacket(q, q.length, a, FIND_PORT)); } catch (IOException e) { /* this address cannot be reached: the others may */ }
                 next = System.currentTimeMillis() + 900;

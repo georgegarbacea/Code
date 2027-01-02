@@ -15,6 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.nio.ByteBuffer;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -44,18 +45,19 @@ public class SolarPlugin extends Plugin {
                 Network w = wifi();
                 if (w == null) { call.reject("NO_WIFI"); return; }
                 w.bindSocket(s);
-                Set<InetAddress> to = new LinkedHashSet<>();
+                Set<InetAddress> to = new LinkedHashSet<>(), each = new LinkedHashSet<>();
                 to.add(InetAddress.getByName("255.255.255.255"));
                 LinkProperties lp = cm().getLinkProperties(w);
                 if (lp != null) for (LinkAddress a : lp.getLinkAddresses()) {
                     if (!(a.getAddress() instanceof Inet4Address) || a.getPrefixLength() < 8 || a.getPrefixLength() > 30) continue;
                     byte[] b = a.getAddress().getAddress();
-                    int host = (int) ((1L << (32 - a.getPrefixLength())) - 1);
+                    int host = (int) ((1L << (32 - a.getPrefixLength())) - 1), me = ByteBuffer.wrap(b).getInt();
+                    if (host <= 1023 && a.getAddress().isSiteLocalAddress()) for (int i = 1; i < host; i++) if (((me & ~host) | i) != me) each.add(InetAddress.getByAddress(ByteBuffer.allocate(4).putInt((me & ~host) | i).array()));
                     for (int i = 0; i < 4; i++) b[i] |= (byte) (host >> (8 * (3 - i)));
                     to.add(InetAddress.getByAddress(b));
                 }
                 JSArray out = new JSArray();
-                for (Map.Entry<String, String> e : SolarLink.find(s, to, 3600).entrySet()) out.put(new JSObject().put("serial", e.getKey()).put("ip", e.getValue()));
+                for (Map.Entry<String, String> e : SolarLink.find(s, to, each, 3600).entrySet()) out.put(new JSObject().put("serial", e.getKey()).put("ip", e.getValue()));
                 call.resolve(new JSObject().put("sticks", out));
             } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
         });

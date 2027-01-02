@@ -297,7 +297,7 @@ function advice(r) {
 // ---------- pages ----------
 function linkCard() {
   const c = cfg(), row = (act, ic, b, em, cls = '') => `<button class="nav1" data-act="${act}"><i>${I(P[ic])}</i><span><b>${b}</b><em class="${cls}">${em}</em></span>${I(P.right)}</button>`;
-  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 'w' : '') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
+  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 's-bad' : '') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
 }
 const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. Telefonul trebuie să fie pe același Wi-Fi cu el. Dacă tot nu apare, scrie datele de pe stick.</p><button class="ghost wide" data-act="s:hand">Le scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
 export function view() {
@@ -317,10 +317,21 @@ export function view() {
     ${old ? '' : advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
     <p class="small muted center">${r.via === 'local' ? 'Citit direct din invertor.' : `Din ${cloudOf(cfg().cloud || {}).name}, care se actualizează la câteva minute.`}${r.total ? ` De la instalare: ${kwh(r.total)}.` : ''}</p>`);
 }
+// Is the villa's internet alive? The thermostats use it too: if they have spoken since the inverter went silent, the fault is at the inverter or its stick.
+function net(r) {
+  const z = Object.values(app.state.live || {}), seen = app.state.lastUpdate; if (!z.length || !seen || Date.now() - seen > 20 * MIN) return null;
+  const at = Math.max(0, ...z.map((x) => x.heard || 0));
+  return at ? { ok: at > r.at + 60 * MIN, at } : { ok: z.some((x) => x.online), at: 0 };
+}
 // Nothing new for a while: through the cloud it is the inverter that went silent, through Wi-Fi it is usually the phone that is away.
 function gone(r) {
   const t = new Date(r.at).toLocaleString('ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), box = (b, p) => `<div class="card soft s-late"><b>${b}</b><p>${p}</p><button class="ghost" data-act="s:demo">${V.demo ? 'Ascunde exemplul' : 'Vezi cum curge energia, pe un exemplu'}</button></div>`;
-  if (r.via === 'cloud') return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă ecranul lui e aprins și dacă merge internetul la vilă. Dacă da, scoate stickul Wi-Fi din invertor și pune-l la loc.`);
+  if (r.via === 'cloud') {
+    const n = net(r), stick = 'Vezi dacă ecranul invertorului e aprins. Dacă da, scoate stickul Wi-Fi din el și pune-l la loc.';
+    if (n && n.ok) return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Internetul vilei pare bun: termostatele ${n.at ? `au trimis date la ${new Date(n.at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}` : 'sunt conectate'}. Deci caută la invertor sau la stickul lui. ${stick}`);
+    if (n) return box('Vila pare fără internet', `Ultima veste de la invertor: ${t}. Nici termostatele nu mai trimit nimic, deci cel mai probabil a căzut internetul sau curentul la vilă.`);
+    return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă merge internetul la vilă. ${stick}`);
+  }
   return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul, mai jos.'}`);
 }
 // What feeds the house most now: the widget is lit in its colour.
@@ -354,7 +365,7 @@ function openCloud() {
 }
 $sheet.addEventListener('change', (ev) => { if (ev.target.name !== 'kind') return; document.getElementById('ssteps').innerHTML = steps(ev.target.value); document.getElementById('sregion').hidden = ev.target.value !== 'deye'; });
 $sheet.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-scopy]'); if (!b) return; ev.preventDefault(); try { await Clipboard.write({ string: ASK }); b.textContent = 'Copiat'; } catch { b.outerHTML = `<textarea readonly rows="6">${ASK}</textarea>`; } });
-const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Numărul de serie e pe eticheta stickului Wi-Fi din invertor, 10 cifre. Adresa o vezi în routerul vilei.</p>${fld('serial', 'Numărul de serie', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, de exemplu 192.168.1.50', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
+const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Stickul Wi-Fi are numărul lui, pe eticheta lui sau în Solarman, la Colector („Embedded Device SN”). Nu e numărul invertorului, deși seamănă. Adresa o vezi în aplicația routerului.</p>${fld('serial', 'Numărul stickului', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, de exemplu 192.168.1.50', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
 const openPrice = () => { const p = cfg().price || {}, v = (x) => (x ? String(x).replace('.', ',') : ''); sheet('sprice', 'Prețul curentului', `<p class="muted">Din factură, în lei pentru 1 kWh, cu tot cu taxe.</p><div class="two">${fld('buy', 'Cumperi cu', v(p.buy), 'inputmode="decimal"')}${fld('sell', 'Vinzi cu', v(p.sell), 'inputmode="decimal"')}</div>`, 'Salvează'); };
 $sheet.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sdrop]'); if (b) { const c = cfg(); delete c[b.dataset.sdrop]; put(c); V.err = ''; setTimeout(() => app.render()); } }, true);
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -368,7 +379,7 @@ document.addEventListener('submit', async (ev) => {
     if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v.ip)) return bad('Adresa arată ca 192.168.1.50.');
     btn.disabled = true; btn.textContent = 'Încerc…';
     const l = { ip: v.ip, serial: v.serial };
-    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { bad(why(e)); }
+    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { const m = why(e); bad(/nu răspunde/.test(m) ? 'Nu răspunde nimic. Vezi dacă telefonul e pe Wi-Fi-ul vilei și dacă numărul e al stickului, nu al invertorului.' : m); }
     return;
   }
   const old = cfg().cloud || {};

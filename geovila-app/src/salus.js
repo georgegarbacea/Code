@@ -115,6 +115,7 @@ export async function readStates(codes) {
   for (const s of res.data?.success_list || []) {
     const p = typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload;
     const rep = p?.state?.reported?.['11']?.properties || {};
+    const said = Object.values(p?.metadata?.reported?.['11']?.properties || {}).map((m) => m?.timestamp || 0);   // when it last reported, by itself
     const des = p?.state?.desired?.['11']?.properties || {};
     out[s.device_code] = {
       temp: num(rep[PROP.temp]),
@@ -124,6 +125,7 @@ export async function readStates(codes) {
       battery: rep[PROP.battery],
       online: rep[PROP.online] === 1 && p?.state?.reported?.connected !== 'false',
       desiredSetpoint: num(des[PROP.setSetpoint]),
+      heard: said.length ? Math.max(...said) * 1000 : 0,
       updated: p?.timestamp ? new Date(p.timestamp * 1000) : new Date(),
     };
   }
