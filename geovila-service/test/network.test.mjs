@@ -1,0 +1,21 @@
+// The network diary: what is written down, when, and that it never touches the heating. node --experimental-sqlite test/network.test.mjs
+import assert from 'node:assert/strict';
+import { make } from './fake.mjs';
+const w = make(), M5 = 300000, T = 'SAWZ600GW-AA-IT700TX-BB', GW = 'SAWZ600GW-AA';
+let now = Date.UTC(2027, 0, 2, 12); Date.now = () => now;
+const s = { g: 'true', wifi: -88, wat: now - 1000, t: 1, rssi: null, drop: '', broken: false }; let asked = [];
+const shadow = (code) => { const k = code === GW ? '000000000001' : '11', at = (v, t) => [v, { timestamp: Math.floor(t / 1000) }];
+  const p = code === GW ? { 'ep0:sGateway:WiFiRSSI': at(s.wifi, s.wat), ...(s.drop ? { 'ep0:sDebug:AWSNetMsg_d': at(`${new Date(s.drop).toISOString()} MQTT Disconnect,times:3,reconn:1`, s.drop) } : {}) } : { 'ep9:sZDOInfo:OnlineStatus_i': at(s.t, now), ...(s.rssi ? { 'ep9:sIT600I:LastMessageRSSI_d': at(s.rssi, now - 5000) } : {}) };
+  const split = (i) => Object.fromEntries(Object.entries(p).map(([n, x]) => [n, x[i]]));
+  return { device_code: code, payload: JSON.stringify({ state: { reported: { connected: s.g, [k]: { properties: split(0) } } }, metadata: { reported: { [k]: { properties: split(1) } } } }) }; };
+w.rec.salus = async (m, path, body) => { assert.equal(`${m} ${path}`, 'POST devices/device_shadows'); asked = body.device_codes; if (s.broken) throw new Error('Salus 500'); return { data: { success_list: body.device_codes.map(shadow) } }; };
+w.rec.set('refresh_token', 'r'); w.db.exec(`INSERT INTO zones VALUES ('${T}', 'Etaj_1', 'Etaj1_GT')`);
+for (const [i, on] of [1, 1, 0, 0, 1, 0].entries()) w.db.exec(`INSERT INTO samples VALUES ('${T}', ${now - (6 - i) * M5}, 20, 20, 0, ${on})`);
+const rows = (k) => w.db.prepare('SELECT ts, v FROM net WHERE kind = ? ORDER BY ts').all(k).map((r) => r.v), step = async () => { now += M5; await w.rec.network(); };
+await w.rec.network(); assert.deepEqual(asked, [GW, T]); assert.deepEqual(rows('o'), [0, 1, 0, 1], 'older breaks are taken over once, and closed'); assert.deepEqual([rows('w'), rows('g'), rows('t')], [[-88], [], []]);
+await step(); await step(); assert.deepEqual([rows('w'), rows('g'), rows('t')], [[-88], [], []], 'nothing new, nothing written'); assert.equal(rows('o').length, 4);
+s.wifi = -60; s.wat = now; s.t = 0; s.rssi = -83; await step(); s.rssi = null; s.t = 1; await step(); assert.deepEqual([rows('w'), rows('t'), rows('z')], [[-88, -60], [0, 1], [-83]]);
+s.g = 'false'; await step(); s.g = 'true'; s.drop = now - 9000; await step(); await step(); assert.deepEqual([rows('g'), rows('d')], [[0, 1], [3]]);
+s.broken = true; await step(); assert.match(w.rec.get('net_error'), /Salus 500/); assert.deepEqual(w.sent, [], 'nothing was ever sent to a device');
+w.rec.set('owner', 'me'); const r = await w.call('/net?from=' + (now - 864e5)); assert.equal(r.status, 200); assert.equal(r.d.rows.length, rows('w').length + 4 + 4 + 1 + 1); assert.equal((await w.call('/net', null, { auth: 'other' })).status, 403); assert.equal((await w.call('/net', null, { auth: null })).status, 401);
+const plan = w.db.prepare('EXPLAIN QUERY PLAN ' + (await import('../src/worker.js')).NET_SQL).all(0).map((x) => x.detail).join(' | '); assert.match(plan, /SEARCH net USING PRIMARY KEY/); console.log('network ok');

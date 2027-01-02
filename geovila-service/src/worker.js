@@ -73,6 +73,8 @@ export class Recorder extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS zones (code TEXT PRIMARY KEY, name TEXT, gateway TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS allowed (zone TEXT PRIMARY KEY, target REAL NOT NULL, ts INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS limit_events (id INTEGER PRIMARY KEY AUTOINCREMENT, zone TEXT NOT NULL, ts INTEGER NOT NULL, from_t REAL, to_t REAL, ok INTEGER DEFAULT 0)`);
+    // code = the zone's thermostat; kind = w: the gateway's Wi-Fi (dBm), z: ZigBee (dBm), q: ZigBee quality, g / t: gateway / thermostat reachable (1) or not (0), o: the same from before the two were told apart, d: short break of the gateway's internet
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS net (code TEXT NOT NULL, kind TEXT NOT NULL, ts INTEGER NOT NULL, v INTEGER, PRIMARY KEY (code, kind, ts)) WITHOUT ROWID`);
     rental.setup(this);
   }
 
@@ -192,7 +194,7 @@ export class Recorder extends DurableObject {
   }
 
   // Every 5 minutes: the thermostats, then the booking calendars (a slow site must not delay the heating).
-  async run() { await this.tick(); await rental.syncFeeds(this); }
+  async run() { await this.tick(); await this.network(); await rental.syncFeeds(this); }
 
   async tick() {
     try {
@@ -225,6 +227,50 @@ export class Recorder extends DurableObject {
       this.set('last_error', `${new Date().toISOString()} ${e.message}`);
       this.set('last_error_at', Date.now());
     }
+  }
+
+  // Diagnostics: how well the gateways and thermostats are heard. Reads only, stores only what changed, and never gets in the way of the heating.
+  async network() {
+    try {
+      const zones = this.zoneList().map((z) => z.code);
+      if (!this.get('refresh_token') || !zones.length) return;
+      if (!this.get('net_since')) {   // what was already recorded, once
+        this.sql.exec(`INSERT OR IGNORE INTO net (code, kind, ts, v) SELECT zone, 'o', ts, online FROM (SELECT zone, ts, online, LAG(online, 1, 1) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples) WHERE online <> prev`);
+        for (const code of zones) { const l = this.sql.exec(`SELECT v FROM net WHERE code = ? AND kind = 'o' ORDER BY ts DESC LIMIT 1`, code).toArray()[0]; if (l && l.v === 0) this.sql.exec(`INSERT OR IGNORE INTO net (code, kind, ts, v) VALUES (?, 'o', ?, 1)`, code, Date.now()); }   // from here on 'g' and 't' tell it
+        this.set('net_since', Date.now());
+      }
+      const gateway = (code) => code.split('-').slice(0, 2).join('-');   // SAWZ600GW-<mac>-IT700TX-<id>
+      const res = await this.salus('POST', 'devices/device_shadows', { device_codes: [...new Set([...zones.map(gateway), ...zones])] });
+      const said = {};
+      for (const s of (res.data && res.data.success_list) || []) {
+        const p = typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload, rep = ((p || {}).state || {}).reported || {}, meta = ((p || {}).metadata || {}).reported || {}, all = {};
+        for (const [k, x] of Object.entries(rep)) if (x && x.properties) for (const [n, v] of Object.entries(x.properties)) all[n.split(':').pop()] = [v, ((((meta[k] || {}).properties || {})[n] || {}).timestamp || 0) * 1000];
+        said[s.device_code] = { all, connected: String(rep.connected) !== 'false' };
+      }
+      for (const code of zones) {
+        const g = said[gateway(code)], t = said[code], on = (k, v) => this.note(code, k, Date.now(), v ? 1 : 0, true);
+        if (g) {
+          on('g', g.connected);
+          if (g.all.WiFiRSSI) this.note(code, 'w', g.all.WiFiRSSI[1], g.all.WiFiRSSI[0]);
+          const m = /^(\S+Z)\s+MQTT Disconnect(?:,times:(\d+))?/.exec(String((g.all.AWSNetMsg_d || [''])[0]));
+          if (m) this.note(code, 'd', Date.parse(m[1]), Number(m[2]) || 1);
+        }
+        if (t) {
+          if (!g || g.connected) on('t', t.connected && (t.all.OnlineStatus_i || [1])[0] === 1);   // behind a silent gateway nothing is known about it
+          if (t.all.LastMessageRSSI_d) this.note(code, 'z', t.all.LastMessageRSSI_d[1], t.all.LastMessageRSSI_d[0]);
+          if (t.all.LastMessageLQI_d) this.note(code, 'q', t.all.LastMessageLQI_d[1], t.all.LastMessageLQI_d[0]);
+        }
+      }
+      this.set('net_error', '');
+    } catch (e) { try { this.set('net_error', `${new Date().toISOString()} ${e.message}`); } catch { /* the day's allowance is used up */ } }
+  }
+  // A reading is kept once, at the moment Salus wrote it; a state (reachable or not) only when it changes, and the first one only if it is bad.
+  note(code, kind, ts, v, state = false) {
+    if (!(ts > 0) || typeof v !== 'number') return;
+    const last = this.sql.exec('SELECT ts, v FROM net WHERE code = ? AND kind = ? ORDER BY ts DESC LIMIT 1', code, kind).toArray()[0];
+    if (state ? (last ? last.v === v : v === 1) : last && last.ts >= ts) return;
+    this.sql.exec('INSERT OR REPLACE INTO net (code, kind, ts, v) VALUES (?, ?, ?, ?)', code, kind, ts, v);
+    this.sql.exec('DELETE FROM net WHERE code = ? AND kind = ? AND ts < ?', code, kind, Date.now() - 180 * 24 * 3600 * 1000);
   }
 
   // Fresh states for the guests' page, asked from Salus at most every 20 seconds: { code: { temp, setp, run, online } }
@@ -282,6 +328,7 @@ export class Recorder extends DurableObject {
         const tz = Number(url.searchParams.get('tz')) || 0; // minutes east of UTC, for day-aligned buckets
         return json({ from, to, bucket, zones: this.zoneList(), rows: this.once(`series ${Math.floor(from / STEP)} ${Math.floor(to / STEP)} ${bucket} ${tz}`, () => this.series(from, to, bucket, tz * 60000)) });
       }
+      if (url.pathname === '/net') return json({ from, since: Number(this.get('net_since')) || null, error: this.get('net_error') || '', zones: this.zoneList(), rows: this.once(`net ${Math.floor(from / STEP)}`, () => this.sql.exec(NET_SQL, from).toArray()) });
       return json({ error: 'Nu există.' }, 404);
     } catch (e) {
       return json({ error: e.message, ...(e.extra || {}) }, e.status || 500);
@@ -335,6 +382,7 @@ const MINE = 'zone IN (SELECT code FROM zones) AND';
 export const STATS_SQL = `SELECT zone, COUNT(*) n, SUM(run) * 5 heatMin, AVG(temp) avgTemp, MIN(temp) minTemp, MAX(temp) maxTemp,
   AVG(setp) avgSet, AVG(CASE WHEN run = 1 THEN setp END) avgSetHeating, AVG(CASE WHEN run = 1 THEN temp END) avgTempHeating,
   MIN(ts) first, MAX(ts) last FROM samples WHERE ${MINE} ts >= ? AND ts < ? GROUP BY zone`;
+export const NET_SQL = `SELECT code, kind, ts, v FROM net WHERE code IN (SELECT code FROM zones) AND kind IN ('w', 'z', 'q', 'g', 't', 'o', 'd') AND ts >= ?`;
 export const STARTS_SQL = `SELECT zone, COUNT(*) starts FROM (
   SELECT zone, run, LAG(run, 1, 0) OVER (PARTITION BY zone ORDER BY ts) prev FROM samples WHERE ${MINE} ts >= ? AND ts < ?
 ) WHERE run = 1 AND prev = 0 GROUP BY zone`;

@@ -35,6 +35,7 @@ jobs:
         run: |
           node test/house.test.mjs
           node --experimental-sqlite test/rental.test.mjs
+          node --experimental-sqlite test/network.test.mjs
       - name: Deploy
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log

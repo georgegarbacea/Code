@@ -170,29 +170,48 @@ function leaves(o, out = [], k = '') {
   return out;
 }
 
-export async function networkReport() {
+// The network as it is now, in a short form for the page, and the whole answer (without the private parts) for sending on.
+export async function network() {
   const at = Math.floor(Date.now() / 1000), list = await api('GET', 'occupants/slider_list'), errors = [];
   const gateways = (list.data || []).filter((d) => d.type === 'gateway').map((d) => d.gateway);
   const details = await Promise.all(gateways.map((g) => api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch((e) => { errors.push(`slider_details: ${e.message}`); return null; })));
-  const codes = [...codesIn([list, details])], ask = (c) => api('POST', 'devices/device_shadows', { body: { device_codes: c } });
-  const got = [], rest = [];
+  const codes = [...codesIn([list, details])], got = [], rest = [];
   const keep = (r) => { got.push(...(r.data?.success_list || [])); for (const [k, v] of Object.entries(r.data || {})) if (k !== 'success_list' && v && v.length) rest.push({ [k]: v }); };
   try { keep(await ask(codes)); } catch { for (const c of codes) { try { keep(await ask([c])); } catch (e) { errors.push(`device_shadows: ${e.message}`); } } }
-  const shadows = {};
+  const shadows = open(got);
+  const look = gateways.map((g, i) => ({ id: g.id, name: g.name || '', code: g.device_code, zc: g.coordinator_device?.device_code || '', ...gate(shadows[g.device_code], shadows[g.coordinator_device?.device_code]), known: !!details[i], devices: devicesOf(details[i]).map((d) => ({ ...d, ...node(shadows[d.code]) })) }));
+  const text = () => { const c = cleaner(); return JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1); };
+  return { at, look, text };
+}
+// One gateway again, while something is being added to it: two small questions, nothing else.
+export async function networkPeek(g) {
+  const [r, det] = await Promise.all([ask([g.code, g.zc].filter(Boolean)), api('GET', 'occupants/slider_details', { params: { id: g.id, type: 'gateway' } }).catch(() => null)]);
+  const shadows = open(r.data?.success_list || []);
+  return { ...gate(shadows[g.code], shadows[g.zc]), devices: det && devicesOf(det) };
+}
+const ask = (codes) => api('POST', 'devices/device_shadows', { body: { device_codes: codes } });
+const open = (got) => {
+  const out = {};
   for (const s of got) {
     const p = typeof s.payload === 'string' ? safeJson(s.payload) : s.payload;
-    shadows[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
+    out[s.device_code] = { said: p?.timestamp || null, reported: stamped(p?.state?.reported || {}, p?.metadata?.reported), desired: stamped(p?.state?.desired || {}, p?.metadata?.desired) };
   }
-  // A short list for the screen.
-  const look = (code) => {
-    const s = shadows[code]; if (!s) return { found: false };
-    const all = leaves(s.reported), one = (re) => { const x = all.filter((l) => re.test(l[0]) && typeof l[1] === 'number'); return x[0] || null; }, on = one(/OnlineStatus_i$/), con = all.find((l) => l[0] === 'connected');
-    return { found: true, n: all.length, rssi: one(/rssi/i), lqi: one(/lqi/i), online: on ? on[1] === 1 : null, connected: con ? String(con[1]) !== 'false' : null, heard: Math.max(0, ...all.map((l) => l[2] || 0)) };
-  };
-  const rows = gateways.map((g, i) => ({ name: g.name, model: g.model || '', ...look(g.device_code), items: (details[i]?.data?.items || []).map((it) => ({ name: it.name, model: it.model || '', type: it.dashboard_attributes?.type || '', ...look(it.device_code) })) }));
-  const c = cleaner();
-  return { rows, asked: codes.length, text: JSON.stringify({ what: 'GeoVila: what the Salus cloud says about the network. Read only.', at, asked: codes.length, slider_list: c.walk(list), slider_details: details.map((d) => c.walk(d)), shadows: c.walk(shadows), rest: c.walk(rest), errors: errors.map((e) => c.text('', e)) }, null, 1) };
+  return out;
+};
+const devicesOf = (det) => (det?.data?.items || []).filter((it) => it.dashboard_attributes?.type !== 'gateway' && it.device_code && it.model).map((it) => ({ name: it.name || '', code: it.device_code, model: it.model }));
+// [value, moment in ms] of the first property with this name; null when Salus does not say.
+const prop = (o, name) => { const x = leaves(o || {}).find((l) => l[0] === name || l[0].endsWith(':' + name)); return x && x[1] != null ? [x[1], (x[2] || 0) * 1000] : null; };
+const here = (s) => { const c = s && prop(s.reported, 'connected'); return c ? String(c[0]) !== 'false' : null; };
+function gate(g, zc) {
+  const net = g && prop(g.reported, 'AWSNetMsg_d'), m = net && /^(\S+Z)\s+MQTT Disconnect(?:,times:(\d+))?/.exec(String(net[0])), full = g && leaves(g.reported).find((l) => l[0].endsWith(':deviceFullList')), period = zc && prop(zc.desired, 'SetPermitJoinPeriod');
+  return { on: here(g), wifi: g ? prop(g.reported, 'WiFiRSSI') : null, drop: m && Date.parse(m[1]) ? [Number(m[2]) || 1, Date.parse(m[1])] : null,
+    channel: zc ? prop(zc.reported, 'Channel_d')?.[0] ?? null : null, open: zc ? prop(zc.reported, 'PermitJoinState_d') : null, asked: period,
+    joined: full && Array.isArray(full[1]) ? Math.max(0, full[1].length - 2) : null };   // the list holds the gateway and its own radio too
 }
+const node = (s) => ({ on: s ? here(s) !== false && (prop(s.reported, 'OnlineStatus_i')?.[0] ?? 1) === 1 : null, rssi: s ? prop(s.reported, 'LastMessageRSSI_d') : null, lqi: s ? prop(s.reported, 'LastMessageLQI_d') : null,
+  battery: s ? prop(s.reported, 'BatteryLevel')?.[0] ?? null : null, heard: s ? Math.max(0, ...leaves(s.reported).map((l) => l[2] || 0)) * 1000 : 0 });
+// What the recording service wrote down: signal readings and the moments when a gateway or a thermostat went silent and came back.
+export const serviceNetwork = (from) => service('GET', '/net', { params: { from } });
 
 function num(x100) {
   return typeof x100 === 'number' ? x100 / 100 : null;

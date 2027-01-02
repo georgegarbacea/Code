@@ -1,6 +1,7 @@
 import * as salus from './salus.js';
 import * as vila from './vila.js';
 import * as energy from './energy.js';
+import * as net from './net.js';
 import * as solar from './solar.js';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
@@ -9,7 +10,7 @@ import { App as NativeApp } from '@capacitor/app';
 const GeovilaWidget = registerPlugin('GeovilaWidget');
 const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const APP_VERSION = '2.17.0';
+const APP_VERSION = '2.18.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -823,22 +824,8 @@ function viewHeat() {
     <div class="scenes">${scenes().map((s, i) => `<button class="scene soft" data-act="scene" data-i="${i}"><i>${ICON.scene[s.id]}</i><span class="slabel">${esc(s.label)}</span><b>${fmt(s.t)}°</b></button>`).join('')}</div>
     ${vila.autoCard()}
 
-    ${zs.length ? energy.card() + historyPart() + netPart() : ''}
+    ${zs.length ? energy.card() + historyPart() + net.card() : ''}
   </section>`;
-}
-
-// Reads what Salus knows about the gateways and the devices behind them, and lets the owner send it on.  Nothing is changed.
-function netPart() {
-  const n = state.net, ago = (s) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 60 ? `acum ${m} min` : m < 2880 ? `acum ${Math.round(m / 60)} h` : `acum ${Math.round(m / 1440)} zile`; };
-  const row = (x, sub) => `<div class="nrow${sub ? ' sub' : ''}"><b>${esc(x.name || 'fără nume')}</b><span>${[x.model && esc(x.model), !x.found ? 'fără date' : x.online === false || x.connected === false ? 'deconectat' : x.online || x.connected ? 'conectat' : '', x.rssi ? `semnal ${x.rssi[1]} dBm${x.rssi[2] && Date.now() / 1000 - x.rssi[2] > 86400 ? ` (măsurat pe ${new Date(x.rssi[2] * 1000).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}` : '', x.lqi ? `calitate ${x.lqi[1]}` : '', x.heard ? ago(x.heard) : ''].filter(Boolean).join(' · ')}</span></div>`;
-  return `<div class="card soft net"><h3 class="h">Raport rețea Salus</h3><p class="small muted">Citește ce știe Salus despre gateway-uri și aparatele lor. Nu schimbă nimic.</p>
-    ${n && n.rows ? n.rows.map((g) => row(g) + g.items.map((i) => row(i, true)).join('')).join('') : ''}${n && n.error ? `<p class="zlost">${esc(n.error)}</p>` : ''}
-    <div class="row" style="gap:10px"><button class="ghost wide" data-act="netRead" ${n && n.busy ? 'disabled' : ''}>${n && n.busy ? 'Citesc…' : n && n.rows ? 'Citește din nou' : 'Fă raportul'}</button>${n && n.text ? '<button class="ghost wide" data-act="netShare">Trimite raportul</button>' : ''}</div></div>`;
-}
-async function netRead() {
-  state.net = { ...state.net, busy: true, error: '' }; render();
-  try { state.net = await salus.networkReport(); } catch (e) { state.net = { error: e.message === 'NOT_LOGGED_IN' ? 'Conectează-te din nou la Salus.' : `Nu am putut citi: ${e.message || e}` }; }
-  render();
 }
 
 function viewZone() {
@@ -970,7 +957,7 @@ function viewSettings() {
 }
 
 const TABS = ['home', 'bookings', 'heat', 'lights', 'villa'];
-const PARENT = { zone: 'heat', energy: 'heat', solar: 'home', settings: 'villa', ...vila.PARENT };
+const PARENT = { zone: 'heat', energy: 'heat', net: 'heat', solar: 'home', settings: 'villa', ...vila.PARENT };
 const tabOf = (v) => PARENT[v] || v;
 function viewNav() {
   if (!TABS.includes(tabOf(state.view))) return '';
@@ -1001,6 +988,7 @@ function render(force) {
   else if (state.view === 'zone' && state.zones[state.selected]) html = viewZone();
   else if (state.view === 'settings') html = viewSettings();
   else if (state.view === 'energy') html = energy.view();
+  else if (state.view === 'net') html = net.view();
   else if (state.view === 'solar') html = solar.view();
   else if (state.view === 'heat' || state.view === 'zone') html = viewHeat();
   else html = vila.view(state.view) ?? viewHome();
@@ -1021,7 +1009,7 @@ $app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (vila.click(act, el) || energy.click(act, el) || solar.click(act, el)) return;
+  if (vila.click(act, el) || energy.click(act, el) || solar.click(act, el) || net.click(act, el)) return;
   if (act === 'back') goBack();
   else if (act === 'refresh') refresh();
   else if (TABS.includes(act) || PARENT[act] && act !== 'zone') goTab(act);
@@ -1030,8 +1018,6 @@ $app.addEventListener('click', (ev) => {
     if (act === 'range') state.range = Number(el.dataset.h); else state.histZone = el.dataset.c;
     render(); loadRemote(); if (!state.remoteLoading) $app.style.minHeight = '';
   } else if (act === 'zoneHist') goHistory(el.dataset.c);
-  else if (act === 'netRead') netRead();
-  else if (act === 'netShare') GeovilaWidget.share({ name: 'GeoVila-raport-retea.json', text: state.net.text }).catch((e) => toast(`Nu am putut trimite: ${e.message || e}`));
   else if (act === 'reloadStats') { connectService().then(() => loadRemote(true)); }
   else if (act === 'preset') { stopStep(); vibrate(10); setZone(state.zones[state.selected], Number(el.dataset.t)); }
   else if (act === 'zone') { state.backTo = state.view; state.selected = Number(el.dataset.i); state.view = 'zone'; state.slide = 'from-right'; render(); window.scrollTo(0, 0); if (!state.remote[24]) { const keep = state.range; state.range = 24; loadRemote().then(() => { state.range = keep; render(); }); } }
@@ -1056,7 +1042,7 @@ $app.addEventListener('click', (ev) => {
   } else if (act === 'scReset') { store.set('scenes', DEFAULT_SCENES); render(); }
   else if (act === 'logout') {
     if (isNative()) GeovilaWidget.clear().catch(() => {});
-    vila.reset(); energy.reset(); state.remote = {}; store.set('remote', {}); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
+    vila.reset(); energy.reset(); net.reset(); state.remote = {}; store.set('remote', {}); salus.logout(); state.zones = []; state.live = {}; state.view = 'login'; state.error = ''; render();
   }
 });
 
@@ -1069,7 +1055,7 @@ function goTab(tab) {
   state.view = tab;
   render(true);
   window.scrollTo(0, 0);
-  if (tab === 'heat') { loadRemote(); energy.loadWeek(); } else if (tab === 'energy') energy.opened(); else if (tab === 'solar') solar.opened(); else if (tab === 'home') { energy.loadWeek(); solar.read(); }
+  if (tab === 'heat') { loadRemote(); energy.loadWeek(); if (net.old()) net.load(); } else if (tab === 'net') net.opened(); else if (tab === 'energy') energy.opened(); else if (tab === 'solar') solar.opened(); else if (tab === 'home') { energy.loadWeek(); solar.read(); }
   vila.opened(tab);
 }
 function goBack() {
@@ -1167,6 +1153,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 vila.init({ state, scenes, esc, fmt, fmt1, store, toast, vibrate, render, goTab, tempColor, zoneView, heatText, refresh, isNative, widget: GeovilaWidget, back: ICON.back, zoneLabel: (c) => (state.zones.find((z) => z.code === c) || {}).label || 'Zonă' });
+net.init({ state, esc, store, toast, vibrate, render, head: vila.head, refreshIcon: ICON.refresh, chevron: UI.chevron, share: (o) => GeovilaWidget.share(o) });
 energy.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, heatText, head: vila.head, closeSheet: vila.closeSheet, stays: vila.stays, housed: vila.housed, colors: ZONE_COLORS, outsideLong: loadOutsideLong });
 solar.init({ state, esc, fmt, fmt1, store, toast, vibrate, render, isNative, head: vila.head, closeSheet: vila.closeSheet, place: MOIECIU });
 
