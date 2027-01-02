@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/15] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/16] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/15] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/16] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/15] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/16] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/15] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/16] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/15] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/16] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/15] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/16] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/15] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/16] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/15] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/16] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/15] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/16] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/15] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/16] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/15] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/16] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/15] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/16] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/15] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/16] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/15] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/16] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8953,7 +8953,7 @@ index 4c5146c..81e3f84 100644
 From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 09:54:55 +0000
-Subject: [PATCH 15/15] GeoVila 2.15: reads the inverter through the stick's
+Subject: [PATCH 15/16] GeoVila 2.15: reads the inverter through the stick's
  own Wi-Fi when the house's does not reach it
 
 Android asks once and keeps that connection for this app alone, so the
@@ -9295,6 +9295,48 @@ index 73b89bf..98ebf74 100644
    else if (act === 's:cloud') openCloud();
    else if (act === 's:price') openPrice();
    else if (act === 's:demo') { V.demo = !V.demo; V.step = 0; if (V.demo) roll(DEMO[0]); app.render(); }
+-- 
+2.43.0
+
+
+From 54bcecb614a507c2676bfa95b5b700a1f8d7ead1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 10:08:33 +0000
+Subject: [PATCH 16/16] Solar widget: the house's power stays on one line
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ geovila-app/src/solar.js | 2 +-
+ geovila-app/www/vila.css | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/geovila-app/src/solar.js b/geovila-app/src/solar.js
+index 98ebf74..c55b953 100644
+--- a/geovila-app/src/solar.js
++++ b/geovila-app/src/solar.js
+@@ -371,7 +371,7 @@ export function widget() {
+   if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p><p class="w-sub">${r.via === 'cloud' ? 'Invertorul nu mai trimite.' : 'Se citește de la vilă.'}</p>`];
+   const from = source(r), load = r.load == null ? r.pv : r.load;
+   const k = from || 'pv', lab = { pv: 'din panouri', batt: 'din baterie', grid: 'din rețea' }[k];
+-  return [`<p class="w-big" data-n="${k}">${kw(r[k])}</p><p class="w-sub">${from ? lab : 'panourile nu produc'}${r.load == null ? '' : `, casa <span data-n="load">${kw(r.load)}</span>`}</p><div class="w-run">${Art.mini(from || 'pv')}<svg viewBox="0 0 60 20" aria-hidden="true"><path d="M5 10H55" stroke="#1B2436" stroke-width="9" stroke-linecap="round"/>${from ? Art.run('M5 10H55', blend(r), load) : ''}</svg>${Art.mini('load')}</div>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i class="${r.batt < -ON ? 's-fill' : ''}" style="width:${Math.min(100, r.soc)}%;background-color:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}`];
++  return [`<p class="w-big" data-n="${k}">${kw(r[k])}</p><p class="w-sub">${from ? lab : 'panourile nu produc'}${r.load == null ? '' : `, <span class="s-one">casa <span data-n="load">${kw(r.load)}</span></span>`}</p><div class="w-run">${Art.mini(from || 'pv')}<svg viewBox="0 0 60 20" aria-hidden="true"><path d="M5 10H55" stroke="#1B2436" stroke-width="9" stroke-linecap="round"/>${from ? Art.run('M5 10H55', blend(r), load) : ''}</svg>${Art.mini('load')}</div>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i class="${r.batt < -ON ? 's-fill' : ''}" style="width:${Math.min(100, r.soc)}%;background-color:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}`];
+ }
+ 
+ // ---------- sheets ----------
+diff --git a/geovila-app/www/vila.css b/geovila-app/www/vila.css
+index 81e3f84..e0cf258 100644
+--- a/geovila-app/www/vila.css
++++ b/geovila-app/www/vila.css
+@@ -177,7 +177,7 @@ body.locked { overflow: hidden; }
+ @keyframes sPulse { 0%, 100% { opacity: .95; } 50% { opacity: .5; } } .s-pulse { animation: sPulse 2.2s ease-in-out infinite; } @keyframes sSeg { 0%, 45%, 100% { opacity: 1; } 20% { opacity: .35; } } .s-seg { animation: sSeg 1.5s linear infinite; } @keyframes sNext { 0%, 100% { opacity: 0; } 55% { opacity: .75; } } .s-next { animation: sNext 1.5s ease-in-out infinite; }
+ @keyframes sShine { 0%, 30% { transform: translate(-16px, 12px); } 85%, 100% { transform: translate(96px, -54px); } } .s-shine { animation: sShine 4.5s ease-in-out infinite; } @keyframes sWave { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } } .s-wave { animation: sWave 1.6s linear infinite; }
+ @keyframes sFill { from { background-position: -60px 0; } to { background-position: 120px 0; } } .w-vol i.s-fill { background-image: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); background-size: 60px 100%; background-repeat: no-repeat; animation: sFill 1.8s linear infinite; }
+-.nav1 em.s-bad { color: #FFC46B; } .s-steps .ghost { display: block; margin-top: 7px; min-height: 42px; padding: 0 16px; } .s-steps textarea { width: 100%; margin-top: 7px; } #sregion[hidden] { display: none; } .s-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 13px; color: #C6D0DF; } .s-key span { display: inline-flex; align-items: center; gap: 6px; } .s-key i { width: 11px; height: 11px; border-radius: 50%; } .s-ex { align-self: center; padding: 4px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #1A1408; background: #FFC94D; } .s-lead { text-align: center; font-size: 15px; line-height: 1.4; color: #C6D0DF; } .s-late .ghost { margin-top: 11px; width: 100%; }
++.s-one { white-space: nowrap; } .nav1 em.s-bad { color: #FFC46B; } .s-steps .ghost { display: block; margin-top: 7px; min-height: 42px; padding: 0 16px; } .s-steps textarea { width: 100%; margin-top: 7px; } #sregion[hidden] { display: none; } .s-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 13px; color: #C6D0DF; } .s-key span { display: inline-flex; align-items: center; gap: 6px; } .s-key i { width: 11px; height: 11px; border-radius: 50%; } .s-ex { align-self: center; padding: 4px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #1A1408; background: #FFC94D; } .s-lead { text-align: center; font-size: 15px; line-height: 1.4; color: #C6D0DF; } .s-late .ghost { margin-top: 11px; width: 100%; }
+ .w-run { display: flex; align-items: center; gap: 2px; margin: auto 0; } .w-run > svg { flex: 1; min-width: 0; height: 20px; } .w-run .s-mini { flex: none; width: 46px; height: 46px; }
+ .s-won { margin-top: 10px; text-align: center; font-size: 14px; color: #C6D0DF; } .s-won b { color: #8FE08F; font-size: 16px; }
+ .s-intro { display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.4; } .s-big { flex: none; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: #FFC94D; background: #0E1624; } .s-big svg { width: 34px; height: 34px; }
 -- 
 2.43.0
 
