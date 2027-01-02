@@ -1,7 +1,7 @@
 From 7370702404d20ab83aeec81d11402dd0453f925f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 20:57:11 +0000
-Subject: [PATCH 01/14] GeoVila 2.2: the lights are commanded from here, and
+Subject: [PATCH 01/15] GeoVila 2.2: the lights are commanded from here, and
  each of their pages opens by itself
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -320,7 +320,7 @@ index d2add2a..708256d 100644
 From 863bada30759579d21adb984b7377e8352fd7d91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:22:47 +0000
-Subject: [PATCH 02/14] GeoVila 2.3: a smart home, with Climate, Light Studio,
+Subject: [PATCH 02/15] GeoVila 2.3: a smart home, with Climate, Light Studio,
  the fireplace and the speaker each in its widget
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -555,7 +555,7 @@ index 708256d..9ce5787 100644
 From ff5691a40fe7fea40a92959ea7d930f489162eaa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:30:30 +0000
-Subject: [PATCH 03/14] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
+Subject: [PATCH 03/15] =?UTF-8?q?GeoVila=202.4:=20Climate=20on=20one=20pag?=
  =?UTF-8?q?e,=20the=20history=20under=20the=20zones=20and=20=E2=88=92=20/?=
  =?UTF-8?q?=20+=20on=20each=20of=20them?=
 MIME-Version: 1.0
@@ -936,7 +936,7 @@ index 7741384..4a4911a 100644
 From c1e61a645199eaeff5fca4bbc2966b1932cbdbd5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:48:18 +0000
-Subject: [PATCH 04/14] GeoVila 2.5: what is running is bright again (zones,
+Subject: [PATCH 04/15] GeoVila 2.5: what is running is bright again (zones,
  boiler, home widgets, phone widget); cards draw their background on their own
  layer
 
@@ -1105,7 +1105,7 @@ index 9ce5787..14c9dcd 100644
 From 4a349f31b533e459b06d5cb4fcfe50aca8965ea4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 21:57:36 +0000
-Subject: [PATCH 05/14] GeoVila 2.6: the wall alive in the widget and on the
+Subject: [PATCH 05/15] GeoVila 2.6: the wall alive in the widget and on the
  lights page, the atmospheres in motion, quick effects; what heats has a
  bright glow around it
 
@@ -5520,7 +5520,7 @@ index 14c9dcd..8adcdb1 100644
 From 58a24399f2e145f85ed77bfbcc9af86ff0ceb533 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:08:36 +0000
-Subject: [PATCH 06/14] GeoVila 2.7: the lights page as a remote control
+Subject: [PATCH 06/15] GeoVila 2.7: the lights page as a remote control
  (party, relax, more), commands seen at once, a solid bar at the bottom on
  every phone
 
@@ -5885,7 +5885,7 @@ index 8adcdb1..dd6723e 100644
 From 0ae43b13aa2f28ea593056fd8ff635a687e1559e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:20:11 +0000
-Subject: [PATCH 07/14] GeoVila 2.8: the settings of the lights in the lights
+Subject: [PATCH 07/15] GeoVila 2.8: the settings of the lights in the lights
  page, with what answers and a check that repairs; the lights start on the
  spot
 
@@ -6129,7 +6129,7 @@ index dd6723e..64eaaeb 100644
 From 284e8486ebefea6f5c760bd778300f694a632490 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:26:03 +0000
-Subject: [PATCH 08/14] GeoVila 2.9: the zones of the heating stand apart; no
+Subject: [PATCH 08/15] GeoVila 2.9: the zones of the heating stand apart; no
  card mixes a gradient with a see-through edge, which some phones lose whole
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -6404,7 +6404,7 @@ index 64eaaeb..0503803 100644
 From 311070b291cf32783cb1caa095177dc999f3c9c5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 22:37:58 +0000
-Subject: [PATCH 09/14] GeoVila 2.10: energy page, where the heat goes and how
+Subject: [PATCH 09/15] GeoVila 2.10: energy page, where the heat goes and how
  to use less
 
 Hours of heating by day, week, month and year, compared with the period before and with the weather; split by zone, by guests or
@@ -6993,7 +6993,7 @@ index 0503803..2ecaa64 100644
 From 90aa5756c7499be5523c066c5578b645f16010e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:24:06 +0000
-Subject: [PATCH 10/14] GeoVila 2.11: solar panels (Deye inverter)
+Subject: [PATCH 10/15] GeoVila 2.11: solar panels (Deye inverter)
 
 New "Solar" widget and page: what the panels make, what the house uses,
 battery and grid now; today, weeks, months and years; advice and an
@@ -7816,7 +7816,7 @@ index 2ecaa64..88d2158 100644
 From 80cc4da599e2c78593f418b2c07a1496ac61f189 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:31:31 +0000
-Subject: [PATCH 11/14] GeoVila 2.12: drawings on the Solar page, and a warning
+Subject: [PATCH 11/15] GeoVila 2.12: drawings on the Solar page, and a warning
  when the inverter goes silent
 
 The flow picture, the numbers and the widget now use small isometric
@@ -8149,7 +8149,7 @@ index 88d2158..e6d6016 100644
 From 23eece13f4cb402f66bac3944079b7d41928a7a6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:39:54 +0000
-Subject: [PATCH 12/14] GeoVila 2.13: the energy runs on the Solar page, in the
+Subject: [PATCH 12/15] GeoVila 2.13: the energy runs on the Solar page, in the
  colour of its source; Solarman Smart account
 
 Light runs along the cables: green from the panels, yellow from the grid,
@@ -8684,7 +8684,7 @@ index e6d6016..4c5146c 100644
 From d62c538087590a2434de55a5f51c6e87a0df5dd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:40:46 +0000
-Subject: [PATCH 13/14] Solar: fetch the monthly history of the last four years
+Subject: [PATCH 13/15] Solar: fetch the monthly history of the last four years
  once, not only of two
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -8713,7 +8713,7 @@ index aedf570..052f832 100644
 From 502a946cbce6d469de57fddce8f465e254524a90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 08:51:59 +0000
-Subject: [PATCH 14/14] GeoVila 2.14: finds the solar stick behind a mesh
+Subject: [PATCH 14/15] GeoVila 2.14: finds the solar stick behind a mesh
  router, says where the fault is when the inverter is silent
 
 If nobody answers the call on the network, each address is asked by
@@ -8946,6 +8946,355 @@ index 4c5146c..81e3f84 100644
  .w-run { display: flex; align-items: center; gap: 2px; margin: auto 0; } .w-run > svg { flex: 1; min-width: 0; height: 20px; } .w-run .s-mini { flex: none; width: 46px; height: 46px; }
  .s-won { margin-top: 10px; text-align: center; font-size: 14px; color: #C6D0DF; } .s-won b { color: #8FE08F; font-size: 16px; }
  .s-intro { display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.4; } .s-big { flex: none; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: #FFC94D; background: #0E1624; } .s-big svg { width: 34px; height: 34px; }
+-- 
+2.43.0
+
+
+From 4246b57bcb8c28c96072653929fb978255533b0e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 09:54:55 +0000
+Subject: [PATCH 15/15] GeoVila 2.15: reads the inverter through the stick's
+ own Wi-Fi when the house's does not reach it
+
+Android asks once and keeps that connection for this app alone, so the
+phone does not jump back to the router. Later the stick is found by its
+number on the house's network, also after the router changes its address.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F55R3a2icvp1hhfhVKDqQg
+---
+ .github/workflows/geovila-app.yml             |  2 +-
+ .../android-extra/java/SolarPlugin.java       | 54 ++++++++++++--
+ geovila-app/android-extra/prepare.py          |  2 +-
+ geovila-app/package-lock.json                 |  4 +-
+ geovila-app/package.json                      |  2 +-
+ geovila-app/src/app.js                        |  2 +-
+ geovila-app/src/solar.js                      | 73 +++++++++++++++----
+ 7 files changed, 114 insertions(+), 25 deletions(-)
+
+diff --git a/.github/workflows/geovila-app.yml b/.github/workflows/geovila-app.yml
+index 3cedebd..ef768af 100644
+--- a/.github/workflows/geovila-app.yml
++++ b/.github/workflows/geovila-app.yml
+@@ -16,7 +16,7 @@ jobs:
+       run:
+         working-directory: geovila-app
+     env:
+-      VERSION: 2.14.${{ github.run_number }}
++      VERSION: 2.15.${{ github.run_number }}
+     steps:
+       - uses: actions/checkout@v4
+       - name: Get Light Studio (the version in light-studio.ref)
+diff --git a/geovila-app/android-extra/java/SolarPlugin.java b/geovila-app/android-extra/java/SolarPlugin.java
+index 033d52e..8145ae9 100644
+--- a/geovila-app/android-extra/java/SolarPlugin.java
++++ b/geovila-app/android-extra/java/SolarPlugin.java
+@@ -6,6 +6,10 @@ import android.net.LinkAddress;
+ import android.net.LinkProperties;
+ import android.net.Network;
+ import android.net.NetworkCapabilities;
++import android.net.NetworkRequest;
++import android.net.RouteInfo;
++import android.net.wifi.WifiNetworkSpecifier;
++import android.os.Build;
+ import com.getcapacitor.JSArray;
+ import com.getcapacitor.JSObject;
+ import com.getcapacitor.Plugin;
+@@ -21,17 +25,22 @@ import java.util.Map;
+ import java.util.Set;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
++import java.util.concurrent.atomic.AtomicBoolean;
+ import org.json.JSONArray;
+ 
+-/** The solar inverter, read through its Wi-Fi stick while the phone is on the house's network. Only reading. */
++/** The solar inverter, read through its Wi-Fi stick: on the house's network, or on the stick's own Wi-Fi next to it. Only reading. */
+ @CapacitorPlugin(name = "GeovilaSolar")
+ public class SolarPlugin extends Plugin {
+     private final ExecutorService work = Executors.newSingleThreadExecutor();   // the stick answers one question at a time
+ 
++    private volatile Network stick;                                            // the stick's own Wi-Fi, once join() has it
++    private volatile ConnectivityManager.NetworkCallback hold;
++
+     private ConnectivityManager cm() { return (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE); }
+ 
+     private Network wifi() {
+         for (Network n : cm().getAllNetworks()) {
++            if (n.equals(stick)) continue;
+             NetworkCapabilities c = cm().getNetworkCapabilities(n);
+             if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return n;
+         }
+@@ -63,7 +72,41 @@ public class SolarPlugin extends Plugin {
+         });
+     }
+ 
+-    /** groups: [[first register, how many], ...] */
++    /** The stick has a Wi-Fi of its own, for a house whose signal does not reach it. Android asks the person and keeps that connection for this app alone. */
++    @PluginMethod
++    public void join(PluginCall call) {
++        if (Build.VERSION.SDK_INT < 29) { call.reject("OLD_ANDROID"); return; }
++        String serial = call.getString("serial", ""), pass = call.getString("pass", "");
++        if (!serial.matches("\\d{8,10}") || !pass.matches("[\\x20-\\x7E]{8,63}")) { call.reject("ARGS"); return; }
++        leave();
++        AtomicBoolean said = new AtomicBoolean();
++        ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
++            @Override public void onLinkPropertiesChanged(Network n, LinkProperties lp) {
++                if (hold != this) return;
++                stick = n;
++                Set<String> ips = new LinkedHashSet<>();
++                for (RouteInfo r : lp.getRoutes()) if (r.getGateway() instanceof Inet4Address && !r.getGateway().isAnyLocalAddress()) ips.add(r.getGateway().getHostAddress());
++                if (Build.VERSION.SDK_INT >= 30 && lp.getDhcpServerAddress() != null) ips.add(lp.getDhcpServerAddress().getHostAddress());
++                ips.add("10.10.100.254");
++                if (said.compareAndSet(false, true)) call.resolve(new JSObject().put("ips", new JSArray(ips)));
++            }
++            @Override public void onUnavailable() { if (hold == this) hold = null; if (said.compareAndSet(false, true)) call.reject("NO_JOIN"); }
++            @Override public void onLost(Network n) { if (n.equals(stick)) stick = null; }
++        };
++        hold = cb;
++        try {
++            cm().requestNetwork(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
++                .setNetworkSpecifier(new WifiNetworkSpecifier.Builder().setSsid("AP_" + serial).setWpa2Passphrase(pass).build()).build(), cb, 90000);
++        } catch (RuntimeException e) { hold = null; if (said.compareAndSet(false, true)) call.reject(String.valueOf(e.getMessage())); }
++    }
++
++    private void leave() {
++        ConnectivityManager.NetworkCallback h = hold;
++        hold = null; stick = null;
++        if (h != null) try { cm().unregisterNetworkCallback(h); } catch (RuntimeException e) { /* already gone */ }
++    }
++
++    /** groups: [[first register, how many], ...]; near: on the stick's own Wi-Fi. */
+     @PluginMethod
+     public void read(PluginCall call) {
+         work.execute(() -> {
+@@ -73,8 +116,9 @@ public class SolarPlugin extends Plugin {
+                 if (!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}") || !InetAddress.getByName(ip).isSiteLocalAddress() || !serial.matches("\\d{1,10}") || g == null) { call.reject("ARGS"); return; }
+                 int[][] groups = new int[g.length()][];
+                 for (int i = 0; i < groups.length; i++) groups[i] = new int[] { g.getJSONArray(i).getInt(0), Math.max(1, Math.min(120, g.getJSONArray(i).getInt(1))) };
+-                Network w = wifi();
+-                if (w == null) { call.reject("NO_WIFI"); return; }
++                boolean near = Boolean.TRUE.equals(call.getBoolean("near", false));
++                Network w = near ? stick : wifi();
++                if (w == null) { call.reject(near ? "NO_STICK" : "NO_WIFI"); return; }
+                 JSObject out = new JSObject();                              // through Wi-Fi even when the phone prefers mobile data
+                 for (Map.Entry<Integer, int[]> e : SolarLink.read(w.getSocketFactory().createSocket(), InetAddress.getByName(ip), Long.parseLong(serial), groups).entrySet()) {
+                     if (e.getValue() == null) continue;
+@@ -88,5 +132,5 @@ public class SolarPlugin extends Plugin {
+     }
+ 
+     @Override
+-    protected void handleOnDestroy() { work.shutdownNow(); }
++    protected void handleOnDestroy() { leave(); work.shutdownNow(); }
+ }
+diff --git a/geovila-app/android-extra/prepare.py b/geovila-app/android-extra/prepare.py
+index 12adcda..74dcd9f 100644
+--- a/geovila-app/android-extra/prepare.py
++++ b/geovila-app/android-extra/prepare.py
+@@ -118,5 +118,5 @@ edit(main / 'AndroidManifest.xml',
+             <meta-data android:name="android.appwidget.provider" android:resource="@xml/climate_widget_info" />
+         </receiver>
+     </application>"""),
+-     ('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'))
++     ('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />'))
+ print(f'GeoVila {name} ({code}) cu Light Studio {ls_version}, AGP {agp}, Kotlin {kotlin}')
+diff --git a/geovila-app/package-lock.json b/geovila-app/package-lock.json
+index a370335..6f13c31 100644
+--- a/geovila-app/package-lock.json
++++ b/geovila-app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.14.0",
++  "version": "2.15.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "geovila-app",
+-      "version": "2.14.0",
++      "version": "2.15.0",
+       "dependencies": {
+         "@capacitor/android": "^7.0.0",
+         "@capacitor/app": "^7.0.0",
+diff --git a/geovila-app/package.json b/geovila-app/package.json
+index 0ffc6d3..761b4e0 100644
+--- a/geovila-app/package.json
++++ b/geovila-app/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "geovila-app",
+-  "version": "2.14.0",
++  "version": "2.15.0",
+   "private": true,
+   "description": "GeoVila - căldura, luminile și pensiunea într-o singură aplicație",
+   "scripts": {
+diff --git a/geovila-app/src/app.js b/geovila-app/src/app.js
+index 52d5af7..a5e5e20 100644
+--- a/geovila-app/src/app.js
++++ b/geovila-app/src/app.js
+@@ -9,7 +9,7 @@ import { App as NativeApp } from '@capacitor/app';
+ const GeovilaWidget = registerPlugin('GeovilaWidget');
+ const isNative = () => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
+ 
+-const APP_VERSION = '2.14.0';
++const APP_VERSION = '2.15.0';
+ const $app = document.getElementById('app');
+ const $toast = document.getElementById('toast');
+ 
+diff --git a/geovila-app/src/solar.js b/geovila-app/src/solar.js
+index 73b89bf..98ebf74 100644
+--- a/geovila-app/src/solar.js
++++ b/geovila-app/src/solar.js
+@@ -8,11 +8,11 @@ import * as Art from './solar-art.js';
+ const Stick = registerPlugin('GeovilaSolar');
+ const MIN = 60000, DAY = 864e5;
+ const $sheet = document.getElementById('sheet');
+-const V = { r: null, err: '', busy: false, localBad: 0, cloudAt: 0, histAt: 0, p: 'week', off: 0, sel: null, find: null, wx: null, wxAt: 0 };
++const V = { r: null, err: '', busy: false, localBad: 0, seekAt: 0, near: null, joining: false, cloudAt: 0, histAt: 0, p: 'week', off: 0, sel: null, find: null, wx: null, wxAt: 0 };
+ let app; // helpers handed over by app.js
+ const cfg = () => app.store.get('solar', null) || {};
+ const put = (c) => app.store.set('solar', c);
+-const linked = () => { const c = cfg(); return !!(c.local && app.isNative() || c.cloud); };
++const linked = () => { const c = cfg(); return !!((c.local || c.ap) && app.isNative() || c.cloud); };
+ export function init(a) { app = a; V.r = app.store.get('solarNow', null); }
+ 
+ // ---------- the inverter, through its stick ----------
+@@ -46,12 +46,12 @@ export function decode(kind, regs) {
+ }
+ async function readStick(l) {
+   if (!l.kind) {
+-    const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, groups: [[0, 23]] }), a = regs['0'];
++    const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, near: !!l.near, groups: [[0, 23]] }), a = regs['0'];
+     if (!a) throw new Error('NO_TYPE');
+     l.kind = KIND(a[0]); if (!l.kind) throw new Error(`TYPE ${a[0]}`);
+     l.rated = Math.round((l.kind === 'p1' ? a[16] + a[17] * 65536 : a[20] + a[21] * 65536) / 10); if (!(l.rated >= 300 && l.rated <= 130000) || l.kind === 'string' || l.kind === 'micro') l.rated = 0;
+   }
+-  const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, groups: GROUPS[l.kind] });
++  const { regs } = await Stick.read({ ip: l.ip, serial: l.serial, near: !!l.near, groups: GROUPS[l.kind] });
+   if (GROUPS[l.kind].some(([g, n]) => g !== 0x2D7 && !regs[g])) throw new Error('VALUES');
+   return { ...decode(l.kind, regs), at: Date.now(), via: 'local' };
+ }
+@@ -132,14 +132,40 @@ function keep(r) {
+   const c = app.store.get('solarCurve', null), cur = c && c.day === dayKey(r.at) ? c : { day: dayKey(r.at), pts: [] }, last = cur.pts[cur.pts.length - 1];
+   if (!last || r.at - last[0] >= 4 * MIN) { cur.pts.push([r.at, r.pv, r.load, r.soc]); app.store.set('solarCurve', cur); }
+ }
+-const why = (e) => { const m = e && e.message || String(e); return /NO_WIFI/.test(m) ? 'Telefonul nu e pe Wi-Fi.' : /timed? ?out|Unreachable|refused|EHOST|ENET|ConnectException|SocketTimeout|NoRoute/i.test(m) ? 'Invertorul nu răspunde.' : /TYPE|VALUES/.test(m) ? 'Invertorul răspunde, dar nu îi cunosc modelul.' : /unable to resolve|network|failed to fetch/i.test(m) ? 'Fără internet.' : m; };
++const why = (e) => { const m = e && e.message || String(e); return /NO_WIFI/.test(m) ? 'Telefonul nu e pe Wi-Fi.' : /NO_STICK/.test(m) ? 'Nu mai sunt legat la stick.' : /timed? ?out|Unreachable|refused|EHOST|ENET|ConnectException|SocketTimeout|NoRoute/i.test(m) ? 'Invertorul nu răspunde.' : /TYPE|VALUES/.test(m) ? 'Invertorul răspunde, dar nu îi cunosc modelul.' : /unable to resolve|network|failed to fetch/i.test(m) ? 'Fără internet.' : m; };
++// The router gives the stick another address now and then, and a stick first met through its own Wi-Fi has none yet: looked for by its number.
++async function seek(serial, was) {
++  if (Date.now() - V.seekAt < 10 * MIN) return '';
++  V.seekAt = Date.now();
++  const s = ((await Stick.find()).sticks || []).find((x) => x.serial === serial);
++  return s && s.ip !== was ? s.ip : '';
++}
++// Next to the inverter, on the stick's own Wi-Fi.
++async function joinStick(a) {
++  const { ips } = await Stick.join({ serial: a.serial, pass: a.pass }); let last;
++  for (const ip of ips) {
++    const l = { ip, serial: a.serial, near: true, kind: a.kind, rated: a.rated };
++    try { const r = await readStick(l); V.near = l; V.find = null; V.err = ''; put({ ...cfg(), ap: { serial: a.serial, pass: a.pass, kind: l.kind, rated: l.rated } }); keep(r); return; } catch (e) { last = e; }
++  }
++  throw Object.assign(last || new Error('timeout'), { joined: true });
++}
++const whyNear = (e) => { const m = e && e.message || String(e); return e && e.joined ? (/TYPE/.test(m) ? `M-am legat la stick, dar nu cunosc modelul invertorului (${m}).` : `M-am legat la Wi-Fi-ul stickului, dar el nu se lasă citit direct. Trimite-mi o poză cu mesajul acesta: ${m}`) : /OLD_ANDROID/.test(m) ? 'Merge doar pe telefoane cu Android 10 sau mai nou.' : /ARGS/.test(m) ? 'Parola are cel puțin 8 semne.' : 'Nu m-am putut lega la Wi-Fi-ul stickului. Stai lângă el și verifică parola de pe etichetă.'; };
+ export async function read(force) {
+   const c = cfg(); if (V.busy || !linked()) return;
+   V.busy = true;
+   try {
+     let bad = '';
+-    if (c.local && app.isNative() && (force || Date.now() - V.localBad > 2 * MIN)) {
+-      try { const l = { ...c.local }, r = await readStick(l); if (l.kind !== c.local.kind) put({ ...cfg(), local: l }); keep(r); V.localBad = 0; } catch (e) { V.localBad = Date.now(); bad = why(e); }
++    if (V.near) {
++      try { keep(await readStick(V.near)); V.nearBad = 0; V.busy = false; return show(); } catch (e) { V.nearBad = (V.nearBad || 0) + 1; if (V.nearBad > 2 || /NO_STICK/.test(e.message || '')) { V.near = null; V.nearBad = 0; } bad = why(e); }
++    }
++    if (c.ap && !c.local && !V.near && app.isNative()) {
++      try { const ip = await seek(c.ap.serial); if (ip) { const l = { ip, serial: c.ap.serial, kind: c.ap.kind, rated: c.ap.rated }, r = await readStick(l); put({ ...cfg(), local: l }); keep(r); } else bad = 'Îl văd doar lângă invertor, direct prin stick.'; } catch (e) { bad = 'Îl văd doar lângă invertor, direct prin stick.'; }
++    }
++    if (c.local && !V.near && app.isNative() && (force || Date.now() - V.localBad > 2 * MIN)) {
++      try { const l = { ...c.local }, r = await readStick(l); if (l.kind !== c.local.kind) put({ ...cfg(), local: l }); keep(r); V.localBad = 0; } catch (e) {
++        V.localBad = Date.now(); bad = why(e);
++        try { const ip = /NO_WIFI/.test(e.message || '') ? '' : await seek(c.local.serial, c.local.ip); if (ip) { const l = { ...c.local, ip }; keep(await readStick(l)); put({ ...cfg(), local: l }); V.localBad = 0; bad = ''; } } catch { /* next time */ }
++      }
+     }
+     if (c.cloud && (!c.local || V.localBad || !app.isNative()) && (force || Date.now() - V.cloudAt > 3 * MIN)) {
+       V.cloudAt = Date.now();
+@@ -297,14 +323,14 @@ function advice(r) {
+ // ---------- pages ----------
+ function linkCard() {
+   const c = cfg(), row = (act, ic, b, em, cls = '') => `<button class="nav1" data-act="${act}"><i>${I(P[ic])}</i><span><b>${b}</b><em class="${cls}">${em}</em></span>${I(P.right)}</button>`;
+-  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 's-bad' : '') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
++  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 's-bad' : '') : ''}${app.isNative() ? row('s:near', 'wifi', 'Direct la stick, lângă invertor', V.joining ? 'mă leg…' : V.near ? 'legat acum' : c.ap ? 'apasă când ești lângă el' : 'când Wi-Fi-ul vilei ajunge slab la el') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
+ }
+-const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. Telefonul trebuie să fie pe același Wi-Fi cu el. Dacă tot nu apare, scrie datele de pe stick.</p><button class="ghost wide" data-act="s:hand">Le scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
++const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. De obicei Wi-Fi-ul vilei ajunge prea slab la el. Mergi lângă invertor și leagă-te direct la stick.</p><button class="ghost wide" data-act="s:hand">Știu adresa, o scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
+ export function view() {
+   const page = (x) => `<section class="screen">${app.head('Panouri solare', linked() ? `<button class="chipbtn soft" data-act="s:now" aria-label="Actualizează"><span>${V.busy ? 'se citește' : V.r ? ago(V.r.at) : 'citește'}</span></button>` : '')}${x}</section>`;
+   if (!linked()) return page(`
+     ${demo()}<p class="s-lead">Leagă invertorul Deye și vezi aici curentul tău, în timp real.</p>
+-    ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button></div>` : ''}
++    ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button><button class="ghost wide" data-act="s:near">Direct la stick, lângă invertor</button></div>` : ''}
+     <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Solarman Smart sau Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul</button></div>`);
+   const r = V.r, err = V.err ? `<p class="zlost">${app.esc(V.err)}${r ? ` Arăt ce știam ${ago(r.at)}.` : ''}</p>` : '';
+   if (!r) return page(`${err || '<div class="card soft"><p class="muted">Citesc invertorul…</p></div>'}${found()}${linkCard()}`);
+@@ -332,6 +358,7 @@ function gone(r) {
+     if (n) return box('Vila pare fără internet', `Ultima veste de la invertor: ${t}. Nici termostatele nu mai trimit nimic, deci cel mai probabil a căzut internetul sau curentul la vilă.`);
+     return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă merge internetul la vilă. ${stick}`);
+   }
++  if (cfg().ap && !cfg().local) return box('Nu sunt lângă invertor', `Ultima citire: ${t}. Direct prin stick îl văd doar de aproape. Ca să îl văd din toată vila, pune un router mai aproape de el; îl găsesc singur după aceea.`);
+   return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul, mai jos.'}`);
+ }
+ // What feeds the house most now: the widget is lit in its colour.
+@@ -365,21 +392,38 @@ function openCloud() {
+ }
+ $sheet.addEventListener('change', (ev) => { if (ev.target.name !== 'kind') return; document.getElementById('ssteps').innerHTML = steps(ev.target.value); document.getElementById('sregion').hidden = ev.target.value !== 'deye'; });
+ $sheet.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-scopy]'); if (!b) return; ev.preventDefault(); try { await Clipboard.write({ string: ASK }); b.textContent = 'Copiat'; } catch { b.outerHTML = `<textarea readonly rows="6">${ASK}</textarea>`; } });
+-const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Stickul Wi-Fi are numărul lui, pe eticheta lui sau în Solarman, la Colector („Embedded Device SN”). Nu e numărul invertorului, deși seamănă. Adresa o vezi în aplicația routerului.</p>${fld('serial', 'Numărul stickului', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, de exemplu 192.168.1.50', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
++const openNear = (err = '') => {
++  const c = cfg(), a = c.ap || c.local || {};
++  sheet('snear', 'Direct la stick', `<p class="muted">Stai lângă invertor. Stickul Wi-Fi de sub el are o etichetă cu două rânduri: SN și PWD. Telefonul o să te întrebe dacă te legi la „AP_…”: apasă Conectare. Rămâi și pe Wi-Fi-ul tău.</p>${fld('serial', 'SN (10 cifre)', a.serial || '', 'inputmode="numeric"')}${fld('pass', 'PWD', a.pass || '', 'autocapitalize="none" autocomplete="off" spellcheck="false"')}<p class="error" id="serr" ${err ? '' : 'hidden'}>${app.esc(err)}</p>`, 'Leagă', c.ap ? '<button type="button" class="ghost" data-act="v:close" data-sdrop="ap">Uită stickul</button>' : '');
++};
++async function goNear() {
++  const a = cfg().ap; if (V.joining) return; if (!a) { openNear(); return; }
++  V.joining = true; app.render(true);
++  try { await joinStick(a); app.toast('Legat la stick. Citesc direct din invertor.'); } catch (e) { openNear(whyNear(e)); } finally { V.joining = false; app.render(); }
++}
++const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Stickul Wi-Fi are numărul lui, pe eticheta lui sau în Solarman, la Colector („Embedded Device SN”). Nu e numărul invertorului, deși seamănă. Adresa o vezi în aplicația routerului; dacă o lași goală, o caut eu.</p>${fld('serial', 'Numărul stickului', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, dacă o știi', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
+ const openPrice = () => { const p = cfg().price || {}, v = (x) => (x ? String(x).replace('.', ',') : ''); sheet('sprice', 'Prețul curentului', `<p class="muted">Din factură, în lei pentru 1 kWh, cu tot cu taxe.</p><div class="two">${fld('buy', 'Cumperi cu', v(p.buy), 'inputmode="decimal"')}${fld('sell', 'Vinzi cu', v(p.sell), 'inputmode="decimal"')}</div>`, 'Salvează'); };
+ $sheet.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sdrop]'); if (b) { const c = cfg(); delete c[b.dataset.sdrop]; put(c); V.err = ''; setTimeout(() => app.render()); } }, true);
+ const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+ document.addEventListener('submit', async (ev) => {
+-  const f = ev.target; if (!['scloud', 'shand', 'sprice'].includes(f.id)) return;
++  const f = ev.target; if (!['scloud', 'shand', 'snear', 'sprice'].includes(f.id)) return;
+   ev.preventDefault();
+   const v = Object.fromEntries([...f.querySelectorAll('[name]')].map((x) => [x.name, x.name === 'pass' ? x.value : x.value.trim()])), btn = f.querySelector('.primary'), bad = (t) => { const e = f.querySelector('#serr'); e.textContent = t; e.hidden = false; btn.disabled = false; btn.textContent = 'Leagă'; e.scrollIntoView({ block: 'center' }); };
+   if (f.id === 'sprice') { const n = (s) => { const x = Number(String(s).replace(',', '.')); return x > 0 && x < 100 ? x : 0; }; put({ ...cfg(), price: { buy: n(v.buy), sell: n(v.sell) } }); app.closeSheet(); app.render(); return; }
++  if (f.id === 'snear') {
++    if (!/^\d{8,10}$/.test(v.serial)) return bad('SN are 10 cifre.');
++    btn.disabled = true; btn.textContent = 'Apasă Conectare în fereastra telefonului…'; V.joining = true;
++    try { await joinStick({ serial: v.serial, pass: v.pass.trim() }); app.closeSheet(); app.render(); app.toast('Legat la stick. Citesc direct din invertor.'); } catch (e) { bad(whyNear(e)); } finally { V.joining = false; }
++    return;
++  }
+   if (f.id === 'shand') {
+     if (!/^\d{8,10}$/.test(v.serial)) return bad('Numărul de serie are 10 cifre.');
+-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v.ip)) return bad('Adresa arată ca 192.168.1.50.');
++    if (v.ip && !/^\d{1,3}(\.\d{1,3}){3}$/.test(v.ip)) return bad('Adresa arată ca 192.168.1.50.');
+     btn.disabled = true; btn.textContent = 'Încerc…';
++    if (!v.ip) try { V.seekAt = 0; v.ip = await seek(v.serial); } catch { /* said below */ }
++    if (!v.ip) return bad('Nu îl găsesc în rețea. Încearcă „Direct la stick”, lângă invertor.');
+     const l = { ip: v.ip, serial: v.serial };
+-    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { const m = why(e); bad(/nu răspunde/.test(m) ? 'Nu răspunde nimic. Vezi dacă telefonul e pe Wi-Fi-ul vilei și dacă numărul e al stickului, nu al invertorului.' : m); }
++    try { const r = await readStick(l); put({ ...cfg(), local: l }); V.find = null; V.localBad = 0; keep(r); app.closeSheet(); app.render(); app.toast('Legat. Citesc direct din invertor.'); } catch (e) { const m = why(e); bad(/nu răspunde/.test(m) ? /^10\.10\.100\./.test(v.ip) ? 'Telefonul nu mai e pe Wi-Fi-ul stickului. Închide și apasă „Direct la stick, lângă invertor”.' : 'Nu răspunde nimic. Vezi dacă telefonul e pe Wi-Fi-ul vilei și dacă numărul e al stickului, nu al invertorului.' : m); }
+     return;
+   }
+   const old = cfg().cloud || {};
+@@ -411,6 +455,7 @@ export function click(act, el) {
+   if (!act.startsWith('s:')) return false;
+   if (act === 's:find') find();
+   else if (act === 's:hand') openHand();
++  else if (act === 's:near') goNear();
+   else if (act === 's:cloud') openCloud();
+   else if (act === 's:price') openPrice();
+   else if (act === 's:demo') { V.demo = !V.demo; V.step = 0; if (V.demo) roll(DEMO[0]); app.render(); }
 -- 
 2.43.0
 
