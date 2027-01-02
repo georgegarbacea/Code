@@ -1,7 +1,8 @@
 // Solar panels (Deye inverter): what they make now, where it goes, by day, week, month and year.
-// Two ways to read them: the inverter's Wi-Fi stick, when the phone is at the house (no account), and Deye Cloud's official API, from anywhere.
+// Two ways to read them: the inverter's Wi-Fi stick, when the phone is at the house (no account), and the official API of Solarman or Deye Cloud, from anywhere.
 // Both only read. The account (a hash of the password, never the password) and the numbers stay on this phone.
 import { registerPlugin, CapacitorHttp } from '@capacitor/core';
+import { Clipboard } from '@capacitor/clipboard';
 import * as Art from './solar-art.js';
 
 const Stick = registerPlugin('GeovilaSolar');
@@ -55,10 +56,15 @@ async function readStick(l) {
   return { ...decode(l.kind, regs), at: Date.now(), via: 'local' };
 }
 
-// ---------- Deye Cloud (developer.deyecloud.com) ----------
-const HOST = { eu: 'https://eu1-developer.deyecloud.com/v1.0', us: 'https://us1-developer.deyecloud.com/v1.0' };
+// ---------- the account: Solarman Smart (globalapi.solarmanpv.com) or Deye Cloud (developer.deyecloud.com) ----------
+// The two speak almost the same language: this is where they differ.
+const CLOUD = {
+  solarman: { name: 'Solarman Smart', url: () => 'https://globalapi.solarmanpv.com', token: '/account/v1.0/token', list: '/station/v1.0/list', now: '/station/v1.0/realTime', past: '/station/v1.0/history', ask: (g, from, to) => ({ timeType: g, startTime: from, endTime: to || from }) },
+  deye: { name: 'Deye Cloud', url: (c) => `https://${c.region === 'us' ? 'us1' : 'eu1'}-developer.deyecloud.com/v1.0`, token: '/account/token', list: '/station/list', now: '/station/latest', past: '/station/history', ask: (g, from, to) => ({ granularity: g, startAt: from, ...(to ? { endAt: to } : {}) }) },
+};
+const cloudOf = (c) => CLOUD[c.kind] || CLOUD.deye;
 async function post(c, path, data, auth) {
-  const res = await CapacitorHttp.request({ url: HOST[c.region] + path, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(auth ? { Authorization: `bearer ${c.token}` } : {}) }, data, connectTimeout: 15000, readTimeout: 25000 });
+  const res = await CapacitorHttp.request({ url: cloudOf(c).url(c) + path, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(auth ? { Authorization: `bearer ${c.token}` } : {}) }, data, connectTimeout: 15000, readTimeout: 25000 });
   let d = res.data; if (typeof d === 'string') try { d = JSON.parse(d); } catch { d = {}; }
   if (res.status === 401 || res.status < 300 && d && d.success === false && /token|auth/i.test(d.msg || '')) throw Object.assign(new Error(d && d.msg || 'token'), { auth: true });
   if (res.status >= 300 || !d || d.success === false) throw new Error(d && d.msg || `HTTP ${res.status}`);
@@ -66,9 +72,9 @@ async function post(c, path, data, auth) {
 }
 async function signIn(c) {
   const who = c.user.includes('@') ? { email: c.user } : { username: c.user };
-  const d = await post(c, `/account/token?appId=${encodeURIComponent(c.id)}`, { appSecret: c.secret, ...who, password: c.hash });
-  if (!d.accessToken) throw new Error(d.msg || 'token');
-  c.token = d.accessToken;
+  const d = await post(c, `${cloudOf(c).token}?appId=${encodeURIComponent(c.id)}&language=en`, { appSecret: c.secret, ...who, password: c.hash });
+  c.token = d.accessToken || d.access_token;
+  if (!c.token) throw new Error(d.msg || 'token');
 }
 async function call(path, data) {
   const all = cfg(), c = all.cloud;
@@ -80,21 +86,24 @@ async function call(path, data) {
   }
 }
 const n0 = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+// One signed number for the grid, whose sign is not the same everywhere: the one that adds up with the house is right.
+const wire = (w, own, load) => (load == null ? w : Math.abs(own + w - load) <= Math.abs(own - w - load) ? w : -w);
 async function readCloud() {
-  const d = await call('/station/latest', { stationId: cfg().cloud.station.id }), a = (v) => Math.abs(n0(v) || 0);
-  const pv = n0(d.generationPower) || 0, soc = n0(d.batterySOC), has = (...k) => k.some((x) => n0(d[x]) != null);
+  const d = await call(cloudOf(cfg().cloud).now, { stationId: cfg().cloud.station.id }), a = (v) => Math.abs(n0(v) || 0);
+  const pv = n0(d.generationPower) || 0, soc = n0(d.batterySOC ?? d.batterySoc), load = n0(d.consumptionPower ?? d.usePower), has = (...k) => k.some((x) => n0(d[x]) != null);
   const batt = a(d.dischargePower) || a(d.chargePower) ? a(d.dischargePower) - a(d.chargePower) : has('batteryPower', 'chargePower', 'dischargePower') && soc != null ? n0(d.batteryPower) || 0 : null;
-  const grid = a(d.purchasePower) || a(d.gridPower) ? a(d.purchasePower) - a(d.gridPower) : has('wirePower', 'purchasePower', 'gridPower') ? n0(d.wirePower) || 0 : null;
+  const grid = a(d.purchasePower) || a(d.gridPower) ? a(d.purchasePower) - a(d.gridPower) : has('wirePower', 'purchasePower', 'gridPower') ? wire(n0(d.wirePower) || 0, pv + (batt || 0), load) : null;
   const t = n0(d.lastUpdateTime), old = V.r && V.r.day && dayKey(V.r.at) === dayKey(Date.now()) ? V.r : {};
-  return { pv, batt, grid, soc, load: n0(d.consumptionPower) ?? (grid == null ? null : Math.max(0, pv + (batt || 0) + grid)), day: old.day || null, total: old.total || null, at: t ? (t > 1e12 ? t : t * 1000) : Date.now(), via: 'cloud' };
+  return { pv, batt, grid, soc, load: load ?? (grid == null ? null : Math.max(0, pv + (batt || 0) + grid)), day: old.day || null, total: old.total || null, at: t ? (t > 1e12 ? t : t * 1000) : Date.now(), via: 'cloud' };
 }
-const when = (x) => { const v = x.timeStamp ?? x.timestamp ?? x.time ?? x.collectionTime ?? x.date; if (v == null) return null; const n = Number(v); if (Number.isFinite(n) && n > 1e8) return n > 1e12 ? n : n * 1000; const t = Date.parse(String(v).replace(/\//g, '-').replace(' ', 'T')); return Number.isNaN(t) ? null : t; };
-const six = (x) => [n0(x.generationValue), n0(x.consumptionValue), n0(x.purchaseValue), n0(x.gridValue), n0(x.chargeValue), n0(x.dischargeValue)];
-// Days, months and today's curve. Deye answers nothing when the end date is in a month that has not begun, so the last day of a month asks up to today.
+const when = (x) => { const v = x.timeStamp ?? x.dateTime ?? x.timestamp ?? x.time ?? x.collectionTime ?? x.date; if (v == null) return null; const n = Number(v); if (Number.isFinite(n) && n > 1e8) return n > 1e12 ? n : n * 1000; const t = Date.parse(String(v).replace(/\//g, '-').replace(' ', 'T')); return Number.isNaN(t) ? null : t; };
+const six = (x) => [n0(x.generationValue), n0(x.consumptionValue ?? x.useValue), n0(x.purchaseValue ?? x.buyValue), n0(x.gridValue), n0(x.chargeValue), n0(x.dischargeValue)];
+// Days, months and today's curve. Solarman counts the last day too; Deye does not, and answers nothing when that day is in a month that has not begun.
 async function history() {
-  const id = cfg().cloud.station.id, now = new Date(), day = (k) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), next = day(1).getMonth() === now.getMonth() ? day(1) : day(0), ask = (g, from, to) => call('/station/history', { stationId: id, granularity: g, startAt: from, ...(to ? { endAt: to } : {}) }).then((r) => r.stationDataItems || []);
+  const c = cfg().cloud, api = cloudOf(c), id = c.station.id, now = new Date(), day = (k) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), incl = c.kind === 'solarman', next = !incl && day(1).getMonth() === now.getMonth() ? day(1) : day(0);
+  const ask = (g, from, to) => call(api.past, { stationId: id, ...api.ask(g, from, to) }).then((r) => r.stationDataItems || []);
   const days = app.store.get('solarDays', {}), months = app.store.get('solarMonths', {});
-  const parts = [[day(-29), next], [day(-59), day(-29)]];
+  const parts = [[day(-29), next], [day(-59), day(incl ? -30 : -29)]];
   for (const [a, b] of V.histAt ? parts.slice(0, 1) : parts) try {
     const l = await ask(2, iso(+a), iso(+b)), plain = l.every((x) => !x.day && when(x) == null);
     l.forEach((x, i) => { const k = x.year && x.month && x.day ? key3(x.year, x.month, x.day) : when(x) != null ? iso(when(x)) : plain ? iso(+new Date(a.getFullYear(), a.getMonth(), a.getDate() + i)) : ''; const v = six(x); if (k && v.some((y) => y != null)) days[k] = v; });
@@ -106,7 +115,7 @@ async function history() {
   app.store.set('solarDays', days); app.store.set('solarMonths', months);
   const t = days[iso(+now)]; if (t && V.r && V.r.via === 'cloud') { V.r.day = t; app.store.set('solarNow', V.r); }
   try {
-    const pts = (await ask(1, iso(+now))).map((x) => [when(x), n0(x.generationPower), n0(x.consumptionPower), n0(x.batterySOC)]).filter((p) => p[0] && p[1] != null && dayKey(p[0]) === dayKey(+now)).sort((a, b) => a[0] - b[0]);
+    const pts = (await ask(1, iso(+now))).map((x) => [when(x), n0(x.generationPower), n0(x.consumptionPower ?? x.usePower), n0(x.batterySOC ?? x.batterySoc)]).filter((p) => p[0] && p[1] != null && dayKey(p[0]) === dayKey(+now)).sort((a, b) => a[0] - b[0]);
     if (pts.length > 2) app.store.set('solarCurve', { day: dayKey(+now), pts });
   } catch { /* today's curve then comes only from what the phone has seen */ }
   V.histAt = Date.now();
@@ -117,7 +126,7 @@ const iso = (t) => { const d = new Date(t); return key3(d.getFullYear(), d.getMo
 const key3 = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const dayKey = (t) => iso(t);
 function keep(r) {
-  V.r = r; V.err = ''; app.store.set('solarNow', r);
+  V.r = r; V.err = ''; app.store.set('solarNow', r); if (!late(r)) roll(r);
   if (r.via === 'local' && r.day) { const d = app.store.get('solarDays', {}), old = d[iso(r.at)]; if (!old || r.day[0] >= (old[0] || 0)) { d[iso(r.at)] = r.day; app.store.set('solarDays', d); } }
   if (dayKey(r.at) !== dayKey(Date.now())) return;
   const c = app.store.get('solarCurve', null), cur = c && c.day === dayKey(r.at) ? c : { day: dayKey(r.at), pts: [] }, last = cur.pts[cur.pts.length - 1];
@@ -132,7 +141,7 @@ export async function read(force) {
     if (c.local && app.isNative() && (force || Date.now() - V.localBad > 2 * MIN)) {
       try { const l = { ...c.local }, r = await readStick(l); if (l.kind !== c.local.kind) put({ ...cfg(), local: l }); keep(r); V.localBad = 0; } catch (e) { V.localBad = Date.now(); bad = why(e); }
     }
-    if (c.cloud && (!c.local || V.localBad || !app.isNative()) && (force || Date.now() - V.cloudAt > MIN)) {
+    if (c.cloud && (!c.local || V.localBad || !app.isNative()) && (force || Date.now() - V.cloudAt > 3 * MIN)) {
       V.cloudAt = Date.now();
       try { keep(await readCloud()); } catch (e) { bad = why(e); }
     }
@@ -144,7 +153,7 @@ export async function read(force) {
 const show = () => { if (['solar', 'home'].includes(app.state.view) && !document.body.classList.contains('locked')) app.render(); };
 let turn = 0;
 setInterval(() => { turn++; if (!app || document.hidden || !linked()) return; if (app.state.view === 'solar' || app.state.view === 'home' && turn % 3 === 0) read(); }, 10000);
-export function opened() { V.sel = null; if (V.find !== 'busy') V.find = null; read(true); loadSun(); }
+export function opened() { V.sel = null; V.demo = false; V.step = 0; seen = {}; roll(linked() && V.r ? V.r : DEMO[0]); if (V.find !== 'busy') V.find = null; read(true); loadSun(); }
 
 // The sun of the last two weeks and of the next days; with what the panels made, it says what tomorrow should bring.
 async function loadSun() {
@@ -180,24 +189,56 @@ const ago = (t) => { const m = Math.round((Date.now() - t) / MIN); return m < 1 
 const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const P = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/>', home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 18l-6-6 6-6"/>', wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.500 16.200a4 4 0 0 1 5 0M12 19.500h.01"/>', cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.600-9A6 6 0 0 1 18 10.500a4 4 0 0 1-.500 8z"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M9 10h4.500a1.800 1.800 0 0 1 0 3.500H9"/>' };
 export const icon = () => I(P.sun);
-const COL = { pv: '#FFC94D', load: '#5AB0FF', batt: '#6EE7B7', grid: '#C4A5FF' };
+const COL = { pv: '#3FDC86', load: '#F472B6', batt: '#5AB0FF', grid: '#FFC53D' }; // green: sun, yellow: grid, blue: battery, pink: what the house takes
 
 // ---------- the picture of now: the house, the battery and the grid around the inverter, and what flows between them ----------
 const LATE = 40 * MIN;                                             // the cloud is refreshed every few minutes: older than this, the inverter has stopped sending
 const late = (r) => Date.now() - r.at > LATE;
 function flow(r, old) {
   const f = old ? { pv: 0, batt: r.batt == null ? null : 0, grid: 0, load: 0 } : { pv: r.pv, batt: r.batt, grid: r.grid, load: r.load == null ? null : -r.load }, on = (k) => Math.abs(f[k] || 0) > ON;
-  const way = { pv: 'M170 124V160', batt: 'M58 234V226Q58 210 74 210H138', load: 'M202 210H266Q282 210 282 226V242', grid: 'M170 244V286' }, turned = { pv: f.pv < 0, batt: f.batt < 0, load: false, grid: f.grid > 0 };
-  const lines = Object.keys(way).filter((k) => f[k] != null).map((k) => `<path d="${way[k]}" fill="none" stroke="#2B3853" stroke-width="7" stroke-linecap="round"/>${on(k) ? `<path d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="7" stroke-linecap="round" opacity=".22"/><path class="s-run${turned[k] ? ' back' : ''}" style="animation-duration:${Math.max(0.55, 2.2 - Math.abs(f[k]) / 2500).toFixed(2)}s" d="${way[k]}" fill="none" stroke="${COL[k]}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 13.900"/>` : ''}`).join('');
-  const put3 = (x, y, art, off) => `<g transform="translate(${x} ${y})" ${off ? 'opacity=".72"' : ''}>${art}</g>`, edge = (k) => (on(k) ? COL[k] : '');
-  const say = (x, y, k, name, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="16" font-weight="800" fill="${on(k) ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f[k])}</text><text x="${x}" y="${y + 16}" text-anchor="${a}" font-size="12" fill="#B4BFCE">${name}</text>`;
+  // each cable from where the energy comes to where it goes, lit in the colour of its source
+  const mix = blend(f), sunGrid = f.grid > ON && -f.batt > f.pv ? [COL.pv, COL.grid].slice(f.pv > ON ? 0 : 1) : [COL.pv];
+  const light = { pv: [COL.pv], batt: f.batt > 0 ? [COL.batt] : sunGrid, grid: [f.grid > 0 ? COL.grid : f.pv > ON ? COL.pv : COL.batt], load: mix };
+  const way = { pv: 'M170 124V176', batt: f.batt < 0 ? 'M138 226H74Q58 226 58 242V250' : 'M58 250V242Q58 226 74 226H138', load: 'M202 226H266Q282 226 282 242V258', grid: f.grid > 0 ? 'M170 306V260' : 'M170 260V306' };
+  const lines = Object.keys(way).filter((k) => f[k] != null).map((k) => `<path d="${way[k]}" fill="none" stroke="#2B3853" stroke-width="9" stroke-linecap="round"/>${on(k) ? `<path d="${way[k]}" fill="none" stroke="${light[k][0]}" stroke-width="9" stroke-linecap="round" opacity=".18"/>${Art.run(way[k], light[k], f[k])}` : ''}`).join('');
+  const put3 = (x, y, art, off) => `<g transform="translate(${x} ${y})" ${off ? 'opacity=".72"' : ''}>${art}</g>`, edge = (k) => (on(k) ? light[k][0] : '');
+  const say = (x, y, k, name, a = 'middle') => `<text data-n="${k}" x="${x}" y="${y}" text-anchor="${a}" font-size="16" font-weight="800" fill="${on(k) ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f[k])}</text><text x="${x}" y="${y + 16}" text-anchor="${a}" font-size="12" fill="#B4BFCE">${name}</text>`;
   const sunny = !old && r.pv > ON, pct = r.soc == null || old ? '' : `${Math.round(r.soc)}%`;
-  return `<svg class="s-pic" viewBox="0 0 340 420" width="100%" role="img" aria-label="${app.esc(old ? 'Fără date noi' : sentence(r))}">${Art.defs}${sunny ? Art.sun(74, 50) : old ? '' : Art.moon(70, 46)}${lines}
-    ${put3(170, 78, Art.tile(37, edge('pv')) + Art.panel(sunny), old)}${put3(170, 218, Art.tile(20, old ? '' : '#5B6C8C') + Art.inverter(!old))}
-    ${f.batt == null ? '' : put3(58, 310, Art.tile(25, edge('batt')) + Art.battery(old ? null : r.soc, f.batt), old)}${f.load == null ? '' : put3(282, 310, Art.tile(30, edge('load')) + Art.house(on('load')), old)}${f.grid == null ? '' : put3(170, 374, Art.tile(19, edge('grid')) + `<g transform="scale(.88)">${Art.pylon(on('grid'))}</g>`, old)}
-    ${say(252, 66, 'pv', 'Panouri', 'start')}${f.batt == null ? '' : say(58, 364, 'batt', pct ? `${pct}${on('batt') ? f.batt > 0 ? ', se descarcă' : ', se încarcă' : ' baterie'}` : 'Baterie')}${f.load == null ? '' : say(282, 364, 'load', 'Casa')}
-    ${f.grid == null ? '' : `<text x="170" y="412" text-anchor="middle" font-size="12" fill="#B4BFCE"><tspan font-size="16" font-weight="800" fill="${on('grid') ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f.grid)}</tspan> ${on('grid') ? f.grid > 0 ? 'iei din rețea' : 'dai în rețea' : 'Rețea'}</text>`}</svg>`;
+  return `<svg class="s-pic" viewBox="0 0 340 440" width="100%" role="img" aria-label="${app.esc(old ? 'Fără date noi' : sentence(r))}">${Art.defs}${sunny ? Art.sun(74, 50) : old ? '' : Art.moon(70, 46)}${lines}
+    ${put3(170, 78, Art.tile(37, edge('pv')) + Art.panel(sunny, sunny), old)}${sunny ? Art.beams(r.pv) : ''}${put3(170, 234, Art.tile(20, old ? '' : '#5B6C8C') + Art.inverter(!old))}
+    ${f.batt == null ? '' : put3(58, 326, Art.tile(25, edge('batt')) + Art.battery(old ? null : r.soc, on('batt') ? f.batt : 0), old)}${f.load == null ? '' : put3(282, 326, Art.tile(30, edge('load')) + Art.house(on('load')), old)}${f.grid == null ? '' : put3(170, 394, Art.tile(19, edge('grid')) + `<g transform="scale(.88)">${Art.pylon(on('grid'), on('grid') ? f.grid : 0, light.grid[0])}</g>`, old)}
+    ${say(252, 66, 'pv', 'Panouri', 'start')}${f.batt == null ? '' : say(58, 380, 'batt', pct ? `${pct}${on('batt') ? f.batt > 0 ? ', se descarcă' : ', se încarcă' : ' baterie'}` : 'Baterie')}${f.load == null ? '' : say(282, 380, 'load', 'Casa')}
+    ${f.grid == null ? '' : `<text x="170" y="432" text-anchor="middle" font-size="12" fill="#B4BFCE"><tspan data-n="grid" font-size="16" font-weight="800" fill="${on('grid') ? '#FFFFFF' : '#9AA8BF'}">${old ? '–' : kw(f.grid)}</tspan> ${on('grid') ? f.grid > 0 ? 'iei din rețea' : 'dai în rețea' : 'Rețea'}</text>`}</svg>`;
 }
+// Four lights in a row for the house, shared between sun, battery and grid as they feed it now.
+function blend(f) {
+  const s = [['pv', Math.max(0, f.pv || 0)], ['batt', Math.max(0, f.batt || 0)], ['grid', Math.max(0, f.grid || 0)]].filter((x) => x[1] > ON), sum = s.reduce((a, x) => a + x[1], 0);
+  if (!s.length) return [COL.load];
+  if (s.length === 1) return [COL[s[0][0]]];
+  const out = []; let err = s.map(() => 0);
+  for (let i = 0; i < 4; i++) { err = err.map((e, j) => e + s[j][1] / sum); const j = i < s.length && err.every((e) => e < 0.9) ? i : err.indexOf(Math.max(...err)); err[j] -= 1; out.push(COL[s[j][0]]); }
+  return out;
+}
+const key = (r) => `<p class="s-key">${[['pv', 'din panouri'], r.batt == null ? 0 : ['batt', 'din baterie'], r.grid == null ? 0 : ['grid', 'din rețea']].filter(Boolean).map(([k, l]) => `<span><i style="background:${COL[k]}"></i>${l}</span>`).join('')}</p>`;
+// Every redraw of the page starts its animations again: tied to one clock, the light goes on from where it was.
+document.addEventListener('animationstart', (e) => { if (/^s[A-Z]/.test(e.animationName)) for (const a of e.target.getAnimations()) a.startTime = 0; });
+// The numbers glide from the old reading to the new one.
+let seen = {}, rolling = 0;
+function roll(r) {
+  const from = { ...seen }, t0 = performance.now(), id = ++rolling;
+  const step = (t) => {
+    if (id !== rolling) return;
+    const k = Math.min(1, Math.max(0, (t - t0) / 1100)), e = 1 - (1 - k) ** 3;
+    for (const n of ['pv', 'batt', 'grid', 'load']) { if (r[n] == null) continue; seen[n] = (from[n] || 0) + (r[n] - (from[n] || 0)) * e; for (const el of document.querySelectorAll(`[data-n="${n}"]`)) if (el.textContent !== '–') el.textContent = kw(seen[n]); }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// An example, always said to be one: for the page without an inverter, or with one that is silent.
+const DEMO = [{ pv: 4200, batt: -1600, grid: -900, soc: 62, load: 1700 }, { pv: 900, batt: 700, grid: 600, soc: 71, load: 2200 }, { pv: 0, batt: 0, grid: 1450, soc: 20, load: 1450 }, { pv: 0, batt: 1300, grid: 0, soc: 48, load: 1300 }];
+const demoOn = () => app.state.view === 'solar' && (!linked() || V.demo && V.r && late(V.r));
+function demo() { const r = { ...DEMO[(V.step || 0) % DEMO.length], at: Date.now() }; return `<div class="card soft s-flow"><span class="s-ex">Exemplu, nu cifrele tale</span><p class="s-say">${sentence(r)}</p>${flow(r)}${key(r)}</div>`; }
+setInterval(() => { if (!app || document.hidden || !demoOn() || V.find === 'busy' || document.body.classList.contains('locked')) return; V.step = (V.step || 0) + 1; roll(DEMO[V.step % DEMO.length]); app.render(); }, 7000);
 
 // ---------- charts ----------
 function curve() {
@@ -224,7 +265,7 @@ function period() {
 function periodCard() {
   const { title, list } = period(), W = 340, H = 140, L = 30, T = 8, B = 20, max = Math.max(0, ...list.flatMap((b) => (b.v ? [b.v[0] || 0, b.v[1] || 0] : []))), step = (W - L) / list.length, two = list.some((b) => b.v && b.v[1] != null), bw = Math.min(14, step * (two ? 0.38 : 0.66));
   const top0 = `<div class="row between"><h3 class="h">Pe perioade</h3></div><div class="seg two">${SP.map(([k, l]) => `<button data-act="s:p" data-p="${k}" class="${k === V.p ? 'active' : ''}" aria-pressed="${k === V.p}">${l}</button>`).join('')}</div><div class="eper"><button class="mini-i" data-act="s:go" data-n="-1" aria-label="Perioada dinainte">${I(P.left)}</button><b>${title}</b><button class="mini-i" data-act="s:go" data-n="1" ${V.off >= 0 ? 'disabled' : ''} aria-label="Perioada următoare">${I(P.right)}</button></div>`;
-  if (!max) return `<div class="card soft ehero">${top0}<p class="muted center" style="padding:16px 0">Nu am date din perioada asta.${cfg().cloud ? '' : ' Prin Wi-Fi le strâng de acum înainte; prin Deye Cloud vin și cele vechi.'}</p></div>`;
+  if (!max) return `<div class="card soft ehero">${top0}<p class="muted center" style="padding:16px 0">Nu am date din perioada asta.${cfg().cloud ? '' : ' Prin Wi-Fi le strâng de acum înainte; prin cont vin și cele vechi.'}</p></div>`;
   const pow = 10 ** Math.floor(Math.log10(max)), top = [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((x) => x * pow).find((x) => x >= max), y = (v) => T + (top - v) / top * (H - T - B), sel = list.find((b) => b.k === V.sel && b.v);
   let g = ''; for (const v of [0, top / 2, top]) g += `<line x1="${L}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#2A3750"/><text x="${L - 5}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#9AA8BF">${v < 10 ? app.fmt1(v).replace(',0', '') : Math.round(v)}</text>`;
   const bar = (v, x, c) => (v ? `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y(0) - y(v)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" fill="${c}"/>` : '');
@@ -256,53 +297,63 @@ function advice(r) {
 // ---------- pages ----------
 function linkCard() {
   const c = cfg(), row = (act, ic, b, em, cls = '') => `<button class="nav1" data-act="${act}"><i>${I(P[ic])}</i><span><b>${b}</b><em class="${cls}">${em}</em></span>${I(P.right)}</button>`;
-  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 'w' : '') : ''}${row('s:cloud', 'cloud', 'Prin Deye Cloud, de oriunde', c.cloud ? app.esc(c.cloud.station.name || 'legat') : 'nelegat: pune contul tău')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
+  return `<div class="card soft"><h3 class="h">Legătura</h3>${app.isNative() ? row('s:find', 'wifi', 'Prin Wi-Fi-ul vilei', V.find === 'busy' ? 'caut invertorul…' : c.local ? `${c.local.kind ? KNAME[c.local.kind] : 'legat'}${c.local.rated ? `, ${app.fmt1(c.local.rated / 1000).replace(',0', '')} kW` : ''}${V.localBad ? ': nu răspunde acum' : ''}` : 'nelegat: apasă ca să îl caut', c.local && V.localBad ? 'w' : '') : ''}${row('s:cloud', 'cloud', 'Prin cont, de oriunde', c.cloud ? `${cloudOf(c.cloud).name}${c.cloud.station.name ? `: ${app.esc(c.cloud.station.name)}` : ''}` : 'Solarman Smart sau Deye Cloud')}${row('s:price', 'coin', 'Prețul curentului', c.price && c.price.buy ? `cumperi cu ${String(c.price.buy).replace('.', ',')} lei${c.price.sell ? `, vinzi cu ${String(c.price.sell).replace('.', ',')} lei` : ''}` : 'ca să vezi câștigul în lei')}</div>`;
 }
-const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. Telefonul trebuie să fie pe același Wi-Fi cu el. Dacă tot nu apare, scrie datele de pe stick.</p><button class="ghost wide" data-act="s:hand">Le scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin Deye Cloud.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
+const found = () => (V.find === 'none' ? `<p class="s-found">Nu am găsit invertorul. Telefonul trebuie să fie pe același Wi-Fi cu el. Dacă tot nu apare, scrie datele de pe stick.</p><button class="ghost wide" data-act="s:hand">Le scriu eu</button>` : V.find === 'nowifi' ? '<p class="s-found">Telefonul nu e pe Wi-Fi. Leagă-l la Wi-Fi-ul vilei și încearcă din nou.</p>' : V.find === 'mute' ? '<p class="s-found">Am găsit stickul invertorului, dar nu se lasă citit prin Wi-Fi. La unele stickuri noi e închis. Merge prin cont.</p>' : V.find && V.find.type ? `<p class="s-found">Am găsit invertorul, dar nu îi cunosc modelul (${app.esc(V.find.type)}). Trimite-mi o poză cu eticheta lui.</p>` : '');
 export function view() {
   const page = (x) => `<section class="screen">${app.head('Panouri solare', linked() ? `<button class="chipbtn soft" data-act="s:now" aria-label="Actualizează"><span>${V.busy ? 'se citește' : V.r ? ago(V.r.at) : 'citește'}</span></button>` : '')}${x}</section>`;
   if (!linked()) return page(`
-    <div class="card soft s-intro"><span class="s-big">${Art.mini('pv')}</span><p>Leagă invertorul Deye și vezi aici cât produc panourile, cât consumă casa și ce face bateria.</p></div>
+    ${demo()}<p class="s-lead">Leagă invertorul Deye și vezi aici curentul tău, în timp real.</p>
     ${app.isNative() ? `<div class="card soft stack"><h3 class="h">Ești la vilă?</h3><p class="muted">Îl caut prin Wi-Fi. Nu îți trebuie cont sau parolă.</p>${found()}<button class="primary" data-act="s:find" ${V.find === 'busy' ? 'disabled' : ''}>${V.find === 'busy' ? 'Caut…' : 'Caută invertorul'}</button></div>` : ''}
-    <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul Deye Cloud</button></div>`);
+    <div class="card soft stack"><h3 class="h">De oriunde</h3><p class="muted">Cu contul tău Solarman Smart sau Deye Cloud. Vin și datele din lunile trecute.</p><button class="ghost wide" data-act="s:cloud">Leagă contul</button></div>`);
   const r = V.r, err = V.err ? `<p class="zlost">${app.esc(V.err)}${r ? ` Arăt ce știam ${ago(r.at)}.` : ''}</p>` : '';
   if (!r) return page(`${err || '<div class="card soft"><p class="muted">Citesc invertorul…</p></div>'}${found()}${linkCard()}`);
   const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
   const old = late(r);
   return page(`${old ? '' : err}
     ${old ? gone(r) : ''}
-    <div class="card soft s-flow">${old ? '' : `<p class="s-say">${sentence(r)}</p>`}${flow(r, old)}</div>
+    ${old && V.demo ? demo() : `<div class="card soft s-flow">${old ? '' : `<p class="s-say">${sentence(r)}</p>`}${flow(r, old)}${old ? '' : key(r)}</div>`}
     ${d ? `<div class="card soft"><h3 class="h">Azi</h3>${facts(d)}</div>` : ''}
     ${old ? '' : advice(r)}${curve()}${periodCard()}${found()}${linkCard()}
-    <p class="small muted center">${r.via === 'local' ? 'Citit direct din invertor.' : 'Din Deye Cloud, care se actualizează la câteva minute.'}${r.total ? ` De la instalare: ${kwh(r.total)}.` : ''}</p>`);
+    <p class="small muted center">${r.via === 'local' ? 'Citit direct din invertor.' : `Din ${cloudOf(cfg().cloud || {}).name}, care se actualizează la câteva minute.`}${r.total ? ` De la instalare: ${kwh(r.total)}.` : ''}</p>`);
 }
 // Nothing new for a while: through the cloud it is the inverter that went silent, through Wi-Fi it is usually the phone that is away.
 function gone(r) {
-  const t = new Date(r.at).toLocaleString('ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), box = (b, p) => `<div class="card soft s-late"><b>${b}</b><p>${p}</p></div>`;
+  const t = new Date(r.at).toLocaleString('ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), box = (b, p) => `<div class="card soft s-late"><b>${b}</b><p>${p}</p><button class="ghost" data-act="s:demo">${V.demo ? 'Ascunde exemplul' : 'Vezi cum curge energia, pe un exemplu'}</button></div>`;
   if (r.via === 'cloud') return box('Invertorul nu mai trimite date', `Ultima veste: ${t}. Vezi dacă ecranul lui e aprins și dacă merge internetul la vilă. Dacă da, scoate stickul Wi-Fi din invertor și pune-l la loc.`);
-  return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul Deye Cloud, mai jos.'}`);
+  return box('Nu ajung la invertor', `${app.esc(V.err || 'Îl citesc din nou…')} Ultima citire: ${t}. Prin Wi-Fi îl văd doar de la vilă${cfg().cloud ? '.' : '; de departe, leagă și contul, mai jos.'}`);
 }
-export const makes = () => !!(V.r && V.r.pv > 50 && Date.now() - V.r.at < 20 * MIN);
+// What feeds the house most now: the widget is lit in its colour.
+const source = (r) => { const s = [['pv', r.pv], ['batt', r.batt || 0], ['grid', r.grid || 0]].sort((a, b) => b[1] - a[1])[0]; return s[1] > ON ? s[0] : ''; };
+export const makes = () => (V.r && linked() && !late(V.r) ? source(V.r) && `by-${source(V.r)}` : '');
 export function widget() {
   if (!linked()) return ['<p class="w-none">Cât produc panourile și cât consumă casa.</p><div class="w-foot"><button class="w-btn" data-act="solar">Leagă panourile</button></div>'];
   const r = V.r; if (!r) return [`<p class="w-none">${V.err ? app.esc(V.err) : 'Citesc invertorul…'}</p>`];
   const d = dayKey(r.at) === dayKey(Date.now()) && r.day ? r.day : app.store.get('solarDays', {})[iso(Date.now())];
   if (late(r)) return [`<span class="w-art low">${Art.mini('pv')}</span><p class="w-sub s-warn">Fără date din ${new Date(r.at).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }).replace('.', '')}</p><p class="w-sub">${r.via === 'cloud' ? 'Invertorul nu mai trimite.' : 'Se citește de la vilă.'}</p>`];
-  return [`<span class="w-art">${Art.mini('pv')}</span><p class="w-big">${kw(r.pv)}</p><p class="w-sub">${r.load == null ? 'produc acum' : `casa ${kw(r.load)}`}</p>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i style="width:${Math.min(100, r.soc)}%;background:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}<p class="w-sub">${d ? `azi ${kwh(d[0])}` : sentence(r)}</p>`];
+  const from = source(r), load = r.load == null ? r.pv : r.load;
+  const k = from || 'pv', lab = { pv: 'din panouri', batt: 'din baterie', grid: 'din rețea' }[k];
+  return [`<p class="w-big" data-n="${k}">${kw(r[k])}</p><p class="w-sub">${from ? lab : 'panourile nu produc'}${r.load == null ? '' : `, casa <span data-n="load">${kw(r.load)}</span>`}</p><div class="w-run">${Art.mini(from || 'pv')}<svg viewBox="0 0 60 20" aria-hidden="true"><path d="M5 10H55" stroke="#1B2436" stroke-width="9" stroke-linecap="round"/>${from ? Art.run('M5 10H55', blend(r), load) : ''}</svg>${Art.mini('load')}</div>${r.soc == null ? '' : `<p class="w-sub s-soc"><span class="w-vol" role="img" aria-label="Baterie ${Math.round(r.soc)}%"><i class="${r.batt < -ON ? 's-fill' : ''}" style="width:${Math.min(100, r.soc)}%;background-color:${COL.batt}"></i></span>${Math.round(r.soc)}%</p>`}`];
 }
 
 // ---------- sheets ----------
 const X = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function sheet(id, title, body, ok, extra = '') { $sheet.innerHTML = `<div class="shade" data-act="v:close"></div><form class="sheet" id="${id}" novalidate autocomplete="off"><div class="row between sh-head"><h2 class="title">${title}</h2><button type="button" class="iconbtn soft" data-act="v:close" aria-label="Închide">${X}</button></div>${body}<div class="sh-foot">${extra}<button class="primary" type="submit">${ok}</button></div></form>`; $sheet.hidden = false; document.body.classList.add('locked'); }
 const fld = (k, l, v = '', a = '') => `<label class="field"><span>${l}</span><input name="${k}" value="${app.esc(v)}" autocapitalize="off" autocorrect="off" spellcheck="false" ${a}></label>`;
+const ASK = 'Hello, I am an individual user of SOLARMAN Smart, with one plant. My account e-mail is: (write it here). I would like the free version of the OpenAPI, only to see the data of my own plant in my private home app. I have read and accept the SOLARMAN OpenAPI Developer Agreement. Please send me an APP ID and APP SECRET. Thank you!';
+const steps = (k) => (k === 'deye' ? `<ol class="s-steps"><li>Deschide <a href="https://developer.deyecloud.com/app" target="_blank" rel="noopener">developer.deyecloud.com</a> și intră cu același cont ca în aplicația Deye Cloud.</li><li>Creează acolo o aplicație („Create Application”), cu orice nume.</li><li>Copiază „AppId” și „AppSecret” în câmpurile de mai jos.</li></ol>`
+  : `<ol class="s-steps"><li>Solarman dă accesul gratuit, dar trebuie cerut o dată. Deschide <a href="https://helpcenter.solarmanpv.com/portal/en/kb/articles/i-want-to-open-api-how-can-i-open-api" target="_blank" rel="noopener">pagina lor de ajutor</a> și trimite un tichet.</li><li>Cererea e gata scrisă; pui doar e-mailul tău. <button type="button" class="ghost" data-scopy>Copiază cererea</button></li><li>Când îți răspund cu APP ID și APP SECRET, le scrii mai jos.</li></ol>`);
 function openCloud() {
-  const c = cfg().cloud || {};
-  sheet('scloud', 'Deye Cloud', `
-    <ol class="s-steps"><li>Deschide <a href="https://developer.deyecloud.com/app" target="_blank" rel="noopener">developer.deyecloud.com</a> și intră cu același cont ca în aplicația Deye.</li><li>Apasă pe crearea unei aplicații („Create Application”) și dă-i orice nume.</li><li>Copiază de acolo „AppId” și „AppSecret” în câmpurile de mai jos.</li></ol>
-    ${fld('user', 'E-mailul contului', c.user || '', 'inputmode="email"')}${fld('pass', c.hash ? 'Parola (goală = rămâne cea de acum)' : 'Parola contului', '', 'type="password" autocomplete="new-password"')}${fld('appid', 'AppId', c.id || '')}${fld('secret', 'AppSecret', c.secret || '')}
-    <label class="field"><span>Serverul</span><select name="region"><option value="eu">Europa</option><option value="us" ${c.region === 'us' ? 'selected' : ''}>America</option></select></label>
+  const c = cfg().cloud || {}, k = c.kind || (c.hash ? 'deye' : 'solarman');
+  sheet('scloud', 'Leagă contul', `
+    <label class="field"><span>Ce aplicație folosești acum?</span><select name="kind"><option value="solarman">Solarman Smart</option><option value="deye" ${k === 'deye' ? 'selected' : ''}>Deye Cloud</option></select></label>
+    <div id="ssteps">${steps(k)}</div>
+    ${fld('user', 'E-mailul contului', c.user || '', 'inputmode="email"')}${fld('pass', c.hash ? 'Parola (goală = rămâne cea de acum)' : 'Parola contului', '', 'type="password" autocomplete="new-password"')}${fld('appid', 'APP ID', c.id || '')}${fld('secret', 'APP SECRET', c.secret || '')}
+    <label class="field" id="sregion" ${k === 'deye' ? '' : 'hidden'}><span>Serverul</span><select name="region"><option value="eu">Europa</option><option value="us" ${c.region === 'us' ? 'selected' : ''}>America</option></select></label>
     <p class="small muted">Rămân doar pe telefonul acesta. Parola nu se salvează, doar o amprentă a ei.</p><p class="error" id="serr" hidden></p>`, 'Leagă', c.hash ? '<button type="button" class="ghost" data-act="v:close" data-sdrop="cloud">Deconectează</button>' : '');
 }
+$sheet.addEventListener('change', (ev) => { if (ev.target.name !== 'kind') return; document.getElementById('ssteps').innerHTML = steps(ev.target.value); document.getElementById('sregion').hidden = ev.target.value !== 'deye'; });
+$sheet.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-scopy]'); if (!b) return; ev.preventDefault(); try { await Clipboard.write({ string: ASK }); b.textContent = 'Copiat'; } catch { b.outerHTML = `<textarea readonly rows="6">${ASK}</textarea>`; } });
 const openHand = () => sheet('shand', 'Datele de pe stick', `<p class="muted">Numărul de serie e pe eticheta stickului Wi-Fi din invertor, 10 cifre. Adresa o vezi în routerul vilei.</p>${fld('serial', 'Numărul de serie', (cfg().local || {}).serial || '', 'inputmode="numeric"')}${fld('ip', 'Adresa, de exemplu 192.168.1.50', (cfg().local || {}).ip || '', 'inputmode="decimal"')}<p class="error" id="serr" hidden></p>`, 'Leagă');
 const openPrice = () => { const p = cfg().price || {}, v = (x) => (x ? String(x).replace('.', ',') : ''); sheet('sprice', 'Prețul curentului', `<p class="muted">Din factură, în lei pentru 1 kWh, cu tot cu taxe.</p><div class="two">${fld('buy', 'Cumperi cu', v(p.buy), 'inputmode="decimal"')}${fld('sell', 'Vinzi cu', v(p.sell), 'inputmode="decimal"')}</div>`, 'Salvează'); };
 $sheet.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sdrop]'); if (b) { const c = cfg(); delete c[b.dataset.sdrop]; put(c); V.err = ''; setTimeout(() => app.render()); } }, true);
@@ -323,14 +374,14 @@ document.addEventListener('submit', async (ev) => {
   const old = cfg().cloud || {};
   if (!v.user || !v.appid || !v.secret || !v.pass && !(old.hash && old.user === v.user)) return bad('Completează toate câmpurile.');
   btn.disabled = true; btn.textContent = 'Mă leg…';
-  const c = { user: v.user, hash: v.pass ? await sha(v.pass) : old.hash, id: v.appid, secret: v.secret, region: v.region };
+  const c = { kind: v.kind, user: v.user, hash: v.pass ? await sha(v.pass) : old.hash, id: v.appid, secret: v.secret, region: v.region };
   try {
     await signIn(c);
-    const l = (await post(c, '/station/list', { page: 1, size: 20 }, true)).stationList || [];
-    if (!l.length) return bad('Contul e bun, dar nu văd nicio instalație în el. Verifică dacă panourile sunt în Deye Cloud sau numai în Solarman.');
+    const l = (await post(c, cloudOf(c).list, { page: 1, size: 20 }, true)).stationList || [];
+    if (!l.length) return bad('Contul e bun, dar nu văd nicio instalație în el. Verifică ce aplicație ai ales sus.');
     c.station = { id: l[0].id ?? l[0].stationId, name: l[0].name || l[0].stationName || '' };
-    put({ ...cfg(), cloud: c }); V.cloudAt = V.histAt = 0; app.closeSheet(); app.render(); app.toast('Legat la Deye Cloud.'); read(true);
-  } catch (e) { bad(/fetch|resolve|network|timeout/i.test(e.message || '') ? 'Nu ajung la Deye Cloud. Verifică internetul.' : `Deye Cloud spune: ${e.message}`); }
+    put({ ...cfg(), cloud: c }); V.cloudAt = V.histAt = 0; app.closeSheet(); app.render(); app.toast(`Legat la ${cloudOf(c).name}.`); read(true);
+  } catch (e) { bad(/fetch|resolve|network|timeout/i.test(e.message || '') ? 'Nu ajung la ei. Verifică internetul.' : `${cloudOf(c).name} spune: ${e.message}`); }
 });
 
 // ---------- events ----------
@@ -351,6 +402,7 @@ export function click(act, el) {
   else if (act === 's:hand') openHand();
   else if (act === 's:cloud') openCloud();
   else if (act === 's:price') openPrice();
+  else if (act === 's:demo') { V.demo = !V.demo; V.step = 0; if (V.demo) roll(DEMO[0]); app.render(); }
   else if (act === 's:now') { read(true); app.render(); }
   else if (act === 's:p') { V.p = el.dataset.p; V.off = 0; V.sel = null; app.vibrate(6); app.render(); }
   else if (act === 's:go') { V.off = Math.min(0, V.off + Number(el.dataset.n)); V.sel = null; app.vibrate(6); app.render(); }

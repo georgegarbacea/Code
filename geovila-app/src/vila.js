@@ -121,8 +121,8 @@ const W = {
 const RUNS = { solar: Solar.makes, climate: () => app.state.zones.some((z) => app.zoneView(z).running), lights: () => !!(H.lights && H.lights.live && !H.lights.dark), fire: () => !!(H.lights && H.lights.fire && H.lights.fire.on) };
 const dayName = (d) => (d === today() ? 'azi' : d === addDays(today(), 1) ? 'mâine' : `${wd(d)}, ${dm(d)}`);
 function widget(k, solo) {
-  const [cls, act, ico] = W[k], name = WIDGETS.find((w) => w[0] === k)[1], [body, side = ''] = WB[k]();
-  return `<section class="w ${cls}${solo ? ' wide2' : ''}${RUNS[k] && RUNS[k]() ? ' live' : ''}" data-act="${act}"><header><button class="w-t" data-act="${act}"><i>${ico()}</i><b>${name}</b></button>${side}</header>${body}</section>`;
+  const [cls, act, ico] = W[k], name = WIDGETS.find((w) => w[0] === k)[1], [body, side = ''] = WB[k](), on = RUNS[k] && RUNS[k]();
+  return `<section class="w ${cls}${solo ? ' wide2' : ''}${on ? ` live ${typeof on === 'string' ? on : ''}` : ''}" data-act="${act}"><header><button class="w-t" data-act="${act}"><i>${ico()}</i><b>${name}</b></button>${side}</header>${body}</section>`;
 }
 // A small widget left without a pair takes the whole row.
 function widgets() {
